@@ -84,7 +84,7 @@ html[data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-works
 .sx-desk-work-row:first-child { border-top-color: transparent; }
 .sx-desk-work-name { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
 .sx-desk-work-name i, .sx-desk-row-arrow { display: inline-grid; place-items: center; color: var(--desk-ink); background: var(--desk-well); width: 28px; height: 28px; border-radius: 50%; flex: none; }
-.sx-desk-row-arrow { background: transparent; border: 1px solid var(--desk-line); transition: background .16s ease, transform .16s ease; }
+.sx-desk-row-arrow { grid-column: -2; grid-row: 1; background: transparent; border: 1px solid var(--desk-line); transition: background .16s ease, transform .16s ease; }
 .sx-desk-work-row:hover .sx-desk-row-arrow, .sx-desk-work-row:focus-visible .sx-desk-row-arrow { background: var(--desk-well); transform: translate(1px,-1px); }
 .sx-desk-count { display: flex; flex-flow: column; line-height: 1.1; }
 .sx-desk-count strong { font-size: 17px; font-weight: 650; }
@@ -325,4 +325,73 @@ html[data-studio-appearance="dark"] #sx-workspace-shell .sx-desk-account > butto
     min-height: 44px;
   }
   #sx-workspace-shell .sx-studio-desk .sx-desk-status .sx-desk-card-head > a { display: inline-flex; align-items: center; }
+}
+
+.sx-desk-pulse[data-empty="true"] { min-height: 0; }
+.sx-desk-empty-period {
+  margin: 12px 0 0;
+  padding: 14px 0 0;
+  border-block-start: 1px solid var(--desk-line);
+  color: var(--desk-muted);
+  font-size: 14px;
+}
+
+@media (max-width: 768px) {
+  #sx-workspace-shell .sx-studio-desk :is(.sx-desk-card, .sx-desk-account, .overview-workspace-card, .overview-day-schedule, .sx-up-next, .ov-welcome) {
+    padding: var(--workspace-phone-card-pad);
+    border: 1px solid var(--desk-line);
+    border-radius: 16px;
+    box-shadow: none;
+  }
+  #sx-workspace-shell .sx-studio-desk :is(.sx-desk-account, .ov-welcome) {
+    background: var(--desk-panel);
+    color: var(--desk-ink);
+  }
+  #sx-workspace-shell .sx-studio-desk .sx-desk-account :is(dt, small, .overview-hide-card) { color: var(--desk-muted); }
+  #sx-workspace-shell .sx-studio-desk .sx-desk-account :is(dl > div, header a, .sx-desk-account-link) { background: var(--desk-well); }
+  #sx-workspace-shell .sx-studio-desk .sx-desk-account-link { border-radius: 12px; font-size: 14px; padding-inline: 12px; }
+  #sx-workspace-shell .sx-studio-desk .sx-desk-tools :is(.sx-desk-new, .studio-control-button) {
+    border-radius: 12px;
+    font: 600 14px/1.4 var(--studio-font);
+  }
+  #sx-workspace-shell .sx-studio-desk .sx-desk-tools .sx-desk-options > button {
+    border: 1px solid var(--desk-line);
+    background: var(--desk-panel);
+  }
+  .sx-desk-work-row[data-empty="true"] { min-height: 44px; padding-block: 7px; }
+  .sx-desk-work-row[data-empty="true"] .sx-desk-count strong { display: none; }
+  .sx-desk-work-row:not([data-empty="true"]) .sx-desk-bars { min-height: 20px; }
+  .sx-desk-bars > [data-empty="false"] { padding-block: 1px; }
+  .sx-desk-filters { width: 100%; align-items: start; column-gap: 8px; }
+  .sx-desk-filters :is(select, button) { min-height: 44px; }
+  .sx-desk-plot { height: 142px; }
+  .sx-desk-column-track { background: var(--desk-well); }
+  .sx-desk-status { min-height: 0; }
+  .sx-desk-ring { width: clamp(76px, 28%, 104px); }
+  .sx-desk-ring strong { font-size: 20px; }
+
+  #sx-workspace-shell .sx-studio-desk .ov-welcome {
+    --ov-welcome-ink: var(--desk-muted);
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #sx-workspace-shell .sx-studio-desk .ov-welcome :is(.ov-fluid-backdrop, .ov-fluid-motion-toggle, .ov-welcome-copy > span, .ov-welcome-note) { display: none; }
+  #sx-workspace-shell .sx-studio-desk .ov-welcome-copy { max-width: 100%; }
+  #sx-workspace-shell .sx-studio-desk .ov-inspiration-category { margin: 0; }
+  #sx-workspace-shell .sx-studio-desk .ov-inspiration-story h2 {
+    margin-block: 6px 8px;
+    color: var(--desk-ink);
+    font-size: 20px !important;
+  }
+  #sx-workspace-shell .sx-studio-desk .ov-inspiration-story p { margin: 0 0 12px; font-size: 14px; }
+  #sx-workspace-shell .sx-studio-desk .ov-inspiration-actions > :is(a, button) { border-radius: 12px; }
+  #sx-workspace-shell .sx-studio-desk .ov-inspiration-actions > button { min-inline-size: 44px; }
+
+  #sx-workspace-shell .sx-studio-desk .studio-data-note {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-block-start: 16px;
+    padding-block-start: 12px;
+    color: var(--desk-muted);
+  }
 }

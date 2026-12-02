@@ -768,11 +768,13 @@ export default function PostProduction() {
                           <td role="cell" data-label="Task & project">
                             {IS_COMMERCIAL_DEPLOYMENT ? <div className="sx-task-list-identity">
                               <button type="button" data-task-action="open" className="ops-title-button"
-                                disabled={Boolean(busyId)} onClick={() => openEditor(task)}>{task.title}</button>
-                              <p className="ops-task-project">
-                                <FolderOpen size={13} aria-hidden="true" />
-                                <span>{taskProjectLabel(task, project)}{project?.eventType && ' · ' + project.eventType}</span>
-                              </p>
+                                disabled={Boolean(busyId)} onClick={() => openEditor(task)}>
+                                <span>{task.title}</span>
+                                <span className="ops-task-project">
+                                  <FolderOpen size={13} aria-hidden="true" />
+                                  <span>{taskProjectLabel(task, project)}{project?.eventType && ' · ' + project.eventType}</span>
+                                </span>
+                              </button>
                               {(task.assignee || task.clientVisible) && <div className="sx-task-list-details">
                                 {task.assignee && <span><UserRound size={13} aria-hidden="true" />{task.assignee.name || crew.find(person => person._id === task.assignee)?.name || 'Assigned crew'}</span>}
                                 {task.clientVisible && <span><Eye size={13} aria-hidden="true" />{task.deliveryType ? task.deliveryType + ' · Client-visible' : 'Client-visible update'}</span>}

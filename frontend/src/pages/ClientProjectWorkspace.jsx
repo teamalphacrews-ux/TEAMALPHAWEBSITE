@@ -140,7 +140,10 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
   const [appearance, setAppearance] = useState(() => { try { return localStorage.getItem('teamalpha-client-appearance') === 'dark' ? 'dark' : 'daylight'; } catch { return 'daylight'; } });
   useEffect(() => { try { localStorage.setItem('teamalpha-client-appearance', appearance); } catch { /* Appearance still works for this visit. */ } }, [appearance]);
   useLayoutEffect(() => {
-    if (IS_COMMERCIAL_DEPLOYMENT) return installStudioBrowserTheme(document, appearance === 'dark' ? 'dark' : 'light');
+    if (IS_COMMERCIAL_DEPLOYMENT) {
+      const dark = appearance === 'dark';
+      return installStudioBrowserTheme(document, dark ? 'dark' : 'light', { canvasColor: dark ? '#080808' : '#f6f5f3' });
+    }
   }, [appearance]);
   const accepted = quote.status === 'Accepted';
   const [error, setError] = useState(""),

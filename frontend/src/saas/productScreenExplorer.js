@@ -1,4 +1,5 @@
 // Shared by the standalone commercial homepage and the React product page.
+export const PRODUCT_POLISH_SCREEN_ROOT = '/assets/studio-x-os/screens/20261202-phone-polish/';
 export const explorerScreens = [
   { id: 'overview', name: 'Overview', label: 'Studio activity', description: 'Projects, schedules and studio activity at a glance.' },
   { id: 'finance', name: 'Finance', label: 'Income & payments', description: 'Review receipts and upcoming payments in one place.' },
@@ -7,7 +8,7 @@ export const explorerScreens = [
 
 export const explorerSizes = '(min-width: 1200px) 840px, (min-width: 851px) 66vw, 92vw';
 export function explorerFiles(view, dark) {
-  const base = '/assets/studio-x-os/screens/workspace-tour/' + view + (dark ? '-dark-' : '-light-');
+  const base = PRODUCT_POLISH_SCREEN_ROOT + view + (dark ? '-dark-' : '-light-');
   return {
     desktop: base + 'desktop.webp',
     desktop2x: base + 'desktop@2x.webp',

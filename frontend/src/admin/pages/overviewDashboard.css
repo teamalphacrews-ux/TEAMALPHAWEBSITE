@@ -100,6 +100,10 @@ html[data-studio-appearance=dark] .studio-app.studio-app .overview-organized .ov
 .studio-app.studio-app .overview-organized .studio-quick-actions { margin: 0; gap: 14px; }
 .studio-app.studio-app .overview-organized .studio-quick-action { padding: 19px 20px; border-radius: 18px; background: var(--studio-surface); }
 .studio-app.studio-app .overview-organized .studio-data-note { padding-top: 20px; margin-top: 26px; border-top: 1px solid var(--studio-border); flex-wrap: wrap; font-size: 12px; line-height: 1.5; gap: 8px 12px; }
+.overview-organized .studio-data-status { display: grid; gap: 3px; min-width: 0; }
+.overview-organized .studio-data-status > span { display: flex; align-items: center; gap: 7px; }
+.overview-organized .studio-data-status .studio-status-dot { flex: none; }
+.overview-organized .studio-data-status > time { overflow-wrap: anywhere; }
 .studio-app.studio-app .overview-organized .studio-data-note button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin-left: auto; }
 
 @container overview-section (max-width:760px) {

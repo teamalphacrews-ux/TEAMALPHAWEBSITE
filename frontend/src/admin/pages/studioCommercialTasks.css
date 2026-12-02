@@ -83,6 +83,14 @@ html .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commerci
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+#sx-workspace-shell .sx-task-page .sx-task-list-identity .ops-title-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+}
 #sx-workspace-shell .sx-task-card-project > span { position: relative; top: -.13em; }
 #sx-workspace-shell .sx-task-card-status {
   display: flex;
@@ -212,22 +220,26 @@ html .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commerci
   .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass .sx-task-page .ops-task-toolbar { padding:16px 0; }
 }
 @media (max-width:768px) {
-  #sx-workspace-shell .sx-task-page > .studio-page-heading { margin-bottom:14px; }
+  #sx-workspace-shell .sx-task-page > .studio-page-heading { gap:12px; margin-bottom:12px; }
   #sx-workspace-shell .sx-task-page .studio-phone-filter { padding:0; }
   #sx-workspace-shell .sx-task-page .ops-task-toolbar { margin-block:0; padding:8px 0 12px; gap:8px; }
   #sx-workspace-shell .sx-task-page .ops-task-toolbar .ops-search { --studio-search-outline-offset:-1px; }
   #sx-workspace-shell .sx-task-page .sx-scheduled-next {
     display:grid;
-    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-columns:minmax(0,1fr);
     gap:8px;
     margin:0 0 8px;
-    padding:4px 0 12px;
+    padding:0 0 12px;
   }
   #sx-workspace-shell .sx-task-page .sx-scheduled-next button {
-    gap:4px;
-    padding-inline:8px;
+    justify-self:start;
+    gap:6px;
+    padding-inline:12px;
     font-size:.8125rem;
   }
+  #sx-workspace-shell .sx-task-page .ops-workspace-grid { gap:16px; }
+  #sx-workspace-shell .sx-task-page .ops-task-table tbody { gap:8px; }
+  #sx-workspace-shell .sx-task-page .ops-table-footer { margin-block-start:8px; padding-block-start:8px; }
   #sx-workspace-shell .sx-task-page .sx-task-board {
     grid-template-columns:minmax(0,1fr);
     overflow:visible;
@@ -246,7 +258,7 @@ html .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commerci
     background: transparent;
   }
   #sx-workspace-shell .sx-task-page .ops-task-table tbody { padding: 0; }
-  #sx-workspace-shell .sx-task-page .ops-task-table tr { gap: 12px; padding: 16px; }
+  #sx-workspace-shell .sx-task-page .ops-task-table tr[data-record-key] { gap: 8px 12px; padding: 12px; }
   #sx-workspace-shell .sx-task-page .ops-task-table td { padding: 0; }
   #sx-workspace-shell .sx-task-page .ops-task-table td:first-child { border-bottom: 0; }
   #sx-workspace-shell .sx-task-page .ops-task-table td[data-label="Actions"] {
@@ -334,12 +346,23 @@ html[data-studio-motion="reduced"] .studio-app.studio-commercial-glass.studio-co
 }
 
 @media (max-width: 768px) {
-  #sx-workspace-shell .sx-task-page .ops-task-controls[data-topbar-search] { grid-template-columns: minmax(0,1fr); }
+  #sx-workspace-shell .sx-task-page .ops-task-controls[data-topbar-search] { grid-template-columns: minmax(0,1fr); margin-bottom:12px; }
   #sx-workspace-shell .ops-task-controls[data-topbar-search] .sx-task-view-switch > button { flex: 1; }
   #sx-workspace-shell .ops-task-controls[data-topbar-search] .ops-task-toolbar { grid-template-columns: repeat(3,minmax(0,1fr)); }
   #sx-workspace-shell .ops-task-controls[data-topbar-search] .studio-phone-filter { min-width: 0; }
 }
-@media (max-width: 510px) {
+@media (min-width: 375px) and (max-width: 600px) {
+  #sx-workspace-shell .ops-task-controls[data-topbar-search] .ops-task-toolbar {
+    grid-template-columns: minmax(0,1.1fr) minmax(0,1fr) minmax(0,.94fr);
+  }
+  #sx-workspace-shell .ops-task-controls[data-topbar-search] .ops-task-toolbar .studio-select-trigger {
+    min-height:44px;
+    gap:4px;
+    padding-inline:8px;
+    font-size:.8125rem;
+  }
+}
+@media (max-width: 374px) {
   #sx-workspace-shell .ops-task-controls[data-topbar-search] .ops-task-toolbar { grid-template-columns: repeat(2,minmax(0,1fr)); }
   #sx-workspace-shell .ops-task-controls[data-topbar-search] .studio-phone-filter { grid-column: 1 / -1; }
 }

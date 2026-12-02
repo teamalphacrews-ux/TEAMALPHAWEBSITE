@@ -74,10 +74,10 @@ function WorkSummary({ rows, format, numberFormat, retry }) {
     <div>{rows.map((row, rowIndex) => {
       const { id, label, counts, to, failed } = row;
       const total = counts && sum(counts);
-      return <Link key={id} to={to} className="sx-desk-work-row" style={{ '--desk-row': rowIndex }} aria-label={label + (counts ? ': ' + counts.map((n, i) => format(n) + ' ' + stageLabels[i].toLowerCase()).join(', ') : '')}>
+      return <Link key={id} to={to} className="sx-desk-work-row" data-empty={total === 0 || undefined} style={{ '--desk-row': rowIndex }} aria-label={label + (counts ? ': ' + counts.map((n, i) => format(n) + ' ' + stageLabels[i].toLowerCase()).join(', ') : '')}>
         <span className="sx-desk-work-name"><i><row.icon size={15}/></i>{label}</span>
-        <span className="sx-desk-count"><strong><WorkdeskNumber value={total} numberFormat={numberFormat}/></strong><small>{counts ? format(counts[0]) + ' done' : failed ? 'Unavailable' : 'Loading'}</small></span>
-        <span className="sx-desk-bars" aria-hidden="true">{total > 0 ? counts.map((n, i) => <span key={i} data-stage={i} data-empty={!n} style={{ flexGrow: n, '--desk-step': rowIndex * 3 + i, marginInlineStart: n && counts.slice(0, i).some(Boolean) ? 3 : 0 }}>{format(n)}</span>) : <span className="sx-desk-bar-empty">{counts ? 'No records' : '—'}</span>}</span>
+        <span className="sx-desk-count"><strong><WorkdeskNumber value={total} numberFormat={numberFormat}/></strong><small>{counts ? total ? format(counts[0]) + ' done' : 'No records' : failed ? 'Unavailable' : 'Loading'}</small></span>
+        {total !== 0 && <span className="sx-desk-bars" aria-hidden="true">{counts ? counts.map((n, i) => <span key={i} data-stage={i} data-empty={!n} style={{ flexGrow: n, '--desk-step': rowIndex * 3 + i, marginInlineStart: n && counts.slice(0, i).some(Boolean) ? 3 : 0 }}>{format(n)}</span>) : <span className="sx-desk-bar-empty">—</span>}</span>}
         <i className="sx-desk-row-arrow"><ArrowUpRight size={14}/></i>
       </Link>;
     })}</div>
@@ -93,8 +93,10 @@ function StudioPulse({ tasks, events, timezone, today, date, numberFormat, retry
   const needed = scope === 'all' ? [tasks, events] : [scope === 'tasks' ? tasks : events];
   const failed = needed.includes(null), ready = needed.every(Array.isArray);
   const values = buckets.map(row => scope === 'all' ? row.tasks + row.sessions : row[scope]);
+  const total = ready ? sum(values) : null;
+  const series = scope === 'tasks' ? 'task deadlines' : scope === 'sessions' ? 'sessions' : 'scheduled items';
   const label = day => date(day, period === 'days' ? { weekday: 'short', day: 'numeric' } : period === 'weeks' ? { day: 'numeric', month: 'short' } : { month: 'short' });
-  return <section className="sx-desk-card sx-desk-pulse" aria-labelledby="desk-pulse-heading">
+  return <section className="sx-desk-card sx-desk-pulse" data-empty={total === 0 || undefined} aria-labelledby="desk-pulse-heading">
     <header className="sx-desk-card-head"><div><h2 id="desk-pulse-heading">Studio pulse</h2><p>Upcoming sessions and task deadlines</p></div>
       <div className="sx-desk-filters"><select value={scope} aria-label="Workload series" onChange={e => setScope(e.target.value)}>
         <option value="all">All work</option><option value="tasks">Tasks</option><option value="sessions">Sessions</option></select>
@@ -102,8 +104,12 @@ function StudioPulse({ tasks, events, timezone, today, date, numberFormat, retry
           <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}>{text}</button>)}</div>
       </div>
     </header>
-    <p className="sx-desk-volume" aria-live="polite"><strong><WorkdeskNumber value={ready ? sum(values) : null} numberFormat={numberFormat}/></strong> {scope === 'tasks' ? 'task deadlines' : scope === 'sessions' ? 'sessions' : 'scheduled items'}</p>
-    {ready ? <WorkloadPlot buckets={buckets} values={values} label={label} format={format} series={scope === 'tasks' ? 'task deadlines' : scope === 'sessions' ? 'sessions' : 'scheduled items'}/> : <div className="sx-desk-no-chart" role="status">{failed ? <><p>Workload couldn’t load.</p><button type="button" onClick={retry}>Try again</button></> : 'Loading workload…'}</div>}
+    {total > 0 && <>
+      <p className="sx-desk-volume" aria-live="polite"><strong><WorkdeskNumber value={total} numberFormat={numberFormat}/></strong> {series}</p>
+      <WorkloadPlot buckets={buckets} values={values} label={label} format={format} series={series}/>
+    </>}
+    {total === 0 && <p className="sx-desk-empty-period" role="status">No {series} in this period.</p>}
+    {!ready && <div className="sx-desk-no-chart" role="status">{failed ? <><p>Workload couldn’t load.</p><button type="button" onClick={retry}>Try again</button></> : 'Loading workload…'}</div>}
   </section>;
 }
 
@@ -111,7 +117,7 @@ function TaskStatus({ counts, format, numberFormat, failed, retry }) {
   const total = counts && sum(counts);
   let drawn = 0;
   return <section className="sx-desk-card sx-desk-status" aria-labelledby="desk-status-heading">
-    <header className="sx-desk-card-head"><div><h2 id="desk-status-heading">Task status</h2><p>{counts ? format(total) + ' production tasks' : failed ? 'Task totals unavailable' : 'Loading task totals…'}</p></div>
+    <header className="sx-desk-card-head"><div><h2 id="desk-status-heading">Task status</h2><p>{counts ? format(total) + (total === 1 ? ' production task' : ' production tasks') : failed ? 'Task totals unavailable' : 'Loading task totals…'}</p></div>
       <Link to="/admin/post-production">Board</Link></header>
     <div className="sx-desk-status-body"><div className="sx-desk-ring">
       <svg viewBox="0 0 112 112" aria-hidden="true"><circle className="sx-ring-track" cx="56" cy="56" r="46"/>

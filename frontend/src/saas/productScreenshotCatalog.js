@@ -1,12 +1,18 @@
 // Fresh captures of the isolated fictional sample workspace. No private or live client data.
-import { CLIENT_SMART_LINK_SCREENSHOT, PRODUCT_SCREEN_ROOT, PRODUCT_PHONE_SCREEN_ROOT, resolveCaptureImage } from './productClientCaptureData.js';
+import { CLIENT_SMART_LINK_SCREENSHOT, PRODUCT_SCREEN_ROOT, resolveCaptureImage } from './productClientCaptureData.js';
 
-const updatedPhoneScreens = new Set(['overview', 'finance', 'production', 'enquiries', 'project-detail', 'quote-editor']);
-const files = (id, theme, mobile = false) => ({
-  desktop: `${PRODUCT_SCREEN_ROOT}${id}-${theme}-desktop.webp`,
-  desktop2x: `${PRODUCT_SCREEN_ROOT}${id}-${theme}-desktop@2x.webp`,
-  ...(mobile ? { mobile2x: `${updatedPhoneScreens.has(id) ? PRODUCT_PHONE_SCREEN_ROOT : PRODUCT_SCREEN_ROOT}${id}-${theme}-mobile@2x.webp` } : {}),
-});
+import { PRODUCT_POLISH_SCREEN_ROOT } from './productScreenExplorer.js';
+
+const polishedScreens = new Set(['overview', 'finance', 'production', 'enquiries', 'project-detail', 'quote-editor', 'invoice-editor', 'calendar']);
+const files = (id, theme, mobile = false) => {
+  const polished = polishedScreens.has(id);
+  const root = polished ? PRODUCT_POLISH_SCREEN_ROOT : PRODUCT_SCREEN_ROOT;
+  return {
+    desktop: `${root}${id}-${theme}-desktop.webp`,
+    desktop2x: `${root}${id}-${theme}-desktop@2x.webp`,
+    ...(mobile ? { mobile2x: `${root}${id}-${theme}-mobile@2x.webp` } : {}),
+  };
+};
 
 function workspaceScreen(id, title, description) {
   return { id, title, description, alt: description, width: 1440, height: 960,

@@ -563,15 +563,51 @@
 #sx-workspace-shell .sx-project-delete.studio-control-button:enabled:is(:hover,:focus-visible) { background: var(--studio-danger-surface); }
 .sx-project-register .reference-table .sx-project-table-actions { width: 1%; text-align: end; }
 
-@media (max-width: 760px) {
-  #sx-workspace-shell .sx-project-detail .project-hub-header-actions:has(> .sx-project-delete) {
-    display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
+.studio-action-sheet .sx-project-menu-delete:not(:disabled) { color: var(--studio-danger-ink); }
+
+@media (max-width: 768px) {
+  #sx-workspace-shell .sx-project-detail {
+    & > .reference-heading { gap: 12px; margin-bottom: 12px; }
+    & .project-hub-header-actions {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) auto auto;
+      align-items: stretch;
+      gap: 8px;
+    }
+    & .project-hub-header-actions > .reference-create-menu { grid-column: auto; }
+    & .project-hub-header-actions > :is(.reference-more,.reference-create-menu) > button {
+      min-height: 44px;
+      gap: 4px;
+      padding-inline: 10px;
+    }
+    & .project-contact-detail-tabs { margin-block-end: 12px; }
+    & .project-contact-detail-tabs > button {
+      flex: 1 0 auto;
+      min-width: 0;
+      padding-inline: 8px;
+      font-size: .8125rem;
+    }
+    & .record-project-summary { grid-template-columns: repeat(auto-fit,minmax(min(100%,84px),1fr)); }
+    & .record-project-summary > div > dt { overflow-wrap: anywhere; }
+    & .sx-project-next-step { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+    & .sx-project-next-step > .studio-button { justify-self: start; }
+    & .sx-project-contact-actions,
+    & .sx-project-schedule .project-hub-actions {
+      display: grid;
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      gap: 8px;
+    }
+    & :is(.sx-project-contact-actions,.sx-project-schedule .project-hub-actions) > .studio-button:only-child {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+    & .sx-project-work > header { gap: 8px; }
+    & .sx-project-work > header > h2 { flex: 1 1 150px; }
+    & .sx-project-work > header > button { margin: 0; }
   }
-  #sx-workspace-shell .sx-project-detail .project-hub-header-actions:has(> .sx-project-delete) > .reference-create-menu { grid-column: auto; }
-  #sx-workspace-shell .sx-project-detail .project-hub-header-actions > .sx-project-delete {
-    width: 100%;
-    padding-inline: 8px;
-    white-space: normal;
-  }
+}
+
+@media (max-width: 360px) {
+  #sx-workspace-shell .sx-project-detail .project-contact-detail-tabs > button { padding-inline: 6px; font-size: .75rem; }
+  #sx-workspace-shell .sx-project-detail .project-hub-header-actions > :is(.reference-more,.reference-create-menu) > button { padding-inline: 7px; }
 }

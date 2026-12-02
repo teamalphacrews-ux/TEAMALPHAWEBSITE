@@ -39,7 +39,14 @@
     font-size: 14px;
   }
   .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-connections { margin-top: 40px; }
-  .sos-product.sos-preview-refined.sos-scene-reference #product-demo { margin-block-start: 22px; }
+  .sos-product.sos-preview-refined.sos-scene-reference #product-demo {
+    margin-block-start: 22px;
+    /* The commercial document already reserves the fixed header in scroll-padding. */
+    scroll-margin-block-start: 0;
+  }
+  .sos-product.sos-preview-refined.sos-scene-reference .sos-header:is(.is-scrolled, [data-open="true"]) {
+    background-color: rgb(12 12 14 / 97%);
+  }
   .sos-product.sos-preview-refined.sos-scene-reference .sos-showcase-scroll-cue { display: none; }
   .sos-product.sos-preview-refined.sos-scene-reference .sos-showcase-frame { padding: 0; }
   .sos-product.sos-prismatic .sos-showcase-label { padding: 12px; }
@@ -97,5 +104,93 @@
   .sos-product.sos-prismatic #features[data-phone-tabs] .sd-capability-jump[aria-selected="true"] {
     color: #fff;
     background: #303033;
+  }
+
+  /* Keep the chapter choices together, leaving the screenshot and its caption
+     visible in the normal page scroll. The viewer opens the complete capture. */
+  .sos-product.sos-prismatic .sos-client-capture-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px;
+  }
+  .sos-product.sos-prismatic .sos-client-capture-tabs button {
+    grid-column: span 2;
+    min-width: 0;
+    padding-inline: 2px;
+    font-size: .875rem;
+  }
+  .sos-product.sos-prismatic .sos-client-capture-tabs button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .sos-product.sos-prismatic .sos-client-capture-panel {
+    max-height: clamp(280px, 55svh, 500px);
+    overflow: hidden;
+    overflow: clip;
+    overscroll-behavior: auto;
+  }
+  .sos-product.sos-prismatic .sos-client-capture-caption {
+    gap: 0;
+    padding: 12px 16px 4px;
+  }
+  .sos-product.sos-prismatic .sos-client-capture-full.mobile {
+    margin-top: 4px;
+    font-size: .875rem;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+
+  /* Phone captures act as portrait thumbnails in the guide index. */
+  .sos-product.sos-prismatic .sos-docs-paths {
+    gap: 0;
+    border-block-start: 1px solid #ffffff24;
+  }
+  .sos-product.sos-prismatic .sos-docs-path {
+    display: grid;
+    grid-template-columns: clamp(60px, 18vw, 86px) minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 4px;
+    align-content: center;
+    padding-block: 20px;
+    border-block-end: 1px solid #ffffff24;
+  }
+  .sos-product.sos-prismatic .sos-docs-path-image {
+    grid-row: 1 / span 3;
+    align-self: start;
+    aspect-ratio: 390 / 844;
+    margin: 0;
+  }
+  .sos-product.sos-prismatic .sos-docs-path-image img {
+    object-position: top;
+  }
+  .sos-product.sos-prismatic .sos-docs-path-audience,
+  .sos-product.sos-prismatic .sos-docs-path h3,
+  .sos-product.sos-prismatic .sos-docs-path p { margin: 0; }
+  .sos-product.sos-prismatic .sos-docs-path h3 {
+    gap: 8px;
+    align-items: baseline;
+    text-wrap: pretty;
+  }
+  .sos-product.sos-prismatic .sos-docs-path h3 svg { width: 16px; height: 16px; }
+  .sos-product.sos-prismatic .sos-docs-path p { line-height: 1.5; }
+}
+
+/* CTAs that can no longer share a line form one aligned pair. */
+@media (max-width: 380px) {
+  .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-actions,
+  .sos-product.sos-prismatic .sos-launch-actions,
+  .sos-product.sos-prismatic .sos-final-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 18rem);
+    margin-inline: auto;
+    gap: 8px;
+  }
+  .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-actions a,
+  .sos-product.sos-prismatic :is(.sos-launch-actions, .sos-final-actions) > a {
+    justify-content: center;
+    width: 100%;
+    min-height: 46px;
+    margin-inline: 0;
   }
 }

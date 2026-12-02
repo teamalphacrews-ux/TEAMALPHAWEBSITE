@@ -18,6 +18,8 @@ import ClientProjectWorkspace from "./ClientProjectWorkspace";
 import "./clientSmartLinkDocuments.css";
 import "./clientDocumentLayout.css";
 import "./ownerQuotePreview.css";
+import "./clientPhoneDocuments.css";
+import usePhoneDocumentTheme from "./usePhoneDocumentTheme";
 const money = (v) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -43,6 +45,7 @@ export default function SharedQuotation() {
     [now, setNow] = useState(() => Date.now());
   const quote = data?.requestKey === key ? data : null,
     preview = !!id;
+  usePhoneDocumentTheme(preview || !quote, 'dark', preview ? '#132725' : '#09090a');
   const pageTitle = preview ? 'Quotation preview' : quote?.status === 'Accepted' ? 'Client Smart Link' : 'Your quotation';
   useEffect(() => {
     if (!IS_COMMERCIAL_DEPLOYMENT) return;
@@ -121,7 +124,7 @@ export default function SharedQuotation() {
             ? "Georgia, serif"
             : quote.design?.fontTheme === "editorial"
               ? "Palatino, Georgia, serif"
-              : "Inter, Arial, sans-serif",
+              : "var(--client-document-modern-font, Inter, Arial, sans-serif)",
       }
     : {};
   const surface = preview ? " sq-owner-preview" : IS_COMMERCIAL_DEPLOYMENT ? " studio-client-glass" : "";
@@ -180,8 +183,7 @@ export default function SharedQuotation() {
             <section className="sq-paper sq-summary">
               <div className="sq-document-header">
                 <h2>
-                  Quote #
-                  {quote.documentNumber || quote._id.slice(-6).toUpperCase()}{" "}
+                  <bdi>Quote #{quote.documentNumber || quote._id.slice(-6).toUpperCase()}</bdi>{" "}
                   <span>
                     {preview && quote.status === "Draft"
                       ? "DRAFT"
@@ -195,12 +197,12 @@ export default function SharedQuotation() {
                 <div>
                   <button
                     type="button"
-                    aria-label={preview ? undefined : "Print or save quote as PDF"}
+                    aria-label={preview ? "Print or save PDF" : "Print or save quote as PDF"}
                     title="Print or save quote as PDF"
                     onClick={() => window.print()}
                   >
                     <Printer size={19} aria-hidden="true" />
-                    {preview && "Print or save PDF"}
+                    {preview && <span className="sq-print-label">Print or save PDF</span>}
                   </button>
                 </div>
               </div>

@@ -411,7 +411,7 @@
 
   @media (max-width: 768px) {
     :is(#sx-workspace-shell, .studio-app) .document-editor-shell {
-      --document-editor-gutter: 12px;
+      --document-editor-gutter: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
       --document-editor-gap: 12px;
       --document-panel-padding: 14px;
     }
@@ -424,6 +424,17 @@
     :is(#sx-workspace-shell, .studio-app) .document-editor-header > .document-editor-actions {
       width: 100%;
       justify-content: stretch;
+      gap: 6px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-header .document-editor-actions :is([data-document-action], .document-actions-menu > button) {
+      --studio-control-icon-size: 15px;
+      min-height: 44px;
+      font-size: .8125rem !important;
+      padding-block: 6px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-header .document-editor-actions .studio-button-content {
+      flex-wrap: wrap;
+      column-gap: 4px;
     }
     :is(#sx-workspace-shell, .studio-app) .document-editor-shell .qw-editor > .document-editor-sidebar {
       width: auto;
@@ -433,20 +444,47 @@
     :is(#sx-workspace-shell, .studio-app) .document-editor-shell > .invoice-editor-body {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      padding: var(--document-editor-gap) 0 24px;
+      padding: var(--document-editor-gap) var(--document-editor-gutter) max(24px, env(safe-area-inset-bottom));
     }
     :is(#sx-workspace-shell, .studio-app) .document-editor-shell .invoice-editor-body > .document-editor-sidebar {
       margin: 0;
       padding: 0;
     }
     :is(#sx-workspace-shell, .studio-app) .document-editor-shell .qw-editor-scroll { padding-inline: var(--document-editor-gutter); }
-    :is(#sx-workspace-shell, .studio-app) .document-editor-shell .studio-document-settings-toggle { border-bottom: 0; }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell .studio-document-settings-toggle {
+      min-height: 48px;
+      padding: 10px var(--document-panel-padding);
+      border-bottom: 0;
+      font-size: .875rem;
+    }
     :is(#sx-workspace-shell, .studio-app) .document-editor-shell .studio-document-settings-toggle[aria-expanded="true"] {
       border-bottom: 1px solid var(--studio-border);
       border-end-start-radius: 0;
       border-end-end-radius: 0;
     }
-    :is(#sx-workspace-shell, .studio-app) .document-editor-shell .document-editor-actions [data-document-action] .studio-button-content > svg { width: 14px; height: 14px; }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell .studio-document-settings-panel:not([hidden]) {
+      grid-template-columns: minmax(0, 1fr);
+      padding: var(--document-panel-padding);
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell .document-settings-group {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell :is(.qw-field, .invoice-field, .invoice-installment-field) > :is(input, textarea, .studio-select) {
+      box-sizing: border-box;
+      min-inline-size: 0;
+      inline-size: 100%;
+      max-inline-size: 100%;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell input[type="date"] {
+      display: block;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      font-size: 16px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell input[type="date"]::-webkit-date-and-time-value {
+      min-height: 1.4em;
+      text-align: start;
+    }
     :is(#sx-workspace-shell, .studio-app) .document-line-summary > dl { width: 100%; }
   }
 }

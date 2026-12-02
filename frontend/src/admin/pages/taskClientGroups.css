@@ -120,7 +120,7 @@
   :is(#sx-workspace-shell, .studio-app) .production-workspace-refined .ops-task-table .sx-task-client-row {
     display: block;
     margin: 0;
-    padding: 12px 0 0;
+    padding: 4px 0 0;
     border: 0;
     border-radius: 0;
     background: transparent;

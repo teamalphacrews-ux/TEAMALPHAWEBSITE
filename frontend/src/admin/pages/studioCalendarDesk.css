@@ -171,14 +171,6 @@ html[data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-works
   }
 }
 
-@media (max-width: 400px) {
-  #sx-workspace-shell .workspace-calendar-heading { grid-template-columns: auto minmax(0,1fr); gap: 10px 8px; align-items: center; }
-  #sx-workspace-shell .workspace-calendar-nav > .studio-button { justify-self: start; padding-inline: 10px; }
-  #sx-workspace-shell .workspace-view-tabs { justify-self: stretch; width: 100%; gap: 2px; }
-  #sx-workspace-shell .workspace-view-tabs > button { flex: 1; min-width: 44px; padding-inline: 4px; }
-  #sx-workspace-shell .workspace-calendar-grid { min-width: 0; grid-template-columns: repeat(7,minmax(0,1fr)); }
-  #sx-workspace-shell .workspace-calendar-day .workspace-day-number { min-width: 0; }
-}
 
 @media (min-width: 769px) {
   #sx-workspace-shell .workspace-calendar-event {
@@ -190,7 +182,70 @@ html[data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-works
 }
 
 @media (max-width: 768px) {
-  #sx-workspace-shell .scheduling-calendar-filters[data-topbar-search] .scheduling-filter-field { flex: 1 1 150px; }
+  #sx-workspace-shell .studio-calendar-page > .studio-page-heading { gap: 12px; margin-bottom: 16px; }
+  #sx-workspace-shell .studio-calendar-page .workspace-calendar { padding: 12px; }
+  #sx-workspace-shell .studio-calendar-page .workspace-calendar-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  #sx-workspace-shell .studio-calendar-page .workspace-calendar-nav { display: contents; }
+  #sx-workspace-shell .studio-calendar-page .workspace-calendar-paging {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 44px minmax(0,1fr) 44px;
+    gap: 8px;
+  }
+  #sx-workspace-shell .studio-calendar-page .workspace-calendar-paging h2 {
+    font-size: 18px;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+  #sx-workspace-shell .studio-calendar-page .workspace-calendar-nav > .studio-button {
+    min-height: 44px;
+    padding-inline: 10px;
+  }
+  #sx-workspace-shell .studio-calendar-page .workspace-view-tabs {
+    justify-self: stretch;
+    width: 100%;
+    gap: 2px;
+    margin: 0;
+    padding: 2px;
+  }
+  #sx-workspace-shell .studio-calendar-page .workspace-view-tabs > button {
+    flex: 1;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+  #sx-workspace-shell .studio-calendar-page .workspace-calendar .scheduling-calendar-filters[data-topbar-search] {
+    gap: 8px;
+    margin-block: 12px;
+    padding: 0;
+  }
+  #sx-workspace-shell .scheduling-calendar-filters[data-topbar-search] .scheduling-filter-field {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 160px;
+  }
+  #sx-workspace-shell .studio-calendar-page .scheduling-filter-field > span { font-size: .8125rem; }
+  #sx-workspace-shell .studio-calendar-page .sx-scheduled-next {
+    gap: 8px;
+    margin-block-end: 12px;
+    padding-block: 0 12px;
+  }
+  #sx-workspace-shell .studio-calendar-page .workspace-calendar-grid {
+    grid-template-columns: repeat(7,minmax(45px,1fr));
+    min-width: 316px;
+  }
+  #sx-workspace-shell .studio-calendar-page .workspace-weekday { padding-block: 7px; }
+  #sx-workspace-shell .studio-calendar-page .workspace-calendar-day { min-height: 48px; padding: 0; }
+  #sx-workspace-shell .studio-calendar-page .workspace-day-number { height: 47px; min-height: 44px; gap: 2px; }
+  #sx-workspace-shell .studio-calendar-page .workspace-mobile-day-events { padding-block-start: 12px; }
+  #sx-workspace-shell .studio-calendar-page .workspace-mobile-day-events .workspace-day-empty { margin: 8px 0 0; }
   #sx-workspace-shell .studio-calendar-page .scheduling-connection {
     display: grid;
     gap: 12px;

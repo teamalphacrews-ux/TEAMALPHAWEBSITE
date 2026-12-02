@@ -197,6 +197,33 @@
   }
   @media (max-width: 768px) {
     .quote-builder-settings { padding: 0; }
-    :is(#sx-workspace-shell, .studio-app) .quote-builder .document-editor-actions .studio-button-content { gap: 4px; }
+    .quote-builder-title-repeat { display: none; }
+    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total {
+      min-height: 0;
+      gap: 6px;
+      padding-block: 6px max(6px, env(safe-area-inset-bottom));
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-builder-mobile-total > div {
+      flex: 1;
+      min-width: 0;
+      gap: 0;
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-builder-mobile-total > div > span {
+      overflow-wrap: anywhere;
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total > button {
+      min-height: 44px;
+      padding: 6px 8px;
+      font-size: .8125rem !important;
+    }
+    html[data-studio-keyboard] :is(#sx-workspace-shell, .studio-app) .quote-builder.qw-fullscreen {
+      inset-block: var(--studio-visible-top, 0px) auto;
+      min-height: 0;
+      height: var(--studio-visible-height, 100dvh);
+    }
+    html[data-studio-keyboard] :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total { display: none; }
+  }
+  @media (min-width: 769px) {
+    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-settings-jump { display: none; }
   }
 }

@@ -1,6 +1,12 @@
 @media (max-width: 768px) {
+  html:not([data-studio-keyboard]):has(#sx-workspace-shell.studio-native-phone:not(.studio-focus-mode)) {
+    --workspace-dock-height: calc(74px + env(safe-area-inset-bottom));
+    scroll-padding-block-end: var(--workspace-dock-height);
+  }
   #sx-workspace-shell.studio-native-phone {
     --workspace-phone-gutter: 12px;
+    --workspace-phone-card-pad: 16px;
+    --workspace-phone-stack-gap: 12px;
     --workspace-phone-left: max(var(--workspace-phone-gutter), env(safe-area-inset-left));
     --workspace-phone-right: max(var(--workspace-phone-gutter), env(safe-area-inset-right));
   }
@@ -12,7 +18,30 @@
     padding-bottom: 24px;
   }
   #sx-workspace-shell.studio-native-phone:not(.studio-focus-mode) .studio-main {
-    padding-inline: var(--workspace-phone-left) var(--workspace-phone-right);
+    padding: 14px var(--workspace-phone-right) 16px var(--workspace-phone-left);
+  }
+  #sx-workspace-shell.studio-native-phone:not(.studio-focus-mode) .studio-workspace {
+    padding-block-end: var(--workspace-dock-height, 0px);
+  }
+  #sx-workspace-shell.studio-native-phone .studio-main :is(.studio-page-heading, .reference-heading, .settings-page-title) {
+    row-gap: var(--workspace-phone-stack-gap);
+    margin-block-end: 16px;
+  }
+  #sx-workspace-shell.studio-native-phone :is(.project-contact-workspace, .studio-settings-page, .studio-integrations, .studio-overview-reference) {
+    --workspace-panel-pad: var(--workspace-phone-card-pad);
+    --workspace-section-gap: var(--workspace-phone-stack-gap);
+  }
+  #sx-workspace-shell.studio-native-phone .studio-heading-actions { gap: 8px; }
+  #sx-workspace-shell.studio-native-phone :is(.studio-button, .studio-control-button, .reference-button, .workspace-action-trigger, .studio-select-trigger, .studio-select-native) {
+    font-family: var(--studio-font);
+  }
+  #sx-workspace-shell.studio-native-phone .studio-main :is(input[type="date"], input[type="datetime-local"], input[type="time"]) {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  #sx-workspace-shell.studio-native-phone .settings-grouped .settings-save-bar {
+    inset-block-end: calc(var(--workspace-dock-height, 0px) + 8px);
   }
   #sx-workspace-shell.studio-native-phone .studio-topbar button.sx-desk-appearance {
     flex: 0 0 44px; width: 44px; min-width: 44px; max-width: 44px;
@@ -22,9 +51,35 @@
   #sx-workspace-shell .sx-desk-appearance[data-theme-choice=light] span:first-child { display: none; }
   #sx-workspace-shell .studio-topbar .sx-desk-appearance::before { content: none; }
   #sx-workspace-shell .sx-desk-appearance span { width: 100%; color: var(--desk-ink); }
-  #sx-workspace-shell.studio-native-phone .studio-iphone-navigation > .studio-mobile-navigation {
-    inset-inline: var(--workspace-phone-left) var(--workspace-phone-right);
+  #sx-workspace-shell.studio-native-phone .studio-iphone-navigation {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 65;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-block-size: var(--workspace-dock-height);
+    padding: 5px var(--workspace-phone-right) calc(6px + env(safe-area-inset-bottom)) var(--workspace-phone-left);
+    border-block-start: 1px solid var(--studio-border);
+    background: var(--studio-canvas);
   }
+  #sx-workspace-shell.studio-native-phone .studio-iphone-navigation > .studio-mobile-navigation {
+    position: static;
+    inset: auto;
+    inline-size: 100%;
+    min-height: 58px;
+    margin: 0;
+    padding: 4px;
+    border-radius: 18px;
+    box-shadow: none;
+  }
+  #sx-workspace-shell.studio-native-phone .studio-iphone-navigation > .studio-mobile-navigation > :is(a, button) {
+    min-height: 48px;
+    border-radius: 13px;
+    font: 600 11px/1.2 var(--studio-font);
+  }
+  html[data-studio-keyboard] #sx-workspace-shell.studio-native-phone .studio-iphone-navigation,
+  #sx-workspace-shell.studio-native-phone .studio-iphone-navigation.is-more-open { visibility: hidden; }
 }
 
 /* Keep every action reachable in one row on ordinary phones. A second row

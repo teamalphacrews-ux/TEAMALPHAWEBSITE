@@ -1,0 +1,356 @@
+.invoice-client-hero {
+  background-image: linear-gradient(#0005, #0005), var(--invoice-cover);
+}
+
+.invoice-issuer-contact {
+  display: grid;
+  gap: 6px;
+}
+
+@media screen and (max-width: 680px) {
+  html[data-studio-browser-theme]:has(.sq-owner-preview, .sq-smart-link-state, .invoice-public),
+  html[data-studio-browser-theme]:has(.sq-owner-preview, .sq-smart-link-state, .invoice-public) body {
+    background-color: var(--studio-browser-canvas);
+  }
+
+  /* The owner preview supplies the page height on phones. The inert editor
+     stays mounted so that closing the preview restores its draft and focus. */
+  body:has(> .invoice-full-preview[aria-modal="true"]) > #root {
+    display: none;
+  }
+  body:has(> .invoice-full-preview[aria-modal="true"]):not(:has(> .cmp-payment-overlay)) {
+    overflow: visible !important;
+  }
+  body > .invoice-full-preview[aria-modal="true"] {
+    position: relative;
+    inset: auto;
+    overflow: visible;
+    background: #f3f3f5;
+  }
+  body > .invoice-full-preview[aria-modal="true"] > .invoice-public {
+    min-height: 0;
+  }
+
+  :is(.shared-quotation, .invoice-public.studio-client-glass) {
+    --client-document-modern-font: var(--sx-public-font, Urbanist, system-ui, -apple-system, "Segoe UI", sans-serif);
+    --phone-document-ink: #202126;
+    --phone-document-muted: #555a65;
+    --phone-document-line: #e3e6eb;
+    --phone-document-focus: #5164a4;
+  }
+  .invoice-public.studio-client-glass:is(.font-modern, .font-editorial) {
+    font-family: var(--client-document-modern-font);
+  }
+  .invoice-full-preview[aria-modal="true"] > .invoice-owner-preview-bar {
+    font-family: Urbanist, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .invoice-full-preview[aria-modal="true"] .invoice-owner-preview-bar .invoice-preview-close {
+    border-radius: 12px;
+  }
+
+  .shared-quotation.sq-owner-preview {
+    --sq-gutter: 14px;
+    --sq-inset: 16px;
+    --sq-overlap: 20px;
+  }
+  .shared-quotation.sq-owner-preview .sq-hero {
+    grid-template-rows: auto 1fr;
+    min-height: 224px;
+    gap: 12px;
+    padding: 16px var(--sq-gutter) 40px;
+  }
+  .shared-quotation.sq-owner-preview .sq-hero-brand > img {
+    width: 40px;
+    height: 40px;
+  }
+  .shared-quotation.sq-owner-preview .sq-hero h1 {
+    font-size: 32px;
+  }
+  .shared-quotation.sq-owner-preview .sq-hero-content > p {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .invoice-public.studio-client-glass .invoice-client-hero {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 12px;
+    height: auto;
+    min-height: 232px;
+    padding: 16px 16px 44px;
+    background-color: #22272a;
+    background-image: var(--invoice-cover);
+  }
+  .invoice-public.studio-client-glass .invoice-client-hero::before {
+    background: linear-gradient(180deg, #0008, #0008);
+  }
+  .invoice-public.studio-client-glass .invoice-client-hero > img {
+    width: 40px;
+    height: 40px;
+    padding: 4px;
+  }
+  .invoice-public.studio-client-glass .invoice-client-hero > span {
+    align-self: center;
+    margin: 0;
+    font: 650 .875rem/1.4 var(--client-document-modern-font);
+    letter-spacing: .02em;
+    text-align: start;
+  }
+  .invoice-public.studio-client-glass .invoice-client-hero h1 {
+    grid-column: 1 / -1;
+    place-self: center;
+    margin: 0;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-hero :is(h1, p),
+  .invoice-public.studio-client-glass .invoice-client-hero h1 {
+    text-shadow: none;
+  }
+  .invoice-public.studio-client-glass:not(.font-editorial) :is(h1, h2, h3),
+  .invoice-public.studio-client-glass.font-editorial :is(h3, button),
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) :is(h1, h2, h3, button) {
+    font-family: inherit;
+  }
+
+  .invoice-public.studio-client-glass .invoice-client-main {
+    margin-top: -24px;
+    padding-inline: 14px;
+  }
+  .cp-embedded-invoice .invoice-public.studio-client-glass .invoice-client-main {
+    margin: 0;
+    padding: 0;
+  }
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-paper,
+  .invoice-public.studio-client-glass .invoice-paper {
+    margin-bottom: 12px;
+    padding: 16px;
+    border-radius: 14px;
+    box-shadow: none;
+  }
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-document-header,
+  .invoice-public.studio-client-glass .invoice-paper-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px 12px;
+    margin-bottom: 0;
+  }
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-document-header h2,
+  .invoice-public.studio-client-glass .invoice-paper-heading h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-document-header h2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+  }
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-document-header h2 > span,
+  .invoice-public.studio-client-glass .invoice-status {
+    display: inline-block;
+    margin: 0;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .invoice-public.studio-client-glass .invoice-paper-heading > .invoice-status {
+    grid-area: 2 / 1;
+    justify-self: start;
+  }
+  .invoice-public.studio-client-glass .invoice-paper-tools {
+    grid-area: 1 / 2 / span 2;
+    margin: 0;
+    gap: 6px;
+  }
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-document-header button,
+  .invoice-public.studio-client-glass .invoice-paper-tools button {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 1px solid var(--phone-document-line);
+    border-radius: 12px;
+    color: var(--phone-document-ink);
+    background: #f6f6f7;
+  }
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-document-header button:focus-visible,
+  .invoice-public.studio-client-glass .invoice-paper-tools button:focus-visible {
+    outline: 2px solid var(--phone-document-focus);
+    outline-offset: 3px;
+  }
+  .shared-quotation.sq-owner-preview .sq-print-label {
+    display: none;
+  }
+  .shared-quotation.sq-owner-preview .sq-preview-title,
+  .invoice-public.studio-client-glass .invoice-document-title {
+    margin: 8px 0 0;
+    color: var(--phone-document-muted);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-meta,
+  .invoice-public.studio-client-glass .invoice-document-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0 0;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--phone-document-line);
+    color: var(--phone-document-muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) .sq-meta strong,
+  .invoice-public.studio-client-glass .invoice-document-meta strong {
+    margin: 3px 0 0;
+    color: var(--phone-document-ink);
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.4;
+  }
+  .invoice-public.studio-client-glass .invoice-document-brand {
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 0 0 12px;
+    border-color: var(--phone-document-line);
+  }
+  .invoice-public.studio-client-glass .invoice-document-brand > img {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+  }
+  .invoice-public.studio-client-glass .invoice-document-brand > div {
+    gap: 4px;
+  }
+  .invoice-public.studio-client-glass .invoice-document-brand strong {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .invoice-public.studio-client-glass .invoice-document-brand span,
+  .invoice-public.studio-client-glass .invoice-billing-address {
+    color: var(--phone-document-muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .invoice-public.studio-client-glass .invoice-issuer-contact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+  }
+  .invoice-public.studio-client-glass .invoice-issuer-contact > span {
+    min-width: 0;
+  }
+
+  .invoice-public.studio-client-glass .invoice-paper > h2:first-child {
+    margin: 0 0 10px;
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.25;
+  }
+  .invoice-public.studio-client-glass :is(.invoice-document-totals, .invoice-document-note) {
+    margin-block: 16px 0;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .invoice-public.studio-client-glass .invoice-document-totals {
+    gap: 7px 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .invoice-public.studio-client-glass .invoice-document-totals dt {
+    text-align: start;
+  }
+  .invoice-public.studio-client-glass .invoice-document-totals :is(dt, dd):last-of-type {
+    padding-top: 10px;
+    border-top: 1px solid var(--phone-document-line);
+  }
+  .invoice-public.studio-client-glass .invoice-paper .invoice-pay-now,
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) :is(.sq-accept, .sq-acceptance) button {
+    min-height: 46px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: 0;
+  }
+  .invoice-public.studio-client-glass .invoice-paper .invoice-pay-now {
+    margin-top: 16px;
+  }
+  .invoice-public.studio-client-glass .invoice-client-main > footer,
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) > footer {
+    padding: 18px 12px max(20px, env(safe-area-inset-bottom));
+    color: var(--phone-document-muted);
+    font-size: 14px;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+  .invoice-public.studio-client-glass .invoice-client-main > footer > a,
+  :is(.shared-quotation.sq-owner-preview, .shared-quotation.studio-client-glass) > footer > a {
+    margin: 4px auto 0;
+    color: inherit;
+    font-size: 13px;
+  }
+
+  @container (max-width: 32rem) {
+    :is(.shared-quotation,.invoice-public).studio-client-glass :is(.sq-table table,.invoice-document-table) tbody tr {
+      gap: 8px 12px;
+      padding-block: 12px;
+    }
+    :is(.shared-quotation,.invoice-public).studio-client-glass :is(.sq-table table,.invoice-document-table) tbody td {
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .studio-client-glass :is(.sq-table,.invoice-document-table) tbody td:first-child > strong {
+      font-size: 15px;
+      font-weight: 650;
+    }
+    .studio-client-glass :is(.sq-table,.invoice-document-table) tbody td p {
+      margin-top: 4px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+  }
+  @container (width > 17.5rem) and (width <= 32rem) {
+    :is(.shared-quotation,.invoice-public).studio-client-glass :is(.sq-table table,.invoice-document-table:not(.is-schedule)) tbody tr {
+      grid-template-columns: minmax(0, .6fr) repeat(2, minmax(0, 1fr));
+    }
+    :is(.shared-quotation,.invoice-public).studio-client-glass :is(.sq-table table,.invoice-document-table:not(.is-schedule)) tbody td:nth-child(2) {
+      display: block;
+      grid-column: auto;
+    }
+    :is(.shared-quotation,.invoice-public).studio-client-glass :is(.sq-table table,.invoice-document-table:not(.is-schedule)) tbody td:last-child {
+      text-align: end;
+    }
+  }
+}
+
+@media print {
+  body:has(> .invoice-full-preview[aria-modal="true"]) > #root {
+    display: none;
+  }
+  body:has(> .invoice-full-preview[aria-modal="true"]) {
+    overflow: visible !important;
+  }
+  body > .invoice-full-preview[aria-modal="true"],
+  body > .invoice-full-preview[aria-modal="true"] > .invoice-public {
+    position: static;
+    overflow: visible;
+    min-height: 0;
+  }
+}

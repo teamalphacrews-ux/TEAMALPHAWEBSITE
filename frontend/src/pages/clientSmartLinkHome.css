@@ -201,7 +201,12 @@
     & .cp-welcome { min-height: 228px; }
     & .cp-welcome-content { padding: 26px 22px; }
     & .cp-welcome h1 { font-size: 39px; }
-    & .cp-welcome p { max-width: 100%; font-size: 24px; }
+    & .cp-welcome p {
+      max-width: 100%;
+      font: 550 18px/1.35 var(--sx-public-font);
+      letter-spacing: -.015em;
+    }
+    & .cp-welcome :is(h1, p, .cp-cover-footer) { text-shadow: none; }
     & .cp-cover-footer { flex-direction: column; align-items: flex-start; gap: 4px; max-inline-size: 100%; }
   }
 }

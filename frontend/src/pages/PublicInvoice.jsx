@@ -10,6 +10,8 @@ import { documentAccentInk } from "../utils/documentAccent";
 import "../admin/pages/invoiceWorkspace.css";
 import "./studioClientGlass.css";
 import "./clientDocumentLayout.css";
+import "./clientPhoneDocuments.css";
+import usePhoneDocumentTheme from "./usePhoneDocumentTheme";
 import { IS_COMMERCIAL_DEPLOYMENT } from "../saas/release";
 const money = (value) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(
@@ -59,6 +61,7 @@ export function InvoiceDocument({ invoice, preview = false }) {
       style={{
         "--invoice-accent": accent,
         "--invoice-accent-ink": documentAccentInk(accent),
+        "--invoice-cover": `url(${JSON.stringify(safeCover)})`,
       }}
     >
       <meta name="robots" content="noindex,nofollow" />
@@ -68,12 +71,7 @@ export function InvoiceDocument({ invoice, preview = false }) {
           Previewing invoice as studio owner.
         </div>
       )}
-      <header
-        className="invoice-client-hero"
-        style={{
-          backgroundImage: `linear-gradient(0deg, #0005, #0005), url("${safeCover}")`,
-        }}
-      >
+      <header className="invoice-client-hero">
         {design.showLogo !== false && (
           <img
             src={resolveStudioImage(i.studio?.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL)}
@@ -101,22 +99,18 @@ export function InvoiceDocument({ invoice, preview = false }) {
             {design.showLogo !== false && (
               <img
                 src={resolveStudioImage(i.studio?.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL)}
-                alt={i.studio?.name || "Team Alpha"}
+                alt=""
               />
             )}
             <div>
               <strong>{i.studio?.name || "TEAM ALPHA"}</strong>
-              {[
-                i.studio?.address,
-                i.studio?.email,
-                i.studio?.phone,
-                i.studio?.website,
-                i.studio?.taxId && "GSTIN / Tax ID: " + i.studio.taxId,
-              ]
-                .filter(Boolean)
-                .map((value, index) => (
-                  <span key={index}>{value}</span>
-                ))}
+              {i.studio?.address && <span className="invoice-issuer-address">{i.studio.address}</span>}
+              <div className="invoice-issuer-contact">
+                {i.studio?.email && <span>{i.studio.email}</span>}
+                {i.studio?.phone && <span>{i.studio.phone}</span>}
+                {i.studio?.website && <span>{i.studio.website}</span>}
+                {i.studio?.taxId && <span>GSTIN / Tax ID: {i.studio.taxId}</span>}
+              </div>
             </div>
           </div>
           <div className="invoice-paper-heading">
@@ -304,6 +298,7 @@ export function InvoiceDocument({ invoice, preview = false }) {
 export default function PublicInvoice() {
   const { token } = useParams();
   const [state, setState] = useState({});
+  usePhoneDocumentTheme(true, 'light', '#f3f3f5');
   useEffect(() => {
     if (!IS_COMMERCIAL_DEPLOYMENT) return;
     const previous = document.title;

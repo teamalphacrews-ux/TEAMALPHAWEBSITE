@@ -274,6 +274,7 @@ export default function Quotations() {
     [history, setHistory] = useState([]),
     [clock, setClock] = useState(() => Date.now());
   const summaryHeading = useRef(null);
+  const settingsToggle = useRef(null);
   const usesTopbarSearch = useWorkspaceModuleSearch({
     label: 'Search quotes',
     query: search,
@@ -1092,7 +1093,7 @@ export default function Quotations() {
                 {mode === "editor" && current && <span>Quote #{quoteNumber(current)}</span>}
                 {form.studioProjectId ? (
                   <Link to={`/admin/studio-projects/${form.studioProjectId}`}>{linkedProjectName}</Link>
-                ) : form.title && <span>{form.title}</span>}
+                ) : form.title && <span className={mode === "editor" ? "quote-builder-title-repeat" : undefined}>{form.title}</span>}
                 <small className="qw-save-state" role="status" aria-live="polite">{saveState}</small>
               </div>
             </div>
@@ -1364,7 +1365,7 @@ export default function Quotations() {
                   </div>}
                 </section>
                 <div className="quote-builder-settings">
-                  <DocumentSettingsPanel title="Quote settings" description={`${form.clientName || 'Client'} · ${form.expiryEnabled && form.validUntil ? `Accept by ${recordDate(form.validUntil)}` : 'No acceptance deadline'}`}>
+                  <DocumentSettingsPanel title="Quote settings" description={`${form.clientName || 'Client'} · ${form.expiryEnabled && form.validUntil ? `Accept by ${recordDate(form.validUntil)}` : 'No acceptance deadline'}`} toggleRef={settingsToggle}>
                     <DocumentSettingsGroup title="Client">
                       <div className="qw-client">
                         <span>{form.clientName?.[0]}</span>
@@ -1600,6 +1601,15 @@ export default function Quotations() {
               summaryHeading.current?.focus({ preventScroll: true });
               summaryHeading.current?.scrollIntoView({ block: 'start' });
             }}>Summary</StudioButton>
+            <StudioButton type="button" variant="outline" className="quote-builder-settings-jump" onClick={() => {
+              const toggle = settingsToggle.current;
+              if (!toggle) return;
+              if (toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+              toggle.focus({ preventScroll: true });
+              requestAnimationFrame(() => {
+                if (toggle.isConnected) toggle.scrollIntoView({ block: 'start' });
+              });
+            }}>Settings</StudioButton>
           </aside>}
           {designOpen && (
             <OperationsModal title="Quotation design" description="Choose how this document appears to your client." onClose={() => setDesignOpen(false)} footer={<StudioButton type="button" variant="primary" onClick={() => setDesignOpen(false)}>Done</StudioButton>}>

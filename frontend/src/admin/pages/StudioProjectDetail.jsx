@@ -4,7 +4,7 @@ import { hasModuleAccess } from '../../utils/moduleAccess';
 import { canDeleteWorkspaceModule } from '../../utils/workspaceActions';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import StudioSelect from '../components/common/StudioSelect';
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -16,6 +16,7 @@ import {
   Mail,
   Pencil,
   ReceiptText,
+  Trash2,
   Users,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -55,9 +56,19 @@ import {useOfflineDraft,OfflineDraftStatus} from '../../offline/OfflineDrafts';
 import {useStudioPreferences} from '../components/common/StudioPreferences';
 import {useStudioIdentity} from '../../utils/studioIdentity';
 import {formatWorkspaceDate} from '../../utils/workspaceLocale';
+const PHONE_PROJECT_LAYOUT = "(max-width: 768px)";
+
 export default function StudioProjectDetail(){const {id}=useParams();return <StudioProjectWorkspace key={id} id={id}/>;}
 function StudioProjectWorkspace({id}){
  const { user } = useAuth();
+ const [phone, setPhone] = useState(() => window.matchMedia(PHONE_PROJECT_LAYOUT).matches);
+ useEffect(() => {
+   const media = window.matchMedia(PHONE_PROJECT_LAYOUT);
+   const update = () => setPhone(media.matches);
+   media.addEventListener('change', update);
+   return () => media.removeEventListener('change', update);
+ }, []);
+ const canDelete = IS_COMMERCIAL_DEPLOYMENT && canDeleteWorkspaceModule(user, 'projects');
  const navigate=useNavigate(),[sectionParams,setSectionParams]=useSearchParams();
  const tabs=[['overview','Overview'], ...(hasModuleAccess(user,'quotations') || hasModuleAccess(user,'invoices') || hasModuleAccess(user,'contacts') ? [['documents','Documents']] : []), ...(hasModuleAccess(user,'finance') && hasModuleAccess(user,'invoices') ? [['payments','Payments']] : []), ...(hasModuleAccess(user,'crew') ? [['crew','Crew']] : []), ...(hasModuleAccess(user,'production') ? [['delivery','Delivery']] : [])];
  const tab=tabs.some(([value])=>value===sectionParams.get('tab'))?sectionParams.get('tab'):'overview';
@@ -216,7 +227,7 @@ function StudioProjectWorkspace({id}){
           ))}
         </StudioSelect>
         <div className="reference-heading-spacer" />
-        <WorkspaceActionMenu label={IS_COMMERCIAL_DEPLOYMENT ? "Actions" : "Project actions"} ariaLabel="Project actions">
+        <WorkspaceActionMenu label={IS_COMMERCIAL_DEPLOYMENT ? "Actions" : "Project actions"} ariaLabel="Project actions" triggerVariant={IS_COMMERCIAL_DEPLOYMENT && phone ? "outline" : "ghost"}>
             <button onClick={() => setEditing(true)}>Edit project</button>
             <button
               onClick={() => {
@@ -230,13 +241,16 @@ function StudioProjectWorkspace({id}){
             >
               Archive project
             </button>
+            {canDelete && phone && <button className="sx-project-menu-delete" aria-haspopup="dialog" disabled={busy} onClick={() => setDeleting(true)}>
+              <Trash2 size={16} aria-hidden="true" />Delete project
+            </button>}
         </WorkspaceActionMenu>
         <ContactCreateMenu
           contact={contact}
           projectId={id}
           onDocument={openDocument}
         />
-        {IS_COMMERCIAL_DEPLOYMENT && canDeleteWorkspaceModule(user, 'projects') && <ProjectDeleteButton project={project} iconOnly={false} disabled={busy} onDelete={() => setDeleting(true)} />}
+        {canDelete && !phone && <ProjectDeleteButton project={project} iconOnly={false} disabled={busy} onDelete={() => setDeleting(true)} />}
         </div>
       </div>
       <WorkspaceError error={error} retry={reload} />

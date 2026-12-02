@@ -227,6 +227,10 @@ function Toggle({ label, checked, onChange, description }) {
 function InvoicePreview({ invoice, onClose }) {
   const commercial = IS_COMMERCIAL_DEPLOYMENT;
   const dialogRef = useStudioDialog(onClose, { enabled: commercial });
+  useLayoutEffect(() => {
+    if (commercial && window.matchMedia('(max-width: 680px)').matches)
+      window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [commercial]);
   const closeButton = (
     <button className="invoice-preview-close" onClick={onClose}>
       <X size={16} aria-hidden="true" /> Back to editor
@@ -302,6 +306,7 @@ function InvoiceEditor({ id, user, scope, onPromote }) {
   const editBase = useRef(null);
   const creationKey = useRef(null);
   const firstCreate = useRef(null);
+  const previewOrigin = useRef(null);
   const mounted = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -850,7 +855,12 @@ function InvoiceEditor({ id, user, scope, onPromote }) {
           </div>
         </div>
         <div className="invoice-toolbar-actions document-editor-actions">
-          <StudioButton type="button" data-document-action="preview" icon={Eye} onClick={() => setModal("preview")}>Preview</StudioButton>
+          <StudioButton type="button" data-document-action="preview" icon={Eye} onClick={event => {
+            previewOrigin.current = IS_COMMERCIAL_DEPLOYMENT && window.matchMedia('(max-width: 680px)').matches
+              ? { scrollTop: window.scrollY, trigger: event.currentTarget || document.activeElement }
+              : null;
+            setModal("preview");
+          }}>Preview</StudioButton>
           <StudioButton type="button" data-document-action="share" icon={Link2} disabled={busy || draft.documentStatus === "Cancelled"} onClick={async () => { const invoice = await save(); if (invoice) setModal("confirm-link"); }}>Share link</StudioButton>
           {draft.documentStatus === "Draft" && <StudioButton type="button" data-document-action="approve" icon={ShieldCheck} disabled={busy} onClick={() => setModal("approve")}>Approve & issue</StudioButton>}
           <WorkspaceActionMenu label="Actions" triggerVariant="secondary" className="invoice-menu document-actions-menu" menuClassName="invoice-action-dropdown" open={actions} onOpenChange={setActions} disabled={busy}>
@@ -1583,7 +1593,14 @@ function InvoiceEditor({ id, user, scope, onPromote }) {
         </div>
       </div>
       {modal === "preview" && (
-        <InvoicePreview invoice={current} onClose={() => setModal("")} />
+        <InvoicePreview invoice={current} onClose={() => {
+          const origin = previewOrigin.current;
+          setModal("");
+          if (origin) requestAnimationFrame(() => {
+            if (origin.trigger?.isConnected) origin.trigger.focus({ preventScroll: true });
+            window.scrollTo({ top: origin.scrollTop, behavior: 'instant' });
+          });
+        }} />
       )}
       {[
         "business",

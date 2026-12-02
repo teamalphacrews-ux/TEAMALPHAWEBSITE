@@ -9,7 +9,7 @@ export function DocumentSettingsGroup({ title, children }) {
   </section>;
 }
 
-export default function DocumentSettingsPanel({ children, title, description }) {
+export default function DocumentSettingsPanel({ children, title, description, toggleRef }) {
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   const id = useId();
@@ -20,7 +20,7 @@ export default function DocumentSettingsPanel({ children, title, description }) 
     return () => media.removeEventListener('change', update);
   }, []);
   return <>
-    <button type="button" className="studio-document-settings-toggle" aria-expanded={!phone || open} aria-controls={id} onClick={() => setOpen(value => !value)}>
+    <button ref={toggleRef} type="button" className="studio-document-settings-toggle" aria-expanded={!phone || open} aria-controls={id} onClick={() => setOpen(value => !value)}>
       <Settings2 size={19} aria-hidden="true" /><span>{title}<small>{description}</small></span><ChevronDown size={18} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
     </button>
     <div id={id} className="studio-document-settings-panel" hidden={phone && !open} onInvalidCapture={event => {

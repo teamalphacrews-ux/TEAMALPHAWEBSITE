@@ -299,7 +299,13 @@ function FullDashboard() {
       {(workdesk ? !deskHasCards : !visibleOrder.length) && <div className="studio-card overview-empty"><Sparkles size={24} /><h2>{preferences.visibleCards.length ? 'Choose your daily workspace.' : 'Make room for what matters.'}</h2><p>{preferences.visibleCards.length ? 'Your saved cards are in Insights. Add a schedule or action queue for Today.' : 'Add the cards you need, or restore the default layout.'}</p><div><button type="button" className="studio-button" onClick={() => setCustomizing(true)}>Choose cards</button>{preferences.visibleCards.length ? <button type="button" className="studio-button primary" onClick={() => chooseView('insights')}>View Insights</button> : <button type="button" className="studio-button primary" onClick={resetCards}>Reset to default</button>}</div></div>}
       {customizing && <OverviewCustomizerDialog onClose={() => setCustomizing(false)} />}
 
-      <div className="studio-data-note"><span className={'studio-status-dot' + (error ? ' offline' : '')} />{error ? 'Connection interrupted' : overview ? 'Connected to your studio' : 'Connecting to your studio'}{overview && <span>Last updated {timeFormat(overview.generatedAt)} {timezone}</span>}<StudioButton type="button" variant="icon" icon={RefreshCw} label="Refresh studio overview" onClick={refreshOverview} /></div>
+      <div className="studio-data-note">
+        <div className="studio-data-status">
+          <span><i className={'studio-status-dot' + (error ? ' offline' : '')} aria-hidden="true" />{error ? 'Connection interrupted' : overview ? 'Connected to your studio' : 'Connecting to your studio'}</span>
+          {overview && <time dateTime={overview.generatedAt}>Last updated {timeFormat(overview.generatedAt)} · {timezone}</time>}
+        </div>
+        <StudioButton type="button" variant="icon" icon={RefreshCw} label="Refresh studio overview" onClick={refreshOverview} />
+      </div>
     </div>
   );
 }
