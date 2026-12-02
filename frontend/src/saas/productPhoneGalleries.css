@@ -1,0 +1,225 @@
+.sos-client-screen-picker { display: none; }
+
+@media (max-width: 600px) {
+  .sos-product.sos-prismatic #smart-link .sos-smart-grid {
+    gap: 20px;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-smart-copy h2 {
+    max-width: 15ch;
+    margin-block: 10px 14px;
+    font-size: clamp(2rem, 8vw, 2.65rem);
+    line-height: 1.06;
+    letter-spacing: -.035em;
+    text-wrap: balance;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-smart-copy > p {
+    max-width: 38ch;
+    margin: 0;
+    color: #c6c6cb;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-smart-subheading,
+  .sos-product.sos-prismatic #smart-link .sos-smart-benefits {
+    display: none;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-smart-copy > a {
+    min-height: 44px;
+    margin-top: 4px;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture {
+    position: relative;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 0 0 12px;
+    border: 0;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-heading > strong,
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-tabs { display: none; }
+  .sos-product.sos-prismatic #smart-link .sos-client-screen-picker {
+    position: relative;
+    display: block;
+    min-width: 0;
+  }
+  .sos-client-screen-picker select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 46px;
+    min-width: 0;
+    padding: 0 36px 0 14px;
+    border: 1px solid #ffffff36;
+    border-radius: 12px;
+    color: #fff;
+    background: #1a1a1d;
+    color-scheme: dark;
+    font: 600 1rem/1.2 var(--sx-public-font, system-ui);
+    cursor: pointer;
+  }
+  .sos-client-screen-picker svg {
+    position: absolute;
+    inset: 50% 12px auto auto;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-heading > [role="group"] {
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    border-color: #ffffff36;
+    border-radius: 12px;
+    background: #1a1a1d;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-heading button {
+    min-width: 44px;
+    min-height: 44px;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: .875rem;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-status:not([data-active]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    padding: 0;
+    border: 0;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-status[data-active] {
+    padding: 0 0 10px;
+    font-size: .875rem;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-panel {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 24rem;
+    border-radius: 14px;
+    border: 1px solid #ffffff24;
+    overflow: hidden;
+    overscroll-behavior: auto;
+    background: #111;
+    cursor: zoom-in;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-panel :is(picture, img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-caption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-caption p {
+    color: #d4d4d8;
+    font-size: .9375rem;
+    line-height: 1.45;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-caption p span { display: none; }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-full.mobile {
+    display: inline-flex;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    gap: 6px;
+    padding: 0 10px;
+    border: 1px solid #ffffff36;
+    border-radius: 12px;
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-full.mobile svg { width: 18px; height: 18px; }
+  .sos-product.sos-prismatic #smart-link .sos-client-capture-guide { padding: 8px 0; }
+  .sos-product.sos-prismatic #smart-link select:focus-visible { outline: 2px solid white; outline-offset: -4px; }
+
+  .sos-product.sos-prismatic #docs .sos-docs-intro {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .sos-product.sos-prismatic #docs .sos-docs-intro :is(h2, h2 em) {
+    font-family: inherit;
+    font-size: clamp(2rem, 8vw, 2.65rem);
+    font-style: normal;
+    line-height: 1.06;
+    letter-spacing: -.035em;
+  }
+  .sos-product.sos-prismatic #docs .sos-docs-intro p { margin: 0; line-height: 1.5; }
+  .sos-product.sos-prismatic #docs .sos-docs-paths {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-top: 1px solid #ffffff2e;
+  }
+  .sos-product.sos-prismatic #docs .sos-docs-path {
+    display: grid;
+    grid-template: "image label" auto "image title" auto "image summary" auto / clamp(80px, 24vw, 104px) minmax(0, 1fr);
+    align-content: center;
+    column-gap: 14px;
+    row-gap: 3px;
+    padding: 16px 0;
+    border-bottom: 1px solid #ffffff2e;
+  }
+  .sos-product.sos-prismatic #docs .sos-docs-path-image {
+    grid-area: image;
+    align-self: center;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    margin: 0;
+    border-radius: 10px;
+  }
+  .sos-product.sos-prismatic #docs .sos-docs-path-image :is(picture, img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+  .sos-product.sos-prismatic #docs .sos-docs-path-audience {
+    grid-area: label;
+    align-self: end;
+    margin: 0;
+    color: #b7b7be;
+    font-size: .8125rem;
+    line-height: 1.4;
+  }
+  .sos-product.sos-prismatic #docs .sos-docs-path h3 {
+    grid-area: title;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 0;
+    font-size: clamp(1.125rem, 5vw, 1.375rem);
+    line-height: 1.22;
+    font-weight: 600;
+  }
+  .sos-product.sos-prismatic #docs .sos-docs-path h3 svg { width: 17px; height: 17px; margin: 0; }
+  .sos-product.sos-prismatic #docs .sos-docs-path p {
+    grid-area: summary;
+    margin: 0;
+    color: #c6c6cb;
+    font-size: .875rem;
+    line-height: 1.45;
+  }
+  .sos-product.sos-prismatic #docs .sos-docs-image-note {
+    margin-top: 12px;
+    font-size: .8125rem;
+  }
+}

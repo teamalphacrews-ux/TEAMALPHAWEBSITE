@@ -43,7 +43,7 @@ export default function ProductScreens() {
         <div><p>{first.description}</p><span>Sample workspace</span></div>
         {['desktop', 'mobile'].map(device => <a key={device} className={'sos-screen-expand ' + device}
           href={device === 'mobile' ? initial.mobile : initial.desktop2x} target="_blank" rel="noreferrer">
-          <Expand size={16} aria-hidden="true" />Enlarge screen
+          <Expand size={16} aria-hidden="true" />{device === 'mobile' ? 'Enlarge' : 'Enlarge screen'}
         </a>)}
       </div>
     </div>

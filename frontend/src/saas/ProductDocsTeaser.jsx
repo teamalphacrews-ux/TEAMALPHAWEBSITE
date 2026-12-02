@@ -3,9 +3,9 @@ import { PRODUCT_SCREENSHOTS } from './productScreenshotCatalog';
 import './productDocsTeaser.css';
 
 const learningPaths = [
-  { slug: 'getting-started', screenshot: 'overview', label: 'For your studio', title: 'Start with a connected workspace.', summary: 'A practical first route through studio setup, your first client and the connected enquiry-to-delivery workflow.' },
-  { slug: 'quotations', screenshot: 'quote-editor', label: 'From enquiry to agreement', title: 'Build a quote. Keep every detail together.', summary: 'Link the right client and project, review the document, then share a client link with clear acceptance expectations.' },
-  { slug: 'client-guide', screenshot: 'client-smart-link', label: 'For your clients', title: 'One link. A clear next step.', summary: 'Review your quotation, issued invoice, payments and creative progress from the private link supplied by your studio.' },
+  { slug: 'getting-started', screenshot: 'overview', label: 'For your studio', title: 'Set up your studio', summary: 'Add your first client and project.' },
+  { slug: 'quotations', screenshot: 'quote-editor', label: 'For bookings', title: 'Prepare a quotation', summary: 'Build, review and share a quote.' },
+  { slug: 'client-guide', screenshot: 'client-smart-link', label: 'For your clients', title: 'Use the client link', summary: 'Find project updates and payments.' },
 ];
 
 export default function ProductDocsTeaser() {
@@ -13,7 +13,7 @@ export default function ProductDocsTeaser() {
     <div className="sos-container">
       <div className="sos-docs-intro">
         <h2 id="sos-docs-heading">Know your workspace.<br /><em>Make it your own.</em></h2>
-        <div><p>Clear, step-by-step guides for your studio and your clients. Follow the new interface with real product screenshots, from the first enquiry to the final delivery.</p><a href="/studio-os/docs">Explore the Docs<ArrowUpRight size={18} aria-hidden="true" /></a></div>
+        <div><p>Step-by-step guides for the people behind the studio and the clients they work with.</p><a href="/studio-os/docs">Explore the Docs<ArrowUpRight size={18} aria-hidden="true" /></a></div>
       </div>
       <div className="sos-docs-paths">
         {learningPaths.map(path => {
@@ -33,7 +33,7 @@ export default function ProductDocsTeaser() {
           </a>;
         })}
       </div>
-      <p className="sos-docs-image-note">Screenshots show fictional sample records. Guides explain available actions and features still being prepared.</p>
+      <p className="sos-docs-image-note">Screen previews use fictional records.</p>
     </div>
   </section>;
 }

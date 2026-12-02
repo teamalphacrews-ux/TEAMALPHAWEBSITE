@@ -60,7 +60,7 @@ export default function ProductMobile() {
 
   function selectStage(id) {
     setActive(id);
-    if (!window.matchMedia('(max-width: 850px)').matches) return;
+    if (!window.matchMedia('(min-width: 601px) and (max-width: 850px)').matches) return;
     window.requestAnimationFrame(() => {
       if (!tabsRef.current) return;
       const headerBottom = Math.max(0, document.querySelector('.sos-header')?.getBoundingClientRect().bottom ?? 0);

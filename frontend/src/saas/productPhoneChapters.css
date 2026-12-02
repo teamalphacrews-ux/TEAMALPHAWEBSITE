@@ -1,0 +1,156 @@
+/* At phone width the main tour carries the large product image. Related examples
+   read as an illustrated index; their existing links open the full capture. */
+@media screen and (max-width: 600px) {
+  .sos-product #sos-main :is(#for-photographers, #workflow, #on-the-go, #features, #reminders) {
+    padding-block: clamp(36px, 9vw, 52px);
+  }
+  .sos-product #sos-main :is(.sos-audience-heading, .sos-journey-heading, .sos-reminders-heading, #features .sos-section-heading) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    margin-block: 0 22px;
+  }
+  .sos-product #sos-main :is(.sos-audience-heading, .sos-journey-heading, .sos-mobile-copy, .sos-reminders-heading, #features .sos-section-heading) h2 {
+    font-family: var(--sx-public-font);
+    font-size: clamp(29px, 8vw, 40px);
+    line-height: 1.08;
+    letter-spacing: -.035em;
+    text-wrap: balance;
+    margin-block: 0;
+  }
+  .sos-product #sos-main :is(.sos-journey-heading, .sos-mobile-copy, .sos-reminders-heading, #features .sos-section-heading) p,
+  .sos-product #sos-main :is(.sos-audience-story, .sos-journey-chapter, .sos-workbench-copy, .sos-reminders-copy, .sos-mobile-benefit) > p {
+    font: 450 1rem/1.5 var(--sx-public-font);
+    margin-block: 0;
+    color: var(--sx-public-muted);
+  }
+  .sos-product #sos-main :is(.sos-audience-story, .sos-journey-chapter, .sos-workbench-copy, .sos-reminders-copy) h3 {
+    font-size: clamp(22px, 6vw, 28px);
+    line-height: 1.16;
+    letter-spacing: -.025em;
+    margin: 0 0 10px;
+  }
+  .sos-product #sos-main :is(.sos-audience-story, .sos-journey-chapter, .sos-mobile-copy, .sos-reminders-copy) h3 br,
+  .sos-product #sos-main .sos-reminders-heading h2 br {
+    display: none;
+  }
+  /* The headings use explicit desktop breaks, occasionally between two words inside spans. */
+  .sos-product #sos-main :is(.sos-audience-story, .sos-journey-chapter, .sos-reminders-copy) h3 > span + span::before { content: ' '; }
+  .sos-product #sos-main :is(.sos-audience-tabs, .sos-journey-navigation, .sos-mobile-tabs, .sos-workbench-tabs, .sos-reminders-tabs) > :is(button, a) {
+    min-height: 44px;
+    min-width: 0;
+    font-family: var(--sx-public-font);
+    line-height: 1.2;
+  }
+  .sos-product #for-photographers .sos-audience-heading > p,
+  .sos-product #sos-main :is(.sos-audience-stage-caption, .sos-audience-outcome > span, .sos-workbench-bottom, .sos-workbench-label, .sos-workbench-symbol, .sos-journey-chapter-detail, .sos-project-scroll-note, .sos-reminders-copy > span:first-child, .sos-reminders-replay) {
+    display: none;
+  }
+  .sos-product #for-photographers .sos-audience-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 0 0 20px;
+    padding: 0;
+  }
+  .sos-product #for-photographers .sos-audience-tabs > button {
+    justify-content: center;
+    text-align: center;
+    padding: 6px 2px;
+  }
+  .sos-product #for-photographers .sos-audience-tabs strong { font-size: .875rem; }
+  .sos-product #for-photographers .sos-audience-tabs :is(.sos-audience-tab-icon, small, button > svg) { display: none; }
+  .sos-product #for-photographers .sos-audience-panel { gap: 16px; }
+  .sos-product #for-photographers .sos-audience-cases { margin-top: 16px; }
+  .sos-product #for-photographers .sos-audience-cases > button { padding-block: 12px; gap: 10px; }
+  .sos-product #for-photographers .sos-audience-cases strong { font-size: 1rem; }
+  .sos-product #for-photographers .sos-audience-case-details { gap: 4px; padding-top: 6px; }
+  .sos-product #for-photographers .sos-audience-case-details > svg,
+  .sos-product #for-photographers .sos-audience-case-number { display: none; }
+  .sos-product #for-photographers .sos-audience-stage { padding: 12px; border-radius: 14px; }
+  .sos-product #for-photographers .sos-audience-outcome { padding: 10px 0 0; }
+  .sos-product #for-photographers .sos-audience-outcome p { font-size: .875rem; line-height: 1.45; margin: 0; }
+
+  .sos-product #workflow .sos-project-stage { gap: 16px; }
+  .sos-product #workflow .sos-project-identity { min-height: 0; padding-block: 0 12px; }
+  .sos-product #workflow .sos-project-sample { flex: none; min-width: 0; text-align: end; }
+  .sos-product #workflow .sos-project-sample > strong { margin-top: 0; }
+  .sos-product #workflow .sos-journey-navigation > button { padding: 6px 1px; gap: 4px; }
+  .sos-product #workflow .sos-journey-navigation > button strong { font-size: .8125rem; }
+  .sos-product #workflow .sos-project-composition { gap: 14px; }
+  .sos-product #workflow .sos-journey-outcome { margin-block: 10px 0; }
+  .sos-product #workflow .sos-project-plate::after { display: none; }
+  .sos-product #workflow .sos-project-plate { gap: 0; }
+  .sos-product #workflow .sos-workspace-capture picture {
+    width: 100%;
+    max-width: none;
+    aspect-ratio: 1.75;
+    overflow: hidden;
+  }
+  .sos-product #workflow .sos-workspace-capture picture img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+  .sos-product #on-the-go .sos-mobile-layout { row-gap: 0; }
+  .sos-product #on-the-go .sos-mobile-copy p { margin-top: 12px; }
+  .sos-product #on-the-go .sos-mobile-tabs { margin: 18px 0 14px; gap: 6px; }
+  .sos-product #on-the-go .sos-mobile-tabs > button { padding: 9px; gap: 8px; }
+  .sos-product #on-the-go .sos-mobile-selection-summary { margin-bottom: 12px; }
+  .sos-product #on-the-go .sos-mobile-stage { padding: 16px; min-height: 0; }
+  .sos-product #on-the-go .sos-phone-preview { width: min(65%, 220px); gap: 4px; margin-inline: auto; }
+  .sos-product #on-the-go .sos-phone-preview-screen:has(picture) { overflow: clip; overscroll-behavior: auto; }
+  .sos-product #on-the-go .sos-mobile-stage-caption,
+  .sos-product #on-the-go .sos-mobile-context { display: none; }
+  .sos-product #on-the-go .sos-mobile-benefit { margin-top: 14px; }
+  .sos-product #on-the-go .sos-mobile-benefit .sos-text-link { margin-top: 6px; min-height: 44px; }
+
+  .sos-product #features .sos-workbench-controls { padding: 0; }
+  .sos-product #features .sos-workbench-tabs { margin: 0 0 12px; padding: 0; }
+  .sos-product #features .sos-workbench-plate { border-radius: 14px; }
+  .sos-product #features .sos-workbench-copy { padding: 16px 16px 12px; }
+  .sos-product #features .sos-workbench-art { min-height: 0; padding: 0 16px 16px; }
+
+  .sos-product #reminders .sos-reminders-toolbar { padding: 6px; }
+  .sos-product #reminders .sos-reminders-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2px; }
+  .sos-product #reminders .sos-reminders-tabs > button { padding: 4px; font-size: .875rem; }
+  .sos-product #reminders .sos-reminders-tabs svg { display: none; }
+  .sos-product #reminders .sos-reminders-panel { padding: 16px; min-height: 0; gap: 14px; }
+  .sos-product #reminders .sos-reminders-availability { margin-top: 10px; }
+  .sos-product #reminders .sos-reminders-note { padding: 12px 16px; }
+  .sos-product #reminders .sos-reminders-note p { font-size: .8125rem; line-height: 1.45; }
+
+  .sos-product #sos-main :is(#for-photographers, #features, #reminders) .sos-workspace-capture {
+    display: grid;
+    grid-template-columns: clamp(80px, 25vw, 112px) minmax(0,1fr);
+    align-items: center;
+    gap: 14px;
+  }
+  .sos-product #sos-main :is(#for-photographers, #features, #reminders) .sos-workspace-capture picture {
+    width: 100%;
+    aspect-ratio: 1 / 1.1;
+    max-width: none;
+    margin: 0;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .sos-product #sos-main :is(#for-photographers, #features, #reminders) .sos-workspace-capture img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+  .sos-product #sos-main :is(#for-photographers, #features, #reminders) figcaption {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    margin: 0;
+    font: 600 .9375rem/1.4 var(--sx-public-font);
+  }
+}
+
+@media screen and (min-width: 375px) and (max-width: 600px) {
+  .sos-product #sos-main #features .sos-workbench-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+  .sos-product #features .sos-workbench-tabs > :is(a,button) { padding-inline: 3px; }
+}

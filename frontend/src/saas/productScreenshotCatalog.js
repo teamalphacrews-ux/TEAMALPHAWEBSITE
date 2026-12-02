@@ -3,7 +3,8 @@ import { CLIENT_SMART_LINK_SCREENSHOT, PRODUCT_SCREEN_ROOT, resolveCaptureImage 
 
 import { PRODUCT_POLISH_SCREEN_ROOT } from './productScreenExplorer.js';
 
-const polishedScreens = new Set(['overview', 'finance', 'production', 'enquiries', 'project-detail', 'quote-editor', 'invoice-editor', 'calendar']);
+const polishedScreens = new Set(['overview', 'finance', 'production', 'enquiries', 'project-detail', 'quote-editor', 'invoice-editor', 'calendar',
+  'crew', 'project-delivery', 'reminders', 'studio-brand', 'settings', 'team']);
 const files = (id, theme, mobile = false) => {
   const polished = polishedScreens.has(id);
   const root = polished ? PRODUCT_POLISH_SCREEN_ROOT : PRODUCT_SCREEN_ROOT;

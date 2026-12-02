@@ -22,7 +22,7 @@ function PhoneDisplay({ stage, children }) {
         <div className="sos-phone-preview-status" aria-hidden="true">
           <b>9:41</b><span><Signal /><Wifi /><BatteryFull /></span>
         </div>
-        <div className="sos-phone-preview-screen" role="region" tabIndex={0} aria-label={description + '. Scroll to explore.'}>
+        <div className="sos-phone-preview-screen" role="region" tabIndex={0} aria-label={description}>
           {screenFailed ? children || <p className="sos-phone-preview-unavailable">The sample screen couldn’t load.</p> :
             <picture>
               <source media="(prefers-color-scheme: dark)" srcSet={base + '-dark@2x.webp'} />

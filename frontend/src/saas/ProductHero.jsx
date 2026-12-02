@@ -68,6 +68,7 @@ export default function ProductHero({ children }) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const desktop = window.matchMedia('(min-width: 851px) and (pointer: fine)');
     const shortViewport = window.matchMedia('(max-height: 699px)');
+    const phoneViewport = window.matchMedia('(max-width: 600px)');
     const header = surface.closest('.sos-product')?.querySelector('.sos-header');
     let frame = 0;
     let stickyTop = 82;
@@ -96,7 +97,7 @@ export default function ProductHero({ children }) {
       const bounds = measurements.runway;
       // Expanded text and narrow screens must remain in ordinary document flow
       // whenever the whole message, actions and scroll cue cannot fit together.
-      const canPin = !reducedMotion.matches && !shortViewport.matches && contentHeight + 50 <= window.innerHeight - stickyTop;
+      const canPin = !phoneViewport.matches && !reducedMotion.matches && !shortViewport.matches && contentHeight + 50 <= window.innerHeight - stickyTop;
       const pausedMotion = surface.dataset.heroPaused === 'true';
       const keyboardFocus = measurements.keyboardFocus;
       const mode = reducedMotion.matches ? 'reduced' : !canPin ? 'compact' : pausedMotion ? 'paused' : keyboardFocus ? 'focus' : 'pinned';
@@ -284,7 +285,7 @@ export default function ProductHero({ children }) {
           <p><span>One photographer. Or an entire studio.</span><br/>Bring your clients, crew, money and delivery into one connected workspace.</p>
           <div className="sos-launch-actions">
             <a href="#plans" className="sos-button dark">Explore plans<ArrowUpRight size={17}/></a>
-            <a href="#product-demo" className="sos-launch-tour"><Images size={17}/>Explore product screens</a>
+            <a href="#product-demo" className="sos-launch-tour"><Images size={17}/><span className="sos-hero-action-wide">Explore product screens</span><span className="sos-hero-action-short">Workspace tour</span></a>
           </div>
           <p className="sos-preview-readiness">Commercial preview · Registration & pricing are being prepared.</p>
         </div>

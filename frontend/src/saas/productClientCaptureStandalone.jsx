@@ -2,7 +2,6 @@ import {
   CLIENT_CAPTURE_VIEWS as views, INITIAL_CAPTURE_ERROR, captureAlt, captureFailure,
   captureLoading, captureMobileHeight, captureStatus, captureView, createCaptureLoader, resolveCaptureImage,
 } from './productClientCaptureData.js';
-import './productClientCapture.css';
 
 // The homepage already contains the React component's complete static markup.
 // Enhance that small island directly; the main app continues to use React.
@@ -11,6 +10,7 @@ function enhanceCapture(container) {
   const tabs = [...container.querySelectorAll('[data-capture-view]')];
   const themes = [...container.querySelectorAll('[data-capture-theme]')];
   const tablist = container.querySelector('[role="tablist"]');
+  const picker = container.querySelector('.sos-client-screen-picker select');
   const status = container.querySelector('.sos-client-capture-status');
   const caption = container.querySelector('.sos-client-capture-caption p');
   const desktopLink = container.querySelector('.sos-client-capture-full.desktop');
@@ -20,6 +20,7 @@ function enhanceCapture(container) {
   let loading = '', error = '', disposed = false;
 
   function showStatus() {
+    status.toggleAttribute('data-active', Boolean(loading || error));
     status.replaceChildren(document.createTextNode(loading || error || captureStatus(selection)));
     panel.setAttribute('aria-busy', String(Boolean(loading)));
     if (!error) return;
@@ -49,6 +50,7 @@ function enhanceCapture(container) {
     img.setAttribute('alt', captureAlt(next));
     panel.replaceChildren(picture);
     selection = next;
+    if (picker) picker.value = next.view;
     for (const tab of tabs) {
       const selected = tab.dataset.captureView === next.view;
       tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
@@ -74,6 +76,13 @@ function enhanceCapture(container) {
     }
   }
 
+  function choosePhoneView() {
+    const next = { ...requested, view: picker.value };
+    // Keep the control in sync with the visible capture until decoding succeeds.
+    picker.value = selection.view;
+    choose(next);
+  }
+
   function click(event) {
     const button = event.target.closest('button');
     if (!button || !container.contains(button)) return;
@@ -97,6 +106,7 @@ function enhanceCapture(container) {
   function cleanup() {
     disposed = true; loader.cancel(); observer.disconnect();
     container.removeEventListener('click', click);
+    picker?.removeEventListener('change', choosePhoneView);
     tablist.removeEventListener('keydown', moveTab);
     panel.removeEventListener('error', imageError, true);
     window.removeEventListener('pagehide', pageHide);
@@ -108,6 +118,7 @@ function enhanceCapture(container) {
   const observer = new MutationObserver(() => { if (!container.isConnected) cleanup(); else watchMount(); });
   watchMount();
   container.addEventListener('click', click);
+  picker?.addEventListener('change', choosePhoneView);
   tablist.addEventListener('keydown', moveTab);
   panel.addEventListener('error', imageError, true);
   window.addEventListener('pagehide', pageHide);

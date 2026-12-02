@@ -1,17 +1,19 @@
 // Shared by the React app and the small controller enhancing the static homepage.
+import { PRODUCT_POLISH_SCREEN_ROOT } from './productScreenExplorer.js';
+
 export const PRODUCT_SCREEN_ROOT = '/assets/studio-x-os/screens/20261123/';
 export { PRODUCT_POLISH_SCREEN_ROOT as PRODUCT_PHONE_SCREEN_ROOT } from './productScreenExplorer.js';
 const imageFiles = (id, theme) => ({
-  desktop: `${PRODUCT_SCREEN_ROOT}${id}-${theme}-desktop.webp`,
-  desktop2x: `${PRODUCT_SCREEN_ROOT}${id}-${theme}-desktop@2x.webp`,
-  mobile2x: `${PRODUCT_SCREEN_ROOT}${id}-${theme}-mobile@2x.webp`,
+  desktop: `${PRODUCT_POLISH_SCREEN_ROOT}${id}-${theme}-desktop.webp`,
+  desktop2x: `${PRODUCT_POLISH_SCREEN_ROOT}${id}-${theme}-desktop@2x.webp`,
+  mobile2x: `${PRODUCT_POLISH_SCREEN_ROOT}${id}-${theme}-mobile@2x.webp`,
 });
 
 export const CLIENT_SMART_LINK_SCREENSHOT = {
   id: 'client-smart-link', title: 'Client Smart Link',
   description: 'A private fictional client dashboard with quotation, invoice, payment and post-production cards.',
   alt: 'Studio X OS — Client Smart Link. Fictional sample workspace.',
-  width: 1440, height: 960, mobileWidth: 390, mobileHeight: 994,
+  width: 1440, height: 960, mobileWidth: 390, mobileHeight: 844,
   light: imageFiles('client-smart-link', 'light'), dark: imageFiles('client-smart-link', 'dark'),
 };
 
