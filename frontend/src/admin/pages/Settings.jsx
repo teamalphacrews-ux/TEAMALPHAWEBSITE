@@ -4,7 +4,7 @@ import { canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import StudioButton from '../components/common/StudioButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Save, Search, X, ArrowLeft, ChevronRight, RotateCcw, SlidersHorizontal, Building2, Palette, Wallet, Bell, Mail, Workflow, Eye, ShieldCheck, Database, Plug, Languages, Volume2, Moon, Smartphone } from 'lucide-react';
+import { Save, Search, X, ArrowLeft, ChevronRight, RotateCcw, SlidersHorizontal, Building2, Palette, Wallet, Bell, Mail, Workflow, Eye, ShieldCheck, Database, Plug, Languages, Volume2, Moon, Smartphone, ListChecks } from 'lucide-react';
 import toast from 'react-hot-toast';
 import axios from 'axios';
 import { WorkspaceError, WorkspaceEmpty } from '../components/operations/WorkspaceUI';
@@ -31,6 +31,7 @@ import NativeDeviceSettings from '../../native/NativeDeviceSettings';
 import SecurityRecoveryPanel from '../components/settings/SecurityRecoveryPanel';
 import StudioStartFresh from '../components/settings/StudioStartFresh';
 import { settingsWithDefaults, changedSettingsSections, settingsSectionKeys, restoreSettingsSection } from '../../utils/settingsEditorState';
+import { changedQuotePresetLists, quotePresetGroups, quotePresetListError } from '../../utils/quotePresets';
 import { createSettingsActionGate } from '../../utils/settingsActionGate';
 import './studioSettings.css';
 import './settingsGrouped.css';
@@ -47,6 +48,7 @@ const sections = [
   ['billing', 'Billing & payments', 'Document references, amounts and payment plans.', Wallet, 'green', 'Studio', 'invoice quotation numbering prefix discount tax GST bank UPI installments milestones financial year due date'],
   ['automation', 'Reminders & alerts', 'Shared rules for client reminders and team alerts.', Bell, 'amber', 'Workflow', 'auto create invoice approval quotation validity expiry notifications briefing daily digest payment reminder'],
   ['communication', 'Email & messages', 'Shared sender details and client message defaults.', Mail, 'cyan', 'Workflow', 'sender reply subject support hours terms deliverables mail test SMTP'],
+  ['quote-presets', 'Quote presets', 'Manage item requirements, soft copies, and album choices.', ListChecks, 'indigo', 'Workflow', 'quotation presets photography video photos album sizes covers requirements deliverables digital copies binding paper finishes presentation boxes'],
   ['production', 'Production templates', 'Reusable checklists for thoughtful delivery.', Workflow, 'indigo', 'Workflow', 'photos album traditional video cinematic film stages tasks deadlines'],
   ['client', 'Client smart links', 'Choose what clients see in new shared documents.', Eye, 'rose', 'Workflow', 'visibility crew progress deliverables payment invoice schedule support chat expire link'],
   ['connections', 'Connections', 'Writing assistants, Google Drive and your connected studio services.', Plug, 'violet', 'Workspace management', `${IS_COMMERCIAL_DEPLOYMENT ? '' : 'OpenClaw '}ChatGPT OpenAI Claude Anthropic assistants drafts Google Drive backups Gmail Google Calendar integrations website enquiry webhook whatsapp team`],
@@ -60,7 +62,10 @@ export default function Settings() {
   const { data, loading, error, reload } = useWorkspaceData(['/api/studio/settings']);
   const { user, token } = useAuth();
   const fullAccess = hasFullModuleAccess(user);
-  const managedSections = IS_COMMERCIAL_DEPLOYMENT && !canReviewStudioSetup(user) ? sections.filter(section => section.id !== 'backups') : sections;
+  const canManageQuotePresets = fullAccess && (!IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'settings'));
+  const managedSections = sections.filter(section =>
+    (section.id !== 'backups' || !IS_COMMERCIAL_DEPLOYMENT || canReviewStudioSetup(user))
+    && (section.id !== 'quote-presets' || canManageQuotePresets));
   const availableSections = fullAccess ? managedSections : managedSections.filter(section => ['workspace','language','notifications','device','profile','branding','connections','security'].includes(section.id));
   const { preferences, resolvedTheme, update } = useStudioPreferences();
   const t = text => studioText(preferences.language, text);
@@ -127,11 +132,22 @@ export default function Settings() {
     event?.preventDefault();
     if (saveLock.current || actionGate.current.pending() || !values) return false;
     if (!dirty) return values;
+    const presetChanges = changed.includes('quote-presets') ? changedQuotePresetLists(values.quotePresets, original.quotePresets) : {};
+    for (const { key, label } of quotePresetGroups.flatMap(group => group.lists)) {
+      if (!presetChanges[key]) continue;
+      const problem = quotePresetListError(presetChanges[key]);
+      if (problem) {
+        setSaveError(label + ' presets. ' + problem);
+        return false;
+      }
+    }
     const release = actionGate.current.begin('save');
     if (!release) return false;
     saveLock.current = true; setBusy(true); setSaveError('');
     try {
       const payload = { ...values, quotationValidityDays: Number(values.quotationValidityDays) };
+      if (Object.keys(presetChanges).length) payload.quotePresets = presetChanges;
+      else delete payload.quotePresets;
       if (!fullAccess) { const allowed = [...settingsSectionKeys.profile, ...settingsSectionKeys.branding]; Object.keys(payload).forEach(key => { if (!allowed.includes(key)) delete payload[key]; }); }
       // Never silently drop edited policies. The server authorizes protected groups.
       for (const group of ['security', 'backups']) if (!changed.includes(group)) delete payload[group];

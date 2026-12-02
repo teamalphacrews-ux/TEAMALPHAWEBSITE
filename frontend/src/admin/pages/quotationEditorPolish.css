@@ -14,12 +14,9 @@
 }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-doc-header > button { grid-column: 1; grid-row: 1; width: 44px; height: 44px; justify-content: center; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-identity { grid-column: 2; grid-row: 1; min-width: 0; display: grid; gap: 0; }
-.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-heading { display: grid; grid-template-columns: minmax(0, max-content) max-content 44px; align-items: center; gap: 8px; justify-content: start; }
+.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-heading { display: grid; grid-template-columns: minmax(0, max-content) max-content; align-items: center; gap: 8px; justify-content: start; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-identity strong { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-heading > .qw-badge { margin: 0; padding: 4px 9px; font-size: 12px; line-height: 1.4; white-space: nowrap; }
-.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-edit-number { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 12px; border: 0; border-radius: 10px; background: transparent; color: var(--document-ui-muted); cursor: pointer; }
-.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-edit-number:hover:not(:disabled) { color: var(--document-ui-text); background: var(--document-ui-subtle); }
-.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-edit-number:disabled { opacity: .4; cursor: not-allowed; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-meta small { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-identity small { font-size: 13px; line-height: 1.5; }
@@ -137,7 +134,7 @@ html[data-studio-appearance=dark] .studio-app.studio-app.studio-personal-workspa
   .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-doc-header { grid-template-columns: 44px minmax(0, 1fr); padding: 8px 16px 12px; gap: 8px 10px; min-height: auto; }
   .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-identity strong { font-size: 14px; }
   .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-identity small { font-size: 13px; }
-  .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-heading { grid-template-columns: minmax(0, 1fr) max-content 44px; gap: 4px; }
+  .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-heading { grid-template-columns: minmax(0, 1fr) max-content; gap: 4px; }
   .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-quote-meta { gap: 0 12px; }
   .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .qw-quote-editor .qw-header-actions.qw-quotation-toolbar { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; width: 100%; margin: 0; gap: 8px; }
   .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .qw-quote-editor .qw-header-actions.qw-quotation-toolbar > .qw-primary { grid-column: auto; }

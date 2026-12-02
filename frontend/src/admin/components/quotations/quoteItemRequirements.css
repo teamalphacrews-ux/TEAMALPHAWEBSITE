@@ -1,0 +1,70 @@
+.quote-requirements-trigger {
+  padding: 2px 6px;
+  border-top: 1px solid var(--studio-border);
+}
+.quote-builder .quote-requirements-trigger > button {
+  min-height: 44px;
+  color: var(--studio-accent-ink-text, var(--studio-text));
+}
+
+.quote-requirements-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.quote-requirements-groups fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px 8px;
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+}
+.quote-requirements-groups legend {
+  padding: 0 6px;
+  color: var(--studio-text);
+  font-weight: 650;
+}
+.quote-requirements-groups legend svg {
+  display: inline-block;
+  margin-inline-end: 6px;
+  vertical-align: text-bottom;
+}
+
+.quote-requirement-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--studio-text);
+  font-size: .875rem;
+  line-height: 1.4;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.quote-requirement-option:has(:checked:not(:disabled)) {
+  background: var(--studio-control-tint, var(--studio-surface-2));
+}
+.quote-requirement-option:has(:disabled) { cursor: default; }
+.quote-requirement-option input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--studio-control-accent);
+}
+.quote-requirement-option small {
+  display: block;
+  color: var(--studio-muted);
+  font-size: .75rem;
+}
+.quote-requirements-limit {
+  margin: 12px 0 0;
+  color: var(--studio-danger-ink, var(--studio-text));
+}
+@media (min-width: 680px) {
+  .studio-ops.quote-requirements-dialog .ops-modal { max-width: 760px; }
+  .quote-requirements-groups { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+}

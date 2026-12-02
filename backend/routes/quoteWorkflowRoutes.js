@@ -475,6 +475,8 @@ function templateValues(body) {
     taxRateBps,
     terms,
     notes,
+    ...(q.softCopyDeliverables !== undefined ? { softCopyDeliverables: q.softCopyDeliverables } : {}),
+    ...(q.albumOptions !== undefined ? { albumOptions: q.albumOptions } : {}),
     design,
     autoCreateInvoice,
     expiryEnabled,

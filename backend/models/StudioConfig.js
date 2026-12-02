@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { DEFAULTS, clone } = require('../utils/studioSettings');
+const { DEFAULTS, QUOTE_PRESET_GROUPS, clone } = require('../utils/studioSettings');
 const nested = fields => new mongoose.Schema(fields, { _id: false });
 const milestone = nested({ label: String, percent: Number, offsetDays: Number });
 const template = require('./productionTemplateSchema');
@@ -9,6 +9,9 @@ const communication = nested({ senderName: String, replyTo: String, quoteSubject
 const clientLinks = nested({ showCrew: Boolean, showProgress: Boolean, showDeliverables: Boolean, showPayments: Boolean, allowChat: Boolean, linkExpiryDays: Number });
 const security = nested({ idleTimeoutMinutes: Number, absoluteSessionHours: Number, permissions: nested({ discounts: String, deletion: String, exports: String, invoiceIssue: String }) });
 const backups = nested({ enabled: Boolean, frequency: String, retentionDays: Number });
+const quotePresets = nested(Object.fromEntries(
+  Object.keys(QUOTE_PRESET_GROUPS).map(key => [key, { type: [String], default: undefined }]),
+));
 const schema = new mongoose.Schema(
   {
     key: { type: String, unique: true, default: "studio" },
@@ -35,6 +38,7 @@ const schema = new mongoose.Schema(
     bankDetails: {type:String,default:""},
     upiId: {type:String,default:""},
     defaultDeliverables: { type: String, default: "" },
+    quotePresets: { type: quotePresets, default: undefined },
     currency: { type: String, default: "INR" },
     timezone: { type: String, default: "Asia/Kolkata" },
     billingDefaults: { type: billing, default: () => clone(DEFAULTS.billingDefaults) },

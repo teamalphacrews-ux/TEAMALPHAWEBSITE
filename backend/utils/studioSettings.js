@@ -18,6 +18,17 @@ const DEFAULTS = {
   security: { idleTimeoutMinutes: 60, absoluteSessionHours: 24, permissions: { discounts: 'all_admins', deletion: 'all_admins', exports: 'all_admins', invoiceIssue: 'all_admins' } },
   backups: { enabled: false, frequency: 'daily', retentionDays: 30 },
 };
+const QUOTE_PRESET_GROUPS = Object.freeze({
+  video: 'Video',
+  photos: 'Photos',
+  other: 'Other',
+  softCopies: 'Soft copies',
+  albumSizes: 'Album sizes',
+  albumPaperFinishes: 'Album paper finishes',
+  albumCovers: 'Album covers',
+  albumBindings: 'Album bindings',
+  albumPresentationBoxes: 'Album presentation boxes',
+});
 const clone = value => JSON.parse(JSON.stringify(value));
 const fail = message => { throw Object.assign(new Error(message), { status: 400 }); };
 function object(value, name) { if (!value || typeof value !== 'object' || Array.isArray(value)) fail('Invalid ' + name); return value; }
@@ -52,6 +63,26 @@ function documentPrefix(value, name) {
   if (!/^[A-Z0-9][A-Z0-9_-]{0,15}$/.test(result)) fail('Document prefixes may contain letters, numbers, hyphens and underscores');
   return result;
 }
+function parseQuotePresets(value) {
+  object(value, 'quote presets');
+  const result = {};
+  for (const [key, list] of Object.entries(value)) {
+    if (!Object.hasOwn(QUOTE_PRESET_GROUPS, key)) fail('Invalid quote preset group');
+    const group = QUOTE_PRESET_GROUPS[key];
+    if (!Array.isArray(list) || list.length > 30) fail(group + ' can contain up to 30 presets');
+    const seen = new Set();
+    result[key] = list.map(entry => {
+      const label = text(entry, group + ' preset', 100);
+      if (!label || /[\r\n\t\u2028\u2029]/.test(label))
+        fail(group + ' presets must each contain one line of text');
+      const normalized = label.toLowerCase();
+      if (seen.has(normalized)) fail(group + ' presets must be unique');
+      seen.add(normalized);
+      return label;
+    });
+  }
+  return result;
+}
 function parseAdvancedSettings(body) {
   object(body, 'settings'); const out = {};
   for (const [key, max] of [['legalName', 200], ['whatsappMessage', 1000]]) if (body[key] !== undefined) out[key] = text(body[key], key, max);
@@ -59,6 +90,7 @@ function parseAdvancedSettings(body) {
   for (const key of ['profilePhotoUrl', 'logoUrl']) if (body[key] !== undefined) out[key] = image(body[key], key);
   if (body.whatsappNumber !== undefined) { const phone = text(body.whatsappNumber, 'WhatsApp number', 30); const normalized = phone.replace(/[\s()+-]/g, ''); if (normalized && !/^[1-9]\d{6,14}$/.test(normalized)) fail('Use a WhatsApp number with country code, for example +919876543210'); out.whatsappNumber = normalized; }
   for (const [key, domains] of [['instagramUrl', ['instagram.com']], ['facebookUrl', ['facebook.com', 'fb.com']]]) if (body[key] !== undefined) out[key] = https(body[key], key, domains);
+  if (body.quotePresets !== undefined) out.quotePresets = parseQuotePresets(body.quotePresets);
   if (body.billingDefaults !== undefined) {
     const b = defaultsFor('billingDefaults', body.billingDefaults);
     const prefix = key => documentPrefix(b[key], key);
@@ -109,4 +141,4 @@ function parseAdvancedSettings(body) {
   if (body.backups !== undefined) { const b = defaultsFor('backups', body.backups); out.backups = { enabled: bool(b.enabled, 'scheduled backups'), frequency: choice(b.frequency, 'backup frequency', ['daily', 'weekly']), retentionDays: number(b.retentionDays, 'backup retention days', 1, 365, true) }; }
   return out;
 }
-module.exports = { DEFAULTS, parseAdvancedSettings, documentPrefix, clone };
+module.exports = { DEFAULTS, QUOTE_PRESET_GROUPS, parseAdvancedSettings, documentPrefix, clone };

@@ -21,6 +21,8 @@ const schema = new mongoose.Schema(
     taxRateBps: Number,
     terms: String,
     notes: String,
+    softCopyDeliverables: { type: [String], default: undefined },
+    albumOptions: { type: require("./quoteAlbumOptions"), default: undefined },
     design: { coverImage: String, colorTheme: String, fontTheme: String },
     autoCreateInvoice: { type: Boolean, default: true },
     expiryEnabled: { type: Boolean, default: true },

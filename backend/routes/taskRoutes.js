@@ -1,6 +1,7 @@
 const router = require("express").Router();
 const { manualCreation } = require('../utils/manualCreation');
 const Task = require("../models/Task");
+const Lead = require("../models/Lead");
 const { taskValues, validateTaskLinks, createProductionTask } = require("../utils/productionTask");
 router.use(
   require("../middleware/auth"),
@@ -19,6 +20,20 @@ const wrap = (fn) => async (req, res) => {
       });
   }
 };
+async function saveTaskEdit(task, patch, session) {
+  const body = patch || { status: task.status === "completed" ? "pending" : "completed" };
+  const values = taskValues({ ...body, lead: task.lead }, task.toObject());
+  await validateTaskLinks(values, session);
+  const completedNow = task.status !== "completed" && values.status === "completed";
+  if (session) {
+    // Serialize completion and reopening with delivery task generation.
+    const lead = await Lead.updateOne({ _id: task.lead }, { $currentDate: { updatedAt: true } }, { session, timestamps: false });
+    if (!lead.matchedCount) throw Object.assign(new Error("The selected project no longer exists."), { status: 400 });
+  }
+  Object.assign(task, values);
+  const saved = await task.save(session ? { session } : undefined);
+  return { saved, completedNow };
+}
 router.get(
   "/",
   wrap(async (req, res) =>
@@ -50,14 +65,23 @@ router.patch(
   wrap(async (req, res) => {
     const task = await Task.findById(req.params.id);
     if (!task) return res.status(404).json({ error: "Task not found." });
-    const body =
-      req.body && Object.keys(req.body).length
-        ? req.body
-        : { status: task.status === "completed" ? "pending" : "completed" };
-    const values = taskValues({ ...body, lead: task.lead }, task.toObject());
-    await validateTaskLinks(values);
-    Object.assign(task, values);
-    res.json(await task.save());
+    const patch = req.body && Object.keys(req.body).length ? req.body : null;
+    const updatesStatus = !patch || Object.hasOwn(patch, "status") || Object.hasOwn(patch, "productionStage");
+    const result = task.lead && updatesStatus
+      ? await Task.db.transaction(async session => {
+          const current = await Task.findById(task._id, null, { session });
+          return current ? saveTaskEdit(current, patch, session) : null;
+        })
+      : await saveTaskEdit(task, patch);
+    if (!result) return res.status(404).json({ error: "Task not found." });
+    const { saved, completedNow } = result;
+    let deliveryTasks;
+    if (completedNow && saved.lead) {
+      const followUp = await require("../services/quoteDeliveryTasks").reconcileQuoteDeliveryTasks({ leadId: saved.lead, includeTasks: true })
+        .catch(() => console.error("Quote delivery task sync will retry."));
+      deliveryTasks = followUp?.deliveryTasks;
+    }
+    res.json(deliveryTasks?.length ? { ...saved.toObject(), deliveryTasks } : saved);
   }),
 );
 router.delete(

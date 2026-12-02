@@ -23,3 +23,12 @@ export const quoteWallpapers = [
 export function quotePreviewCover(cover) {
   return !cover || cover === LEGACY_DEFAULT_QUOTE_COVER ? DEFAULT_QUOTE_WALLPAPER : cover;
 }
+
+export function quoteWallpaperStyle(cover) {
+  return {
+    backgroundImage: `url(${JSON.stringify(quotePreviewCover(cover))})`,
+    backgroundPosition: 'center',
+    backgroundRepeat: 'no-repeat',
+    backgroundSize: 'cover',
+  };
+}

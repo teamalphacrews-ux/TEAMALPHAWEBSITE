@@ -170,12 +170,19 @@ readiness.initialize(() => {
     require('./services/quoteWorkflow').startQuoteWorker();
     const { forEachWorkspace } = require('./saas/workers');
     require('node-cron').schedule('* * * * *',()=>forEachWorkspace(() => archiveGate.withShared(() => require('./services/invoiceDelivery').runInvoiceDeliveryJobs(), { integrations: true })).catch(()=>console.error('Invoice delivery worker failed.')));
+    let deliveryTaskSweepRunning = false;
     const settingsJobs = () => {
         forEachWorkspace(workspace => workspace
             ? archiveGate.withShared(() => require('./saas/service').expireInvitations(workspace._id))
             : Promise.resolve()).catch(() => console.error('Studio invitation cleanup failed.'));
         forEachWorkspace(() => archiveGate.withShared(() => require('./services/studioRecovery').runBackupJobs())).catch(() => console.error('Studio backup job failed.'));
         forEachWorkspace(() => archiveGate.withShared(() => require('./services/studioAutomation').runStudioAutomation(), { integrations: true })).catch(() => console.error('Studio notification job failed.'));
+        if (!deliveryTaskSweepRunning) {
+            deliveryTaskSweepRunning = true;
+            forEachWorkspace(() => archiveGate.withShared(() => require('./services/quoteDeliveryTasks').reconcileQuoteDeliveryTasks()))
+                .catch(() => console.error('Quote delivery task sync will retry.'))
+                .finally(() => { deliveryTaskSweepRunning = false; });
+        }
     };
     settingsJobs();
     const settingsTimer = setInterval(settingsJobs, 60000);

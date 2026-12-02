@@ -15,7 +15,7 @@ const menuItems = (children, sequential = false) => Children.map(children, child
 });
 
 // One keyboard and dismissal pattern for document and client action menus.
-export function WorkspaceActionMenu({ label = "Actions", ariaLabel, children, className = "reference-more", menuClassName = "reference-dropdown", primary = false, hideChevron = false, disabled = false, open: controlledOpen, onOpenChange }) {
+export function WorkspaceActionMenu({ label = "Actions", ariaLabel, children, className = "reference-more", menuClassName = "reference-dropdown", primary = false, triggerVariant = "ghost", hideChevron = false, disabled = false, open: controlledOpen, onOpenChange }) {
   const [localOpen, setLocalOpen] = useState(false);
   const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 768px)").matches);
   useEffect(() => {const media=window.matchMedia("(max-width: 768px)");const update=()=>setPhone(media.matches);media.addEventListener("change",update);return()=>media.removeEventListener("change",update);}, []);
@@ -111,7 +111,7 @@ export function WorkspaceActionMenu({ label = "Actions", ariaLabel, children, cl
   }}>{menuItems(children)}</div>;
 
   return <div className={className} ref={wrapper}>
-    <StudioButton ref={trigger} type="button" variant={primary ? "primary" : "ghost"} trailingIcon={hideChevron ? undefined : ChevronDown} className={primary ? "reference-button" : undefined} aria-label={ariaLabel || (typeof label==="string"?label:"Add new record")} aria-expanded={open} aria-controls={open ? (phone ? id+"-sheet" : id) : undefined} aria-haspopup={phone ? "dialog" : "menu"} disabled={disabled} onClick={() => { lastItem.current = false; setOpen(!open); }} onKeyDown={event => {
+    <StudioButton ref={trigger} type="button" variant={primary ? "primary" : triggerVariant} trailingIcon={hideChevron ? undefined : ChevronDown} className={primary ? "reference-button" : undefined} aria-label={ariaLabel || (typeof label==="string"?label:"Add new record")} aria-expanded={open} aria-controls={open ? (phone ? id+"-sheet" : id) : undefined} aria-haspopup={phone ? "dialog" : "menu"} disabled={disabled} onClick={() => { lastItem.current = false; setOpen(!open); }} onKeyDown={event => {
       if (["ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); lastItem.current = event.key === "ArrowUp"; setOpen(true); }
     }}>{label}</StudioButton>
     {present && (phone ? createPortal(<StudioPortalSurface className="studio-action-sheet-overlay" data-leaving={leaving || undefined} inert={leaving} aria-hidden={leaving || undefined} onClick={event=>{if(event.target===event.currentTarget)close(true);}}>

@@ -1,6 +1,10 @@
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
+import QuoteAlbumOptionsEditor from '../components/quotations/QuoteAlbumOptionsEditor';
+import QuoteDeliverablesEditor from '../components/quotations/QuoteDeliverablesEditor';
+import { albumPageCountError } from '../../utils/quoteAlbumOptions';
+import { quotePresetsWithDefaults } from '../../utils/quotePresets';
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, Plus, Pencil, Trash2, Layers } from "lucide-react";
@@ -19,7 +23,7 @@ import {
   rupees,
 } from "../components/operations/workspaceData";
 import "./referenceContacts.css";
-function TemplateEditor({ template, onClose, onSaved }) {
+function TemplateEditor({ template, presets, onClose, onSaved }) {
   const [form, setForm] = useState({
     name: "",
     title: "Photography collection",
@@ -77,6 +81,11 @@ function TemplateEditor({ template, onClose, onSaved }) {
   const save = async (event) => {
     event.preventDefault();
     if (busy) return;
+    const pageCountError = albumPageCountError(form.albumOptions?.pageCount);
+    if (pageCountError) {
+      setError(pageCountError);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -206,6 +215,18 @@ function TemplateEditor({ template, onClose, onSaved }) {
             Add item
           </button>
         </div>
+        <QuoteDeliverablesEditor
+          className="workspace-wide"
+          value={form.softCopyDeliverables}
+          presets={presets.softCopies}
+          onChange={value => change("softCopyDeliverables", value)}
+        />
+        <QuoteAlbumOptionsEditor
+          className="workspace-wide"
+          value={form.albumOptions}
+          presets={presets}
+          onChange={value => change("albumOptions", value)}
+        />
         <WorkspaceField
           label="Discount type"
           name="discountType"
@@ -362,8 +383,9 @@ function TemplateEditor({ template, onClose, onSaved }) {
 export default function QuoteTemplates() {
   const { data, loading, error, reload } = useWorkspaceData([
       "/api/studio/quote-templates",
+      "/api/studio/settings",
     ]),
-    [templates = []] = data;
+    [templates = [], settings = {}] = data;
   const [query, setQuery] = useState(""),
     [editing, setEditing] = useState(undefined),
     [busyId, setBusyId] = useState("");
@@ -479,6 +501,7 @@ export default function QuoteTemplates() {
       {editing !== undefined && (
         <TemplateEditor
           template={editing}
+          presets={quotePresetsWithDefaults(settings.quotePresets)}
           onClose={() => setEditing(undefined)}
           onSaved={() => {
             setEditing(undefined);

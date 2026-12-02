@@ -91,6 +91,8 @@ function publicQuote(q, studio) {
       `${studio?.invoicePrefix || "TA"}-Q-${String(q._id).slice(-6).toUpperCase()}`,
     issueDate: q.issueDate || q.createdAt,
     notes: q.notes || "",
+    softCopyDeliverables: q.softCopyDeliverables || [],
+    albumOptions: q.albumOptions?.toObject?.() || q.albumOptions || {},
     design: q.design || {},
     expiryEnabled: q.expiryEnabled !== false,
     autoCreateInvoice: q.autoCreateInvoice !== false,

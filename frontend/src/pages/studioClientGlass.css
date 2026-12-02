@@ -129,7 +129,7 @@
   :is(.shared-quotation,.invoice-public).studio-client-glass :is(.sq-table td p,.invoice-document-table p) { color: #5b626f; font-size: 14px; }
   :is(.shared-quotation,.invoice-public).studio-client-glass :is(.sq-accept > button,.sq-acceptance button,.invoice-pay-now) { min-height: 48px; border-radius: 999px; font-size: 16px; letter-spacing: 0; }
   :is(.shared-quotation,.invoice-public).studio-client-glass :is(.sq-document-header h2 > span,.invoice-status) { background: #eef1f6; color: #46566e; font-size: 14px; letter-spacing: 0; }
-  .shared-quotation.studio-client-glass .sq-hero > small { font-size: 14px; color: #fff; }
+  .shared-quotation.studio-client-glass .sq-hero-content > small { font-size: 14px; color: #fff; }
   .shared-quotation.studio-client-glass footer,.invoice-public.studio-client-glass .invoice-client-main > footer { color: var(--client-muted); font-size: 14px; letter-spacing: 0; }
   .invoice-public-loading.studio-client-glass { font-family: ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color: var(--client-ink); }
   .client-project.cp-dashboard.studio-client-glass.studio-client-glass :is(.shared-quotation,.invoice-public).studio-client-glass { --client-ink: inherit; --client-muted: inherit; --client-canvas: inherit; --client-canvas-image: inherit; --client-shadow: inherit; --client-focus: inherit; background: transparent; }

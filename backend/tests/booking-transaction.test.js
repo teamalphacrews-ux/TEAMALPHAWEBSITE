@@ -10,9 +10,11 @@ const Config = require('../models/StudioConfig');
 const Notification = require('../models/Notification');
 const projectRoutes = require('../routes/contactRoutes');
 const leadRoutes = require('../routes/leadroutes');
+const taskRoutes = require('../routes/taskRoutes');
 const publicQuotes = require('../routes/publicQuoteRoutes');
 const Quote = require('../models/Quotation');
 const { tokenHash } = require('../utils/quoteLifecycle');
+const { shareQuote } = require('../services/quoteWorkflow');
 
 async function request(router, method, path, id, body) {
   const response = { statusCode: 200, status(value) { this.statusCode = value; return this; }, json(value) { this.body = value; } };
@@ -136,4 +138,40 @@ test('quote acceptance resumes its original template once and never replays hist
   await start(historicalToken, 'Accepted', historicalLead.id);
   assert.equal((await accept(historicalToken)).statusCode, 200);
   assert.equal(await Task.countDocuments({ lead: historicalLead.id }), 0);
+});
+
+test('the final production task creates delivery tasks for the shared and accepted quote', dbTest, async t => {
+  await openFixture(t);
+  const lead = await Lead.create({ name: 'Sample couple', email: 'delivery@example.test' });
+  const quote = await Quote.create({
+    lead: lead._id, clientName: lead.name, email: lead.email, title: 'Sample delivery plan',
+    expiryEnabled: false, autoCreateInvoice: false, autoCreateDeliveryTasks: true,
+    softCopyDeliverables: ['Edited photos', 'Reels'],
+    items: [{ title: 'Coverage', quantity: 1, unitPricePaise: 19000 }],
+    subtotalPaise: 19000, totalPaise: 19000,
+  });
+  const { token } = await shareQuote(quote._id);
+  const tasks = await Task.create([
+    { lead: lead._id, title: 'Edit photos' },
+    { lead: lead._id, title: 'Edit film' },
+  ]);
+  const accept = () => request(publicQuotes, 'post', '/:token/accept', { token },
+    { consent: true, acceptedBy: lead.name, revision: 1 });
+  const complete = task => request(taskRoutes, 'patch', '/:id', task.id, { status: 'completed' });
+
+  const accepted = await accept();
+  assert.equal(accepted.statusCode, 200);
+  assert.equal(accepted.body.status, 'Accepted');
+  assert.equal(accepted.body.autoCreateDeliveryTasks, undefined);
+  assert.equal(await Task.countDocuments({ lead: lead.id }), 2);
+  const first = await complete(tasks[0]);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.deliveryTasks, undefined);
+  const final = await complete(tasks[1]);
+  assert.equal(final.statusCode, 200);
+  assert.deepEqual(final.body.deliveryTasks.map(task => task.title), ['Deliver Edited photos', 'Deliver Reels']);
+  const replay = await complete(tasks[1]);
+  assert.equal(replay.statusCode, 200);
+  assert.equal(replay.body.deliveryTasks, undefined);
+  assert.equal(await Task.countDocuments({ lead: lead.id }), 4);
 });

@@ -1,10 +1,30 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DEFAULTS, parseAdvancedSettings, clone } = require('../utils/studioSettings');
+const { DEFAULTS, QUOTE_PRESET_GROUPS, parseAdvancedSettings, clone } = require('../utils/studioSettings');
+const StudioConfig = require('../models/StudioConfig');
 const { buildTemplateTasks, applyProductionTemplate } = require('../services/productionTemplates');
 
 test('frontend and backend settings defaults stay aligned', () => {
   assert.deepEqual(require('../../frontend/src/admin/studio-settings-defaults.json'), DEFAULTS);
+});
+test('quote presets validate each supplied group without adding defaults to older settings', () => {
+  assert.equal(Object.hasOwn(parseAdvancedSettings({}), 'quotePresets'), false);
+  assert.equal(Object.hasOwn(new StudioConfig().toObject(), 'quotePresets'), false);
+  assert.deepEqual(parseAdvancedSettings({ quotePresets: {} }).quotePresets, {});
+  const input = Object.fromEntries(Object.keys(QUOTE_PRESET_GROUPS).map(key => [key, [' Sample preset ']]));
+  input.photos = [];
+  input.albumSizes = [' 30 × 12 in (open spread) '];
+  const expected = { ...input };
+  for (const key of Object.keys(expected)) expected[key] = expected[key].map(item => item.trim());
+  const values = parseAdvancedSettings({ quotePresets: input });
+  assert.deepEqual(values.quotePresets, expected);
+  assert.deepEqual(new StudioConfig(values).toObject().quotePresets, expected);
+  for (const invalid of [
+    null, [], { unknown: [] }, { 'video.$[]': [] }, { video: 'Highlight film' },
+    { video: ['Highlight film', ' highlight film '] }, { photos: [100] },
+    { other: [' '] }, { softCopies: ['line one\nline two'] }, { albumBindings: ['x'.repeat(101)] },
+    { albumCovers: Array.from({ length: 31 }, (_, index) => 'Cover ' + index) },
+  ]) assert.throws(() => parseAdvancedSettings({ quotePresets: invalid }), { status: 400 });
 });
 test('studio profile validates GSTIN, social domains, WhatsApp and safe image references', () => {
   const values = parseAdvancedSettings({ legalName: 'Team Alpha', gstin: '29abcde1234f1z5', whatsappNumber: '+91 (98765) 43210', instagramUrl: 'https://www.instagram.com/teamalpha', facebookUrl: 'https://facebook.com/teamalpha', profilePhotoUrl: '/api/studio/profile-images/607f1f77bcf86cd799439011' });

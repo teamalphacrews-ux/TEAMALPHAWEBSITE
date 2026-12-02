@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { settingsWithDefaults, changedSettingsSections, restoreSettingsSection } from '../src/utils/settingsEditorState.js';
+import { changedQuotePresetLists, defaultQuotePresets, quotePresetListError } from '../src/utils/quotePresets.js';
 
 test('section revert preserves other drafts and does not mutate saved nested settings', () => {
   const saved = settingsWithDefaults({ studioName: 'Team Alpha' });
@@ -28,4 +29,16 @@ test('older saved profiles receive isolated defaults without losing saved owner 
   assert.equal(one.security.permissions.exports, 'all_admins');
   one.billingDefaults.paymentMilestones[0].percent = 90;
   assert.equal(two.billingDefaults.paymentMilestones[0].percent, 30);
+});
+test('quote preset edits retain empty lists and save only the lists that changed', () => {
+  const saved = settingsWithDefaults({ quotePresets: { softCopies: [], video: ['Studio feature film'] } });
+  const draft = structuredClone(saved);
+  draft.quotePresets.video = [];
+  assert.deepEqual(saved.quotePresets.photos, defaultQuotePresets.photos);
+  assert.deepEqual(saved.quotePresets.softCopies, []);
+  assert.deepEqual(changedSettingsSections(draft, saved), ['quote-presets']);
+  assert.deepEqual(changedQuotePresetLists(draft.quotePresets, saved.quotePresets), { video: [] });
+  assert.deepEqual(restoreSettingsSection(draft, saved, 'quote-presets').quotePresets, saved.quotePresets);
+  assert.equal(quotePresetListError([]), '');
+  assert.match(quotePresetListError(['Studio film', ' studio FILM ']), /unique/);
 });

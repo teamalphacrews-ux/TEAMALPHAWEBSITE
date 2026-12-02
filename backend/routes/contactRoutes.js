@@ -273,6 +273,10 @@ router.patch(
       }
       return updated;
     });
+    if (values.status === "Completed" && project.leadId) {
+      await require("../services/quoteDeliveryTasks").reconcileQuoteDeliveryTasks({ leadId: project.leadId })
+        .catch(() => console.error("Quote delivery task sync will retry."));
+    }
     res.json(project);
   }),
 );

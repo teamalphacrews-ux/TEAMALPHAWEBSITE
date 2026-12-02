@@ -1,5 +1,13 @@
 import { useEffect, useId, useState } from 'react';
 import { ChevronDown, Settings2 } from 'lucide-react';
+import './documentEditorControls.css';
+
+export function DocumentSettingsGroup({ title, children }) {
+  return <section className="document-settings-group">
+    <h3>{title}</h3>
+    {children}
+  </section>;
+}
 
 export default function DocumentSettingsPanel({ children, title, description }) {
   const [open, setOpen] = useState(false);
@@ -21,6 +29,9 @@ export default function DocumentSettingsPanel({ children, title, description }) 
       const input = event.target;
       setOpen(true);
       requestAnimationFrame(() => { if (input.isConnected) input.focus(); });
-    }}>{children}</div>
+    }}>
+      <h2 className="document-settings-heading">{title}</h2>
+      {children}
+    </div>
   </>;
 }

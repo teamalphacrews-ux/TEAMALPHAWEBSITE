@@ -25,6 +25,8 @@ import './productBold.css';
 import './productReactor.css';
 import './commercialPublicSurface.css';
 import './productHandset.css';
+import { mountProductImageViewer } from './productImageViewer.js';
+import './productImageViewer.css';
 
 const faqs = [
   ['Is Studio X OS ready for new studios?','The commercial version is currently in preview. Private workspaces, team roles, invitations and subscription screens are being developed and tested. Registration, provider connections and paid plans will open after launch checks are complete.'],
@@ -56,6 +58,7 @@ function SmartLinkDemo(){
 export default function ProductHome(){
   const [menuOpen,setMenuOpen]=useState(false),menuButton=useRef(null),pageRef=useRef(null);
   useProductMotion(pageRef);
+  useEffect(() => mountProductImageViewer(pageRef.current), []);
   useEffect(()=>{
     const title=document.title;
     document.title=PRODUCT_METADATA.title;

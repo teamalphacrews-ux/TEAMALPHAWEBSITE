@@ -33,6 +33,8 @@ const schema = new mongoose.Schema(
     },
     clientPhone: String,
     autoCreateInvoice: { type: Boolean, default: true },
+    autoCreateDeliveryTasks: { type: Boolean, default: false },
+    deliveryTasksCreatedAt: Date,
     expiryEnabled: { type: Boolean, default: true },
     remindersEnabled: { type: Boolean, default: false },
     reminderDays: { type: [Number], default: [3, 7, 14, 21, 30] },
@@ -42,6 +44,8 @@ const schema = new mongoose.Schema(
       fontTheme: { type: String, default: "modern" },
     },
     notes: String,
+    softCopyDeliverables: { type: [String], default: undefined },
+    albumOptions: { type: require("./quoteAlbumOptions"), default: undefined },
     cancelledAt: Date,
     archivedAt: Date,
     expiredNotifiedAt: Date,
@@ -98,6 +102,10 @@ schema.index(
     unique: true,
     partialFilterExpression: { documentNumber: { $type: "string" } },
   },
+);
+schema.index(
+  { deliveryTasksCreatedAt: 1, _id: 1 },
+  { partialFilterExpression: { status: "Accepted", autoCreateDeliveryTasks: true } },
 );
 module.exports =
   mongoose.models.Quotation || mongoose.model("Quotation", schema);

@@ -84,9 +84,11 @@ test('restricted sockets cannot join shared studio rooms or receive cross-module
  const socket={handshake:{auth:{token:jwt.sign({user:{id,role:'admin'}},secret)}}};let error;await auth(socket,value=>{error=value;});assert.ok(error);assert.equal(socket.user,undefined);
 });
 test('restricted settings expose permitted defaults while protecting security and recovery',()=>{
- const value={studioName:'Studio',security:{permissions:{exports:'all_admins'}},backups:{enabled:true},bankDetails:'private',productionDefaults:{templates:[]},quotationTerms:'Quote terms'};
+ const quotePresets={video:['Highlight film'],photos:[]};
+ const value={studioName:'Studio',security:{permissions:{exports:'all_admins'}},backups:{enabled:true},bankDetails:'private',productionDefaults:{templates:[]},quotationTerms:'Quote terms',quotePresets};
  assert.deepEqual(modules.safeSettings(value,actor(['overview'])),{studioName:'Studio'});
- assert.deepEqual(modules.safeSettings(value,actor(['quotations'])),{studioName:'Studio',bankDetails:'private',quotationTerms:'Quote terms'});
+ assert.deepEqual(modules.safeSettings(value,actor(['quotations'])),{studioName:'Studio',bankDetails:'private',quotationTerms:'Quote terms',quotePresets});
+ assert.equal(modules.safeSettings(value,actor(['invoices','settings'])).quotePresets,undefined);
  assert.equal(modules.safeSettings(value,actor(null)),value);
 });
 test('contact detail never queries documents or project groups from hidden modules',async t=>{
@@ -108,6 +110,74 @@ test('scoped settings save only submitted branding fields and reject hidden modu
  assert.equal(res.statusCode,200);assert.deepEqual(update.$set,{studioName:'Scoped'});
  const denied=response();await handler({user:actor(['settings']),body:{studioName:'Scoped',bankDetails:'redirect'}},denied);
  assert.equal(denied.statusCode,403);
+ const deniedPresets=response();await handler({user:actor(['settings','quotations']),body:{quotePresets:{video:[]}}},deniedPresets);
+ assert.equal(deniedPresets.statusCode,403);assert.deepEqual(update.$set,{studioName:'Scoped'});
+});
+test('settings update only supplied preset lists and preserve them on older unrelated saves', async t => {
+ const Config = require('../models/StudioConfig'), studio = require('../routes/studioRoutes');
+ const handler = studio.stack.find(layer => layer.route?.path === '/settings' && layer.route.methods.put).route.stack.at(-1).handle;
+ const base = { studioName: 'Sample Studio', invoicePrefix: 'TA', quotationValidityDays: 14 };
+ const saved = new Config({ ...base, quotePresets: { video: ['Highlight film'], photos: ['Couple portraits'] } });
+ let update;
+ t.mock.method(Config, 'findOneAndUpdate', async (_filter, value) => {
+  update = value;
+  for (const [key, item] of Object.entries(value.$set)) saved.set(key, item);
+  return saved;
+ });
+ const partial = response();
+ await handler({ user: actor(null), body: { ...base, quotePresets: { photos: [], albumSizes: [' 12 × 12 in '] } } }, partial);
+ assert.equal(partial.statusCode, 200);
+ assert.deepEqual(update.$set['quotePresets.photos'], []);
+ assert.deepEqual(update.$set['quotePresets.albumSizes'], ['12 × 12 in']);
+ assert.equal(Object.hasOwn(update.$set, 'quotePresets'), false);
+ assert.equal(Object.hasOwn(update.$set, 'quotePresets.video'), false);
+ const expected = { video: ['Highlight film'], photos: [], albumSizes: ['12 × 12 in'] };
+ assert.deepEqual(saved.toObject().quotePresets, expected);
+ const older = response();
+ await handler({ user: actor(null), body: { ...base, studioName: 'Renamed Studio' } }, older);
+ assert.equal(older.statusCode, 200);
+ assert.equal(saved.studioName, 'Renamed Studio');
+ assert.equal(Object.keys(update.$set).some(key => key.startsWith('quotePresets')), false);
+ assert.deepEqual(saved.toObject().quotePresets, expected);
+});
+test('quotation-only access cannot change the delivery task switch or clear a saved choice', async t => {
+ const Quote = require('../models/Quotation'), Config = require('../models/StudioConfig');
+ const studio = require('../routes/studioRoutes');
+ const handler = (path, method) => studio.stack.find(layer => layer.route?.path === path && layer.route.methods[method]).route.stack.at(-1).handle;
+ const saved = { _id: id, revision: 2, autoCreateDeliveryTasks: true, discountType: 'amount', discountValue: 0, discountPaise: 0 };
+ const body = {
+  clientName: 'Sample', email: 'sample@example.test', title: 'Collection', documentNumber: 'SAMPLE-01',
+  items: [{ title: 'Photography', quantity: 1, unitPricePaise: 10000 }],
+ };
+ const quotesOnly = actor(['quotations']);
+ const production = actor(['quotations', 'production']);
+ const updates = [];
+ t.mock.method(Config, 'findOne', async () => ({}));
+ t.mock.method(Quote, 'findById', async () => saved);
+ t.mock.method(Quote, 'create', async values => ({ _id: id, ...values }));
+ t.mock.method(Quote, 'findOneAndUpdate', async (_filter, update) => {
+  updates.push(update.$set);
+  Object.assign(saved, update.$set);
+  return saved;
+ });
+ const create = async user => {
+  const res = response();
+  await handler('/quotations', 'post')({ user, body: { ...body, autoCreateDeliveryTasks: true } }, res);
+  return res;
+ };
+ const revise = async (user, patch) => {
+  const res = response();
+  await handler('/quotations/:id', 'put')({ user, params: { id }, body: { ...body, revision: saved.revision, ...patch } }, res);
+  return res;
+ };
+ assert.equal((await create(quotesOnly)).statusCode, 403);
+ assert.equal((await create(production)).body.autoCreateDeliveryTasks, true);
+ assert.equal((await revise(quotesOnly, { autoCreateDeliveryTasks: false })).statusCode, 403);
+ assert.equal(updates.length, 0);
+ assert.equal((await revise(quotesOnly, {})).body.autoCreateDeliveryTasks, true);
+ assert.equal((await revise(quotesOnly, { autoCreateDeliveryTasks: true })).body.autoCreateDeliveryTasks, true);
+ assert.equal(updates.every(update => !Object.hasOwn(update, 'autoCreateDeliveryTasks')), true);
+ assert.equal((await revise(production, { autoCreateDeliveryTasks: false })).body.autoCreateDeliveryTasks, false);
 });
 test('a renamed owner cannot be impersonated through the vacant configured owner email',async t=>{
  const former=process.env.ADMIN_EMAIL;process.env.ADMIN_EMAIL='owner@example.test';t.after(()=>{if(former===undefined)delete process.env.ADMIN_EMAIL;else process.env.ADMIN_EMAIL=former;});

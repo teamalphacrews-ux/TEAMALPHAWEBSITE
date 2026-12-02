@@ -92,7 +92,7 @@ function safeSettings(value,user) {
   if(hasFullAccess(user)||value==null)return value;
   const raw=value.toObject?.()||value;
   const fields=new Set(['_id','studioName','legalName','gstin','profilePhotoUrl','logoUrl','whatsappNumber','whatsappMessage','instagramUrl','facebookUrl','email','phone','website','address','coverImage','colorTheme','fontTheme','currency','timezone']);
-  if(hasModule(user,'quotations'))['quotationValidityDays','quotationTerms','defaultDeliverables','billingDefaults','automation','communication','clientLinkDefaults'].forEach(key=>fields.add(key));
+  if(hasModule(user,'quotations'))['quotationValidityDays','quotationTerms','defaultDeliverables','quotePresets','billingDefaults','automation','communication','clientLinkDefaults'].forEach(key=>fields.add(key));
   if(hasModule(user,'invoices'))['invoicePrefix','billingDefaults','automation','communication','clientLinkDefaults'].forEach(key=>fields.add(key));
   if(['finance','quotations','invoices'].some(id=>hasModule(user,id)))['paymentInstructions','bankDetails','upiId'].forEach(key=>fields.add(key));
   if(hasModule(user,'production'))fields.add('productionDefaults');

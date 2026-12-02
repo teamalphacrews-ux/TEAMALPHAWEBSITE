@@ -33,6 +33,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
   gap: 4px 12px;
   background: #132725;
   color: #fff;
@@ -44,31 +45,33 @@
   color: #cfdfda;
 }
 
-.sq-owner-preview .sq-hero {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "logo studio"
-    "greeting greeting"
-    "message message";
-  align-content: start;
+.sq-owner-preview .sq-preview-return {
+  display: inline-flex;
   align-items: center;
-  justify-items: start;
-  column-gap: 14px;
-  min-height: 0;
-  padding: clamp(28px, 6vw, 60px) max(calc((100% - var(--sq-width)) / 2 + var(--sq-inset)), calc(var(--sq-gutter) + var(--sq-inset))) calc(var(--sq-overlap) + clamp(26px, 5vw, 52px));
-  background-color: #183c3a;
-  background-image:
-    linear-gradient(100deg, #0a2327db 0%, #10292ca8 58%, #172d2d40 100%),
-    var(--quote-preview-wallpaper, none);
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
-  text-align: left;
+  gap: 6px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.sq-owner-preview .sq-hero > img {
-  grid-area: logo;
+.sq-owner-preview .sq-hero {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  gap: 16px;
+  min-height: clamp(292px, 34vw, 390px);
+  padding: clamp(16px, 3vw, 32px) var(--sq-gutter);
+  background-color: #183c3a;
+}
+
+.sq-owner-preview .sq-hero-brand {
+  align-self: start;
+  justify-self: start;
+  min-width: 0;
+}
+
+.sq-owner-preview .sq-hero-brand > img {
+  flex: none;
   width: 48px;
   height: 48px;
   margin: 0;
@@ -76,15 +79,19 @@
   border-radius: 10px;
 }
 
-.sq-owner-preview .sq-hero > strong {
-  grid-area: studio;
+.sq-owner-preview .sq-hero-brand > strong {
   font-size: 13px;
   letter-spacing: .035em;
 }
 
+.sq-owner-preview .sq-hero-content {
+  place-self: center;
+  width: 100%;
+  text-align: center;
+}
+
 .sq-owner-preview .sq-hero h1 {
-  grid-area: greeting;
-  margin: clamp(22px, 4vw, 38px) 0 7px;
+  margin: 0 0 8px;
   font-family: inherit;
   font-size: clamp(30px, 6.5vw, 54px);
   font-weight: 650;
@@ -93,12 +100,14 @@
   text-wrap: balance;
 }
 
-.sq-owner-preview .sq-hero > p {
-  grid-area: message;
-  max-width: 37ch;
-  color: #eef7f3;
+.sq-owner-preview .sq-hero-content > p {
+  max-width: 42ch;
+  margin-inline: auto;
+  color: #fff;
   font-size: clamp(15px, 2.5vw, 19px);
+  font-weight: 500;
   line-height: 1.55;
+  text-wrap: balance;
 }
 
 .sq-owner-preview main {
@@ -330,12 +339,6 @@
 }
 
 @media screen and (max-width: 600px) {
-  .sq-owner-preview .sq-hero {
-    background-image:
-      linear-gradient(110deg, #0a2327d1, #10292caa 62%, #10292c9e),
-      var(--quote-preview-wallpaper, none);
-  }
-
   .sq-owner-preview .sq-meta {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px 12px;

@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { API_BASE_URL } from "../utils/apiConfig";
 import { resolveStudioImage } from '../utils/settingsDefaults';
+import { quoteWallpaperStyle } from '../utils/quoteWallpapers';
 import { installStudioBrowserTheme } from '../utils/studioBrowserTheme';
 import {
   clientDate as date,
@@ -557,11 +558,6 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
       )}
     </ProjectSection>
   );
-  const cover = quote.design?.coverImage || "";
-  const coverUrl =
-    /^\/assets\/[\w./-]+$/.test(cover) || /^https:\/\//.test(cover)
-      ? cover
-      : "/assets/studio-wedding.webp";
   const delivered = production?.state === "delivered";
   const currentStage =
     !accepted
@@ -633,11 +629,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
         </div>
       </header>
       <main className="cp-main">
-        <section className="cp-welcome" aria-labelledby="client-project-title">
-          {!IS_COMMERCIAL_DEPLOYMENT && <>
-            <img className="cp-cover-image" src={coverUrl} alt="" fetchPriority="high" />
-            <div className="cp-cover-shade" />
-          </>}
+        <section className="cp-welcome" aria-labelledby="client-project-title" style={quoteWallpaperStyle(quote.design?.coverImage)}>
           <div className="cp-welcome-content">
             <span className="cp-eyebrow">YOUR PROJECT OVERVIEW</span>
             <h1 id="client-project-title">

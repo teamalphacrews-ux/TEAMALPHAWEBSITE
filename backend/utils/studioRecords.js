@@ -85,6 +85,40 @@ function url(value) {
   }
   return v;
 }
+function softCopyDeliverables(value) {
+  if (!Array.isArray(value) || value.length > 30)
+    bad("Choose up to 30 soft copy deliverables");
+  const labels = new Map();
+  for (const entry of value) {
+    const label = text(entry, "soft copy deliverable", 160, true);
+    if (/[\r\n\t\u2028\u2029]/.test(label)) bad("Use one line for each soft copy deliverable");
+    const key = label.toLowerCase();
+    if (!labels.has(key)) labels.set(key, label);
+  }
+  return [...labels.values()];
+}
+function albumOptions(value) {
+  object(value);
+  const result = {};
+  if (value.pageCount !== undefined) {
+    const pageCount = number(value.pageCount, "album page count", Number.MAX_SAFE_INTEGER, true);
+    if (!pageCount) bad("Album page count must be at least one");
+    result.pageCount = pageCount;
+  }
+  const labels = {
+    size: "album size",
+    paperFinish: "album paper finish",
+    cover: "album cover",
+    binding: "album binding",
+    presentationBox: "album presentation box",
+  };
+  for (const [key, label] of Object.entries(labels)) {
+    const option = text(value[key], label, 100);
+    if (/[\r\n\t\u2028\u2029]/.test(option)) bad("Use one line for " + label);
+    if (option) result[key] = option;
+  }
+  return result;
+}
 function quotation(body) {
   object(body);
   if (
@@ -165,6 +199,13 @@ function quotation(body) {
       "Archived",
     ]),
     items,
+    ...(body.softCopyDeliverables !== undefined
+      ? { softCopyDeliverables: softCopyDeliverables(body.softCopyDeliverables) }
+      : {}),
+    ...(body.albumOptions !== undefined ? { albumOptions: albumOptions(body.albumOptions) } : {}),
+    ...(body.autoCreateDeliveryTasks !== undefined
+      ? { autoCreateDeliveryTasks: bool(body.autoCreateDeliveryTasks, "automatic delivery tasks") }
+      : {}),
     discountPaise,
     discountType,
     discountValue,

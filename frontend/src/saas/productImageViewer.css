@@ -1,0 +1,155 @@
+/* Full-size links stay available for keyboard users and browsers without dialog. */
+.sos-product, .sos-hover-proof, .sos-image-viewer {
+  --sos-capture-radius: clamp(10px, 1vw, 14px);
+}
+.sos-product :is(.sos-screen-panel, .sos-workspace-capture, .sos-client-capture-panel, .sos-phone-preview-screen, .sos-docs-path-image) picture,
+.sos-product :is(.sos-screen-panel, .sos-workspace-capture, .sos-client-capture-panel, .sos-phone-preview-screen, .sos-docs-path-image) picture img,
+.sos-product .sos-docs-path-image {
+  border-radius: var(--sos-capture-radius);
+}
+.sos-has-viewer :is(.sos-screen-panel, .sos-workspace-capture, .sos-client-capture-panel, .sos-phone-preview-screen) picture {
+  display: block;
+  cursor: zoom-in;
+  overflow: clip;
+}
+/* A body-level layer presents the complete image, including the corners of
+   thumbnails whose inline composition intentionally uses a crop. */
+.sos-has-viewer .sos-docs-path:hover .sos-docs-path-image img { transform: none; }
+.sos-hover-proof {
+  position: fixed;
+  z-index: 10000;
+  display: block;
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--sos-capture-radius);
+  outline: 1px solid #626267;
+  background: #171719;
+  box-shadow: 0 18px 46px rgb(0 0 0 / 48%);
+  cursor: zoom-in;
+}
+.sos-hover-proof[hidden] { display: none; }
+.sos-hover-proof img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  border-radius: inherit;
+}
+html.sos-viewer-open, .sos-viewer-open body { overflow: hidden; }
+dialog.sos-image-viewer {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(92vw, 1520px);
+  height: min(90vh, 1100px);
+  height: min(90dvh, 1100px);
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid #444447;
+  border-radius: 16px;
+  color: #faf9f7;
+  background: #111113;
+  color-scheme: dark;
+  font-family: var(--sx-public-font, Urbanist, system-ui, sans-serif);
+  overflow: hidden;
+}
+.sos-image-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.sos-image-viewer::backdrop { background: rgb(4 4 7 / 85%); }
+.sos-viewer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 22px;
+  border-bottom: 1px solid #363639;
+  background: #1d1d20;
+}
+.sos-viewer-toolbar h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 600 1.125rem/1.3 var(--sx-public-font, Urbanist, system-ui, sans-serif);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.sos-viewer-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 1px solid #515155;
+  border-radius: 10px;
+  background: transparent;
+  color: #faf9f7;
+  font: 600 .875rem/1.3 var(--sx-public-font, Urbanist, system-ui, sans-serif);
+  cursor: pointer;
+}
+.sos-viewer-toolbar svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+}
+.sos-image-viewer[data-zoomed] .sos-zoom-plus { visibility: hidden; }
+.sos-viewer-toolbar button:disabled { opacity: .5; cursor: default; }
+.sos-viewer-toolbar button:hover:enabled { background: #333337; }
+.sos-viewer-toolbar button:focus-visible, .sos-viewer-stage:focus-visible {
+  outline: 2px solid #f8c177;
+  outline-offset: -3px;
+}
+.sos-viewer-stage { overflow: auto; overscroll-behavior: contain; min-height: 0; }
+.sos-viewer-mat {
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+}
+.sos-viewer-mat img {
+  display: block;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  border-radius: var(--sos-capture-radius);
+  cursor: zoom-in;
+}
+.sos-image-viewer[data-zoomed] img { cursor: zoom-out; }
+.sos-image-viewer [hidden] { display: none; }
+.sos-viewer-message {
+  position: absolute;
+  top: 48%;
+  inset-inline: 1rem;
+  text-align: center;
+  font-size: 1rem;
+  color: #dadadd;
+}
+@media (max-width: 600px) {
+  dialog.sos-image-viewer {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .sos-viewer-toolbar { padding: 6px 10px 6px 16px; }
+  .sos-viewer-toolbar h2 { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sos-image-viewer[open] { animation: sos-viewer-enter 220ms cubic-bezier(.2,.75,.25,1); }
+  .sos-image-viewer[open]::backdrop { animation: sos-viewer-backdrop 180ms ease-out; }
+  @keyframes sos-viewer-enter {
+    from { transform: scale(.98); }
+    to { transform: none; }
+  }
+  @keyframes sos-viewer-backdrop { from { opacity: 0; } to { opacity: 1; } }
+}

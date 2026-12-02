@@ -17,14 +17,18 @@ export function commercialHomepage() {
       order: 'post',
       async handler(_options, bundle) {
         if (!commercial) return;
-        const [snapshot, typography, surfaces, handset, phoneCapabilities, entry] = await Promise.all([
+        const [snapshot, typography, surfaces, handset, phoneCapabilities, entry, explorerStyles, explorer, viewerStyles, viewer] = await Promise.all([
           load('./homepage.html'), load('../src/styles/urbanist.css'),
           load('../src/saas/commercialPublicSurface.css'), load('../src/saas/productHandset.css'),
           load('./phoneCapabilities.js'), load('./entry.js'),
+          load('../src/saas/productScreenExplorer.css'), load('../src/saas/productScreenExplorer.js'),
+          load('../src/saas/productImageViewer.css'), load('../src/saas/productImageViewer.js'),
         ]);
         const page = snapshot
-          .replace('</head>', () => `<style>${typography}\n${surfaces}\n${handset}</style></head>`)
-          .replace('</body>', () => `<script>${phoneCapabilities}</script></body>`);
+          .replace('</head>', () => `<style>${typography}\n${surfaces}\n${handset}\n${explorerStyles}\n${viewerStyles}</style></head>`)
+          .replace('</body>', () => `<script>${phoneCapabilities}</script>
+<script type="module">${explorer}\nmountScreenExplorer(document.querySelector('.sos-screen-preview'));</script>
+<script type="module">${viewer}\nmountProductImageViewer(document.querySelector('.sos-product'));</script></body>`);
         const homePath = `assets/commercial-home-${fingerprint(page)}.html`;
         const entryPath = `assets/commercial-entry-${fingerprint(entry)}.js`;
         this.emitFile({ type: 'asset', fileName: homePath, source: page });

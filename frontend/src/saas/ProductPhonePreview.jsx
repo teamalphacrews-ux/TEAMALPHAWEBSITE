@@ -38,7 +38,7 @@ function PhoneDisplay({ stage, children }) {
     </div>
     {!screenFailed && ['light', 'dark'].map(theme => <a key={theme} className="sos-phone-preview-open" data-theme={theme}
       href={base + '-' + theme + '@2x.webp'} target="_blank" rel="noopener"
-      aria-label={'Open full-size screen in a new tab. ' + description}>Open full-size screen<ArrowUpRight size={15} aria-hidden="true" /></a>)}
+      aria-label={'Open full-size screen. ' + description}>Open full-size screen<ArrowUpRight size={15} aria-hidden="true" /></a>)}
   </div>;
 }
 

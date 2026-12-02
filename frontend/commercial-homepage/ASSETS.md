@@ -10,4 +10,4 @@ The homepage serves its artwork and fonts from the application’s public assets
 | WhatsApp logo | The original 2026 green digital glyph from the [WhatsApp Brand Resource Center](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/). |
 | Fluid footage and poster frames | The reviewed hero, mobile and workbench films from Scene AI. The public media manifest records the source and encoding of each local rendition. The poster files use the corresponding reviewed frames. |
 | Inter, Manrope and Urbanist | The public `assets/fonts` folder contains the bundled SIL Open Font Licenses. |
-| Studio X OS screenshots | Captured from the fictional Studio X OS sample workspace. |
+| Studio X OS screenshots | Captured from the fictional Studio X OS sample workspace. The `screens/workspace-tour/` set shows Overview, Finance, and Tasks in both themes, captured in Chromium on 2 December 2026 at 1440 × 960 and 390 × 844 CSS pixels. The mobile captures use the phone layout. |

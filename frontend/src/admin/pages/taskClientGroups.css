@@ -1,0 +1,137 @@
+.production-workspace-refined .sx-task-client-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-width: 0;
+  color: var(--studio-text);
+}
+
+.production-workspace-refined .sx-task-client-heading > h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.production-workspace-refined .sx-task-client-heading > span {
+  flex: 0 0 auto;
+  color: var(--studio-muted);
+  font-size: .8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.sx-task-client-boards {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sx-task-client-groups {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.sx-task-client-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sx-task-client-group + .sx-task-client-group {
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--studio-border);
+}
+
+#sx-workspace-shell .sx-task-client-boards > .sx-task-empty-stage-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--studio-border);
+  border-radius: var(--studio-radius-control, 12px);
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  font: inherit;
+  font-size: .8125rem;
+  cursor: pointer;
+}
+
+#sx-workspace-shell .sx-task-client-boards > .sx-task-empty-stage-toggle:hover {
+  background: var(--studio-surface-2);
+}
+
+.sx-task-client-boards > .sx-task-empty-stage-toggle:focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+
+.sx-task-client-boards > .sx-task-empty-stage-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+#sx-workspace-shell .sx-task-client-group > .sx-task-board:not([data-show-empty]):not([data-dragging]) > .sx-task-lane[data-empty] {
+  display: none;
+}
+
+:is(#sx-workspace-shell, .studio-app) .production-workspace-refined .ops-task-table .sx-task-client-row > th {
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--studio-border);
+  background: var(--studio-surface-2);
+  color: var(--studio-text);
+  text-align: start;
+}
+
+@media (min-width: 769px) {
+  #sx-workspace-shell .sx-task-page .sx-task-client-group > .sx-task-board {
+    --sx-task-lane-min: 208px;
+    --sx-task-lane-max: 320px;
+    --sx-task-group-gap: var(--sx-task-gap, 12px);
+    box-sizing: border-box;
+    grid-template-columns: repeat(var(--sx-task-lane-count, 1), minmax(min(var(--sx-task-lane-min), 100%), 1fr));
+    gap: var(--sx-task-group-gap);
+    width: 100%;
+    max-width: calc(var(--sx-task-lane-count, 1) * (var(--sx-task-lane-max) + var(--sx-task-group-gap)) - var(--sx-task-group-gap));
+    overflow-x: auto;
+  }
+
+  @container task-board (max-width: 1090px) {
+    #sx-workspace-shell .sx-task-page .sx-task-client-group > .sx-task-board {
+      --sx-task-lane-min: 184px;
+      --sx-task-group-gap: 8px;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .sx-task-client-groups { gap: 16px; }
+  .sx-task-client-group { gap: 8px; }
+  .sx-task-client-group + .sx-task-client-group { padding-block-start: 16px; }
+
+  :is(#sx-workspace-shell, .studio-app) .production-workspace-refined .ops-task-table .sx-task-client-row {
+    display: block;
+    margin: 0;
+    padding: 12px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  :is(#sx-workspace-shell, .studio-app) .production-workspace-refined .ops-task-table .sx-task-client-row > th {
+    display: block;
+    width: auto;
+    padding: 0 4px 2px;
+    border: 0;
+    background: transparent;
+  }
+}

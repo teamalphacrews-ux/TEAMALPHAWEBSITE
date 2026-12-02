@@ -300,11 +300,9 @@ export default function ProductHero({ children }) {
         <a href="#on-the-go" className="sos-launch-mobile">Create. Quote. Invoice. Collect.<span>Wherever the work takes you.<ArrowDown size={15}/></span></a>
       </div>
       <div className="sos-showcase-stage" id="product-demo" ref={showcase} tabIndex={-1}>
-        <div className="sos-showcase-scroll-cue" aria-hidden="true"><span>Your next chapter, in view</span><ArrowDown size={16}/></div>
         <div className="sos-showcase-frame" onPointerMove={moveLight} onPointerLeave={resetLight}>
-          <div className="sos-showcase-label"><span><i/>A workspace that works with you</span><a href="#smart-link">Explore the client side<Link2 size={14}/><ArrowUpRight size={13}/></a></div>
+          <div className="sos-showcase-label"><h2>Explore the workspace</h2><a href="#smart-link">Client view<Link2 size={16}/></a></div>
           {children}
-          <div className="sos-showcase-caption"><span>Your new Overview. Explore daylight and dark mode.</span><span>Product preview · Sample data</span></div>
         </div>
       </div>
     </div>

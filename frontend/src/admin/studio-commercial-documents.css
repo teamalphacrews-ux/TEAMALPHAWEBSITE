@@ -757,28 +757,3 @@
     font-weight: 600;
   }
 }
-
-/* Let each document action keep its label when the editor narrows. */
-@media screen and (max-width: 760px) {
-  #sx-workspace-shell :is(.qw-quotation-toolbar[data-layout="editor"], .invoice-editor-toolbar > .invoice-toolbar-actions) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: stretch;
-    gap: 6px;
-  }
-  #sx-workspace-shell :is(.qw-quotation-toolbar[data-layout="editor"], .invoice-editor-toolbar > .invoice-toolbar-actions) > :is(button, .qw-menu, .invoice-menu) {
-    flex: 1 1 max-content;
-    width: auto;
-    min-width: 0;
-    grid-column: auto;
-  }
-  #sx-workspace-shell :is(.qw-quotation-toolbar[data-layout="editor"], .invoice-editor-toolbar > .invoice-toolbar-actions) :is(button.studio-control-button, .workspace-action-trigger) {
-    min-height: 44px;
-    padding-inline: 6px;
-    justify-content: center;
-  }
-  #sx-workspace-shell .invoice-editor-toolbar > .invoice-toolbar-actions:has(> :nth-child(4)) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}

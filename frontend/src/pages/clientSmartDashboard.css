@@ -37,9 +37,6 @@
     background: #333b43;
     box-shadow: none;
   }
-  .client-project.cp-dashboard .cp-cover-shade {
-    background: linear-gradient(90deg, #1b222be6, #2028328c 58%, #252d3733), linear-gradient(0deg, #171e2866, transparent 70%);
-  }
   .client-project.cp-dashboard .cp-welcome-content { padding: 29px 34px 23px; }
   .client-project.cp-dashboard .cp-welcome .cp-eyebrow { color: #eef0f2; font-size: 9px; letter-spacing: .14em; }
   .client-project.cp-dashboard .cp-welcome h1 {
@@ -256,8 +253,6 @@
   .client-project.cp-dashboard .cp-theme-toggle svg { width: 18px; height: 18px; }
   .client-project.cp-dashboard .cp-topbar .cp-private-label { background: var(--cp-subtle); color: var(--cp-muted); }
   .client-project.cp-dashboard .cp-welcome { min-height: 222px; align-items: center; margin-bottom: 27px; border: 1px solid var(--cp-line); border-radius: 25px; background: var(--cp-paper); box-shadow: var(--cp-shadow); }
-  .client-project.cp-dashboard .cp-cover-image { left: auto; right: 0; width: 43%; object-position: center 48%; opacity: .95; mask-image: linear-gradient(90deg, transparent, #000 20%); }
-  .client-project.cp-dashboard .cp-cover-shade { background: linear-gradient(90deg, var(--cp-paper) 0%, var(--cp-paper) 52%, transparent 85%); }
   .client-project.cp-dashboard .cp-welcome-content { color: var(--cp-ink); padding: 31px 34px 26px; max-width: 71%; }
   .client-project.cp-dashboard .cp-welcome .cp-eyebrow { color: var(--cp-muted); font-size: 9px; letter-spacing: .14em; }
   .client-project.cp-dashboard .cp-welcome h1 { color: var(--cp-ink); font-family: inherit; font-size: clamp(32px, 3.8vw, 47px); font-weight: 500; line-height: 1.12; letter-spacing: -.055em; margin: 10px 0 12px; text-wrap: balance; }
@@ -265,7 +260,6 @@
   .client-project.cp-dashboard .cp-cover-footer { margin-top: 24px; padding-top: 15px; color: var(--cp-muted); border-color: var(--cp-line); font-size: 10px; gap: 10px 22px; }
   .client-project.cp-dashboard .cp-cover-footer > span:first-child { color: var(--cp-ink); font-weight: 550; letter-spacing: .02em; }
   .client-project.cp-dashboard .cp-status-dot { background: #83ae46; box-shadow: 0 0 0 4px #87af4918; }
-  .client-project.cp-dashboard[data-theme="dark"] .cp-cover-image { opacity: .7; }
   .client-project.cp-dashboard[data-theme="dark"] .cp-status-dot { background: #c6e985; }
   .client-project.cp-dashboard .cp-dashboard-intro { margin: 0 1px 13px; }
   .client-project.cp-dashboard .cp-dashboard-intro small { color: var(--cp-muted); font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
@@ -366,9 +360,6 @@
   .client-project.cp-dashboard .cp-topbar .cp-private-label svg { width: 13px; height: 13px; }
   .client-project.cp-dashboard .cp-main { padding: 20px 16px 60px; }
   .client-project.cp-dashboard .cp-welcome { min-height: 208px; border-radius: 22px; margin-bottom: 24px; }
-  .client-project.cp-dashboard .cp-cover-image { width: 44%; opacity: .6; mask-image: linear-gradient(90deg, transparent, #000 45%); }
-  .client-project.cp-dashboard[data-theme="dark"] .cp-cover-image { opacity: .45; }
-  .client-project.cp-dashboard .cp-cover-shade { background: linear-gradient(90deg, var(--cp-paper) 0%, var(--cp-paper) 48%, transparent 95%); }
   .client-project.cp-dashboard .cp-welcome-content { max-width: 100%; padding: 24px 23px 21px; }
   .client-project.cp-dashboard .cp-welcome h1 { font-size: clamp(30px, 7.9vw, 38px); max-width: 84%; margin: 10px 0; }
   .client-project.cp-dashboard .cp-welcome .cp-eyebrow { font-size: 8px; }
@@ -408,9 +399,6 @@
 @media screen {
   .client-project.cp-dashboard .cp-welcome { min-height: 224px; align-items: center; border: 1px solid var(--cp-line); background: var(--cp-paper); box-shadow: 0 4px 20px #20262d03; }
   .client-project.cp-dashboard .cp-welcome-content { position: relative; z-index: 1; width: 65%; max-width: 65%; padding: 32px 35px 28px; }
-  .client-project.cp-dashboard .cp-cover-image,
-  .client-project.cp-dashboard[data-theme="dark"] .cp-cover-image { inset: 16px 16px 16px auto; width: 32%; height: calc(100% - 32px); border-radius: 19px; object-fit: cover; object-position: center 48%; opacity: 1; mask-image: none; }
-  .client-project.cp-dashboard .cp-cover-shade { display: none; }
   .client-project.cp-dashboard .cp-welcome h1 { font-size: clamp(32px, 3.7vw, 46px); letter-spacing: -.055em; max-width: 100%; margin: 10px 0 11px; }
   .client-project.cp-dashboard .cp-welcome p { font-size: 13px; max-width: 100%; color: var(--cp-muted); }
   .client-project.cp-dashboard .cp-cover-footer { margin-top: 22px; padding-top: 14px; font-size: 10px; }
@@ -468,8 +456,6 @@
 @media screen and (max-width: 680px) {
   .client-project.cp-dashboard .cp-welcome { min-height: 193px; }
   .client-project.cp-dashboard .cp-welcome-content { width: 100%; max-width: 100%; padding: 25px 23px 22px; }
-  .client-project.cp-dashboard .cp-cover-image,
-  .client-project.cp-dashboard[data-theme="dark"] .cp-cover-image { display: none; }
   .client-project.cp-dashboard .cp-welcome h1 { max-width: 100%; font-size: clamp(27px, 7vw, 34px); }
   .client-project.cp-dashboard .cp-welcome p { max-width: 100%; font-size: 12px; }
   .client-project.cp-dashboard .cp-feature-card { min-height: 210px; padding: 18px; border-radius: 22px; }

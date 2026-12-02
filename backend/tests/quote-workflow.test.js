@@ -15,6 +15,7 @@ test.beforeEach((t) => {
 const validate = require("../utils/studioRecords");
 const { expired, publicQuote } = require("../utils/quoteLifecycle");
 const Quotation = require("../models/Quotation");
+const QuoteTemplate = require("../models/QuoteTemplate");
 const Invoice = require("../models/Invoice");
 const StudioConfig = require("../models/StudioConfig");
 const QuoteDelivery = require("../models/QuoteDelivery");
@@ -24,6 +25,7 @@ const Notification = require("../models/Notification");
 const workflow = require("../services/quoteWorkflow");
 const mailer = require("../services/studioMailer");
 const routes = require("../routes/quoteWorkflowRoutes");
+const studioRoutes = require("../routes/studioRoutes");
 const publicRoutes = require("../routes/publicQuoteRoutes");
 const id = "507f1f77bcf86cd799439022";
 const token = "c".repeat(64);
@@ -53,6 +55,21 @@ test("quotation metadata validates booleans, references, numbering, reminders an
   assert.equal(values.expiryEnabled,false);
   assert.equal(values.role,undefined);
   for (const patch of [{ autoCreateInvoice: "true" }, { reminderDays: [0] }, { documentNumber: "bad\nnumber" }, { contactId: "x" }, { design: { coverImage: "javascript:alert(1)" } }, { design: { coverImage: "https://user:pass@example.com/image" } }, { design: { colorTheme: "red" } }]) assert.throws(() => validate.quotation({ ...body, ...patch }), { status:400 });
+});
+test("the delivery task switch is optional, boolean-only and private", () => {
+  assert.equal(Object.hasOwn(validate.quotation(body), "autoCreateDeliveryTasks"), false);
+  assert.equal(new Quotation(body).autoCreateDeliveryTasks, false);
+  const enabled = validate.quotation({
+    ...body, autoCreateDeliveryTasks: true, deliveryTasksCreatedAt: new Date(),
+  });
+  assert.equal(enabled.autoCreateDeliveryTasks, true);
+  assert.equal(Object.hasOwn(enabled, "deliveryTasksCreatedAt"), false);
+  assert.equal(validate.quotation({ ...body, autoCreateDeliveryTasks: false }).autoCreateDeliveryTasks, false);
+  for (const value of ["true", 1, null, {}])
+    assert.throws(() => validate.quotation({ ...body, autoCreateDeliveryTasks: value }), { status: 400 });
+  const client = publicQuote({ ...quote, autoCreateDeliveryTasks: true, deliveryTasksCreatedAt: new Date() }, {});
+  assert.equal(Object.hasOwn(client, "autoCreateDeliveryTasks"), false);
+  assert.equal(Object.hasOwn(client, "deliveryTasksCreatedAt"), false);
 });
 test("quotation and template designs keep the bundled wallpapers and existing cover options", () => {
   const presetNames = [
@@ -90,6 +107,116 @@ test("templates retain reusable settings and exclude all client/project identity
   assert.equal(value.expiryEnabled,false);
   assert.deepEqual(value.reminderDays,[3]);
   for (const key of ["contactId","studioProjectId","email","clientName","lead","documentNumber"]) assert.equal(value[key],undefined);
+});
+test("soft copy deliverables are optional, bounded, and reusable in quote templates", () => {
+  const labels = [" Complete RAW data ", "Edited photos", "edited photos"];
+  const expected = ["Complete RAW data", "Edited photos"];
+  const values = validate.quotation({ ...body, softCopyDeliverables: labels });
+  assert.deepEqual(values.softCopyDeliverables, expected);
+  assert.equal(values.totalPaise, quote.totalPaise);
+  const template = { ...body, name: "Wedding" };
+  const reusable = routes.templateValues({ ...template, softCopyDeliverables: labels });
+  assert.deepEqual(new QuoteTemplate(reusable).toObject().softCopyDeliverables, expected);
+  assert.equal(Object.hasOwn(routes.templateValues(template), "softCopyDeliverables"), false);
+  assert.deepEqual(routes.templateValues({ ...template, softCopyDeliverables: [] }).softCopyDeliverables, []);
+  assert.deepEqual(publicQuote(quote, {}).softCopyDeliverables, []);
+  for (const invalid of [null, "Reels", [22], [""], ["a\nb"], ["x".repeat(161)], Array(31).fill("Reels")]) {
+    assert.throws(() => validate.quotation({ ...body, softCopyDeliverables: invalid }), { status: 400 });
+  }
+});
+test("album options validate optional dimensions, finishes and a positive integer page count", () => {
+  const albumOptions = {
+    pageCount: 35,
+    size: " 30 × 12 in (open spread) ",
+    paperFinish: "Matte",
+    cover: "Linen",
+    binding: "Lay-flat",
+    presentationBox: "  ",
+    totalPaise: 1,
+  };
+  const expected = {
+    pageCount: 35,
+    size: "30 × 12 in (open spread)",
+    paperFinish: "Matte",
+    cover: "Linen",
+    binding: "Lay-flat",
+  };
+  const values = validate.quotation({ ...body, albumOptions });
+  assert.deepEqual(values.albumOptions, expected);
+  assert.equal(values.totalPaise, quote.totalPaise);
+  assert.equal(Object.hasOwn(validate.quotation(body), "albumOptions"), false);
+  assert.deepEqual(publicQuote(quote, {}).albumOptions, {});
+  const template = { ...body, name: "Wedding album" };
+  const reusable = routes.templateValues({ ...template, albumOptions });
+  assert.deepEqual(new QuoteTemplate(reusable).toObject().albumOptions, expected);
+  assert.equal(Object.hasOwn(routes.templateValues(template), "albumOptions"), false);
+  assert.deepEqual(routes.templateValues({ ...template, albumOptions: {} }).albumOptions, {});
+  for (const invalid of [
+    null, [], "Album",
+    { pageCount: 0 }, { pageCount: 2.5 }, { pageCount: "24" },
+    { pageCount: Number.MAX_SAFE_INTEGER + 1 }, { size: "x".repeat(101) },
+    { cover: "A\nB" }, { binding: 12 },
+  ]) assert.throws(() => validate.quotation({ ...body, albumOptions: invalid }), { status: 400 });
+});
+test("quote deliverables survive creation, older clients' edits, duplication, and public review", async t => {
+  let saved;
+  t.mock.method(StudioConfig, "findOne", async () => ({}));
+  t.mock.method(Quotation, "create", async values => {
+    const document = new Quotation({ _id: id, ...values });
+    assert.equal(document.validateSync(), undefined);
+    const row = document.toObject();
+    saved ||= row;
+    return row;
+  });
+  t.mock.method(Quotation, "findById", async () => saved);
+  t.mock.method(Quotation, "exists", async () => false);
+  t.mock.method(Quotation, "findOne", async () => ({ ...saved, status: "Sent" }));
+  t.mock.method(Quotation, "findOneAndUpdate", async (filter, update) => {
+    assert.equal(filter.revision, saved.revision);
+    saved = { ...saved, ...update.$set, revision: saved.revision + update.$inc.revision };
+    return saved;
+  });
+  const selected = ["Complete RAW data", "Reels"];
+  const albumOptions = { pageCount: 20, size: "12 × 12 in (closed album)", presentationBox: "Linen box" };
+  const created = await dispatch(studioRoutes, "POST", "/quotations", {
+    ...body, documentNumber: "DEMO-Q-01", softCopyDeliverables: selected, albumOptions,
+    autoCreateDeliveryTasks: true,
+  });
+  assert.equal(created.status, 201);
+  assert.deepEqual(created.body.softCopyDeliverables, selected);
+  assert.deepEqual(created.body.albumOptions, albumOptions);
+  const revised = await dispatch(studioRoutes, "PUT", `/quotations/${id}`, { ...body, revision: saved.revision });
+  assert.equal(revised.status, 200);
+  assert.deepEqual(revised.body.softCopyDeliverables, selected);
+  assert.deepEqual(revised.body.albumOptions, albumOptions);
+  assert.equal(revised.body.autoCreateDeliveryTasks, true);
+  const preview = await dispatch(routes, "GET", `/quotations/${id}/preview`);
+  assert.equal(preview.status, 200);
+  assert.deepEqual(preview.body.softCopyDeliverables, selected);
+  assert.deepEqual(preview.body.albumOptions, albumOptions);
+  assert.equal(preview.body.totalPaise, quote.totalPaise);
+  const shared = await dispatch(publicRoutes, "GET", `/${token}`);
+  assert.equal(shared.status, 200);
+  assert.deepEqual(shared.body.softCopyDeliverables, selected);
+  assert.deepEqual(shared.body.albumOptions, albumOptions);
+  saved.deliveryTasksCreatedAt = new Date();
+  const duplicate = await dispatch(routes, "POST", `/quotations/${id}/duplicate`);
+  assert.equal(duplicate.status, 201);
+  assert.deepEqual(duplicate.body.softCopyDeliverables, selected);
+  assert.deepEqual(duplicate.body.albumOptions, albumOptions);
+  assert.equal(duplicate.body.autoCreateDeliveryTasks, true);
+  assert.equal(Object.hasOwn(duplicate.body, "deliveryTasksCreatedAt"), false);
+  const albumCleared = await dispatch(studioRoutes, "PUT", `/quotations/${id}`, {
+    ...body, revision: saved.revision, albumOptions: {},
+  });
+  assert.equal(albumCleared.status, 200);
+  assert.deepEqual(albumCleared.body.albumOptions, {});
+  assert.deepEqual(albumCleared.body.softCopyDeliverables, selected);
+  const cleared = await dispatch(studioRoutes, "PUT", `/quotations/${id}`, {
+    ...body, revision: saved.revision, softCopyDeliverables: [],
+  });
+  assert.equal(cleared.status, 200);
+  assert.deepEqual(cleared.body.softCopyDeliverables, []);
 });
 test("all quotation workflow routes enforce admin authorization", async () => {
   for (const [method,path] of [["GET","preview"],["GET","email-history"],["POST","email"],["POST","share"],["POST","schedule"],["DELETE","schedule"],["POST","duplicate"],["POST","cancel"],["POST","archive"],["PATCH","project"],["PATCH","number"],["PUT","settings"]]) assert.equal((await dispatch(routes,method,`/quotations/${id}/${path}`,{},"client")).status,403);
@@ -134,6 +261,35 @@ test("manual sharing works without email and returns the canonical client link",
   assert.equal(result.body.quote.shareToken, undefined);
   assert.equal(result.body.quote.shareTokenHash, undefined);
   assert.equal(stored.shareTokenHash, require('../utils/quoteLifecycle').tokenHash(result.body.token));
+});
+test("the shared quote reads its saved wallpaper before and after client acceptance", async t => {
+  const coverImage = "/assets/quote-wallpapers/alpine-lake.webp";
+  let stored = {
+    ...quote,
+    ...validate.quotation({ ...body, design: { coverImage }, autoCreateInvoice: false }),
+    status: "Draft",
+  };
+  t.mock.method(Quotation, "findById", () => ({ select: async () => stored }));
+  t.mock.method(Quotation, "findOne", async filter =>
+    stored.shareTokenHash === filter.shareTokenHash && filter.status.$in.includes(stored.status) ? stored : null);
+  t.mock.method(Quotation, "findOneAndUpdate", async (_filter, update) => {
+    assert.equal(Object.hasOwn(update.$set, "design"), false);
+    stored = { ...stored, ...update.$set };
+    return stored;
+  });
+  t.mock.method(StudioConfig, "findOne", async () => ({ coverImage: "/assets/banner.jpg" }));
+  const { token: shareToken } = await workflow.shareQuote(id);
+  const link = "/" + shareToken;
+  const sent = await dispatch(publicRoutes, "GET", link);
+  assert.equal(sent.status, 200);
+  assert.equal(sent.body.design.coverImage, coverImage);
+  const accepted = await dispatch(publicRoutes, "POST", link + "/accept", {
+    acceptedBy: "Sample", consent: true, revision: stored.revision,
+  });
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.body.status, "Accepted");
+  assert.equal(accepted.body.design.coverImage, coverImage);
+  assert.equal((await dispatch(publicRoutes, "GET", link)).body.design.coverImage, coverImage);
 });
 test("an invalid public website configuration cannot mark a quote as shared", async t => {
   const previous = process.env.FRONTEND_URL;

@@ -1,0 +1,44 @@
+.quote-document-specifications {
+  margin-block: 24px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--sq-line, var(--studio-border, #dedede));
+}
+
+.quote-document-specifications h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.quote-document-specifications p {
+  margin: 0 0 6px;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.quote-document-specifications ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  font-size: .875rem;
+  line-height: 1.6;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+
+.quote-document-specifications .quote-album-details {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.quote-album-details li {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 1fr) minmax(0, 2fr);
+  gap: 4px 12px;
+}
+
+@media print {
+  .quote-document-specifications :is(h3, p) { break-after: avoid; }
+  .quote-document-specifications li { break-inside: avoid; }
+}

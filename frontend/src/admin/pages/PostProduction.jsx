@@ -50,13 +50,13 @@ import './financeProductionRefinement.css';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import './studioCommercialTasks.css';
 import './studioRecordDesk.css';
+import './taskClientGroups.css';
 import RecordViewSwitch from './RecordViewSwitch';
 import { recordPositions, settleRecordPositions } from './recordTransitions';
 import ScheduledWorkAction from '../components/operations/ScheduledWorkAction';
 import { nextProductionTask } from '../components/operations/nextScheduledWork';
-
-const getLeadId = (task) =>
-  typeof task.lead === "object" ? task.lead?._id : task.lead;
+import { applyProductionTaskUpdate } from '../utils/productionTaskUpdate';
+import { getLeadId, groupTasksByClient, indexTaskClients, taskProjectLabel } from '../utils/taskClientGroups';
 const isOverdue = (task, today) =>
   task.status !== "completed" &&
   task.dueDate &&
@@ -85,29 +85,55 @@ function TaskActionButtons({ task, disabled, canDelete, onToggle, onEdit, onDele
   </div>;
 }
 
-function CommercialTaskBoard({ tasks, getProject, crew, today, busyId, openEditor, toggleTask, requestDelete, canWrite, canDelete, moveTask }) {
+function TaskClientHeading({ group, id }) {
+  const count = group.tasks.length;
+  return <div className="sx-task-client-heading">
+    <h3 id={id}>{group.name}</h3>
+    <span>{count} {count === 1 ? 'task' : 'tasks'}</span>
+  </div>;
+}
+
+function ClientTaskBoards({ groups, ...boardProps }) {
+  const groupsId = useId();
+  const [showEmptyStages, setShowEmptyStages] = useState(false);
+  const hasEmptyStages = groups.some(group => new Set(group.tasks.map(taskLane)).size < taskBoardLanes.length);
+  return <div className="sx-task-client-boards">
+    {hasEmptyStages && (
+      <button type="button" className="sx-task-empty-stage-toggle" aria-expanded={showEmptyStages}
+        aria-controls={groupsId} onClick={() => setShowEmptyStages(show => !show)}>
+        {showEmptyStages ? 'Hide empty stages' : 'Show empty stages'}
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+    )}
+    <div className="sx-task-client-groups" id={groupsId}>
+      {groups.map(group => {
+        const headingId = groupsId + '-' + group.key;
+        return <section className="sx-task-client-group" key={group.key} aria-labelledby={headingId}>
+          <TaskClientHeading group={group} id={headingId} />
+          <CommercialTaskBoard {...boardProps} tasks={group.tasks} clientName={group.name} showEmptyStages={showEmptyStages} />
+        </section>;
+      })}
+    </div>
+  </div>;
+}
+
+function CommercialTaskBoard({ tasks, clientName, showEmptyStages, getProject, crew, today, busyId, openEditor, toggleTask, requestDelete, canWrite, canDelete, moveTask }) {
   const boardId = useId();
   const [dragged, setDragged] = useState(null);
   const [dropLane, setDropLane] = useState(null);
-  const [showEmptyStages, setShowEmptyStages] = useState(false);
   const finishDrag = () => { setDragged(null); setDropLane(null); };
   const lanes = taskBoardLanes.map(lane => ({
     ...lane,
     items: tasks.filter(task => taskLane(task) === lane.id),
   }));
-  const emptyStages = lanes.filter(lane => !lane.items.length);
-  return <div className="sx-task-board" role="region" aria-label="Production task board" tabIndex={0}
+  const visibleLaneCount = showEmptyStages || dragged ? lanes.length : lanes.filter(lane => lane.items.length).length;
+  return <div className="sx-task-board" role="region" aria-label={'Production stages for ' + clientName} tabIndex={0}
+    style={{ '--sx-task-lane-count': visibleLaneCount }}
     data-show-empty={showEmptyStages || undefined} data-dragging={Boolean(dragged) || undefined}>
-    {emptyStages.length > 0 && (
-      <button type="button" className="sx-task-empty-stage-toggle" aria-expanded={showEmptyStages}
-        aria-controls={emptyStages.map(lane => boardId + '-' + lane.id).join(' ')} onClick={() => setShowEmptyStages(show => !show)}>
-        {showEmptyStages ? 'Hide empty stages' : 'Show empty stages'}
-        <ChevronDown size={16} aria-hidden="true" />
-      </button>
-    )}
     {lanes.map(lane => {
       const { items } = lane;
-      return <section className="sx-task-lane" id={boardId + '-' + lane.id} data-lane={lane.id} key={lane.id} aria-labelledby={'sx-task-lane-' + lane.id}
+      const laneTitleId = boardId + '-' + lane.id;
+      return <section className="sx-task-lane" data-lane={lane.id} key={lane.id} aria-labelledby={laneTitleId}
         data-empty={!items.length || undefined}
         data-drop-target={dropLane === lane.id || undefined}
         onDragOver={event => {
@@ -123,7 +149,7 @@ function CommercialTaskBoard({ tasks, getProject, crew, today, busyId, openEdito
           if (taskLane(dragged) !== lane.id) moveTask(dragged, lane);
           finishDrag();
         }}>
-        <header className="sx-task-lane-header"><h3 id={'sx-task-lane-' + lane.id}><span aria-hidden="true" />{lane.title}</h3><span className="sx-task-lane-count">{items.length}<span className="ops-sr-only"> {items.length === 1 ? 'task' : 'tasks'}</span></span></header>
+        <header className="sx-task-lane-header"><h4 id={laneTitleId}><span aria-hidden="true" />{lane.title}</h4><span className="sx-task-lane-count">{items.length}<span className="ops-sr-only"> {items.length === 1 ? 'task' : 'tasks'}</span></span></header>
         <div className="sx-task-lane-items">
           {items.length ? items.map((task, index) => {
             const project = getProject(task);
@@ -141,7 +167,7 @@ function CommercialTaskBoard({ tasks, getProject, crew, today, busyId, openEdito
               <header className="sx-task-card-heading">
                 <button type="button" data-task-action="open" className="sx-task-card-title"
                   disabled={Boolean(busyId)} onClick={() => openEditor(task)}>{task.title}</button>
-                <p className="sx-task-card-project"><span aria-hidden="true" />{project?.name || (getLeadId(task) ? 'Linked project' : 'Studio task')}</p>
+                <p className="sx-task-card-project"><span aria-hidden="true" />{taskProjectLabel(task, project)}</p>
               </header>
               <div className="sx-task-card-status">
                 <span className={'sx-task-stage' + (done ? ' is-complete' : '')}>{done ? 'Completed' : task.productionStage || 'Not started'}</span>
@@ -185,7 +211,7 @@ export default function PostProduction() {
   const [projectError, setProjectError] = useState("");
   const [crewError, setCrewError] = useState("");
   const [query, setQuery] = useState("");
-  const useTopbarSearch = useWorkspaceModuleSearch({ label: 'Search tasks or projects', query, onChange: setQuery });
+  const useTopbarSearch = useWorkspaceModuleSearch({ label: 'Search tasks, clients or projects', query, onChange: setQuery });
   const viewKey = 'studioxos-task-view:' + (user?._id || user?.id || 'current');
   const [taskView, setTaskView] = useState(() => {
     if (!IS_COMMERCIAL_DEPLOYMENT) return 'list';
@@ -220,14 +246,14 @@ export default function PostProduction() {
   const workspace = useRef(null);
   const submittingTask = useRef(false);
   const previousTaskLayout = useRef(null);
+  const listId = useId();
   useLayoutEffect(() => {
     const previous = previousTaskLayout.current;
     if (busyId || !previous || !workspace.current) return;
     previousTaskLayout.current = null;
-    const container = workspace.current.querySelector('.sx-task-board,.ops-table-scroll');
-    if (container === previous.container) settleRecordPositions(container, previous.positions);
+    if (previous.container?.isConnected) settleRecordPositions(previous.container, previous.positions);
     if (!previous.focus || !document.hasFocus() || document.activeElement !== document.body) return;
-    const entry = container?.querySelector('[data-record-key="' + CSS.escape(previous.id) + '"]');
+    const entry = workspace.current.querySelector('[data-record-key="' + CSS.escape(previous.id) + '"]');
     const control = entry?.querySelector('[data-task-action="' + previous.focus + '"]')
       || workspace.current.querySelector('.sx-task-view-switch [aria-pressed=true]');
     control?.focus({ preventScroll: true });
@@ -296,11 +322,12 @@ export default function PostProduction() {
   );
   const getProject = useCallback(
     (task) =>
-      typeof task.lead === "object" && task.lead?.name
+      typeof task.lead === "object" && task.lead?._id
         ? task.lead
         : leadMap.get(getLeadId(task)),
     [leadMap],
   );
+  const taskClients = useMemo(() => indexTaskClients(tasks, getProject), [tasks, getProject]);
   const pending = tasks.filter((task) => task.status !== "completed");
   const completed = tasks.filter((task) => task.status === "completed");
   const overdue = pending.filter((task) => isOverdue(task, today));
@@ -332,7 +359,8 @@ export default function PostProduction() {
             getLeadId(task) !== projectFilter
           )
             return false;
-          return `${task.title} ${getProject(task)?.name || ""}`
+          const project = getProject(task);
+          return `${task.title} ${taskClients.get(task._id).name} ${taskProjectLabel(task, project)}`
             .toLowerCase()
             .includes(query.toLowerCase().trim());
         })
@@ -345,9 +373,10 @@ export default function PostProduction() {
             (b.dueDate ? new Date(b.dueDate).getTime() : Infinity)
           );
         }),
-    [tasks, filter, projectFilter, query, sort, getProject, today],
+    [tasks, filter, projectFilter, query, sort, getProject, taskClients, today],
   );
 
+  const taskGroups = groupTasksByClient(filteredTasks, taskClients);
   const nextTask = IS_COMMERCIAL_DEPLOYMENT && !loading && !loadError ? nextProductionTask(filteredTasks) : null;
   const openEditor = (task = null, newLeadId = undefined) => {
     setEditing(task);
@@ -437,13 +466,7 @@ export default function PostProduction() {
           operationAuth(),
         );
         if (!response.data?._id) throw new Error("The saved task was not returned.");
-        setTasks((current) =>
-          current.map((task) =>
-            task._id === editing._id
-              ? { ...task, ...response.data, lead: task.lead }
-              : task,
-          ),
-        );
+        setTasks(current => applyProductionTaskUpdate(current, response.data));
       } else {
         response = await axios.post(
           form.lead && !IS_COMMERCIAL_DEPLOYMENT
@@ -475,7 +498,8 @@ export default function PostProduction() {
   const updateTaskStage = async (task, changes, feedback) => {
     if (busyId || !canWrite) return;
     if (IS_COMMERCIAL_DEPLOYMENT) {
-      const container = workspace.current?.querySelector('.sx-task-board,.ops-table-scroll');
+      const card = workspace.current?.querySelector('[data-record-key="' + CSS.escape(task._id) + '"]');
+      const container = card?.closest('.sx-task-board,.ops-table-scroll');
       const active = document.activeElement;
       const focus = active?.closest('[data-record-key]')?.dataset.recordKey === task._id ? active.dataset.taskAction : null;
       previousTaskLayout.current = { container, positions: recordPositions(container), focus, id: task._id };
@@ -488,13 +512,7 @@ export default function PostProduction() {
         operationAuth(),
       );
       if (response.data?._id !== task._id) throw new Error("The updated task was not returned.");
-      setTasks((current) =>
-        current.map((item) =>
-          item._id === task._id
-            ? { ...item, ...response.data, lead: item.lead }
-            : item,
-        ),
-      );
+      setTasks(current => applyProductionTaskUpdate(current, response.data));
       toast.success(feedback);
     } catch (error) {
       toast.error(operationError(error, "We couldn't update the task."));
@@ -546,7 +564,7 @@ export default function PostProduction() {
   </div>;
 
   const viewSwitch = <RecordViewSwitch value={taskView} onChange={chooseTaskView} label="Task view"
-    className="sx-task-view-switch" surfaceSelector=".sx-task-board,.ops-table-scroll"
+    className="sx-task-view-switch" surfaceSelector=".sx-task-client-boards,.ops-table-scroll"
     views={[{ id: 'board', label: 'Board', icon: Columns3 }, { id: 'list', label: 'List', icon: List }]} />;
   const statusFilters = <div className="studio-tabs ops-tabs" role="group" aria-label="Filter tasks">
     {taskStages.map((tab) => (
@@ -661,8 +679,8 @@ export default function PostProduction() {
                     event.preventDefault();
                     event.currentTarget.blur();
                   }}
-                  placeholder="Search tasks or projects"
-                  aria-label="Search tasks or projects"
+                  placeholder="Search tasks, clients or projects"
+                  aria-label="Search tasks, clients or projects"
                 />
               </label>}
               <label className="production-project-filter"><span className="ops-sr-only">Project</span>
@@ -676,7 +694,7 @@ export default function PostProduction() {
                   <option value="unassigned">Studio tasks</option>
                   {leads.map((lead) => (
                     <option value={lead._id} key={lead._id}>
-                      {lead.name}
+                      {taskProjectLabel({ lead }, lead)}
                     </option>
                   ))}
                 </StudioSelect>
@@ -699,7 +717,7 @@ export default function PostProduction() {
           {nextTask && <ScheduledWorkAction
             title={'Next task · ' + nextTask.title}
             detail={[
-              getProject(nextTask)?.name || (getLeadId(nextTask) ? 'Linked project' : 'Studio task'),
+              taskProjectLabel(nextTask, getProject(nextTask)),
               Number.isFinite(Date.parse(nextTask.dueDate))
                 ? (isOverdue(nextTask, today) ? 'Overdue · ' : 'Due ') + operationDate(nextTask.dueDate)
                 : 'No due date yet',
@@ -717,7 +735,7 @@ export default function PostProduction() {
               <p>Try again to reconnect to your production workspace.</p>
             </div>
           ) : filteredTasks.length ? (
-            IS_COMMERCIAL_DEPLOYMENT && taskView === 'board' ? <CommercialTaskBoard tasks={filteredTasks} getProject={getProject} crew={crew} today={today} busyId={busyId} openEditor={openEditor} toggleTask={toggleTask} canWrite={canWrite} canDelete={canDelete} moveTask={moveTask} requestDelete={requestDelete} /> : <div className="ops-table-scroll">
+            IS_COMMERCIAL_DEPLOYMENT && taskView === 'board' ? <ClientTaskBoards groups={taskGroups} getProject={getProject} crew={crew} today={today} busyId={busyId} openEditor={openEditor} toggleTask={toggleTask} canWrite={canWrite} canDelete={canDelete} moveTask={moveTask} requestDelete={requestDelete} /> : <div className="ops-table-scroll">
               <table role="table" aria-label="Production tasks" className="studio-table ops-task-table studio-phone-record-table">
                 <thead role="rowgroup">
                   <tr role="row">
@@ -729,138 +747,143 @@ export default function PostProduction() {
                     </th>}
                   </tr>
                 </thead>
-                <tbody role="rowgroup">
-                  {filteredTasks.map((task) => {
-                    const project = getProject(task);
-                    const late = isOverdue(task, today);
-                    const done = task.status === "completed";
-                    return (
-                      <tr role="row"
-                        key={task._id} data-record-key={task._id}
-                        aria-busy={busyId === task._id}
-                        className={done ? "ops-task-done" : ""}
-                      >
-                        <td role="cell" data-label="Task & project">
-                          {IS_COMMERCIAL_DEPLOYMENT ? <div className="sx-task-list-identity">
-                            <button type="button" data-task-action="open" className="ops-title-button"
-                              disabled={Boolean(busyId)} onClick={() => openEditor(task)}>{task.title}</button>
-                            <p className="ops-task-project">
-                              <FolderOpen size={13} aria-hidden="true" />
-                              <span>{project?.name || (getLeadId(task) ? 'Linked project' : 'Studio task')}{project?.eventType && ' · ' + project.eventType}</span>
-                            </p>
-                            {(task.assignee || task.clientVisible) && <div className="sx-task-list-details">
-                              {task.assignee && <span><UserRound size={13} aria-hidden="true" />{task.assignee.name || crew.find(person => person._id === task.assignee)?.name || 'Assigned crew'}</span>}
-                              {task.clientVisible && <span><Eye size={13} aria-hidden="true" />{task.deliveryType ? task.deliveryType + ' · Client-visible' : 'Client-visible update'}</span>}
-                            </div>}
-                          </div> : (
-                            <div className="ops-task-title">
-                              <button
-                                data-task-action="complete" className={`ops-complete-button ${done ? "is-complete" : ""}`}
-                                disabled={!!busyId || !canWrite}
-                                onClick={() => toggleTask(task)}
-                                aria-label={`${done ? "Reopen" : "Complete"} task: ${task.title}`}
-                              >
-                                {done ? (
-                                  <CheckCircle2 size={20} />
-                                ) : (
-                                  <Circle size={20} />
-                                )}
-                              </button>
-                              <div>
+                {taskGroups.map(group => {
+                  const headingId = listId + '-' + group.key;
+                  return <tbody key={group.key} role="rowgroup" aria-labelledby={headingId}>
+                    <tr className="sx-task-client-row" role="row">
+                      <th scope="rowgroup" colSpan={(!IS_COMMERCIAL_DEPLOYMENT || canWrite) ? 4 : 3}>
+                        <TaskClientHeading group={group} id={headingId} />
+                      </th>
+                    </tr>
+                    {group.tasks.map((task) => {
+                      const project = getProject(task);
+                      const late = isOverdue(task, today);
+                      const done = task.status === "completed";
+                      return (
+                        <tr role="row"
+                          key={task._id} data-record-key={task._id}
+                          aria-busy={busyId === task._id}
+                          className={done ? "ops-task-done" : ""}
+                        >
+                          <td role="cell" data-label="Task & project">
+                            {IS_COMMERCIAL_DEPLOYMENT ? <div className="sx-task-list-identity">
+                              <button type="button" data-task-action="open" className="ops-title-button"
+                                disabled={Boolean(busyId)} onClick={() => openEditor(task)}>{task.title}</button>
+                              <p className="ops-task-project">
+                                <FolderOpen size={13} aria-hidden="true" />
+                                <span>{taskProjectLabel(task, project)}{project?.eventType && ' · ' + project.eventType}</span>
+                              </p>
+                              {(task.assignee || task.clientVisible) && <div className="sx-task-list-details">
+                                {task.assignee && <span><UserRound size={13} aria-hidden="true" />{task.assignee.name || crew.find(person => person._id === task.assignee)?.name || 'Assigned crew'}</span>}
+                                {task.clientVisible && <span><Eye size={13} aria-hidden="true" />{task.deliveryType ? task.deliveryType + ' · Client-visible' : 'Client-visible update'}</span>}
+                              </div>}
+                            </div> : (
+                              <div className="ops-task-title">
                                 <button
-                                  data-task-action="open" className="ops-title-button"
+                                  data-task-action="complete" className={`ops-complete-button ${done ? "is-complete" : ""}`}
+                                  disabled={!!busyId || !canWrite}
+                                  onClick={() => toggleTask(task)}
+                                  aria-label={`${done ? "Reopen" : "Complete"} task: ${task.title}`}
+                                >
+                                  {done ? (
+                                    <CheckCircle2 size={20} />
+                                  ) : (
+                                    <Circle size={20} />
+                                  )}
+                                </button>
+                                <div>
+                                  <button
+                                    data-task-action="open" className="ops-title-button"
+                                    disabled={!!busyId}
+                                    onClick={() => openEditor(task)}
+                                  >
+                                    {task.title}
+                                  </button>
+                                  <span className="ops-task-project">
+                                    <FolderOpen size={12} />
+                                    {taskProjectLabel(task, project)}
+                                    {project?.eventType && (
+                                      <i> / {project.eventType}</i>
+                                    )}
+                                  </span>
+                                  {task.clientVisible && (
+                                    <span className="ops-published-update">
+                                      {task.deliveryType} · {task.productionStage} ·
+                                      Client-visible
+                                    </span>
+                                  )}
+                                  {task.assignee && (
+                                    <span className="ops-published-update">
+                                      {task.assignee.name ||
+                                        crew.find(
+                                          (person) => person._id === task.assignee,
+                                        )?.name ||
+                                        "Assigned crew"}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </td>
+                          <td role="cell" data-label="Due date">
+                            <span
+                              className={`ops-due ${late ? "is-overdue" : ""}`}
+                            >
+                              {task.dueDate ? (
+                                <>
+                                  <CalendarDays size={13} aria-hidden="true" />
+                                  <span>{IS_COMMERCIAL_DEPLOYMENT && late && 'Overdue · '}{operationDate(task.dueDate)}</span>
+                                </>
+                              ) : (
+                                "No due date"
+                              )}
+                            </span>
+                            {late && !IS_COMMERCIAL_DEPLOYMENT && (
+                              <small className="ops-overdue-caption">
+                                Overdue
+                              </small>
+                            )}
+                          </td>
+                          <td role="cell" data-label="Status">
+                            {IS_COMMERCIAL_DEPLOYMENT ? (
+                              <span className={'sx-task-stage' + (done ? ' is-complete' : '')}>{done ? 'Completed' : task.productionStage || 'Not started'}</span>
+                            ) : (
+                              <span className={`studio-badge ops-status ${done ? "completed" : "pending"}`}>
+                                <span />
+                                {done ? "Completed" : "Pending"}
+                              </span>
+                            )}
+                          </td>
+                          {(!IS_COMMERCIAL_DEPLOYMENT || canWrite) && <td role="cell" data-label="Actions">
+                            {IS_COMMERCIAL_DEPLOYMENT ? canWrite && (
+                              <TaskActionButtons task={task} disabled={Boolean(busyId)} canDelete={canDelete}
+                                onToggle={toggleTask} onEdit={openEditor} onDelete={requestDelete} />
+                            ) : (
+                              <div className="ops-row-actions">
+                                {canWrite && <button
+                                  className="ops-icon-button"
                                   disabled={!!busyId}
+                                  aria-label={`Edit task: ${task.title}`}
                                   onClick={() => openEditor(task)}
                                 >
-                                  {task.title}
-                                </button>
-                                <span className="ops-task-project">
-                                  <FolderOpen size={12} />
-                                  {project?.name ||
-                                    (getLeadId(task)
-                                      ? "Linked project"
-                                      : "Studio task")}
-                                  {project?.eventType && (
-                                    <i> / {project.eventType}</i>
-                                  )}
-                                </span>
-                                {task.clientVisible && (
-                                  <span className="ops-published-update">
-                                    {task.deliveryType} · {task.productionStage} ·
-                                    Client-visible
-                                  </span>
-                                )}
-                                {task.assignee && (
-                                  <span className="ops-published-update">
-                                    {task.assignee.name ||
-                                      crew.find(
-                                        (person) => person._id === task.assignee,
-                                      )?.name ||
-                                      "Assigned crew"}
-                                  </span>
-                                )}
+                                  <Pencil size={15} />
+                                </button>}
+                                {canDelete && <button
+                                  className="ops-icon-button"
+                                  disabled={!!busyId}
+                                  aria-label={`Delete task: ${task.title}`}
+                                  onClick={() => requestDelete(task)}
+                                >
+                                  <Trash2 size={15} />
+                                </button>}
                               </div>
-                            </div>
-                          )}
-                        </td>
-                        <td role="cell" data-label="Due date">
-                          <span
-                            className={`ops-due ${late ? "is-overdue" : ""}`}
-                          >
-                            {task.dueDate ? (
-                              <>
-                                <CalendarDays size={13} aria-hidden="true" />
-                                <span>{IS_COMMERCIAL_DEPLOYMENT && late && 'Overdue · '}{operationDate(task.dueDate)}</span>
-                              </>
-                            ) : (
-                              "No due date"
                             )}
-                          </span>
-                          {late && !IS_COMMERCIAL_DEPLOYMENT && (
-                            <small className="ops-overdue-caption">
-                              Overdue
-                            </small>
-                          )}
-                        </td>
-                        <td role="cell" data-label="Status">
-                          {IS_COMMERCIAL_DEPLOYMENT ? (
-                            <span className={'sx-task-stage' + (done ? ' is-complete' : '')}>{done ? 'Completed' : task.productionStage || 'Not started'}</span>
-                          ) : (
-                            <span className={`studio-badge ops-status ${done ? "completed" : "pending"}`}>
-                              <span />
-                              {done ? "Completed" : "Pending"}
-                            </span>
-                          )}
-                        </td>
-                        {(!IS_COMMERCIAL_DEPLOYMENT || canWrite) && <td role="cell" data-label="Actions">
-                          {IS_COMMERCIAL_DEPLOYMENT ? canWrite && (
-                            <TaskActionButtons task={task} disabled={Boolean(busyId)} canDelete={canDelete}
-                              onToggle={toggleTask} onEdit={openEditor} onDelete={requestDelete} />
-                          ) : (
-                            <div className="ops-row-actions">
-                              {canWrite && <button
-                                className="ops-icon-button"
-                                disabled={!!busyId}
-                                aria-label={`Edit task: ${task.title}`}
-                                onClick={() => openEditor(task)}
-                              >
-                                <Pencil size={15} />
-                              </button>}
-                              {canDelete && <button
-                                className="ops-icon-button"
-                                disabled={!!busyId}
-                                aria-label={`Delete task: ${task.title}`}
-                                onClick={() => requestDelete(task)}
-                              >
-                                <Trash2 size={15} />
-                              </button>}
-                            </div>
-                          )}
-                        </td>}
-                      </tr>
-                    );
-                  })}
-                </tbody>
+                          </td>}
+                        </tr>
+                      );
+                    })}
+                  </tbody>;
+                })}
               </table>
             </div>
           ) : (
@@ -902,7 +925,7 @@ export default function PostProduction() {
                   ? "Task data unavailable"
                   : `${filteredTasks.length} of ${tasks.length} tasks`}
             </span>
-            <span>{IS_COMMERCIAL_DEPLOYMENT && taskView === 'board' ? 'Grouped by production stage' : 'Pending → Completed'}</span>
+            <span>Grouped by client</span>
           </div>
         </section>
         <aside className="ops-rail">
@@ -938,7 +961,7 @@ export default function PostProduction() {
                     </span>
                     <span>
                       <strong>{task.title}</strong>
-                      <small>{getProject(task)?.name || "Studio task"}</small>
+                      <small>{taskProjectLabel(task, getProject(task))}</small>
                       {isOverdue(task, today) && <em>Overdue</em>}
                     </span>
                   </button>
@@ -983,7 +1006,7 @@ export default function PostProduction() {
       </div>
       {!canWrite && editing && (
         <OperationsModal title={editing.title} onClose={() => setEditing(undefined)}>
-          <p>{getProject(editing)?.name || (getLeadId(editing) ? 'Linked project' : 'Studio task')}</p>
+          <p>{taskProjectLabel(editing, getProject(editing))}</p>
           <p>{editing.status === 'completed' ? 'Completed' : editing.productionStage || 'Not started'} · {editing.dueDate ? 'Due ' + operationDate(editing.dueDate) : 'No due date'}</p>
           {editing.clientUpdate && <p>{editing.clientUpdate}</p>}
         </OperationsModal>
@@ -1054,12 +1077,12 @@ export default function PostProduction() {
                   <option value="">Studio task</option>
                   {editing && form.lead && !leadMap.has(form.lead) && (
                     <option value={form.lead}>
-                      {getProject(editing)?.name || "Linked project"}
+                      {taskProjectLabel(editing, getProject(editing))}
                     </option>
                   )}
                   {leads.map((lead) => (
                     <option key={lead._id} value={lead._id}>
-                      {lead.name}
+                      {taskProjectLabel({ lead }, lead)}
                     </option>
                   ))}
                 </StudioSelect>

@@ -16,6 +16,7 @@ import { useStudioPreferences } from '../common/StudioPreferences';
 import { canWriteWorkspaceModule } from '../../../utils/workspaceActions';
 import { enquiryNextStep, enquiryProjectId, enquiryQuoteId, enquiryRemovalAction } from '../../../utils/enquiryWorkflow';
 import useStudioDialog from "./useStudioDialog";
+import { applyProductionTaskUpdate } from '../../utils/productionTaskUpdate';
 import { studioApi, studioAuth, initials, statusClass, leadStatusLabel, displayDate, dateInput, money, paidAmount, remainingAmount, populatedTasks, mergeLead } from "./leadUtils";
 
 function TaskWorkspace({ lead, onChange, canCreate, canUpdate, canDelete }) {
@@ -49,7 +50,7 @@ function TaskWorkspace({ lead, onChange, canCreate, canUpdate, canDelete }) {
     setBusy(task._id);
     try {
       const response = await axios.patch(`${studioApi}/api/tasks/${task._id}`, payload, studioAuth());
-      updateTasks(tasks.map((item) => item._id === task._id ? response.data : item));
+      updateTasks(applyProductionTaskUpdate(tasks, response.data));
       setEditing(null);
     } catch { toast.error("Couldn’t update the task"); } finally { setBusy(null); inFlight.current = false; }
   };

@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { TEAM_ALPHA_LOGO } from "../utils/branding";
-import { useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import axios from "axios";
-import { CheckCircle2, Printer } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Printer } from "lucide-react";
 import { API_BASE_URL } from "../utils/apiConfig";
 import { resolveStudioImage } from '../utils/settingsDefaults';
 import { workspaceRequest } from "../admin/components/operations/workspaceData";
 import StudioProductBrand from "../components/StudioProductBrand";
+import QuoteAlbumOptions from "../components/QuoteAlbumOptions";
+import QuoteDeliverables from "../components/QuoteDeliverables";
 import { documentAccentInk } from "../utils/documentAccent";
-import { LEGACY_DEFAULT_QUOTE_COVER, quotePreviewCover } from "../utils/quoteWallpapers";
+import { quoteWallpaperStyle } from "../utils/quoteWallpapers";
 import "./sharedQuotation.css";
 import "./studioClientGlass.css";
 import { IS_COMMERCIAL_DEPLOYMENT } from "../saas/release";
@@ -32,6 +34,7 @@ const date = (v) =>
       })
     : "—";
 export default function SharedQuotation() {
+  const { state } = useLocation();
   const { token, id } = useParams(),
     key = token || id;
   const [data, setData] = useState(null),
@@ -121,12 +124,6 @@ export default function SharedQuotation() {
               : "Inter, Arial, sans-serif",
       }
     : {};
-  const cover = quote?.design?.coverImage;
-  const heroStyle = preview
-    ? { "--quote-preview-wallpaper": `url(${JSON.stringify(quotePreviewCover(cover))})` }
-    : !IS_COMMERCIAL_DEPLOYMENT && {
-        backgroundImage: `linear-gradient(#10291e35,#14261e35),url("${cover || LEGACY_DEFAULT_QUOTE_COVER}")`,
-      };
   const surface = preview ? " sq-owner-preview" : IS_COMMERCIAL_DEPLOYMENT ? " studio-client-glass" : "";
   const quotationDocument = (
     <div className={`shared-quotation${surface}`} style={style}>
@@ -134,6 +131,11 @@ export default function SharedQuotation() {
       <meta name="referrer" content="no-referrer" />
       {preview && (
         <div className="sq-owner-banner">
+          {state?.returnToQuote && (
+            <Link className="sq-preview-return" to={`/admin/quotations?quote=${encodeURIComponent(id)}`} replace>
+              <ArrowLeft size={16} aria-hidden="true" /> Back to quote
+            </Link>
+          )}
           <strong>Owner preview</strong>
           <span>Acceptance is disabled.</span>
         </div>
@@ -146,29 +148,33 @@ export default function SharedQuotation() {
         </main>
       ) : (
         <>
-          <header className="sq-hero" style={heroStyle || undefined}>
-            <img src={resolveStudioImage(quote.studio.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL)} alt={quote.studio.name} />
-            <strong>{quote.studio.name}</strong>
-            <h1>Hi {quote.clientName.split(" ")[0]},</h1>
-            <p>
-              {quote.status === "Accepted"
-                ? "Thank you. Your quote has been accepted."
-                : expired
-                  ? "This quote has expired."
-                    : quote.expiryEnabled !== false && quote.validUntil
-                    ? `Please review and accept this quote by ${date(quote.validUntil)}.`
-                    : "Please review and accept your quote."}
-            </p>
-            {!preview && !expired &&
-              quote.status !== "Accepted" &&
-              quote.expiryEnabled !== false &&
-              quote.expiresAt && (
-                <small>
-                  {Math.floor(remaining / 86400000)} days ·{" "}
-                  {Math.floor(remaining / 3600000) % 24} hours remaining · 11:59
-                  PM IST
-                </small>
-              )}
+          <header className="sq-hero" style={quoteWallpaperStyle(quote.design?.coverImage)}>
+            <div className="sq-hero-brand">
+              <img src={resolveStudioImage(quote.studio.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL)} alt="" />
+              <strong>{quote.studio.name}</strong>
+            </div>
+            <div className="sq-hero-content">
+              <h1>Hi {quote.clientName.split(" ")[0]},</h1>
+              <p>
+                {quote.status === "Accepted"
+                  ? "Thank you. Your quote has been accepted."
+                  : expired
+                    ? "This quote has expired."
+                      : quote.expiryEnabled !== false && quote.validUntil
+                      ? `Please review and accept this quote by ${date(quote.validUntil)}.`
+                      : "Please review and accept your quote."}
+              </p>
+              {!preview && !expired &&
+                quote.status !== "Accepted" &&
+                quote.expiryEnabled !== false &&
+                quote.expiresAt && (
+                  <small>
+                    {Math.floor(remaining / 86400000)} days ·{" "}
+                    {Math.floor(remaining / 3600000) % 24} hours remaining · 11:59
+                    PM IST
+                  </small>
+                )}
+            </div>
           </header>
           <main>
             <section className="sq-paper sq-summary">
@@ -275,6 +281,8 @@ export default function SharedQuotation() {
                   <strong>{money(quote.totalPaise)}</strong>
                 </dd>
               </dl>
+              <QuoteDeliverables value={quote.softCopyDeliverables} />
+              <QuoteAlbumOptions value={quote.albumOptions} />
               {(quote.notes || quote.terms) && (
                 <div className="sq-notes">
                   <h3>{preview ? (quote.notes ? "Notes" : "Terms") : "NOTES"}</h3>

@@ -4,7 +4,7 @@ import StudioButton from '../common/StudioButton';
 import StudioSelect from '../common/StudioSelect';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Upload, Plus, Trash2, ExternalLink, Instagram, Facebook, MessageCircle, UsersRound, Webhook, Mail } from 'lucide-react';
+import { Upload, Plus, Trash2, ExternalLink, Instagram, Facebook, MessageCircle, UsersRound, Webhook, Mail, ChevronDown } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { WorkspaceField, WorkspaceError } from '../operations/WorkspaceUI';
@@ -17,6 +17,8 @@ import { studioImageUrl, studioImageFallback, whatsappContactUrl } from '../../.
 import { confirmProfileImage, isStudioProfileImagePath, profilePhotoRemoval } from '../../../utils/studioProfileImage';
 import { useAuth } from '../../../context/AuthContext';
 import { SettingsGroup } from './SettingsDisclosures';
+import QuotePresetsEditor from './QuotePresetsEditor';
+import './productionTemplateSettings.css';
 
 export function SettingsToggle({ label, description, value, onChange, disabled = false }) {
   const descriptionId = useId();
@@ -157,15 +159,85 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
     <SettingsGroup title="Client messages" description="Give your quotation and invoice emails a consistent voice.">{fields([['Quotation email subject', 'quoteSubject'], ['Invoice email subject', 'invoiceSubject'], ['Quotation email message', 'quoteMessage', { type: 'textarea', wide: true }], ['Invoice email message', 'invoiceMessage', { type: 'textarea', wide: true }]], 'communication')}<Help>Leave a message blank to use the standard studio message.</Help></SettingsGroup>
     <SettingsGroup title="Support & delivery notes" description="Help clients understand your response times and deliverables.">{fields([['Support hours & response time', 'supportHours', { type: 'textarea', wide: true, help: 'Shown with client support.' }]], 'communication')}{fields([['Default quotation terms', 'quotationTerms', { type: 'textarea', wide: true }], ['Standard deliverables', 'defaultDeliverables', { type: 'textarea', wide: true }]])}</SettingsGroup>
   </>;
-  if (tab === 'production') return <SettingsGroup defaultOpen title="Your delivery playbook" description="Reusable stages for photos, films and albums.">
-    <Help>Save repeatable production checklists. Your default template is applied when a new enquiry is booked; existing projects are unchanged. Targets count from the event date, or from booking if no date is set.</Help>
-    {field('Default production template', 'defaultTemplateId', { options: [{ value: '', label: 'Do not apply automatically' }, ...templates.map(template => ({ value: template.id, label: template.name || 'Untitled template' }))] }, 'productionDefaults')}
-    {templates.length > 0 && <label className="studio-field settings-template-picker">Template to edit<StudioSelect title="Template to edit" className="studio-input" value={activeTemplate?.id || ''} onChange={event => setSelectedTemplate(event.target.value)}>{templates.map(template => <option key={template.id} value={template.id}>{template.name || 'Untitled template'} · {template.stages.length} tasks</option>)}</StudioSelect><small>Edit one template at a time. Your changes stay when you switch templates.</small></label>}
-    <div ref={templateList}>{templates.map(template => <section className="settings-template" key={template.id} data-settings-template={template.id} hidden={template.id !== activeTemplate?.id}><div className="settings-template-heading"><label className="studio-field">Template name<input className="studio-input" value={template.name} maxLength={120} onChange={event => updateTemplate(template.id, { name: event.target.value })} /></label><button type="button" className="studio-icon-button" aria-label={'Remove template ' + template.name} onClick={() => { changeNested('productionDefaults', 'templates', templates.filter(item => item.id !== template.id)); if (values.productionDefaults.defaultTemplateId === template.id) changeNested('productionDefaults', 'defaultTemplateId', ''); }}><Trash2 size={16} /></button></div>
-      {template.stages.map((stage, index) => <details className="settings-production-task" key={index} open={index === 0}><summary><span><strong>{stage.title || "Untitled task"}</strong><small>{stage.category} · {stage.dueDays} days after the event</small></span><span aria-hidden="true">+</span></summary><div className="settings-production-stage"><label className="studio-field">Task name<input className="studio-input" value={stage.title} maxLength={200} onChange={event => updateStage(template, index, { title: event.target.value })} /></label><label className="studio-field">Deliverable<StudioSelect title="Deliverable" className="studio-input" value={stage.category} onChange={event => updateStage(template, index, { category: event.target.value })}>{['Photos', 'Album', 'Traditional video', 'Cinematic video', 'Other'].map(value => <option key={value}>{value}</option>)}</StudioSelect></label><label className="studio-field">Target days<input className="studio-input" type="number" min="0" max="730" value={stage.dueDays} onChange={event => updateStage(template, index, { dueDays: Number(event.target.value) })} /></label><label className="settings-check"><input type="checkbox" checked={stage.clientVisible} onChange={event => updateStage(template, index, { clientVisible: event.target.checked })} />Client visible</label><button type="button" className="studio-icon-button" aria-label={'Remove stage ' + (index + 1) + ' from ' + template.name} disabled={template.stages.length <= 1} onClick={() => updateTemplate(template.id, { stages: template.stages.filter((_, i) => i !== index) })}><Trash2 size={15} /></button></div></details>)}
-      <button type="button" className="studio-button small" disabled={template.stages.length >= 30} onClick={() => updateTemplate(template.id, { stages: [...template.stages, { title: 'New delivery task', category: 'Other', dueDays: 30, clientVisible: false }] })}><Plus size={14} />Add task</button>
-    </section>)}</div>
-    <button type="button" className="studio-button" disabled={templates.length >= 20} onClick={() => { const id = newId(); setSelectedTemplate(id); changeNested('productionDefaults', 'templates', [...templates, { id, name: 'New production template', stages: [{ title: 'Photo selection & editing', category: 'Photos', dueDays: 30, clientVisible: true }, { title: 'Album design', category: 'Album', dueDays: 60, clientVisible: true }, { title: 'Traditional video', category: 'Traditional video', dueDays: 45, clientVisible: true }, { title: 'Cinematic film', category: 'Cinematic video', dueDays: 60, clientVisible: true }] }]); }}><Plus size={15} />Add production template</button>
+  if (tab === 'quote-presets') return <QuotePresetsEditor value={values.quotePresets}
+    onChange={(key, list) => changeNested('quotePresets', key, list)} />;
+  if (tab === 'production') return <SettingsGroup defaultOpen className="settings-production-playbook" title="Your delivery playbook" description="Reusable stages for photos, films and albums.">
+    <Help>Your default template is applied when a new enquiry is booked. Task deadlines count from the event date, or from booking if no event date is set.</Help>
+    <div className="settings-production-controls">
+      {field('Default production template', 'defaultTemplateId', { options: [{ value: '', label: 'Do not apply automatically' }, ...templates.map(template => ({ value: template.id, label: template.name || 'Untitled template' }))] }, 'productionDefaults')}
+      <StudioButton type="button" variant="outline" icon={Plus} disabled={templates.length >= 20} onClick={() => {
+        const id = newId();
+        setSelectedTemplate(id);
+        changeNested('productionDefaults', 'templates', [...templates, {
+          id, name: 'New production template',
+          stages: [
+            { title: 'Photo selection & editing', category: 'Photos', dueDays: 30, clientVisible: true },
+            { title: 'Album design', category: 'Album', dueDays: 60, clientVisible: true },
+            { title: 'Traditional video', category: 'Traditional video', dueDays: 45, clientVisible: true },
+            { title: 'Cinematic film', category: 'Cinematic video', dueDays: 60, clientVisible: true },
+          ],
+        }]);
+      }}>Add production template</StudioButton>
+    </div>
+    <div ref={templateList} className="settings-production-templates" hidden={!templates.length}>
+      {templates.length > 0 && <label className="studio-field">
+        <span>Template to edit</span>
+        <StudioSelect title="Template to edit" className="studio-input" value={activeTemplate?.id || ''} onChange={event => setSelectedTemplate(event.target.value)}>
+          {templates.map(template => <option key={template.id} value={template.id}>{template.name || 'Untitled template'} · {template.stages.length} tasks</option>)}
+        </StudioSelect>
+      </label>}
+      {templates.map(template => (
+        <section className="settings-template" key={template.id} data-settings-template={template.id} hidden={template.id !== activeTemplate?.id}>
+          <div className="settings-template-heading">
+            <label className="studio-field">
+              <span>Template name</span>
+              <input className="studio-input" value={template.name} maxLength={120} onChange={event => updateTemplate(template.id, { name: event.target.value })} />
+            </label>
+            <StudioButton type="button" variant="icon" icon={Trash2} label={'Remove template ' + template.name} onClick={() => {
+              changeNested('productionDefaults', 'templates', templates.filter(item => item.id !== template.id));
+              if (values.productionDefaults.defaultTemplateId === template.id) changeNested('productionDefaults', 'defaultTemplateId', '');
+            }} />
+          </div>
+          {template.stages.map((stage, index) => (
+            <details className="settings-production-task" key={index} open={index === 0}>
+              <summary>
+                <span><strong>{stage.title || 'Untitled task'}</strong><small>{stage.category} · {stage.dueDays} days after the event</small></span>
+                <ChevronDown size={16} className="settings-production-task-chevron" aria-hidden="true" />
+              </summary>
+              <div className="settings-production-stage">
+                <div className="settings-production-stage-fields">
+                  <label className="studio-field">
+                    <span>Task name</span>
+                    <input className="studio-input" value={stage.title} maxLength={200} onChange={event => updateStage(template, index, { title: event.target.value })} />
+                  </label>
+                  <label className="studio-field">
+                    <span>Deliverable</span>
+                    <StudioSelect title="Deliverable" className="studio-input" value={stage.category} onChange={event => updateStage(template, index, { category: event.target.value })}>
+                      {['Photos', 'Album', 'Traditional video', 'Cinematic video', 'Other'].map(value => <option key={value}>{value}</option>)}
+                    </StudioSelect>
+                  </label>
+                  <label className="studio-field">
+                    <span>Target days</span>
+                    <input className="studio-input" type="number" min="0" max="730" value={stage.dueDays} onChange={event => updateStage(template, index, { dueDays: Number(event.target.value) })} />
+                  </label>
+                </div>
+                <div className="settings-production-stage-actions">
+                  <label className="settings-check">
+                    <input type="checkbox" checked={stage.clientVisible} onChange={event => updateStage(template, index, { clientVisible: event.target.checked })} />Client visible
+                  </label>
+                  <StudioButton type="button" variant="icon" icon={Trash2}
+                    label={'Remove stage ' + (index + 1) + ' from ' + template.name}
+                    disabled={template.stages.length <= 1}
+                    onClick={() => updateTemplate(template.id, { stages: template.stages.filter((_, i) => i !== index) })} />
+                </div>
+              </div>
+            </details>
+          ))}
+          <StudioButton type="button" variant="outline" icon={Plus} size="sm" disabled={template.stages.length >= 30}
+            onClick={() => updateTemplate(template.id, { stages: [...template.stages, { title: 'New delivery task', category: 'Other', dueDays: 30, clientVisible: false }] })}>Add task</StudioButton>
+        </section>
+      ))}
+    </div>
   </SettingsGroup>;
   if (tab === 'client') return <>
     <SettingsGroup defaultOpen title="Client dashboard" description="Choose what clients can see in newly created smart links.">{[['showCrew', 'Assigned crew', 'Show crew names and roles.'], ['showProgress', 'Production progress', 'Show editing stages and client-facing updates.'], ['showDeliverables', 'Deliverable links', 'Show approved photo, album and video links.'], ['showPayments', 'Invoice & payment schedule', 'Show issued invoices and their payment schedules.'], ['allowChat', 'Client support chat', 'Allow messages through the shared project link.']].map(([key, label, description]) => toggle('clientLinkDefaults', key, label, description))}</SettingsGroup>

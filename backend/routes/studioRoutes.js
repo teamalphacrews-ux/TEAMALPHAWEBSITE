@@ -53,6 +53,12 @@ const uniqueClientEmail = async (email, id) => {
 };
 const notFound = () =>
   Object.assign(new Error("Record not found"), { status: 404 });
+function authorizeQuoteDeliveryTasks(values, user, current = false) {
+  if (values.autoCreateDeliveryTasks === undefined || modules.hasModule(user, "production")) return;
+  if (values.autoCreateDeliveryTasks !== current)
+    throw Object.assign(new Error("Production access is required to change automatic delivery tasks."), { status: 403 });
+  delete values.autoCreateDeliveryTasks;
+}
 router.patch(
   "/booking-payments/:id",
   wrap(async (req, res) => {
@@ -138,7 +144,11 @@ router.put(
       const existing = await StudioConfig.findOne({ key: 'studio' }) || new StudioConfig();
       const parsed = validate.settings({ ...(existing.toObject?.() || existing), ...req.body });
       values = Object.fromEntries(Object.entries(parsed).filter(([key]) => Object.hasOwn(req.body, key)));
-    } else values = validate.settings(req.body);
+    } else {
+      const { quotePresets, ...settings } = validate.settings(req.body);
+      const presetUpdates = Object.entries(quotePresets || {}).map(([group, list]) => [`quotePresets.${group}`, list]);
+      values = { ...settings, ...Object.fromEntries(presetUpdates) };
+    }
     res.json(await StudioConfig.findOneAndUpdate(
         { key: "studio" },
         { $set: values },
@@ -217,6 +227,7 @@ router.post(
     const { quoteDefaults, clientLinkOptions } = require("../utils/documentDefaults");
     const { invoiceIssuer } = require("../utils/invoiceBranding");
     const values = validate.quotation({ ...quoteDefaults(studio, req.body.issueDate || new Date()), ...req.body });
+    authorizeQuoteDeliveryTasks(values, req.user);
     if (values.discountPaise > 0) await require('../services/studioSecurity').assertPermission(req.user.id, 'discounts');
     if (["Sent", "Accepted"].includes(values.status))
       throw Object.assign(
@@ -260,12 +271,13 @@ router.put(
         { status: 400 },
       );
     if (!require('../utils/moduleAccess').hasModule(req.user, 'invoices')) values.autoCreateInvoice = false;
-    await require("./quoteWorkflowRoutes").references(values);
     // Atomic revision guard prevents one editor from overwriting another's saved proposal.
     if (!Number.isSafeInteger(req.body.revision))
       throw Object.assign(new Error("A revision is required"), { status: 400 });
     const previous = await Quotation.findById(req.params.id);
     if (!previous) throw notFound();
+    authorizeQuoteDeliveryTasks(values, req.user, previous.autoCreateDeliveryTasks === true);
+    await require("./quoteWorkflowRoutes").references(values);
     if (previous.discountType !== values.discountType || Number(previous.discountValue || 0) !== Number(values.discountValue || 0) || Number(previous.discountPaise || 0) !== Number(values.discountPaise || 0))
       await require('../services/studioSecurity').assertPermission(req.user.id, 'discounts');
     const quote = await Quotation.findOneAndUpdate(

@@ -32,7 +32,16 @@
   align-items: center;
   flex-direction: column;
 }
-.sq-hero > img {
+.sq-hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+}
+.sq-hero-content {
+  max-width: 100%;
+}
+.sq-hero-brand > img {
   width: 65px;
   height: 65px;
   object-fit: contain;
@@ -40,7 +49,7 @@
   border-radius: 8px;
   margin-bottom: 16px;
 }
-.sq-hero > strong {
+.sq-hero-brand > strong {
   letter-spacing: 0.2em;
   font-size: 13px;
 }
@@ -50,13 +59,13 @@
   margin: 52px 0 10px;
   letter-spacing: -0.02em;
 }
-.sq-hero > p {
+.sq-hero-content > p {
   font-size: 24px;
   line-height: 1.5;
   max-width: 650px;
   margin: 0;
 }
-.sq-hero > small {
+.sq-hero-content > small {
   margin-top: 18px;
   color: #ffffffc9;
   font-size: 11px;
@@ -300,7 +309,7 @@
     margin-top: 30px;
     font-size: 24px;
   }
-  .sq-hero > p {
+  .sq-hero-content > p {
     font-size: 21px;
   }
   .shared-quotation main {

@@ -214,3 +214,27 @@
     & .cp-feature-icon { width: 28px; height: 28px; }
   }
 }
+
+@media screen {
+  :is(.client-project.cp-dashboard[data-theme], .client-project.cp-dashboard.studio-client-glass.studio-client-radiance[data-theme]) {
+    & .cp-welcome {
+      justify-content: center;
+    }
+
+    & .cp-welcome-content {
+      width: 100%;
+      max-width: 100%;
+      color: #fff;
+      text-align: center;
+    }
+
+    & .cp-welcome-content :is(h1, p) { margin-inline: auto; }
+    & .cp-welcome-content :is(h1, .cp-eyebrow) { color: #fff; }
+    & .cp-welcome-content :is(p, .cp-cover-footer, .cp-cover-footer > span:first-child) { color: #f3efeb; }
+    & .cp-welcome-content .cp-cover-footer {
+      justify-content: center;
+      align-items: center;
+      max-inline-size: 100%;
+    }
+  }
+}
