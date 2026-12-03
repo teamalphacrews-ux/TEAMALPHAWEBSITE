@@ -39,7 +39,12 @@ export function SettingsGroup({ title, description, children, defaultOpen = fals
   const open = context ? (context.active === null ? defaultOpen : context.active === id) : localOpen;
   const toggle = () => context ? context.setActive(open ? '' : id) : setLocalOpen(value => !value);
   return <section className={'settings-group settings-disclosure ' + className} data-settings-group={id}>
-    <h3 className="settings-disclosure-heading"><button type="button" id={id + '-heading'} aria-expanded={open} aria-controls={id + '-content'} onClick={toggle}><span><strong>{title}</strong>{description && <small>{description}</small>}</span><ChevronDown size={18} className="settings-disclosure-chevron" aria-hidden="true" /></button></h3>
-    <div className="settings-group-content" id={id + '-content'} role="region" aria-labelledby={id + '-heading'} hidden={!open}>{children}</div>
+    <h3 className="settings-disclosure-heading">
+      <button type="button" aria-labelledby={id + '-title'} aria-describedby={description ? id + '-description' : undefined} aria-expanded={open} aria-controls={id + '-content'} onClick={toggle}>
+        <span><strong id={id + '-title'}>{title}</strong>{description && <small id={id + '-description'}>{description}</small>}</span>
+        <ChevronDown size={18} className="settings-disclosure-chevron" aria-hidden="true" />
+      </button>
+    </h3>
+    <div className="settings-group-content" id={id + '-content'} role="region" aria-labelledby={id + '-title'} hidden={!open}>{children}</div>
   </section>;
 }

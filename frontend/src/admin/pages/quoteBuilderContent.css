@@ -1,0 +1,168 @@
+@media screen {
+  .quote-builder .quote-items-editor {
+    container: quote-items / inline-size;
+  }
+
+  .quote-builder .quote-line-items {
+    display: grid;
+  }
+
+  .quote-builder .quote-line-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(15rem, 1fr);
+    grid-template-areas: "copy price" "actions actions";
+    align-items: start;
+    column-gap: clamp(12px, 2vw, 24px);
+    row-gap: 4px;
+    min-width: 0;
+    padding-block: 14px 10px;
+    border-top: 1px solid var(--studio-border);
+    scroll-margin-block: 12px;
+  }
+
+  .quote-builder .quote-line-item:last-child {
+    padding-bottom: 0;
+  }
+
+  .quote-builder .quote-line-copy {
+    grid-area: copy;
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .quote-builder .quote-line-price {
+    grid-area: price;
+    display: grid;
+    grid-template-columns: minmax(3.5rem, .68fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 7px 10px;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .quote-builder .quote-line-price > label {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .quote-builder .quote-line-price :is(label, .quote-line-amount) > span {
+    color: var(--studio-muted);
+    font-size: var(--document-copy-size, .8125rem);
+    line-height: 1.35;
+  }
+
+  :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-line-item .studio-input {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    font-size: var(--document-copy-size, .875rem);
+  }
+
+  :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-line-title {
+    font-weight: 650;
+  }
+
+  :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-line-description {
+    min-height: 52px;
+    max-height: 14rem;
+    resize: vertical;
+  }
+
+  .quote-builder .quote-line-amount {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 3px 10px;
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding-block: 8px 0;
+    margin-top: 2px;
+    border-top: 1px solid var(--studio-border);
+  }
+
+  .quote-builder .quote-line-amount strong {
+    color: var(--studio-text);
+    font-size: var(--document-copy-size, .875rem);
+    font-weight: 680;
+    overflow-wrap: anywhere;
+  }
+
+  .quote-builder .quote-line-actions,
+  .quote-builder .quote-line-undo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+    min-width: 0;
+  }
+
+  .quote-builder .quote-line-actions {
+    grid-area: actions;
+    justify-content: space-between;
+  }
+
+  .quote-builder .quote-line-actions .quote-requirements-trigger {
+    padding: 0;
+    border: 0;
+  }
+
+  .quote-builder .quote-line-menu {
+    min-width: 0;
+    position: relative;
+  }
+
+  .quote-builder .quote-line-actions button { min-height: 44px; }
+
+  .quote-builder .quote-line-undo {
+    padding-block: 4px;
+    color: var(--studio-muted);
+  }
+
+  .quote-builder .quote-line-undo > span {
+    flex: 1 1 10rem;
+    overflow-wrap: anywhere;
+  }
+
+  .quote-builder .quote-deliverables-options {
+    gap: 0 14px;
+  }
+
+  .quote-builder .quote-deliverables-options > label {
+    border: 0;
+    border-bottom: 1px solid var(--studio-border);
+    border-radius: 0;
+    padding-inline: 4px;
+  }
+
+  .quote-builder :is(.quote-deliverables-editor, .quote-album-editor) > h2 {
+    margin-bottom: 10px;
+  }
+
+  .quote-builder .qw-editor-notes summary > span { overflow-wrap: anywhere; }
+
+  @container quote-items (max-width: 530px) {
+    .quote-builder .quote-line-item {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "copy" "price" "actions";
+      gap: 7px;
+    }
+
+    .quote-builder .quote-line-price {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 768px) {
+    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-line-item .studio-input {
+      font-size: max(16px, var(--document-copy-size, 16px));
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-line-actions .studio-button {
+      padding-inline: 8px;
+    }
+  }
+}

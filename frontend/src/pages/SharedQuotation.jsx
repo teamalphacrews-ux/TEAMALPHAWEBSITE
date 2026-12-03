@@ -19,6 +19,7 @@ import "./clientSmartLinkDocuments.css";
 import "./clientDocumentLayout.css";
 import "./ownerQuotePreview.css";
 import "./clientPhoneDocuments.css";
+import "./quotationDocument.css";
 import usePhoneDocumentTheme from "./usePhoneDocumentTheme";
 const money = (v) =>
   new Intl.NumberFormat("en-IN", {
@@ -128,19 +129,25 @@ export default function SharedQuotation() {
       }
     : {};
   const surface = preview ? " sq-owner-preview" : IS_COMMERCIAL_DEPLOYMENT ? " studio-client-glass" : "";
+  const status = expired ? "Expired" : quote?.status === "Sent" ? "Open" : quote?.status || "Open";
+  const returnSearch = new URLSearchParams(typeof state?.registerSearch === "string" ? state.registerSearch : "");
+  const editorSearch = new URLSearchParams();
+  if (preview) {
+    editorSearch.set("quote", id);
+    for (const key of ["status", "search", "sort"]) {
+      if (returnSearch.has(key)) editorSearch.set(key, returnSearch.get(key));
+    }
+  }
   const quotationDocument = (
-    <div className={`shared-quotation${surface}`} style={style}>
+    <div className={`shared-quotation sq-document${surface}`} style={style}>
       <meta name="robots" content="noindex,nofollow" />
       <meta name="referrer" content="no-referrer" />
       {preview && (
         <div className="sq-owner-banner">
-          {state?.returnToQuote && (
-            <Link className="sq-preview-return" to={`/admin/quotations?quote=${encodeURIComponent(id)}`} replace>
-              <ArrowLeft size={16} aria-hidden="true" /> Back to quote
-            </Link>
-          )}
-          <strong>Owner preview</strong>
-          <span>Acceptance is disabled.</span>
+          <Link className="sq-preview-return" to={{ pathname: "/admin/quotations", search: "?" + editorSearch.toString() }} replace>
+            <ArrowLeft size={16} aria-hidden="true" /> Back to quote
+          </Link>
+          <div className="sq-owner-banner-description"><strong>Owner preview</strong><span>Acceptance is disabled.</span></div>
         </div>
       )}
       {!quote ? (
@@ -182,18 +189,10 @@ export default function SharedQuotation() {
           <main>
             <section className="sq-paper sq-summary">
               <div className="sq-document-header">
-                <h2>
-                  <bdi>Quote #{quote.documentNumber || quote._id.slice(-6).toUpperCase()}</bdi>{" "}
-                  <span>
-                    {preview && quote.status === "Draft"
-                      ? "DRAFT"
-                      : quote.status === "Accepted"
-                        ? "ACCEPTED"
-                        : expired
-                          ? "EXPIRED"
-                          : "OPEN"}
-                  </span>
-                </h2>
+                <div className="sq-document-identity">
+                  <h2><bdi>Quote #{quote.documentNumber || quote._id.slice(-6).toUpperCase()}</bdi></h2>
+                  <span className="sq-document-status" data-status={status}>{status}</span>
+                </div>
                 <div>
                   <button
                     type="button"
@@ -206,7 +205,7 @@ export default function SharedQuotation() {
                   </button>
                 </div>
               </div>
-              {preview && quote.title && <p className="sq-preview-title">{quote.title}</p>}
+              {quote.title && <p className="sq-document-title">{quote.title}</p>}
               <div className="sq-meta">
                 <div>
                   FROM<strong>{quote.studio.name}</strong>
@@ -230,7 +229,7 @@ export default function SharedQuotation() {
                 </div>
               </div>
             </section>
-            <section className="sq-paper">
+            <section className="sq-paper sq-item-paper">
               <h2>Items</h2>
               <div className="sq-table">
                 <table aria-label="Quotation items" role="table">
@@ -249,14 +248,14 @@ export default function SharedQuotation() {
                       return <tr key={n} role="row">
                         <td role="cell">
                           <strong>{i.title || firstLine}</strong>
-                          {preview && <span className="sq-preview-item-rate" aria-hidden="true">
+                          <span className="sq-compact-item-rate" aria-hidden="true">
                             {i.quantity} × {money(i.unitPricePaise)}
-                          </span>}
+                          </span>
                           {description && <p>{description}</p>}
                         </td>
-                        <td role="cell"><span className="client-document-cell-label" aria-hidden="true">Quantity</span>{i.quantity}</td>
-                        <td role="cell"><span className="client-document-cell-label" aria-hidden="true">Unit price</span>{money(i.unitPricePaise)}</td>
-                        <td role="cell"><span className="client-document-cell-label" aria-hidden="true">Amount</span>{money(i.quantity * i.unitPricePaise)}</td>
+                        <td role="cell">{i.quantity}</td>
+                        <td role="cell"><bdi>{money(i.unitPricePaise)}</bdi></td>
+                        <td role="cell"><bdi>{money(i.quantity * i.unitPricePaise)}</bdi></td>
                       </tr>;
                     })}
                   </tbody>
@@ -271,7 +270,7 @@ export default function SharedQuotation() {
                     ? ` (${quote.discountValue}%)`
                     : ""}
                 </dt>
-                <dd>− {money(quote.discountPaise)}</dd>
+                <dd>{quote.discountPaise > 0 ? "− " : ""}{money(quote.discountPaise)}</dd>
                 {quote.taxPaise > 0 && (
                   <>
                     <dt>Tax ({quote.taxRateBps / 100}%)</dt>
@@ -287,11 +286,11 @@ export default function SharedQuotation() {
               <QuoteAlbumOptions value={quote.albumOptions} />
               {(quote.notes || quote.terms) && (
                 <div className="sq-notes">
-                  <h3>{preview ? (quote.notes ? "Notes" : "Terms") : "NOTES"}</h3>
+                  <h3>{quote.notes ? "Notes" : "Terms"}</h3>
                   <p>{quote.notes || quote.terms}</p>
                   {quote.notes && quote.terms && (
                     <>
-                      <h3>{preview ? "Terms" : "TERMS"}</h3>
+                      <h3>Terms</h3>
                       <p>{quote.terms}</p>
                     </>
                   )}

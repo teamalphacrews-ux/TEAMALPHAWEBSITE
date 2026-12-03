@@ -102,6 +102,15 @@ function AccountPreferences({ children, storageKey, token, preview, user }) {
       if (previousColorTheme) html.setAttribute('data-studio-color-theme', previousColorTheme); else html.removeAttribute('data-studio-color-theme');
     };
   }, [resolvedTheme, preferences.reduceMotion, preferences.colorTheme]);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--sx-user-font-scale', String(preferences.fontSizePercent / 100));
+    root.dataset.studioViewSize = preferences.viewSize;
+    return () => {
+      root.style.removeProperty('--sx-user-font-scale');
+      delete root.dataset.studioViewSize;
+    };
+  }, [preferences.fontSizePercent, preferences.viewSize]);
   useLayoutEffect(() => installStudioBrowserTheme(document, resolvedTheme, {
     canvasColor: resolvedTheme === 'dark' ? '#000000' : '#ffffff',
   }), [resolvedTheme]);
@@ -121,7 +130,11 @@ function AccountPreferences({ children, storageKey, token, preview, user }) {
       const next = normalize({ ...current.current, ...patch }); current.current = next; setPreferences(next);
       const local = write(storageKey, next);
       if (preview || !token) { setSyncState(local ? 'preview' : 'memory'); return; }
-      pending.current = { ...pending.current, ...patch, layoutVersion: 3, cardOrder: next.cardOrder, visibleCards: next.visibleCards }; persistPending();
+      pending.current = { ...pending.current, ...patch };
+      if ('visibleCards' in patch || 'cardOrder' in patch || 'layoutVersion' in patch) {
+        Object.assign(pending.current, { layoutVersion: next.layoutVersion, cardOrder: next.cardOrder, visibleCards: next.visibleCards });
+      }
+      persistPending();
       setSyncState('saving'); clearTimeout(timer.current); timer.current = setTimeout(flush, 350);
     };
     if (Object.hasOwn(patch, 'theme')) {

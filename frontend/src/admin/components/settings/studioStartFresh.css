@@ -3,9 +3,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
+  gap: 12px 16px;
   min-width: 0;
-  padding: 16px 18px;
+  padding: 16px;
   border: 1px solid var(--studio-border);
   border-radius: 14px;
   background: var(--studio-surface);
@@ -13,8 +13,8 @@
 
 .studio-start-fresh > div { flex: 1 1 240px; min-width: 0; }
 .studio-start-fresh h3 { margin: 0; font-size: 17px; line-height: 1.35; }
-.studio-start-fresh p { margin: 4px 0 0; color: var(--studio-muted); font-size: 14px; line-height: 1.5; }
-.studio-start-fresh .studio-button { min-height: 44px; }
+.studio-start-fresh p { margin: 4px 0 0; color: var(--studio-muted); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.studio-start-fresh .studio-button { min-height: 44px; color: var(--studio-danger-ink, var(--studio-text)); }
 
 .studio-start-fresh-form { display: grid; gap: 16px; min-width: 0; }
 .ops-modal:has(.studio-start-fresh-form) .studio-modal-header p { overflow-wrap: anywhere; }

@@ -11,6 +11,7 @@ import "../admin/pages/invoiceWorkspace.css";
 import "./studioClientGlass.css";
 import "./clientDocumentLayout.css";
 import "./clientPhoneDocuments.css";
+import "./publicInvoiceDocument.css";
 import usePhoneDocumentTheme from "./usePhoneDocumentTheme";
 import { IS_COMMERCIAL_DEPLOYMENT } from "../saas/release";
 const money = (value) =>
@@ -46,6 +47,12 @@ export function InvoiceDocument({ invoice, preview = false }) {
     return { ...p, remaining: Math.max(0, p.amountPaise - credit) };
   });
   const next = payments.find((p) => p.remaining > 0);
+  const cancelled = i.status === "Cancelled" || i.documentStatus === "Cancelled";
+  const nextDate = date(next?.dueDate || i.dueDate);
+  const studioName = i.studio?.name || "Team Alpha";
+  const logo = resolveStudioImage(i.studio?.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL);
+  const documentNumber = i.documentNumber || "INV-" + String(i._id || "").slice(-8).toUpperCase();
+  const status = cancelled ? "Cancelled" : i.status === "Paid" ? "Paid" : i.documentStatus === "Sent" ? "Issued" : i.documentStatus || "Draft";
   const design = i.design || {};
   const accent = /^#[a-f\d]{6}$/i.test(design.accentColor || "")
     ? design.accentColor
@@ -57,7 +64,7 @@ export function InvoiceDocument({ invoice, preview = false }) {
       : "/assets/studio-wedding.webp";
   return (
     <div
-      className={`invoice-public font-${design.fontFamily || "modern"}${IS_COMMERCIAL_DEPLOYMENT ? " studio-client-glass" : ""}`}
+      className={`invoice-public invoice-review font-${design.fontFamily || "modern"}${IS_COMMERCIAL_DEPLOYMENT ? " studio-client-glass" : ""}`}
       style={{
         "--invoice-accent": accent,
         "--invoice-accent-ink": documentAccentInk(accent),
@@ -72,38 +79,48 @@ export function InvoiceDocument({ invoice, preview = false }) {
         </div>
       )}
       <header className="invoice-client-hero">
-        {design.showLogo !== false && (
-          <img
-            src={resolveStudioImage(i.studio?.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL)}
-            alt={i.studio?.name || "Team Alpha"}
-          />
-        )}
-        <span>{i.studio?.name || "TEAM ALPHA"}</span>
-        <h1>
-          Hi {i.clientName.split(" ")[0]},<br />
-          {outstanding ? (
-            <>
-              Your next payment of{" "}
-              {money((next?.remaining || outstanding * 100) / 100)} is due
-              <br />
-              on {date(next?.dueDate || i.dueDate)}.
-            </>
-          ) : (
-            "Thank you. Your invoice is paid."
-          )}
-        </h1>
+        <div className="invoice-hero-brand">
+          {design.showLogo !== false && <img src={logo} alt="" />}
+          <strong>{studioName}</strong>
+        </div>
+        <div className="invoice-hero-entry">
+          <h1>{i.clientName?.trim() ? "Hi " + i.clientName.trim().split(/\s+/)[0] + "," : "Your invoice"}</h1>
+          <p>{cancelled ? "This invoice has been cancelled." : outstanding > 0
+            ? "Your next payment of " + money((next?.remaining || outstanding * 100) / 100) + (nextDate === "—" ? " is outstanding." : " is due on " + nextDate + ".")
+            : "Thank you. Your invoice is paid."}</p>
+        </div>
       </header>
       <main className="invoice-client-main">
-        <section className="invoice-paper">
+        <section className="invoice-paper invoice-summary-paper">
+          <div className="invoice-paper-heading">
+            <div className="invoice-document-identity">
+              <h2><bdi>Invoice {documentNumber}</bdi></h2>
+              <span className="invoice-status" data-status={status}>{status}</span>
+            </div>
+            <div className="invoice-paper-tools">
+              <button type="button" aria-label="Print invoice" title="Print invoice" onClick={() => window.print()}>
+                <Printer size={19} aria-hidden="true" />
+              </button>
+              <button type="button" aria-label="Download invoice PDF" title="Download invoice PDF"
+                onClick={() => {
+                  setPdfError("");
+                  downloadInvoice(i).catch(() => setPdfError("PDF download failed. Use Print to save a PDF."));
+                }}>
+                <Download size={19} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          {i.title && <p className="invoice-document-title">{i.title}</p>}
           <div className="invoice-document-brand">
             {design.showLogo !== false && (
               <img
-                src={resolveStudioImage(i.studio?.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL)}
+                src={logo}
                 alt=""
               />
             )}
             <div>
-              <strong>{i.studio?.name || "TEAM ALPHA"}</strong>
+              <span className="invoice-metadata-label">From</span>
+              <strong>{studioName}</strong>
               {i.studio?.address && <span className="invoice-issuer-address">{i.studio.address}</span>}
               <div className="invoice-issuer-contact">
                 {i.studio?.email && <span>{i.studio.email}</span>}
@@ -113,44 +130,9 @@ export function InvoiceDocument({ invoice, preview = false }) {
               </div>
             </div>
           </div>
-          <div className="invoice-paper-heading">
-            <h2>
-              Invoice{" "}
-              {i.documentNumber ||
-                `INV-${String(i._id || "")
-                  .slice(-8)
-                  .toUpperCase()}`}
-            </h2>
-            <span className="invoice-status">
-              {i.status === "Paid"
-                ? "PAID"
-                : i.documentStatus?.toUpperCase() || "DRAFT"}
-            </span>
-            <div className="invoice-paper-tools">
-              <button aria-label="Print invoice" onClick={() => window.print()}>
-                <Printer size={20} />
-              </button>
-              <button
-                aria-label="Download invoice PDF"
-                onClick={() =>
-                  downloadInvoice(i).catch(() =>
-                    setPdfError(
-                      "PDF download failed. Use Print to save a PDF.",
-                    ),
-                  )
-                }
-              >
-                <Download size={20} />
-              </button>
-            </div>
-          </div>
-          {i.title && <h2 className="invoice-document-title">{i.title}</h2>}
           <div className="invoice-document-meta">
             <div>
-              FROM<strong>{i.studio?.name || "TEAM ALPHA"}</strong>
-            </div>
-            <div>
-              TO<strong>{i.clientName}</strong>
+              <span className="invoice-metadata-label">Billed to</span><strong>{i.clientName}</strong>
               {i.clientAddress && (
                 <span className="invoice-billing-address">
                   {i.clientAddress}
@@ -158,20 +140,21 @@ export function InvoiceDocument({ invoice, preview = false }) {
               )}
             </div>
             <div>
-              ISSUE DATE<strong>{date(i.invoiceDate)}</strong>
+              <span className="invoice-metadata-label">Issue date</span><strong>{date(i.invoiceDate)}</strong>
             </div>
+            {i.dueDate && <div><span className="invoice-metadata-label">Final due date</span><strong>{date(i.dueDate)}</strong></div>}
           </div>
           {pdfError && <p role="alert">{pdfError}</p>}
-          {outstanding > 0 && (
-            <button
-              className="invoice-pay-now"
-              onClick={() => setPayment(true)}
-            >
-              {preview ? "Payment instructions" : "Make payment"}
-            </button>
+          {!cancelled && outstanding > 0 && (
+            <div className="invoice-payment-callout">
+              <div><span>Amount due</span><strong>{money(outstanding)}</strong></div>
+              <button type="button" className="invoice-pay-now" onClick={() => setPayment(true)}>
+                {preview ? "Payment instructions" : "Make payment"}
+              </button>
+            </div>
           )}
         </section>
-        <section className="invoice-paper">
+        <section className="invoice-paper invoice-items-paper">
           <h2>Items</h2>
           <div className="invoice-table-wrap">
             <table className="invoice-document-table" aria-label="Invoice items" role="table">
@@ -188,11 +171,12 @@ export function InvoiceDocument({ invoice, preview = false }) {
                   <tr key={index} role="row">
                     <td role="cell">
                       <strong>{r.title || "Service"}</strong>
-                      <p>{r.description}</p>
+                      <span className="invoice-compact-item-rate" aria-hidden="true">{r.quantity} × {money(r.unitPricePaise / 100)}</span>
+                      {r.description && <p>{r.description}</p>}
                     </td>
-                    <td role="cell"><span className="client-document-cell-label" aria-hidden="true">Quantity</span>{r.quantity}</td>
-                    <td role="cell"><span className="client-document-cell-label" aria-hidden="true">Unit price</span>{money(r.unitPricePaise / 100)}</td>
-                    <td role="cell"><span className="client-document-cell-label" aria-hidden="true">Amount</span>{money((r.quantity * r.unitPricePaise) / 100)}</td>
+                    <td role="cell">{r.quantity}</td>
+                    <td role="cell"><bdi>{money(r.unitPricePaise / 100)}</bdi></td>
+                    <td role="cell"><bdi>{money((r.quantity * r.unitPricePaise) / 100)}</bdi></td>
                   </tr>
                 ))}
               </tbody>
@@ -209,7 +193,7 @@ export function InvoiceDocument({ invoice, preview = false }) {
               )}
             </dd>
             <dt>Discount</dt>
-            <dd>−{money(i.discount)}</dd>
+            <dd>{Number(i.discount) > 0 ? "−" : ""}{money(i.discount)}</dd>
             {!!i.taxAmount && (
               <>
                 <dt>Tax ({Number(i.taxRateBps || 0) / 100}%)</dt>
@@ -235,20 +219,20 @@ export function InvoiceDocument({ invoice, preview = false }) {
           </dl>
           {i.notes && (
             <div className="invoice-document-note">
-              <small>NOTES</small>
+              <h3>Notes</h3>
               <p>{i.notes}</p>
             </div>
           )}
           {i.terms && (
             <div className="invoice-document-note">
-              <small>TERMS</small>
+              <h3>Terms</h3>
               <p>{i.terms}</p>
             </div>
           )}
         </section>
         {i.paymentScheduleEnabled && (
-          <section className="invoice-paper">
-            <h2>Payment Schedule</h2>
+          <section className="invoice-paper invoice-schedule-paper">
+            <h2>Payment schedule</h2>
             <div className="invoice-table-wrap">
               <table className="invoice-document-table is-schedule" aria-label="Payment schedule" role="table">
                 <thead role="rowgroup">
@@ -269,12 +253,12 @@ export function InvoiceDocument({ invoice, preview = false }) {
                       <td role="cell"><span className="client-document-cell-label" aria-hidden="true">Due date</span>{date(p.dueDate)}</td>
                       <td role="cell">
                         <span className="client-document-cell-label" aria-hidden="true">Status</span>
-                        <span className="invoice-status">
+                        <span className="invoice-status" data-status={p.remaining === 0 ? "Paid" : p.remaining < p.amountPaise ? "Part paid" : "Unpaid"}>
                           {p.remaining === 0
-                            ? "PAID"
+                            ? "Paid"
                             : p.remaining < p.amountPaise
-                              ? "PART PAID"
-                              : "UNPAID"}
+                              ? "Part paid"
+                              : "Unpaid"}
                         </span>
                       </td>
                     </tr>
@@ -285,13 +269,13 @@ export function InvoiceDocument({ invoice, preview = false }) {
           </section>
         )}
         <footer>
-          {i.studio?.name || "TEAM ALPHA"}
+          {studioName}
           {i.studio?.email && (
             <a href={`mailto:${i.studio.email}`}>{i.studio.email}</a>
           )}
         </footer>
       </main>
-      {payment && <ClientPaymentDialog invoice={invoice} onClose={closePayment} />}
+      {payment && <ClientPaymentDialog invoice={invoice} onClose={closePayment} preview={preview} />}
     </div>
   );
 }

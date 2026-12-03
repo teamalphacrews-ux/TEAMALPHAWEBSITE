@@ -4,17 +4,43 @@ import { useAuth } from '../../../context/AuthContext';
 import API_BASE_URL from '../../../utils/apiConfig';
 import { captureWorkspaceContext, saveNativeWorkspaceFile } from '../../../native/nativeCapabilities';
 import { SettingsGroup } from './SettingsDisclosures';
+import StudioButton from '../common/StudioButton';
 import StudioSelect from '../common/StudioSelect';
+import { OperationsModal } from '../operations/OperationsUI';
 import WorkspaceBackupPanel from './WorkspaceBackupPanel';
 import './securityRecovery.css';
 
 const endpoint = API_BASE_URL + '/api/studio/security';
-const date = value => value ? new Date(value).toLocaleString('en-IN') : '—';
+function date(value) {
+  const parsed = value ? new Date(value) : null;
+  return parsed && Number.isFinite(parsed.getTime()) ? parsed.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+}
+
+function SecurityStatus({ title, children }) {
+  return <div className="security-status">
+    <ShieldCheck size={21} aria-hidden="true" />
+    <div><strong>{title}</strong><p>{children}</p></div>
+  </div>;
+}
+
+function SecurityRecordList({ rows, error, loading, empty, children }) {
+  if (!rows) return error ? null : <p className="studio-muted" role="status">{loading}</p>;
+  if (!rows.length) return <p className="studio-muted">{empty}</p>;
+  return <ul className="security-session-list" role="list">{rows.map(children)}</ul>;
+}
 const permissionLabels = { discounts: 'Apply discounts', deletion: 'Delete business records', exports: 'Export studio records', invoiceIssue: 'Issue invoices' };
 export default function SecurityRecoveryPanel({ mode = 'security', settings = {}, onChange }) {
   const { token, logout, user } = useAuth();
   const preview = user?.isPreview === true;
-  const [access, setAccess] = useState(null), [sessions, setSessions] = useState([]), [backups, setBackups] = useState([]), [trash, setTrash] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [restore, setRestore] = useState(null), [confirmation, setConfirmation] = useState('');
+  const [access, setAccess] = useState(null);
+  const [sessions, setSessions] = useState(null);
+  const [backups, setBackups] = useState(null);
+  const [trash, setTrash] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [restore, setRestore] = useState(null);
+  const [confirmation, setConfirmation] = useState('');
   const request = useCallback(async (path, method = 'GET', body) => {
     const response = await fetch(endpoint + path, { method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const result = await response.json();
@@ -27,6 +53,7 @@ export default function SecurityRecoveryPanel({ mode = 'security', settings = {}
     setAccess(result);
     if (mode === 'security') {
       const rows = await request('/sessions');
+      if (!Array.isArray(rows)) throw new Error('Active sessions could not be loaded.');
       if (isActive()) setSessions(rows);
     } else if (result.owner) {
       const [history, recovery] = await Promise.all([
@@ -34,6 +61,7 @@ export default function SecurityRecoveryPanel({ mode = 'security', settings = {}
         request('/recovery'),
       ]);
       if (!Array.isArray(recovery)) throw new Error('The Recovery bin could not be loaded.');
+      if (mode === 'backups' && !Array.isArray(history?.backups)) throw new Error('Snapshots could not be loaded.');
       if (isActive()) {
         if (history) setBackups(history.backups);
         setTrash(recovery);
@@ -60,13 +88,32 @@ export default function SecurityRecoveryPanel({ mode = 'security', settings = {}
     if (await saveNativeWorkspaceFile(blob, filename, workspaceContext)) return;
     const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const openRestore = (event, type, id) => {
+    event.currentTarget.focus({ preventScroll: true });
+    setError('');
+    setConfirmation('');
+    setRestore({ type, id });
+  };
+  const closeRestore = () => {
+    setRestore(null);
+    setError('');
+  };
+  const errorBanner = error && <div className="studio-error security-error" role="alert">
+    <span>{error}</span>
+    {(!access || (mode === 'security' ? !sessions : !trash)) &&
+      <StudioButton type="button" size="sm" icon={RefreshCw} loading={busy} onClick={() => run(load)}>Retry</StudioButton>}
+  </div>;
   if (preview && mode === 'recovery') return <SettingsGroup title="Recovery bin" description="Restore deleted records within their retention period.">
-    <p className="studio-muted">The Recovery bin is available in a connected studio.</p>
+    <p className="studio-muted security-recovery-message">Open your studio workspace to review and restore deleted records.</p>
   </SettingsGroup>;
-  if (preview) return mode === 'backups' ? <WorkspaceBackupPanel /> : <section className="studio-card security-preview"><ShieldCheck size={24} /><h2>Security & access</h2><p className="studio-muted">Session controls and owner permissions are available when you sign in to your connected Studio OS.</p><span className="studio-badge">Sample preview</span></section>;
-  if (!access) return <section className="studio-card"><p className="studio-muted" role="status">{error ? 'Security controls are unavailable until account permissions can be verified.' : 'Checking account permissions…'}</p>{error && <div className="studio-error" role="alert">{error}<button type="button" className="studio-button small" disabled={busy} onClick={() => run(load)}>Retry</button></div>}</section>;
+  if (preview) return mode === 'backups' ? <WorkspaceBackupPanel /> : <SecurityStatus title="Sample workspace">
+    Sign in to your studio to manage your devices and security policy.
+  </SecurityStatus>;
+  if (!access) return <div className="security-recovery-panel">
+    {errorBanner || <p className="studio-muted" role="status">Checking account permissions…</p>}
+  </div>;
   return <div className="security-recovery-panel">
-    {error && <div className="studio-error" role="alert">{error}{mode === 'recovery' && !trash && <button type="button" className="studio-button small" disabled={busy} onClick={() => run(load)}>Retry</button>}</div>}
+    {!restore && errorBanner}
     {notice && <p className="studio-muted" role="status">{notice}</p>}
     {mode === 'security' ? <>
       <SettingsGroup defaultOpen title="Security policy" description="Session timeouts and administrator permissions.">
@@ -77,23 +124,96 @@ export default function SecurityRecoveryPanel({ mode = 'security', settings = {}
           {Object.entries(permissionLabels).map(([key, label]) => <label className="studio-field" key={key}>{label}<StudioSelect title={label} className="studio-input" value={security.permissions?.[key] || 'all_admins'} disabled={!owner} onChange={e => onChange('security', 'permissions', { ...security.permissions, [key]: e.target.value })}><option value="all_admins">All administrators</option><option value="owner_only">Studio owner only</option></StudioSelect></label>)}
         </div><p className="studio-muted">Background synchronization does not count as user activity. Policy changes apply to existing sessions on their next request.</p>
         </SettingsGroup>
-      <SettingsGroup title="Active sessions" description="Review your signed-in devices and end sessions."><div className="settings-session-refresh"><button className="studio-icon-button" type="button" disabled={busy} onClick={() => run(load)} aria-label="Refresh sessions"><RefreshCw size={17} /></button></div>
-        <div className="security-session-list">{sessions.map(row => <div key={row.id}><div><strong>{row.current ? 'This browser' : 'Another browser'}</strong><small>{row.userAgent}</small><small>Signed in {date(row.createdAt)} · Last active {date(row.lastSeenAt)}</small></div><button type="button" className="studio-button" disabled={busy} onClick={() => run(async () => { await request('/sessions/' + row.id, 'DELETE'); if (row.current) logout(); else await load(); })}>{row.current ? 'Sign out' : 'Revoke'}</button></div>)}{access && !sessions.length && <p className="studio-muted">No active sessions to display.</p>}</div>
-        <button type="button" className="studio-button danger" disabled={busy || !sessions.length} onClick={() => { if (window.confirm('Sign out of Studio OS on every device, including this browser?')) run(async () => { await request('/sessions/revoke-all', 'POST', { includeCurrent: true }); logout(); }); }}><LogOut size={16} />Sign out everywhere</button>
+      <SettingsGroup title="Active sessions" description="Review your signed-in devices and end sessions.">
+        <div className="settings-session-toolbar">
+          {sessions?.length > 0 && <p className="studio-muted">{sessions.length} active {sessions.length === 1 ? 'session' : 'sessions'}</p>}
+          <StudioButton type="button" variant="outline" size="sm" icon={RefreshCw} loading={busy} onClick={() => run(load)}>Refresh sessions</StudioButton>
+        </div>
+        <SecurityRecordList rows={sessions} error={error} loading="Loading active sessions…" empty="No active sessions to display.">
+          {row => <li key={row.id}>
+            <div className="security-record-detail">
+              <strong>{row.current ? 'This browser' : 'Another browser'}</strong>
+              {row.userAgent && <small>{row.userAgent}</small>}
+              <small>Signed in <time dateTime={row.createdAt}>{date(row.createdAt)}</time></small>
+              <small>Last active <time dateTime={row.lastSeenAt}>{date(row.lastSeenAt)}</time></small>
+            </div>
+            <StudioButton type="button" variant="outline" size="sm" disabled={busy} onClick={() => run(async () => {
+              await request('/sessions/' + row.id, 'DELETE');
+              if (row.current) logout();
+              else await load();
+            })}>{row.current ? 'Sign out' : 'Revoke session'}</StudioButton>
+          </li>}
+        </SecurityRecordList>
+        <div className="security-actions">
+          <StudioButton type="button" variant="destructive" size="sm" icon={LogOut} disabled={busy || !sessions?.length} onClick={() => {
+            if (window.confirm('Sign out of Studio OS on every device, including this browser?')) {
+              return run(async () => {
+                await request('/sessions/revoke-all', 'POST', { includeCurrent: true });
+                logout();
+              });
+            }
+          }}>Sign out everywhere</StudioButton>
+        </div>
       </SettingsGroup>
     </> : <>
-      {!owner ? <section className="studio-card"><h2>Backups & recovery</h2><p className="studio-muted">Only the studio owner can download or restore studio records.</p></section> : <>
+      {!owner ? <SecurityStatus title="Studio owner access">Only the studio owner can download or restore studio records.</SecurityStatus> : <>
         {mode === 'backups' && <>
         <WorkspaceBackupPanel />
         <SettingsGroup title="Record snapshot schedule" description="Existing automatic records-only snapshots and retention.">
           <div className="studio-form-grid"><label className="studio-field">Scheduled backups<StudioSelect title="Scheduled backups" className="studio-input" value={backupSettings.enabled ? 'on' : 'off'} onChange={e => onChange('backups', 'enabled', e.target.value === 'on')}><option value="off">Off</option><option value="on">On</option></StudioSelect></label><label className="studio-field">Frequency<StudioSelect title="Backup frequency" className="studio-input" value={backupSettings.frequency || 'daily'} onChange={e => onChange('backups', 'frequency', e.target.value)}><option value="daily">Daily</option><option value="weekly">Weekly</option></StudioSelect></label><label className="studio-field">Retention (days)<input className="studio-input" type="number" min="1" max="365" value={backupSettings.retentionDays ?? 30} onChange={e => onChange('backups', 'retentionDays', Number(e.target.value))} /></label></div>
           <p className="studio-muted">Up to 30 snapshots, 8 MB and 5,000 records each. Includes studio settings, business records and media metadata; excludes photo/video files, accounts, passwords, OAuth connections and protected galleries. Keep the server recovery key safe. Downloads contain private business data.</p><p className="studio-muted">Scheduled jobs run when the server is awake and catch up once after downtime.</p>
-          <div className="security-actions"><button type="button" className="studio-button" disabled={busy} onClick={() => run(async () => { await request('/backups', 'POST', {}); await load(); setNotice('Encrypted backup created.'); })}>Create backup now</button></div>
+          <div className="security-actions"><StudioButton type="button" variant="outline" size="sm" loading={busy} onClick={() => run(async () => { await request('/backups', 'POST', {}); await load(); setNotice('Encrypted backup created.'); })}>Create backup now</StudioButton></div>
         </SettingsGroup>
-        <SettingsGroup title="Record snapshot history" description="Legacy records-only snapshots; these do not include team accounts or file attachments."><div className="security-session-list">{backups.map(row => <div key={row._id}><div><strong>{date(row.createdAt)}</strong><small>{row.kind} · {Object.values(row.counts || {}).reduce((sum, count) => sum + count, 0)} records · expires {date(row.expiresAt)}</small></div><div className="security-actions"><button type="button" className="studio-button" disabled={busy} onClick={() => run(() => download(row._id))}><Download size={15} />Download</button><button type="button" className="studio-button" disabled={busy} onClick={() => { setRestore({ type: 'backup', id: row._id }); setConfirmation(''); }}>Restore missing</button></div></div>)}{!backups.length && <p className="studio-muted">No snapshots yet.</p>}</div></SettingsGroup>
+        <SettingsGroup title="Record snapshot history" description="Earlier snapshots cover studio records only.">
+          <SecurityRecordList rows={backups} error={error} loading="Loading snapshots…" empty="No snapshots yet.">
+            {row => <li key={row._id}>
+              <div className="security-record-detail">
+                <strong><time dateTime={row.createdAt}>{date(row.createdAt)}</time></strong>
+                <small>{row.kind} · {Object.values(row.counts || {}).reduce((sum, count) => sum + count, 0)} records</small>
+                <small>Expires <time dateTime={row.expiresAt}>{date(row.expiresAt)}</time></small>
+              </div>
+              <div className="security-actions">
+                <StudioButton type="button" variant="outline" size="sm" icon={Download} disabled={busy} onClick={() => run(() => download(row._id))}>Download</StudioButton>
+                <StudioButton type="button" variant="outline" size="sm" disabled={busy} onClick={event => openRestore(event, 'backup', row._id)}>Restore missing records</StudioButton>
+              </div>
+            </li>}
+          </SecurityRecordList>
+        </SettingsGroup>
         </>}
-        <SettingsGroup defaultOpen={mode === 'recovery'} title="Recovery bin" description="Restore deleted records within their retention period."><div className="security-session-list">{trash?.map(row => <div key={row._id}><div><strong>{row.label || row.model}</strong><small>{row.model} · Deleted {date(row.createdAt)} · expires {date(row.expiresAt)}</small></div><button type="button" className="studio-button" disabled={busy} onClick={() => { setRestore({ type: 'record', id: row._id }); setConfirmation(''); }}>Restore</button></div>)}{trash?.length === 0 && <p className="studio-muted">No deleted records to recover.</p>}{!trash && !error && <p className="studio-muted" role="status">Loading deleted records…</p>}</div></SettingsGroup>
-        {restore && <section className="studio-card security-confirmation" aria-label="Confirm restore"><h2>Review restore</h2><p className="studio-muted">A restore adds missing records only and preserves existing records. Restored documents need new client links and manually enabled reminders.</p><label className="studio-field">Type {restorePhrase}<input className="studio-input" value={confirmation} onChange={e => setConfirmation(e.target.value)} autoComplete="off" /></label><div className="security-actions"><button type="button" className="studio-button" onClick={() => setRestore(null)}>Cancel</button><button type="button" className="studio-button primary" disabled={busy || confirmation !== restorePhrase} onClick={() => run(async () => { const result = await request((restore.type === 'backup' ? '/backups/' : '/recovery/') + restore.id + '/restore', 'POST', { confirmation }); setRestore(null); await load(); setNotice(`Restored ${result.inserted} missing records; ${result.skipped} existing records kept.`); })}>Confirm restore</button></div></section>}
+        <SettingsGroup defaultOpen={mode === 'recovery'} title="Recovery bin" description="Restore deleted records within their retention period.">
+          <SecurityRecordList rows={trash} error={error} loading="Loading deleted records…" empty="No deleted records to recover.">
+            {row => <li key={row._id}>
+              <div className="security-record-detail">
+                <strong>{row.label || row.model}</strong>
+                {row.label && <small>{row.model}</small>}
+                <small>Deleted <time dateTime={row.createdAt}>{date(row.createdAt)}</time></small>
+                <small>Expires <time dateTime={row.expiresAt}>{date(row.expiresAt)}</time></small>
+              </div>
+              <StudioButton type="button" variant="outline" size="sm" disabled={busy} onClick={event => openRestore(event, 'record', row._id)}>Restore</StudioButton>
+            </li>}
+          </SecurityRecordList>
+        </SettingsGroup>
+        {restore && <OperationsModal
+          className="security-restore-dialog"
+          title="Review restore"
+          description="Restored documents need new client links and reminders. Existing records are preserved."
+          onClose={closeRestore}
+          busy={busy}
+          footer={<>
+            <StudioButton type="button" variant="outline" disabled={busy} onClick={closeRestore}>Cancel</StudioButton>
+            <StudioButton type="button" variant="primary" loading={busy} disabled={confirmation !== restorePhrase} onClick={() => run(async () => {
+              const result = await request((restore.type === 'backup' ? '/backups/' : '/recovery/') + restore.id + '/restore', 'POST', { confirmation });
+              setRestore(null);
+              await load();
+              setNotice(`Restored ${result.inserted} missing records. Kept ${result.skipped} existing records.`);
+            })}>Confirm restore</StudioButton>
+          </>}
+        >
+          {error && <p className="studio-error" role="alert">{error}</p>}
+          <label className="studio-field">Type {restorePhrase}
+            <input className="studio-input" value={confirmation} onChange={e => setConfirmation(e.target.value)} autoComplete="off" disabled={busy} />
+          </label>
+        </OperationsModal>}
       </>}
     </>}
   </div>;

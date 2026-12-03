@@ -5,7 +5,7 @@ import StudioButton from '../components/common/StudioButton';
 import StudioSelect from '../components/common/StudioSelect';
 import QuoteAlbumOptionsEditor from '../components/quotations/QuoteAlbumOptionsEditor';
 import QuoteDeliverablesEditor from '../components/quotations/QuoteDeliverablesEditor';
-import QuoteItemRequirements from '../components/quotations/QuoteItemRequirements';
+import QuoteItemsEditor from '../components/quotations/QuoteItemsEditor';
 import QuoteAlbumOptions from '../../components/QuoteAlbumOptions';
 import QuoteDeliverables from '../../components/QuoteDeliverables';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
@@ -24,28 +24,27 @@ import { albumPageCountError } from '../../utils/quoteAlbumOptions';
 import { quotePresetsWithDefaults } from '../../utils/quotePresets';
 import { LEGACY_DEFAULT_QUOTE_COVER, quotePreviewCover, quoteWallpapers } from '../../utils/quoteWallpapers';
 import { removeQuoteItem, restoreQuoteItem } from '../utils/quoteItemUndo';
+import { buildQuotationRegister, formatQuoteDay, quoteDateOnly, QUOTATION_STATUSES } from '../utils/quotationRegister';
+import { formatStudioDate } from '../../utils/studioTime';
 import {useOfflineDraft,OfflineDraftStatus} from '../../offline/OfflineDrafts';
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Save, Send, Mail, Link2, Undo2, UserRound, CalendarDays, MapPin,
+  Save, Send, Mail, Link2, UserRound, CalendarDays, MapPin,
   Plus,
   ArrowLeft,
   X,
   ChevronDown,
   Trash2,
-  Copy,
   Eye,
   Pencil,
-  MoveUp,
-  MoveDown,
   ImagePlus,
   Printer,
-  Search,
   ArrowUpRight,
   Check,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { OperationsModal } from "../components/operations/OperationsUI";
+import { WorkspaceError } from "../components/operations/WorkspaceUI";
 import {
   useWorkspaceData,
   workspaceRequest,
@@ -55,13 +54,15 @@ import {
 } from "../components/operations/workspaceData";
 import "./quotationWorkspace.css";
 import "./documentWorkspaceRefinements.css";
-import "./quotationList.css";
 import "./documentWorkflowRepair.css";
 import "./quotationEditorPolish.css";
 import "./quoteBuilder.css";
+import { QuoteActivity, QuoteSetup } from "./QuoteHandoff";
+import "./quoteBuilderContent.css";
 import { WorkspaceActionMenu } from "../components/operations/WorkspaceActionMenu";
-import { WorkspaceHeader } from "../components/operations/WorkspaceUI";
+import QuotationRegister from "./QuotationRegister";
 import "./documentRegister.css";
+import "./quotationEditorHeader.css";
 const covers = [
   ['Classic banner', '/assets/quote-wallpapers/classic-banner.webp'],
   ['Wedding', '/assets/services/wedding.jpg'],
@@ -78,10 +79,11 @@ const blankItem = () => ({
   quantity: 1,
   unitPricePaise: 0,
 });
-const dateOnly = (d) => new Date(d).toISOString().slice(0, 10);
 const quoteNumber = (q) =>
   q.documentNumber || q._id?.slice(-6).toUpperCase() || "New";
-const quoteFilters = ["All", "Draft", "Open", "Accepted", "Expired", "Declined", "Cancelled", "Archived"];
+const emptyRecords = [];
+const emptySettings = {};
+const quoteRouteKeys = ["quote", "new", "template", "contact", "project"];
 const defaultForm = (settings) => ({
   clientName: "",
   email: "",
@@ -90,8 +92,8 @@ const defaultForm = (settings) => ({
   studioProjectId: "",
   title: "Wedding photography & cinematography",
   documentNumber: "",
-  issueDate: dateOnly(Date.now()),
-  validUntil: dateOnly(Date.now() + (settings.quotationValidityDays ?? 14) * 86400000),
+  issueDate: quoteDateOnly(Date.now()),
+  validUntil: quoteDateOnly(Date.now() + (settings.quotationValidityDays ?? 14) * 86400000),
   status: "Draft",
   items: [blankItem()],
   softCopyDeliverables: [],
@@ -118,20 +120,24 @@ const normalize = (q) => ({
   ...q,
   softCopyDeliverables: q.softCopyDeliverables || [],
   albumOptions: q.albumOptions || {},
-  issueDate: dateOnly(q.issueDate || q.createdAt || Date.now()),
-  validUntil: q.validUntil ? dateOnly(q.validUntil) : "",
+  issueDate: quoteDateOnly(q.issueDate) || quoteDateOnly(q.createdAt) || quoteDateOnly(Date.now()),
+  validUntil: quoteDateOnly(q.validUntil),
   lead: q.lead?._id || q.lead || "",
   contactId: q.contactId?._id || q.contactId || "",
   studioProjectId: q.studioProjectId?._id || q.studioProjectId || "",
   discountType: q.discountType || "amount",
-  discountValue: q.discountValue ?? q.discountPaise / 100,
-  items: q.items.map((i) => ({
-    ...i,
-    title: i.title || i.description.split("\n")[0],
-    description: i.title
-      ? i.description
-      : i.description.split("\n").slice(1).join("\n"),
-  })),
+  discountValue: q.discountValue ?? (q.discountPaise ?? 0) / 100,
+  items: (q.items || []).filter(Boolean).map(item => {
+    const description = typeof item.description === 'string' ? item.description : '';
+    const [firstLine, ...otherLines] = description.split('\n');
+    return {
+      ...item,
+      title: item.title || firstLine,
+      description: item.title ? description : otherLines.join('\n'),
+      quantity: item.quantity ?? 1,
+      unitPricePaise: item.unitPricePaise ?? 0,
+    };
+  }),
   autoCreateInvoice: q.autoCreateInvoice !== false,
   autoCreateDeliveryTasks: q.autoCreateDeliveryTasks === true,
   expiryEnabled: q.expiryEnabled !== false,
@@ -161,7 +167,7 @@ function Toggle({ label, checked, onChange, help, disabled = false }) {
           role="switch"
           aria-label={label}
           aria-describedby={help ? helpId : undefined}
-          checked={checked}
+          checked={Boolean(checked)}
           disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
         />
@@ -225,31 +231,46 @@ export default function Quotations() {
   const canWriteQuotes = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'quotations');
   const canUseTemplates = !IS_COMMERCIAL_DEPLOYMENT || (user?.workspaceRole || user?.workspace?.role) !== 'staff';
   const fullAccess = hasFullModuleAccess(user);
-  const [searchParams, setSearchParams] = useSearchParams(),
-    location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const mail = useWorkspaceData([hasModuleAccess(user, 'email') ? '/api/studio/email/status' : null]);
   const emailConfigured = mail.data[0]?.configured === true;
-  const { data, loading, error, reload } = useWorkspaceData([
-    "/api/studio/quotations",
-    hasModuleAccess(user, 'enquiries') ? '/api/leads' : null,
-    "/api/studio/settings",
-    canUseTemplates ? "/api/studio/quote-templates" : null,
-    hasModuleAccess(user, 'contacts') ? '/api/contacts' : null,
-    hasModuleAccess(user, 'projects') ? '/api/studio-projects' : null,
-  ]);
-  const [
-    quotes = [],
-    leads = [],
-    settings = {},
-    templates = [],
-    contacts = [],
-    projects = [],
-  ] = data;
+  const { data: quoteData, loading, error, reload } = useWorkspaceData(['/api/studio/quotations']);
+  const leadLookup = useWorkspaceData([hasModuleAccess(user, 'enquiries') ? '/api/leads' : null]);
+  const studioLookup = useWorkspaceData(['/api/studio/settings']);
+  const templateLookup = useWorkspaceData([canUseTemplates ? '/api/studio/quote-templates' : null]);
+  const contactLookup = useWorkspaceData([hasModuleAccess(user, 'contacts') ? '/api/contacts' : null]);
+  const projectLookup = useWorkspaceData([hasModuleAccess(user, 'projects') ? '/api/studio-projects' : null]);
+  const [quotes = emptyRecords] = quoteData;
+  const [leads = emptyRecords] = leadLookup.data;
+  const [settings = emptySettings] = studioLookup.data;
+  const [templates = emptyRecords] = templateLookup.data;
+  const [contacts = emptyRecords] = contactLookup.data;
+  const [projects = emptyRecords] = projectLookup.data;
+  const wantedStatus = searchParams.get('status');
+  const filter = QUOTATION_STATUSES.includes(wantedStatus) ? wantedStatus : 'All';
+  const wantedSort = searchParams.get('sort');
+  const sort = ['deadline', 'amount'].includes(wantedSort) ? wantedSort : 'newest';
+  const search = searchParams.get('search') || '';
+  const quoteParams = (currentParams, updates = {}) => {
+    const next = new URLSearchParams(currentParams);
+    for (const key of quoteRouteKeys) next.delete(key);
+    for (const [key, value] of Object.entries(updates)) if (value) next.set(key, value);
+    return next;
+  };
+  const updateRegister = updates => setSearchParams(currentParams => {
+    const next = quoteParams(currentParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    return next;
+  }, { replace: true, preventScrollReset: true });
+  const closeQuoteRoute = () => setSearchParams(currentParams => quoteParams(currentParams), { replace: true, preventScrollReset: true });
+  const quoteLink = id => ({ pathname: '/admin/quotations', search: '?' + quoteParams(searchParams, { quote: id }) });
   const quotePresets = useMemo(() => quotePresetsWithDefaults(settings.quotePresets), [settings.quotePresets]);
-  const [filter, setFilter] = useState("All"),
-    [search, setSearch] = useState(""),
-    [current, setCurrent] = useState(null),
+  const [current, setCurrent] = useState(null),
     [form, setForm] = useState({}),
     [mode, setMode] = useState("list"),
     [step, setStep] = useState(0),
@@ -275,10 +296,11 @@ export default function Quotations() {
     [clock, setClock] = useState(() => Date.now());
   const summaryHeading = useRef(null);
   const settingsToggle = useRef(null);
+  const settingsSection = useRef(null);
   const usesTopbarSearch = useWorkspaceModuleSearch({
     label: 'Search quotes',
     query: search,
-    onChange: setSearch,
+    onChange: value => updateRegister({ search: value }),
     enabled: mode === 'list',
   });
   const formRef = useRef(form),
@@ -370,8 +392,7 @@ export default function Quotations() {
         if (generation !== generationRef.current) throw stale();
         lastSavedVersion.current = version;
         if (!record) {
-          prefilled.current = "?quote=" + encodeURIComponent(result._id);
-          setSearchParams({ quote: result._id }, { replace: true });
+          setSearchParams(currentParams => quoteParams(currentParams, { quote: result._id }), { replace: true });
         }
         setCurrent(result);
         currentRef.current = result;
@@ -466,7 +487,7 @@ export default function Quotations() {
     currentRef.current = null;
     setActionMenu(false);
     setDeletedItem(null);
-    setSearchParams({});
+    closeQuoteRoute();
   };
   const updateItem = (index, patch) =>
     change(
@@ -543,6 +564,7 @@ export default function Quotations() {
         setMode("list");
         setCurrent(null);
         currentRef.current = null;
+        closeQuoteRoute();
         toast.success(
           action === "cancel" ? "Quote cancelled" : "Quote archived",
         );
@@ -614,7 +636,7 @@ export default function Quotations() {
         tab.close();
       }
     }
-    navigate(path, { state: { returnToQuote: true } });
+    navigate(path, { state: { returnToQuote: true, registerSearch: quoteLink(q._id).search } });
   };
   const prepareSend = async () => {
     if (!fullAccess) return;
@@ -796,93 +818,70 @@ export default function Quotations() {
     setDraft(f);
   };
   useEffect(() => {
-    const signature = location.search;
-    const newQuote = searchParams.get('new') === '1';
+    const request = new URLSearchParams(location.search);
+    const params = new URLSearchParams();
+    for (const key of quoteRouteKeys) if (request.has(key)) params.set(key, request.get(key));
+    const signature = params.toString();
     if (!signature) {
       prefilled.current = '';
       return;
     }
-    const waiting = newQuote ? loading && navigator.onLine : loading || !data.length;
-    if (prefilled.current === signature || waiting) return;
+    if (prefilled.current === signature) return;
+    const quoteId = params.get('quote');
+    const templateId = params.get('template');
+    const hasLinkedRecords = params.has('contact') || params.has('project');
+    const settingsPending = navigator.onLine && (studioLookup.loading || studioLookup.error);
+    if (quoteId ? loading || error : settingsPending ||
+      (templateId && (templateLookup.loading || templateLookup.error)) ||
+      (hasLinkedRecords && (contactLookup.loading || projectLookup.loading ||
+        (params.has('contact') && contactLookup.error) || (params.has('project') && projectLookup.error)))) return;
     let active = true;
-    Promise.resolve().then(() => {
+    queueMicrotask(() => {
       if (!active) return;
       prefilled.current = signature;
-      if (newQuote) {
-        if (!canWriteQuotes) { setMode('list'); return; }
-        const fields = defaultForm(settings);
-        if (IS_COMMERCIAL_DEPLOYMENT) {
-          const { contact, projectId } = documentClientContext(searchParams, projects, contacts);
-          if (contact) Object.assign(fields, { contactId: contact._id, clientName: [contact.firstName, contact.lastName].filter(Boolean).join(' '), email: contact.email });
-          fields.studioProjectId = projectId;
+      if (quoteId) {
+        if (quoteId === currentRef.current?._id) return;
+        const quote = quotes.find(record => record._id === quoteId);
+        if (quote) {
+          loadQuote(quote);
+          if (!canWriteQuotes || quote.status !== 'Draft') setMode('detail');
         }
+        return;
+      }
+      if (!canWriteQuotes) return;
+      if (params.get('new') === '1' || (params.has('contact') && !templateId)) {
+        const fields = defaultForm(settings);
+        const { contact, projectId } = documentClientContext(params, projects, contacts);
+        if (contact) Object.assign(fields, { contactId: contact._id, clientName: [contact.firstName, contact.lastName].filter(Boolean).join(' '), email: contact.email });
+        fields.studioProjectId = projectId;
         setDraft(fields);
         setMode('wizard');
         return;
       }
-      if (searchParams.get("quote") === currentRef.current?._id) return;
-      const quote = quotes.find((q) => q._id === searchParams.get("quote"));
-      if (quote) {
-        loadQuote(quote);
-        if (IS_COMMERCIAL_DEPLOYMENT && (!canWriteQuotes || quote.status !== 'Draft')) setMode('detail');
-        return;
-      }
-      const template = templates.find(
-        (t) => t._id === searchParams.get("template"),
-      );
-      if (template && canWriteQuotes) {
+      const template = templates.find(record => record._id === templateId);
+      if (template) {
         formRef.current = defaultForm(settings);
         applyTemplate(template);
-        setMode("wizard");
+        setMode('wizard');
         setStep(1);
-        return;
-      }
-      const contact = contacts.find(
-        (c) => c._id === searchParams.get("contact"),
-      );
-      if (contact && canWriteQuotes) {
-        const f = {
-          ...defaultForm(settings),
-          clientName: [contact.firstName, contact.lastName]
-            .filter(Boolean)
-            .join(" "),
-          email: contact.email,
-          contactId: contact._id,
-          studioProjectId: searchParams.get("project") || "",
-        };
-        setDraft(f);
-        setMode("wizard");
-        setStep(0);
       }
     });
-    return () => {
-      active = false;
-    };
-    // Query-driven navigation initializes a specific document only after its records load.
+    return () => { active = false; };
+    // Document identity and the availability of linked records drive initialization.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, data, location.search]);
-  const statusFilters = (
-    <div className="qw-list-filters" role="group" aria-label="Filter quotations by status">
-      {quoteFilters.map(value => <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'All' ? 'All quotes' : value}</button>)}
-    </div>
-  );
-  const normalizedSearch = search.trim().toLowerCase();
-  const visible = quotes.filter(
-    (q) =>
-      (filter === "All" || status(q) === filter) &&
-      [q.clientName, q.documentNumber, q.title]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalizedSearch),
-  );
-  const startNewQuote = () => {
-    setDraft(defaultForm(settings));
-    setMode("wizard");
-  };
-  const openListQuote = quote => {
-    loadQuote(quote);
-    setMode(canWriteQuotes && quote.status === "Draft" ? "editor" : "detail");
-  };
+  }, [location.search, quotes, loading, error, settings, studioLookup.loading, studioLookup.error, templates, templateLookup.loading,
+    templateLookup.error, contacts, projects, contactLookup.loading, contactLookup.error, projectLookup.loading, projectLookup.error, canWriteQuotes]);
+  const { rows, counts } = buildQuotationRegister(quotes, { query: search, status: filter, sort, now: clock });
+  const startNewQuote = () => setSearchParams(currentParams => quoteParams(currentParams, { new: '1' }), { replace: true });
+  const requestedQuote = searchParams.get('quote');
+  const missingQuote = Boolean(requestedQuote && !loading && !error && !quotes.some(quote => quote._id === requestedQuote));
+  const draftRequested = searchParams.get('new') === '1' || searchParams.has('template') || (!requestedQuote && searchParams.has('contact'));
+  const draftLookupFailure = draftRequested && !requestedQuote ? [
+    [navigator.onLine, studioLookup, 'Studio quote defaults could not be loaded.'],
+    [searchParams.has('template'), templateLookup, 'The requested template could not be loaded.'],
+    [searchParams.has('contact'), contactLookup, 'The client for this quote could not be loaded.'],
+    [searchParams.has('project'), projectLookup, 'The project for this quote could not be loaded.'],
+  ].find(([needed, lookup]) => needed && lookup.error) : undefined;
   const quoteActionsMenu = canWriteQuotes && fullAccess && (
     <WorkspaceActionMenu label="Actions" triggerVariant="secondary" className="qw-menu document-actions-menu" menuClassName="qw-dropdown qw-editor-action-menu" open={actionMenu} onOpenChange={setActionMenu} disabled={busy}>
       {actionItems()}
@@ -890,196 +889,131 @@ export default function Quotations() {
   );
   return (
     <div className={'qw-page' + (mode === 'list' ? ' qw-list-workspace document-register-page' : '')}>
-      {mode === "list" && (
-        <>
-          <WorkspaceHeader title="Quotations" description="Prepare quotes, share them with clients and follow their decisions.">
-            {canUseTemplates && <Link className="studio-button" to="/admin/quote-templates"><Copy size={16} aria-hidden="true" />Templates</Link>}
-            {canWriteQuotes && <button type="button" className="studio-button primary" onClick={startNewQuote}><Plus size={16} aria-hidden="true" />New quote</button>}
-          </WorkspaceHeader>
-          <section className="qw-list-panel document-register-panel" aria-labelledby="quote-register-heading">
-            <header className="document-register-heading">
-              <div className="document-register-intro">
-                <h2 id="quote-register-heading">Quote register</h2>
-                <p className="document-register-meta" role="status">
-                  {error ? 'Unavailable' : loading ? 'Loading quotations…' : visible.length === quotes.length
-                    ? `${quotes.length} ${quotes.length === 1 ? 'quote' : 'quotes'}`
-                    : `${visible.length} of ${quotes.length} quotes`}
-                </p>
-              </div>
-              <div className={'document-register-controls qw-list-toolbar' + (usesTopbarSearch ? ' is-topbar-search' : '')}>
-                {!usesTopbarSearch && <label className="studio-search qw-list-search"><Search size={17} aria-hidden="true" /><input aria-label="Search quotes" placeholder="Search quote or client name" value={search} onChange={event => setSearch(event.target.value)} /></label>}
-                <div className="qw-list-status-filter">
-                  <StudioSelect aria-label="Quote status" value={filter} onChange={event => setFilter(event.target.value)}>
-                    {quoteFilters.map(value => <option key={value} value={value}>{value === 'All' ? 'All statuses' : value}</option>)}
-                  </StudioSelect>
-                </div>
-              </div>
-            </header>
-            {statusFilters}
-            {error ? <div className="studio-error" role="alert"><span>{error}</span><button className="studio-button small" onClick={reload}>Retry</button></div> : loading ? <div className="qw-list-empty" role="status"><span className="studio-loader" />Loading quotations…</div> : visible.length ? <>
-              <div className="qw-list-columns" aria-hidden="true"><span>Client and quote</span><div className="qw-quote-metadata"><span>Quote number</span><span className="qw-quote-amount">Amount</span><span>Accept by</span><span>Status</span></div></div>
-              <div className="qw-quote-records">{visible.map(quote => <article className="qw-quote-row" key={quote._id} aria-labelledby={'quote-list-' + quote._id}>
-                <div className="qw-quote-description">
-                  <h3 id={'quote-list-' + quote._id}>
-                    <button type="button" className="qw-quote-title" aria-describedby={quote.title ? 'quote-title-' + quote._id : undefined} aria-label={`Open quote ${quoteNumber(quote)} for ${quote.clientName || 'client to be confirmed'}`} onClick={() => openListQuote(quote)}>
-                      <span>
-                        <strong>{quote.clientName || 'Client to be confirmed'}</strong>
-                        {quote.title && <small id={'quote-title-' + quote._id}>{quote.title}</small>}
-                      </span>
-                      <ArrowUpRight size={16} aria-hidden="true" />
-                    </button>
-                  </h3>
-                </div>
-                <dl className="qw-quote-metadata">
-                  <div className="qw-quote-reference"><dt>Quote number</dt><dd>{quoteNumber(quote)}</dd></div>
-                  <div className="qw-quote-amount"><dt>Amount</dt><dd>{rupees(quote.totalPaise / 100)}</dd></div>
-                  <div><dt>Accept by</dt><dd>{quote.expiryEnabled === false ? 'No deadline' : recordDate(quote.validUntil)}</dd></div>
-                  <div><dt>Status</dt><dd><span className="qw-badge" data-status={status(quote).toLowerCase()}>{status(quote)}</span></dd></div>
-                </dl>
-              </article>)}</div>
-            </> : <div className="qw-list-empty" role="status"><h2>{search.trim() || filter !== 'All' ? 'No matching quotations' : 'Your next quote starts here'}</h2><p>{search.trim() || filter !== 'All' ? 'Try another client name or choose a different status.' : 'Create a quotation to start a new client conversation.'}</p>{search.trim() || filter !== 'All' ? <button className="studio-button" onClick={() => { setSearch(''); setFilter('All'); }}>Reset filters</button> : <button className="studio-button primary" onClick={startNewQuote}><Plus size={16} />New quote</button>}</div>}
-          </section>
-        </>
-      )}
+      {mode === 'list' && <QuotationRegister
+        rows={rows} counts={counts} search={search} filter={filter} sort={sort} topbarSearch={usesTopbarSearch}
+        loading={loading} error={error} missingQuote={missingQuote} draftContextError={draftLookupFailure?.[2]}
+        onChange={updateRegister} onClear={() => updateRegister({ search: '', status: '' })} onRetry={reload} onRetryDraftContext={draftLookupFailure?.[1].reload}
+        onNew={startNewQuote} canWrite={canWriteQuotes} canUseTemplates={canUseTemplates} quoteLink={quoteLink} />}
       {mode === "wizard" && (
-        <div className="qw-fullscreen">
-          <header className="qw-doc-header">
-            <button
-              onClick={() => {
-                setDirty(false);
-                setMode("list");
-                if (IS_COMMERCIAL_DEPLOYMENT) setSearchParams({});
-              }}
-            >
-              <X size={18} /> New Quote
-            </button>
-          </header>
-          <div className="qw-wizard"><OfflineDraftStatus draft={offline}/>
-            <WorkspaceMotionTitle>
-              {step === 0
-                ? "How would you like to start?"
-                : "Who is this quote for?"}
-            </WorkspaceMotionTitle>
-            {step === 0 ? (
-              <>
-                <button
-                  className="qw-template-choice"
-                  onClick={() => {
-                    setStep(1);
-                  }}
-                >
-                  <Plus size={18} /> Blank quote
-                </button>
-                <p>Start with a template</p>
-                {templates.map((t) => (
-                  <button
-                    className="qw-template-choice"
-                    key={t._id}
-                    onClick={() => {
-                      applyTemplate(t);
-                      setMode("wizard");
-                      setStep(1);
-                    }}
-                  >
-                    {t.name}
-                  </button>
-                ))}
-                {!templates.length && (
-                  <p>
-                    No templates saved yet. Prepare a blank quote, then use
-                    Save as template.
-                  </p>
-                )}
-              </>
-            ) : (
-              <>
-                <Field label="Client">
-                  <StudioSelect title="Client"
-                    value={form.contactId || form.lead || ""}
-                    onChange={(e) => {
-                      const c = contacts.find((c) => c._id === e.target.value),
-                        l = leads.find((l) => l._id === e.target.value);
-                      if (c) {
-                        if (form.contactId !== c._id) {
-                          const linked = projects.filter(p => String(p.contactId?._id || p.contactId) === c._id);
-                          change("studioProjectId", linked.length === 1 ? linked[0]._id : "");
-                        }
-                        change("lead", "");
-                        change("contactId", c._id);
-                        change(
-                          "clientName",
-                          [c.firstName, c.lastName].filter(Boolean).join(" "),
-                        );
-                        change("email", c.email);
-                      } else if (l) {
-                        change("contactId", l.contactId?._id || l.contactId || "");
-                        change("studioProjectId", l.studioProjectId?._id || l.studioProjectId || "");
-                        change("lead", l._id);
-                        change("clientName", l.name);
-                        change("email", l.email);
+        <QuoteSetup step={step} editing={Boolean(current)} offline={offline}
+          onExit={current ? () => setMode('editor') : close}>
+          {step === 0 ? (
+            <div className="quote-setup-start">
+              <StudioButton type="button" variant="primary" icon={Plus} onClick={() => {
+                setDraft({
+                  ...defaultForm(settings),
+                  clientName: form.clientName,
+                  email: form.email,
+                  lead: form.lead,
+                  contactId: form.contactId,
+                  studioProjectId: form.studioProjectId,
+                });
+                setMode('wizard');
+                setStep(1);
+              }}>Blank quote</StudioButton>
+              {canUseTemplates && <section className="quote-setup-templates" aria-labelledby="quote-setup-templates-heading">
+                <h2 id="quote-setup-templates-heading">Templates</h2>
+                {templateLookup.error ? <WorkspaceError error={templateLookup.error} retry={templateLookup.reload} />
+                  : templateLookup.loading && !templates.length ? <p className="studio-muted" role="status">Loading templates…</p>
+                  : templates.length ? <ul>
+                    {templates.map(template => (
+                      <li key={template._id}>
+                        <StudioButton type="button" variant="outline" trailingIcon={ArrowUpRight} onClick={() => {
+                          applyTemplate(template);
+                          setMode('wizard');
+                          setStep(1);
+                        }}>{template.name}</StudioButton>
+                      </li>
+                    ))}
+                  </ul>
+                    : <p className="studio-muted">Saved templates will appear here.</p>}
+              </section>}
+            </div>
+          ) : (
+            <form className="quote-setup-client-form" onSubmit={async event => {
+              event.preventDefault();
+              if (busy || !form.clientName?.trim() || !form.email?.trim()) return;
+              setMode('editor');
+              try {
+                await saveDraft();
+              } catch {
+                /* The editor shows the save error and keeps the entered details. */
+              }
+            }}>
+              {(hasModuleAccess(user, 'contacts') || hasModuleAccess(user, 'enquiries')) && <div className="quote-setup-wide">
+                <Field label="Client record">
+                  <StudioSelect title="Client record" value={form.lead || form.contactId || ''} onChange={event => {
+                    const id = event.target.value;
+                    const contact = contacts.find(row => row._id === id);
+                    const enquiry = leads.find(row => row._id === id);
+                    if (contact) {
+                      if (form.contactId !== contact._id) {
+                        const linked = projects.filter(project => projectIncludesClient(project, contact._id));
+                        change('studioProjectId', linked.length === 1 ? linked[0]._id : '');
                       }
-                    }}
-                  >
-                    <option value="">Select contact or enquiry</option>
-                    <optgroup label="Contacts">
-                      {contacts.map((c) => (
-                        <option key={c._id} value={c._id}>
-                          {c.firstName} {c.lastName}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Enquiries">
-                      {leads.map((l) => (
-                        <option key={l._id} value={l._id}>
-                          {l.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </StudioSelect>
-                </Field>
-                {form.contactId && <Field label="Project">
-                  <StudioSelect title="Project" value={form.studioProjectId || ""} onChange={e => change("studioProjectId", e.target.value)}>
-                    <option value="">Select a project</option>
-                    {projects.filter(p => IS_COMMERCIAL_DEPLOYMENT ? projectIncludesClient(p, form.contactId) : String(p.contactId?._id || p.contactId) === form.contactId).map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
-                  </StudioSelect>
-                  <small>Link a project to keep this quote visible in its enquiry.</small>
-                </Field>}
-                <Field label="Client name">
-                  <input
-                    value={form.clientName}
-                    onChange={(e) => change("clientName", e.target.value)}
-                    required
-                  />
-                </Field>
-                <Field label="Email">
-                  <input
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => change("email", e.target.value)}
-                    required
-                  />
-                </Field>
-                <button
-                  className="qw-primary"
-                  disabled={!form.clientName || !form.email}
-                  onClick={async () => {
-                    setMode("editor");
-                    try {
-                      await saveDraft();
-                    } catch {
-                      /* inline */
+                      change('lead', '');
+                      change('contactId', contact._id);
+                      change('clientName', [contact.firstName, contact.lastName].filter(Boolean).join(' '));
+                      change('email', contact.email || '');
+                    } else if (enquiry) {
+                      change('contactId', enquiry.contactId?._id || enquiry.contactId || '');
+                      change('studioProjectId', enquiry.studioProjectId?._id || enquiry.studioProjectId || '');
+                      change('lead', enquiry._id);
+                      change('clientName', enquiry.name || '');
+                      change('email', enquiry.email || '');
+                    } else if (!id) {
+                      change('lead', '');
+                      change('contactId', '');
+                      change('studioProjectId', '');
                     }
-                  }}
-                >
-                  Next
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+                  }}>
+                    <option value="">Enter details manually</option>
+                    {Boolean(form.lead || form.contactId) && ![...contacts, ...leads].some(record => record._id === (form.lead || form.contactId))
+                      && <option value={form.lead || form.contactId}>Current client record</option>}
+                    {contacts.length > 0 && <optgroup label="Contacts">
+                      {contacts.map(contact => <option key={contact._id} value={contact._id}>{[contact.firstName, contact.lastName].filter(Boolean).join(' ')}</option>)}
+                    </optgroup>}
+                    {leads.length > 0 && <optgroup label="Enquiries">
+                      {leads.map(enquiry => <option key={enquiry._id} value={enquiry._id}>{enquiry.name}</option>)}
+                    </optgroup>}
+                  </StudioSelect>
+                </Field>
+                {contactLookup.error && <WorkspaceError error={contactLookup.error} retry={contactLookup.reload} />}
+                {leadLookup.error && <WorkspaceError error={leadLookup.error} retry={leadLookup.reload} />}
+                {(contactLookup.loading || leadLookup.loading) && <p className="studio-muted" role="status">Loading client records…</p>}
+              </div>}
+              <Field label="Client name">
+                <input autoComplete="name" value={form.clientName || ''} onChange={event => change('clientName', event.target.value)} required />
+              </Field>
+              <Field label="Email">
+                <input type="email" autoComplete="email" value={form.email || ''} onChange={event => change('email', event.target.value)} required />
+              </Field>
+              {form.contactId && hasModuleAccess(user, 'projects') && <div className="quote-setup-wide">
+                <Field label="Project">
+                  <StudioSelect title="Project" value={form.studioProjectId || ''} onChange={event => change('studioProjectId', event.target.value)}>
+                    <option value="">Select a project</option>
+                    {form.studioProjectId && !projects.some(project => String(project._id) === form.studioProjectId && projectIncludesClient(project, form.contactId))
+                      && <option value={form.studioProjectId}>{linkedProjectName}</option>}
+                    {projects.filter(project => projectIncludesClient(project, form.contactId))
+                      .map(project => <option value={project._id} key={project._id}>{project.name}</option>)}
+                  </StudioSelect>
+                  <small>Link the quote to a project so you can find it there later.</small>
+                </Field>
+                {projectLookup.error && <WorkspaceError error={projectLookup.error} retry={projectLookup.reload} />}
+                {projectLookup.loading && <p className="studio-muted" role="status">Loading projects…</p>}
+              </div>}
+              <footer className="quote-setup-actions quote-setup-wide">
+                {!current && <StudioButton type="button" variant="ghost" icon={ArrowLeft} onClick={() => setStep(0)}>Back</StudioButton>}
+                <StudioButton type="submit" variant="primary" disabled={busy || !form.clientName?.trim() || !form.email?.trim()}>
+                  {current ? 'Return to quote' : 'Continue to quote'}
+                </StudioButton>
+              </footer>
+            </form>
+          )}
+        </QuoteSetup>
       )}
       {(mode === "editor" || mode === "detail") && (
-        <div className={'qw-fullscreen document-editor-shell' + (mode === 'editor' ? ' qw-quote-editor quote-builder' : '')}>
+        <div className={'qw-fullscreen document-editor-shell quote-document-editor' + (mode === 'editor' ? ' qw-quote-editor quote-builder' : '')}>
           <header className="qw-doc-header document-editor-header">
             <button type="button" className="document-editor-back" aria-label="Back to quotes" onClick={close}>
               <ArrowLeft size={18} aria-hidden="true" />
@@ -1121,7 +1055,7 @@ export default function Quotations() {
                       Edit quote
                     </button>
                   )}
-                  <button type="button" data-document-action="preview" onClick={preview}>View quote</button>
+                  <StudioButton type="button" icon={Eye} data-document-action="preview" disabled={busy} onClick={preview} loadingLabel="Preparing preview">View quote</StudioButton>
                   {canSeeInvoices && invoiceId && !invoicePending && nextStep?.action !== 'invoice' && (
                     <Link
                       data-document-action="linked-invoice"
@@ -1163,126 +1097,22 @@ export default function Quotations() {
                         {linkedProject?.type && <div><dt>Event</dt><dd>{linkedProject.type}</dd></div>}
                         {linkedProject?.location && <div><dt><MapPin size={16} aria-hidden="true" />Location</dt><dd>{linkedProject.location}</dd></div>}
                         {linkedProject?.startDate && <div><dt><CalendarDays size={16} aria-hidden="true" />Event date</dt><dd>
-                          {recordDate(linkedProject.startDate)}
-                          {linkedProject.endDate && recordDate(linkedProject.startDate) !== recordDate(linkedProject.endDate) && ` – ${recordDate(linkedProject.endDate)}`}
+                          {formatQuoteDay(linkedProject.startDate)}
+                          {linkedProject.endDate && formatQuoteDay(linkedProject.startDate) !== formatQuoteDay(linkedProject.endDate) && ` – ${formatQuoteDay(linkedProject.endDate)}`}
                         </dd></div>}
                       </dl>
                     )}
                   </section>
-                  <section className="document-editor-panel" aria-labelledby="quote-items-heading">
-                    <header className="quote-builder-items-heading">
-                      <h2 id="quote-items-heading">Items <span className="qw-item-count">{form.items?.length || 0}</span></h2>
-                      <StudioButton type="button" variant="outline" icon={Plus}
-                        id={IS_COMMERCIAL_DEPLOYMENT ? 'sx-quote-add-item' : undefined}
-                        disabled={form.items?.length >= 40}
-                        onClick={() => { setDeletedItem(null); change("items", [...form.items, blankItem()]); }}>
-                        Add item
-                      </StudioButton>
-                    </header>
-                    {deletedItem && <div className="qw-item-undo"><span role="status">Removed “{deletedItem.item.title || 'Quotation item'}”.</span><button type="button" onClick={undoDeleteItem}><Undo2 size={16}/>Undo</button><button type="button" className="qw-undo-dismiss" aria-label="Dismiss item undo" onClick={()=>setDeletedItem(null)}><X size={16}/></button></div>}
-                    {form.items?.map((item, index) => (
-                      <div className="qw-item" key={index}>
-                        <div className="qw-item-copy">
-                          <input
-                            aria-label={`Item title ${index + 1}`}
-                            value={item.title}
-                            onChange={(e) =>
-                              updateItem(index, { title: e.target.value })
-                            }
-                            maxLength={300}
-                          />
-                          <textarea
-                            aria-label={`Item description ${index + 1}`}
-                            value={item.description}
-                            onChange={(e) =>
-                              updateItem(index, { description: e.target.value })
-                            }
-                            rows={Math.max(
-                              1,
-                              Math.min(
-                                8,
-                                item.description?.split("\n").length || 1,
-                              ),
-                            )}
-                            maxLength={itemDescriptionLimit}
-                          />
-                          <QuoteItemRequirements itemNumber={index + 1}
-                            presets={quotePresets}
-                            description={item.description || ""} maxLength={itemDescriptionLimit}
-                            onChange={description => updateItem(index, { description })} />
-                        </div>
-                        <label className="studio-document-number-field"><span className="studio-phone-field-label">Quantity</span><input
-                          aria-label={`Quantity ${index + 1}`}
-                          type="number"
-                          min="1"
-                          max="1000"
-                          step="1"
-                          value={item.quantity}
-                          onChange={(e) =>
-                            updateItem(index, {
-                              quantity: Number(e.target.value),
-                            })
-                          }
-                        /></label>
-                        <label className="studio-document-number-field"><span className="studio-phone-field-label">Unit price (₹)</span><input
-                          id={IS_COMMERCIAL_DEPLOYMENT && index === 0 ? 'sx-quote-price' : undefined}
-                          aria-label={`Price ${index + 1}`}
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={item.unitPricePaise / 100}
-                          onChange={(e) =>
-                            updateItem(index, {
-                              unitPricePaise: Math.round(
-                                Number(e.target.value) * 100,
-                              ),
-                            })
-                          }
-                        /></label>
-                        <strong><span className="studio-phone-field-label">Amount</span>
-                          {rupees((item.quantity * item.unitPricePaise) / 100)}
-                        </strong>
-                        <div className="qw-item-tools">
-                          <button
-                            aria-label={`Move item ${index + 1} up`}
-                            disabled={index === 0}
-                            onClick={() => reorder(index, -1)}
-                          >
-                            <MoveUp size={12} />
-                          </button>
-                          <button
-                            aria-label={`Move item ${index + 1} down`}
-                            disabled={index === form.items.length - 1}
-                            onClick={() => reorder(index, 1)}
-                          >
-                            <MoveDown size={12} />
-                          </button>
-                          <button
-                            aria-label={`Duplicate item ${index + 1}`}
-                            disabled={form.items.length >= 40}
-                            onClick={() => {
-                              setDeletedItem(null);
-                              change("items", [
-                                ...form.items.slice(0, index + 1),
-                                { ...item },
-                                ...form.items.slice(index + 1),
-                              ]);
-                            }}
-                          >
-                            <Copy size={12} />
-                          </button>
-                          <button
-                            className="studio-document-destructive"
-                            aria-label={`Delete item ${index + 1}`}
-                            disabled={form.items.length === 1}
-                            onClick={() => deleteItem(index)}
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </section>
+                  <QuoteItemsEditor
+                    items={form.items} presets={quotePresets} descriptionLimit={itemDescriptionLimit}
+                    deletedItem={deletedItem} onUndo={undoDeleteItem} onDismissUndo={() => setDeletedItem(null)}
+                    onChange={updateItem} onReorder={reorder} onDelete={deleteItem}
+                    onAdd={() => { setDeletedItem(null); change("items", [...form.items, blankItem()]); }}
+                    onDuplicate={index => {
+                      setDeletedItem(null);
+                      change("items", [...form.items.slice(0, index + 1), { ...form.items[index] }, ...form.items.slice(index + 1)]);
+                    }}
+                  />
                   <QuoteDeliverablesEditor
                     className="document-editor-panel"
                     value={form.softCopyDeliverables}
@@ -1323,6 +1153,7 @@ export default function Quotations() {
                     <dd>{rupees(subtotal / 100)}</dd>
                     <dt>
                       <button
+                        type="button"
                         onClick={() => {
                           setDiscount({
                             type: form.discountType,
@@ -1331,6 +1162,7 @@ export default function Quotations() {
                           setModal("discount");
                         }}
                       >
+                        {discountPaise ? <Pencil size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
                         {discountPaise ? "Discount" : "Add discount"}
                       </button>
                     </dt>
@@ -1339,11 +1171,13 @@ export default function Quotations() {
                     </dd>
                     <dt>
                       <button
+                        type="button"
                         onClick={() => {
                           setModalValue(form.taxRateBps / 100);
                           setModal("tax");
                         }}
                       >
+                        {form.taxRateBps ? <Pencil size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
                         {form.taxRateBps ? "Tax" : "Add tax"}
                       </button>
                     </dt>
@@ -1356,37 +1190,37 @@ export default function Quotations() {
                   <div className="quote-builder-validity">
                     <CalendarDays size={16} aria-hidden="true" />
                     <span>Acceptance deadline</span>
-                    <strong>{form.expiryEnabled && form.validUntil ? recordDate(form.validUntil) : "No deadline"}</strong>
+                    <strong>{form.expiryEnabled && form.validUntil ? formatStudioDate(form.validUntil, {}, 'UTC') : "No deadline"}</strong>
                   </div>
                   {fullAccess && <div className="quote-builder-sharing">
                     <h3>Client Smart Link</h3>
-                    <StudioButton type="button" variant="outline" icon={Link2} fullWidth disabled={busy}
+                    <StudioButton type="button" variant="outline" icon={Link2} disabled={busy}
                       onClick={openClientLink} loadingLabel="Preparing client link">Share link</StudioButton>
                   </div>}
                 </section>
-                <div className="quote-builder-settings">
-                  <DocumentSettingsPanel title="Quote settings" description={`${form.clientName || 'Client'} · ${form.expiryEnabled && form.validUntil ? `Accept by ${recordDate(form.validUntil)}` : 'No acceptance deadline'}`} toggleRef={settingsToggle}>
+                <div className="quote-builder-settings" id="quote-builder-settings" ref={settingsSection} tabIndex={-1}>
+                  <DocumentSettingsPanel title="Quote settings" description={form.clientName || 'Client, dates and reminders'} toggleRef={settingsToggle}>
                     <DocumentSettingsGroup title="Client">
                       <div className="qw-client">
-                        <span>{form.clientName?.[0]}</span>
+                        <span aria-hidden="true">{form.clientName?.trim()?.[0]?.toLocaleUpperCase()}</span>
                         <div>
-                          <strong>{form.clientName}</strong>
-                          <small>{form.email}</small>
+                          <strong>{form.clientName || 'No client selected'}</strong>
+                          {form.email && <small>{form.email}</small>}
                         </div>
-                        <button
+                        <StudioButton type="button" variant="ghost"
                           aria-label="Change client"
                           onClick={() => {
                             setMode("wizard");
                             setStep(1);
                           }}
                         >
-                          •••
-                        </button>
+                          Change
+                        </StudioButton>
                       </div>
                     </DocumentSettingsGroup>
                     <DocumentSettingsGroup title="Dates & expiry">
                       <Field label="Quote date">
-                        <input type="date" value={form.issueDate} onChange={(e) => change("issueDate", e.target.value)} />
+                        <input type="date" value={form.issueDate || ''} onChange={(e) => change("issueDate", e.target.value)} />
                       </Field>
                       <Toggle
                         label="Acceptance deadline"
@@ -1397,26 +1231,29 @@ export default function Quotations() {
                         <Field label="Accept by">
                           <input
                             aria-label="Quote expiry date"
+                            aria-describedby="quote-expiry-help"
                             type="date"
-                            value={form.validUntil}
+                            value={form.validUntil || ''}
                             onChange={(e) => change("validUntil", e.target.value)}
                           />
-                          <small>Clients can accept until 11:59 pm IST on this date.</small>
+                          <small id="quote-expiry-help">Clients can accept until 11:59 pm IST on this date.</small>
                         </Field>
                       )}
                     </DocumentSettingsGroup>
                     <DocumentSettingsGroup title="Reminders">
                       <div className="qw-reminder-summary">
                         <div><strong>Email reminders</strong><p>{reminderSummary}</p></div>
-                        <button type="button" aria-label={remindersOpen ? 'Close reminder settings' : 'Edit email reminders'} aria-expanded={remindersOpen} aria-controls="quote-reminder-options" onClick={()=>setRemindersOpen(!remindersOpen)}>{remindersOpen?'Done':'Edit'}</button>
+                        <StudioButton type="button" variant="ghost" aria-label={remindersOpen ? 'Close reminder settings' : 'Edit email reminders'} aria-expanded={remindersOpen} aria-controls="quote-reminder-options"
+                          onClick={() => setRemindersOpen(open => !open)}>{remindersOpen ? 'Done' : 'Edit'}</StudioButton>
                       </div>
-                      {remindersOpen && <div id="quote-reminder-options" className="qw-reminder-options"><Toggle
+                      <div id="quote-reminder-options" className="qw-reminder-options" hidden={!remindersOpen}><Toggle
                         label="Enable email reminders"
                         checked={form.remindersEnabled}
                         onChange={(v) => change("remindersEnabled", v)}
                       />
                       {form.remindersEnabled && (
-                        <div className="qw-check-list">
+                        <fieldset className="qw-check-list">
+                          <legend>Send on</legend>
                           {[...new Set([3, 7, 14, 21, 30, ...(form.reminderDays || [])])].sort((a, b) => a - b).map((day) => (
                             <label key={day}>
                               <input
@@ -1434,12 +1271,10 @@ export default function Quotations() {
                               Day {day}
                             </label>
                           ))}
-                          <p>
-                            Days after the client link is prepared. Reminders stop after acceptance or expiry. Outgoing studio email must be configured.
-                          </p>
-                        </div>
+                        </fieldset>
                       )}
-                      </div>}
+                      {form.remindersEnabled && <p>Days after the client link is prepared. Reminders require studio email and stop after acceptance or expiry.</p>}
+                      </div>
                     </DocumentSettingsGroup>
                     {(hasModuleAccess(user, 'invoices') || canManageDeliveryTasks) && <DocumentSettingsGroup title="Follow-up">
                       {hasModuleAccess(user, 'invoices') && <Toggle
@@ -1474,140 +1309,63 @@ export default function Quotations() {
               </aside>
             </div>
           ) : (
-            <section className="qw-detail">
+            <section className="qw-detail quote-saved-workspace" aria-label="Saved quotation">
               {IS_COMMERCIAL_DEPLOYMENT && guidance}
-              <div className="qw-detail-summary">
-                <div>
-                  <span>Quote to</span>
-                  <strong>{form.clientName}</strong>
-                </div>
-                <div>
-                  <span>Quote Amount</span>
-                  <strong>{rupees(current.totalPaise / 100)}</strong>
-                </div>
-              </div>
-              <h2>Quote Details</h2>
-              <div className="qw-detail-meta">
-                <div>
-                  Client<strong>{form.clientName}</strong>
-                </div>
-                <div>
-                  Project
-                  <strong>
-                    {form.studioProjectId ? (
-                      <Link
-                        to={`/admin/studio-projects/${form.studioProjectId}`}
-                      >
-                        View project
-                      </Link>
-                    ) : (
-                      "None"
+              <div className="quote-saved-grid">
+                <section className="quote-saved-summary" aria-label="Quote details">
+                  <div className="quote-saved-total">
+                    <div><span>Client</span><strong>{form.clientName || 'Client to be confirmed'}</strong></div>
+                    <div><span>Quote total</span><strong>{rupees(current.totalPaise / 100)}</strong></div>
+                  </div>
+                  <dl className="quote-saved-facts">
+                    <div><dt>Quote number</dt><dd>{quoteNumber(current)}</dd></div>
+                    <div><dt>Issued</dt><dd>{formatQuoteDay(form.issueDate)}</dd></div>
+                    <div><dt>Accept by</dt><dd>{form.expiryEnabled && form.validUntil ? formatQuoteDay(form.validUntil) : 'No deadline'}</dd></div>
+                    <div><dt>Reminders</dt><dd>{form.remindersEnabled ? 'On' : 'Off'}</dd></div>
+                    {form.studioProjectId && hasModuleAccess(user, 'projects') && (
+                      <div><dt>Project</dt><dd><Link to={'/admin/studio-projects/' + form.studioProjectId}>{linkedProjectName}</Link></dd></div>
                     )}
-                  </strong>
-                </div>
-                <div>
-                  Invoice
-                  <strong>
-                    {invoiceId && !invoicePending && (!IS_COMMERCIAL_DEPLOYMENT || canSeeInvoices) ? (
-                      <Link to={`/admin/invoices/${invoiceId}`}>
-                        {String(invoiceId).slice(-6).toUpperCase()}
-                      </Link>
-                    ) : (
-                      invoicePending && canSeeInvoices ? "Preparing" : "None"
+                    {invoiceId && (!IS_COMMERCIAL_DEPLOYMENT || canSeeInvoices) && (
+                      <div><dt>Invoice</dt><dd>{invoicePending ? 'Preparing' : <Link to={'/admin/invoices/' + invoiceId}>View invoice</Link>}</dd></div>
                     )}
-                  </strong>
-                </div>
-                <div>
-                  Quote number<strong>{quoteNumber(current)}</strong>
-                  {canWriteQuotes && !current?.acceptedAt && current?.status !== "Accepted" && (
+                    {canManageDeliveryTasks && form.autoCreateDeliveryTasks && ['Accepted', 'Sent'].includes(current.status) && (
+                      <div className="quote-saved-wide">
+                        <dt>Automatic delivery tasks</dt>
+                        <dd>{current.deliveryTasksCreatedAt ? 'Created'
+                          : !form.softCopyDeliverables?.length ? 'Select soft copies'
+                            : !hasDeliveryProject ? 'Project link needed'
+                              : current.acceptedAt ? 'Waiting for production' : 'Waiting for acceptance'}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  {canWriteQuotes && !current.acceptedAt && current.status !== 'Accepted' && (
                     <StudioButton type="button" variant="outline" icon={Pencil}
-                      onClick={() => { setModalValue(form.documentNumber || ""); setModal("number"); }}>
+                      onClick={() => { setModalValue(form.documentNumber || ''); setModal('number'); }}>
                       Edit quote number
                     </StudioButton>
                   )}
+                </section>
+                <div className="qw-read-paper quote-saved-document">
+                  <QuoteReadDocument quote={current} settings={settings} />
                 </div>
-                <div>
-                  Quote date<strong>{recordDate(form.issueDate)}</strong>
-                </div>
-                <div>
-                  Document expiry
-                  <strong>
-                    {form.expiryEnabled ? recordDate(form.validUntil) : "Off"}
-                  </strong>
-                </div>
-                <div>
-                  Reminders
-                  <strong>{form.remindersEnabled ? "On" : "Off"}</strong>
-                </div>
-                {canManageDeliveryTasks && form.autoCreateDeliveryTasks && ["Accepted", "Sent"].includes(current.status) && (
-                  <div>
-                    Automatic delivery tasks
-                    <strong>{current.deliveryTasksCreatedAt ? "Created"
-                      : !form.softCopyDeliverables?.length ? "Select soft copies"
-                        : !hasDeliveryProject ? "Project link needed"
-                          : current.acceptedAt ? "Waiting for production" : "Waiting for acceptance"}</strong>
-                  </div>
-                )}
-              </div>
-              <div className="qw-read-paper">
-                <QuoteReadDocument quote={current} settings={settings} />
-              </div>
-              <h2>Timeline</h2>
-              <div className="qw-timeline">
-                {(current.timeline?.length
-                  ? current.timeline
-                  : [
-                      {
-                        message: "Draft quote created.",
-                        at: current.createdAt,
-                      },
-                      ...(current.sharedAt
-                        ? [
-                            {
-                              message: "Quote finalized and shared.",
-                              at: current.sharedAt,
-                            },
-                          ]
-                        : []),
-                      ...(current.acceptedAt
-                        ? [
-                            {
-                              message: `Quote accepted by ${current.acceptedBy}.`,
-                              at: current.acceptedAt,
-                            },
-                          ]
-                        : []),
-                    ]
-                )
-                  .slice()
-                  .reverse()
-                  .map((event, i) => (
-                    <p key={i}>
-                      <i />
-                      {event.message || event.action}
-                      <small>
-                        {new Date(event.at || event.createdAt).toLocaleString(
-                          "en-IN",
-                        )}
-                      </small>
-                    </p>
-                  ))}
+                <QuoteActivity quote={current} />
               </div>
             </section>
           )}
           {mode === 'editor' && <aside className="qw-running-total quote-builder-mobile-total" aria-label="Running quotation total">
             <div><strong>Quote total</strong><span>{rupees(total / 100)}</span></div>
-            <StudioButton type="button" variant="outline" onClick={() => {
+            <StudioButton type="button" variant="outline" aria-controls="quote-summary-heading" onClick={() => {
               summaryHeading.current?.focus({ preventScroll: true });
               summaryHeading.current?.scrollIntoView({ block: 'start' });
             }}>Summary</StudioButton>
-            <StudioButton type="button" variant="outline" className="quote-builder-settings-jump" onClick={() => {
+            <StudioButton type="button" variant="outline" aria-controls="quote-builder-settings" onClick={() => {
               const toggle = settingsToggle.current;
-              if (!toggle) return;
-              if (toggle.getAttribute('aria-expanded') === 'false') toggle.click();
-              toggle.focus({ preventScroll: true });
+              const target = toggle?.getClientRects().length ? toggle : settingsSection.current;
+              if (!target) return;
+              if (target === toggle && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+              target.focus({ preventScroll: true });
               requestAnimationFrame(() => {
-                if (toggle.isConnected) toggle.scrollIntoView({ block: 'start' });
+                if (target.isConnected) target.scrollIntoView({ block: 'start' });
               });
             }}>Settings</StudioButton>
           </aside>}
@@ -1703,7 +1461,7 @@ export default function Quotations() {
                 onClick={() =>
                   setEmail({
                     ...email,
-                    message: `Hi ${current.clientName},\n\nYour quote is ready to review.${current.expiryEnabled !== false && current.validUntil ? ` Please review and accept by ${recordDate(current.validUntil)}.` : ' Please review it using the client link below.'}\n\nThanks,\n${settings.studioName || "TEAM ALPHA"}`,
+                    message: `Hi ${current.clientName},\n\nYour quote is ready to review.${current.expiryEnabled !== false && current.validUntil ? ` Please review and accept by ${formatQuoteDay(current.validUntil)}.` : ' Please review it using the client link below.'}\n\nThanks,\n${settings.studioName || "TEAM ALPHA"}`,
                   })
                 }
               >
@@ -1735,7 +1493,7 @@ export default function Quotations() {
                 Your quote is ready for review
                 <strong>Quote #{quoteNumber(current)}</strong>
                 {current.expiryEnabled !== false && current.validUntil && (
-                  <span>Accept by {recordDate(current.validUntil)}</span>
+                  <span>Accept by {formatQuoteDay(current.validUntil)}</span>
                 )}
               </div>
               <p>{email.message}</p>
@@ -1838,7 +1596,7 @@ export default function Quotations() {
                           setSaving(false);
                           currentRef.current = null;
                           setCurrent(null);
-                          setSearchParams({});
+                          closeQuoteRoute();
                           setBusy(false);
                           clearTimeout(timerRef.current);
                           setMode("list");

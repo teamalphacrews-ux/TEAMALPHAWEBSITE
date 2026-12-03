@@ -1,5 +1,12 @@
+import { contactNameValue } from '../components/contacts/contactDirectoryData.js';
+
+export function taskLinkId(value) {
+  const id = typeof value === 'object' ? value?._id || value?.id : value;
+  return id ? String(id) : '';
+}
+
 export function getLeadId(task) {
-  return typeof task.lead === 'object' ? task.lead?._id : task.lead;
+  return taskLinkId(task.lead);
 }
 
 export function taskProjectLabel(task, lead) {
@@ -14,7 +21,7 @@ export function indexTaskClients(tasks, getProject) {
     const leadId = getLeadId(task);
     const lead = getProject(task);
     const contact = lead?.contactId;
-    const contactId = typeof contact === 'object' ? contact?._id : contact;
+    const contactId = taskLinkId(contact);
     const key = contactId ? 'contact-' + contactId : leadId ? 'lead-' + leadId : null;
     if (!key) {
       clientsByTask.set(task._id, unlinked);
@@ -26,7 +33,7 @@ export function indexTaskClients(tasks, getProject) {
       client = { key, name: '', contactName: '' };
       clientsByKey.set(key, client);
     }
-    client.contactName ||= [contact?.firstName, contact?.lastName].filter(Boolean).join(' ').trim();
+    if (typeof contact === 'object' && contact) client.contactName ||= contactNameValue(contact);
     client.name ||= lead?.name?.trim() || '';
     clientsByTask.set(task._id, client);
   }

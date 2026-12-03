@@ -1,5 +1,7 @@
 import { hasModuleAccess, hasFullModuleAccess } from '../../utils/moduleAccess';
 import { canWriteWorkspaceModule } from '../../utils/workspaceActions';
+import StudioButton from '../components/common/StudioButton';
+import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import StudioSelect from '../components/common/StudioSelect';
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -9,19 +11,17 @@ import {
   ChevronRight,
   RefreshCw,
   CalendarDays,
-  MapPin,
-  UsersRound,
-  Trash2,
-  Pencil,
 } from "lucide-react";
 import { io } from "socket.io-client";
 import toast from "react-hot-toast";
 import EventForm from "../components/calendar/EventForm";
+import { CalendarEventDetails, CalendarEventRemoval } from "../components/calendar/CalendarEventDialogs";
 import CalendarWeek from '../components/calendar/CalendarWeek';
+import { CalendarAgenda, CalendarMonth } from '../components/calendar/CalendarRecords';
 import SectionSelectionIndicator from './SectionSelectionIndicator';
 import { useSectionArrival } from './useSectionArrival';
 import CalendarInsights from "../components/calendar/CalendarInsights";
-import { calendarCreationRequest, calendarMonthGrid, calendarMonthLoad, calendarWeekDays, indexCalendarDays, shiftCalendarMonth } from "../components/calendar/calendarData";
+import { calendarAgendaGroups, calendarCreationRequest, calendarMonthGrid, calendarMonthLoad, calendarWeekDays, filterCalendarEvents, indexCalendarDays, shiftCalendarPeriod } from "../components/calendar/calendarData";
 import { safeStudioReturn } from '../../utils/studioNavigation';
 import { deriveCrewSchedule } from "../components/operations/crewSchedule";
 import { operationAPI } from "../components/operations/operationsUtils";
@@ -30,18 +30,15 @@ import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import ScheduledWorkAction from '../components/operations/ScheduledWorkAction';
 import { nextCalendarSession } from '../components/operations/nextScheduledWork';
 import { useStudioIdentity } from "../../utils/studioIdentity";
-import { eventOnStudioDay, eventStartDay, shiftDayKey, studioDayKey, studioDateTimeToISO } from "../../utils/studioTime";
+import { eventStartDay, studioDayKey, studioDateTimeToISO, validStudioDay } from "../../utils/studioTime";
 import { eventScheduleLabel } from "../../utils/eventSchedule";
 import { useStudioPreferences } from '../components/common/StudioPreferences';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
 import { formatWorkspaceDate, formatWorkspaceTime, resolveWorkspaceTimezone } from '../../utils/workspaceLocale';
-import '../components/calendar/calendarRefinements.css';
-import './calendarWorkspace.css';
 import './schedulingRefinement.css';
-import './studioCalendarDesk.css';
+import './calendarRegister.css';
 import { GOOGLE_PREVIEW_MESSAGE, googleCalendarHandoff, googleConnectionError } from "../components/calendar/googleConnection";
 import {
-  WorkspaceHeader,
   WorkspaceError,
   WorkspaceSearch,
   WorkspaceEmpty,
@@ -55,26 +52,17 @@ import {
 const emptyCalendarRecords = [];
 
 function useCalendarSchedule(events, { query, crewFilter, month, selected, timezone, dateLabel, agendaScope }) {
-  const visible = useMemo(() => events.filter(
-    (event) =>
-      (crewFilter === "all" ||
-        (event.teamMembers || []).includes(crewFilter)) &&
-      [event.title, event.location, event.type]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  ), [events, crewFilter, query]);
+  const visible = useMemo(() => filterCalendarEvents(events, { query, crew: crewFilter }), [events, crewFilter, query]);
   const days = useMemo(() => calendarMonthGrid(month), [month]);
   const dayLabels = useMemo(() => new Map(days.map(day => [day, dateLabel(day)])), [days, dateLabel]);
   const eventsByDay = useMemo(() => indexCalendarDays(visible, days, timezone), [visible, days, timezone]);
   const monthLoad = useMemo(() => calendarMonthLoad(visible, month, timezone, eventsByDay), [visible, month, timezone, eventsByDay]);
-  const monthEvents = monthLoad.events;
-  const selectedEvents = useMemo(() => {
-    const items = eventsByDay.get(selected) ?? visible.filter(event => eventOnStudioDay(event, selected, timezone));
-    return [...items].sort((a, b) => new Date(a.start) - new Date(b.start));
-  }, [eventsByDay, visible, selected, timezone]);
-  const agendaEvents = useMemo(() => agendaScope === 'day' ? selectedEvents : [...monthEvents].sort((a, b) => new Date(a.start) - new Date(b.start)), [agendaScope, selectedEvents, monthEvents]);
-  return { visible, days, eventsByDay, dayLabels, selectedEvents, monthLoad, agendaEvents };
+  const selectedEvents = eventsByDay.get(selected) || emptyCalendarRecords;
+  const agendaEvents = agendaScope === 'day' ? selectedEvents : monthLoad.events;
+  const agendaStart = agendaScope === 'day' ? selected : month + '-01';
+  const agenda = useMemo(() => calendarAgendaGroups(agendaEvents, { startDay: agendaStart, timezone }), [agendaEvents, agendaStart, timezone]);
+  return { visible, days, eventsByDay, dayLabels, selectedEvents, monthLoad, agenda };
+
 }
 
 function CalendarEventEditor({ timezone, ...props }) {
@@ -95,44 +83,58 @@ export default function Calendar() {
   const eventTime = event => eventScheduleLabel(event, timezone, { date: dateLabel, time });
   const isPreview = user?.isPreview === true;
   const [sessionParams, setSessionParams]=useSearchParams();
-  const { data, loading, error, reload } = useWorkspaceData([
-    "/api/calendar",
-    hasModuleAccess(user, 'crew') ? '/api/photographers' : null,
-    hasModuleAccess(user, 'enquiries') ? '/api/leads' : null,
-  ]);
-  const [disconnecting, setDisconnecting] = useState(false);
-  const [events = emptyCalendarRecords, crew = emptyCalendarRecords, leads = emptyCalendarRecords] = data;
+  const canReadCrew = hasModuleAccess(user, 'crew');
+  const canReadEnquiries = hasModuleAccess(user, 'enquiries');
+  const { data, loading, error, reload } = useWorkspaceData(['/api/calendar']);
+  const crewSource = useWorkspaceData([canReadCrew ? '/api/photographers' : null]);
+  const leadSource = useWorkspaceData([canReadEnquiries ? '/api/leads' : null]);
+  const [events = emptyCalendarRecords] = data;
+  const [crew = emptyCalendarRecords] = crewSource.data;
+  const [leads = emptyCalendarRecords] = leadSource.data;
   const eventId = sessionParams.get('event');
   const linkedEvent = events.find(event => String(event._id) === eventId);
   const linkedDay = linkedEvent ? eventStartDay(linkedEvent, timezone) : '';
-  const connection = useWorkspaceData([isPreview ? null : "/api/calendar/sync-status"]);
+  const connection = useWorkspaceData([isPreview ? null : '/api/calendar/sync-status']);
   const { reload: reloadConnection } = connection;
   const sync = connection.data[0] || {};
-  const [monthState, setMonth] = useState(null),
-    [selectedState, setSelected] = useState(null),
-    [view, setView] = useState(() =>
-      window.innerWidth < 680 ? "agenda" : IS_COMMERCIAL_DEPLOYMENT ? "week" : "month",
-    ),
-    [agendaScope, setAgendaScope] = useState("month"),
-    [query, setQuery] = useState(""),
-    [crewFilter, setCrewFilter] = useState("all"),
-    [editingState, setEditing] = useState(()=>IS_COMMERCIAL_DEPLOYMENT ? undefined : sessionParams.get("new")==="1"?{}:sessionParams.get("contact")?{
-      title:"Client session",type:"Meeting",contactId:sessionParams.get("contact"),studioProjectId:sessionParams.get("project")||null,
-    }:undefined),
-    [detailState, setDetail] = useState(null),
-    [deleting, setDeleting] = useState(null),
-    [busy, setBusy] = useState(false),
-    [saveError, setSaveError] = useState(""),
-    [syncBusy, setSyncBusy] = useState(false),
-    [connectionError, setConnectionError] = useState("");
-  const useTopbarSearch = useWorkspaceModuleSearch({ label: "Search events or locations", query, onChange: setQuery });
-  const callbackResult = sessionParams.get("sync");
-  const todayKey = studioDayKey(new Date(), timezone);
-  const month = linkedDay ? linkedDay.slice(0, 7) : monthState || todayKey.slice(0, 7);
-  const selected = linkedDay || selectedState || todayKey;
-  const creationRequest = IS_COMMERCIAL_DEPLOYMENT && !identityLoading
-    ? calendarCreationRequest(sessionParams, { day: selected, timezone, leads: data[2], loading: loading && !error })
-    : null;
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [editingState, setEditing] = useState(undefined);
+  const [detailState, setDetail] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [connectionError, setConnectionError] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+  const [defaultView] = useState(() => window.innerWidth < 680 ? 'agenda' : IS_COMMERCIAL_DEPLOYMENT ? 'week' : 'month');
+  const views = IS_COMMERCIAL_DEPLOYMENT ? ['week', 'month', 'agenda'] : ['month', 'agenda'];
+  const requestedView = sessionParams.get('view');
+  const view = views.includes(requestedView) ? requestedView : defaultView;
+  const agendaScope = view === 'agenda' && sessionParams.get('scope') === 'day' ? 'day' : 'month';
+  const query = sessionParams.get('search') || '';
+  const crewFilter = canReadCrew ? sessionParams.get('crew') || 'all' : 'all';
+  const filtered = Boolean(query.trim()) || crewFilter !== 'all';
+  const changeCalendar = changes => {
+    setSessionParams(current => {
+      const next = new URLSearchParams(current);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      return next;
+    }, { replace: true, preventScrollReset: true });
+  };
+  const setQuery = search => changeCalendar({ search });
+  const clearFilters = () => changeCalendar({ search: '', crew: '' });
+  const useTopbarSearch = useWorkspaceModuleSearch({ label: 'Search events or locations', query, onChange: setQuery });
+  const callbackResult = sessionParams.get('sync');
+  const todayKey = studioDayKey(now, timezone);
+  const askedDay = sessionParams.get('date');
+  const selected = linkedDay || (validStudioDay(askedDay) ? askedDay : todayKey);
+  const month = selected.slice(0, 7);
+  const creationRequest = !identityLoading && calendarCreationRequest(sessionParams, {
+    day: selected, timezone, leads: leadSource.data[0], loading: leadSource.loading && !leadSource.error,
+  });
   const editDraft = creationRequest?.event ?? editingState;
   const editing = editDraft && !editDraft.start ? { ...editDraft, start: studioDateTimeToISO(`${selected}T10:00`, timezone), end: studioDateTimeToISO(`${selected}T11:00`, timezone) } : editDraft;
   const detail = linkedEvent || detailState;
@@ -147,79 +149,64 @@ export default function Calendar() {
     else connect();
     return () => { cancelled = true; socket?.disconnect(); };
   }, [reload, reloadConnection, isPreview, user]);
-  const { visible, days, eventsByDay, dayLabels, selectedEvents, monthLoad, agendaEvents } = useCalendarSchedule(
+  const { visible, days, eventsByDay, dayLabels, selectedEvents, monthLoad, agenda } = useCalendarSchedule(
     events, { query, crewFilter, month, selected, timezone, dateLabel, agendaScope },
   );
-  const monthEvents = monthLoad.events;
   const returnTo = safeStudioReturn(sessionParams.get('returnTo'), '');
   const closeDetail = () => {
     setDetail(null);
-    if (linkedDay) { setMonth(linkedDay.slice(0, 7)); setSelected(linkedDay); }
-    if (eventId) setSessionParams(current => { const next = new URLSearchParams(current); next.delete('event'); return next; }, { replace: true });
+    if (eventId) changeCalendar({ event: '', ...(linkedDay ? { date: linkedDay } : {}) });
   };
-  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(timer);
   }, []);
   const schedule = useMemo(() => deriveCrewSchedule(crew, events, now), [crew, events, now]);
-  const nextEvent = IS_COMMERCIAL_DEPLOYMENT && !loading && !error
-    ? nextCalendarSession(view === 'agenda' && agendaScope === 'day' ? selectedEvents : month === todayKey.slice(0, 7) ? visible : monthEvents, now, timezone)
-    : null;
   const weekDays = calendarWeekDays(selected);
+  const nextEvent = IS_COMMERCIAL_DEPLOYMENT && view === 'month' && !loading && !error
+    ? nextCalendarSession(monthLoad.events, now, timezone)
+    : null;
   const calendarPanel = useRef(null);
   const dayAgendaFocus = useRef(false);
   const dayHeading = useRef(null);
-  const openDayAgenda = day => {
+  const selectDay = date => changeCalendar({ date });
+  const focusDayHeading = () => {
+    dayHeading.current?.scrollIntoView({ block: 'nearest' });
+    dayHeading.current?.focus({ preventScroll: true });
+  };
+  const openDayAgenda = date => {
+    if (agendaScope === 'day' && selected === date) {
+      focusDayHeading();
+      return;
+    }
     dayAgendaFocus.current = true;
-    setMonth(day.slice(0, 7));
-    setSelected(day);
-    setView('agenda');
-    setAgendaScope('day');
+    changeCalendar({ date, view: 'agenda', scope: 'day' });
   };
   useEffect(() => {
     if (!dayAgendaFocus.current || view !== 'agenda' || agendaScope !== 'day') return;
     dayAgendaFocus.current = false;
-    dayHeading.current?.focus({ preventScroll: true });
+    focusDayHeading();
   }, [view, agendaScope, selected]);
-  const period = view === 'week' ? weekDays[0] : view === 'agenda' && agendaScope === 'day' ? selected : month;
-  const selection = ['week', 'month', 'agenda'].indexOf(view) + '/' + period;
-  useSectionArrival(calendarPanel, selection, '.sx-calendar-motion-surface');
-  const rangeLabel = view === 'week'
-    ? dateLabel(weekDays[0], { month: 'short', day: 'numeric', year: undefined }) + ' – ' + dateLabel(weekDays[6], { month: 'short', day: 'numeric', year: 'numeric' })
-    : dateLabel(month + '-01', { month: 'long', year: 'numeric', day: undefined });
-  const changeMonth = (offset) => {
-    if (view === 'week') {
-      const nextDay = shiftDayKey(selected, offset * 7);
-      setMonth(nextDay.slice(0, 7));
-      setSelected(nextDay);
-      return;
-    }
-    const next = shiftCalendarMonth(month, offset);
-    setMonth(next);
-    setSelected(`${next}-01`);
-  };
+  const unit = view === 'week' ? 'week' : agendaScope === 'day' ? 'day' : 'month';
+  const period = unit === 'week' ? weekDays[0] : unit === 'day' ? selected : month;
+  useSectionArrival(calendarPanel, view + '/' + period, '.sx-calendar-motion-surface');
+  const rangeLabel = unit === 'week'
+    ? dateLabel(weekDays[0], { month: 'short', day: 'numeric' }) + ' – ' + dateLabel(weekDays[6], { month: 'short', day: 'numeric', year: 'numeric' })
+    : unit === 'day' ? dateLabel(selected, { month: 'short', day: 'numeric', year: 'numeric' })
+      : dateLabel(month + '-01', { month: 'long', year: 'numeric' });
+  const changePeriod = offset => selectDay(shiftCalendarPeriod(selected, { view, agendaScope, offset }));
+  const goToday = () => changeCalendar({ date: todayKey, ...(view === 'agenda' ? { scope: 'day' } : {}) });
   const openNew = () => {
-    const start = studioDateTimeToISO(`${selected}T10:00`, timezone);
-    const end = studioDateTimeToISO(`${selected}T18:00`, timezone);
+    const start = studioDateTimeToISO(selected + 'T10:00', timezone);
+    const end = studioDateTimeToISO(selected + 'T18:00', timezone);
     setEditing({ start, end });
-    setSaveError("");
+    setSaveError('');
   };
   const closeEditor = () => {
     setEditing(undefined);
     setSaveError('');
-    if (creationRequest) setSessionParams(current => {
-      const next = new URLSearchParams(current);
-      ['new', 'contact', 'project'].forEach(key => next.delete(key));
-      return next;
-    }, { replace: true });
+    if (creationRequest) changeCalendar({ new: '', contact: '', project: '' });
   };
-  const newRequest=useRef('');
-  useEffect(()=>{if(IS_COMMERCIAL_DEPLOYMENT||sessionParams.get('new')!=='1'||newRequest.current===sessionParams.toString())return;
-    const signature=sessionParams.toString();let active=true;Promise.resolve().then(()=>{if(active){newRequest.current=signature;openNew();}});return()=>{active=false;};
-    // Existing openNew uses the configured studio timezone.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[sessionParams,timezone]);
 
   const save = async (values) => {
     if (busy || !canSchedule) return;
@@ -313,22 +300,20 @@ export default function Calendar() {
           <CalendarDays size={19} aria-hidden="true" />
           <div><strong>Google Calendar <span className={'scheduling-status' + (sync.isSynced && !sync.syncError && !isPreview ? ' is-connected' : '')}>{googleStatus}</span></strong><p id="google-calendar-setup">{setupMessage || (sync.isSynced ? `${sync.email || 'Your Google account'} · Studio times use ${timezone}.` : !ownerAccess ? 'The studio owner manages this calendar connection.' : IS_COMMERCIAL_DEPLOYMENT ? 'Choose a Google account dedicated to this studio. Its primary calendar events will be visible to your team. New studio events sync back to Google.' : 'Connect your Google account to keep studio events in sync.' )}</p></div>
         </div>
-        <div className="scheduling-connection-actions">
-        <button
-          className="studio-button"
-          onClick={sync.isSynced && !needsReconnect ? syncNow : connect}
-          disabled={!ownerAccess || isPreview || syncBusy || connection.loading || sync.configured === false}
+        {ownerAccess && !isPreview && sync.configured !== false && <div className="scheduling-connection-actions">
+        <StudioButton type="button" icon={RefreshCw}
+          onClick={connection.error ? reloadConnection : sync.isSynced && !needsReconnect ? syncNow : connect}
+          disabled={syncBusy || connection.loading}
           aria-describedby={setupMessage ? "google-calendar-setup" : undefined}
         >
-          <RefreshCw size={14} />
-          {syncBusy
+          {connection.error ? 'Retry connection' : syncBusy
             ? sync.isSynced ? "Syncing…" : "Connecting…"
             : sync.isSynced
               ? needsReconnect ? "Reconnect Google" : "Sync Google"
               : "Connect Google"}
-        </button>
-        {IS_COMMERCIAL_DEPLOYMENT && ownerAccess && sync.isSynced && <button type="button" className="studio-button ghost" disabled={isPreview || syncBusy} onClick={() => setDisconnecting(true)}>Disconnect</button>}
-        </div>
+        </StudioButton>
+        {IS_COMMERCIAL_DEPLOYMENT && sync.isSynced && <StudioButton type="button" variant="ghost" disabled={syncBusy} onClick={() => setDisconnecting(true)}>Disconnect</StudioButton>}
+        </div>}
       </section>
       {disconnecting && <WorkspaceDialog title="Disconnect Google Calendar?" submitLabel="Disconnect" busy={syncBusy}
         onClose={() => setDisconnecting(false)} onSubmit={event => { event.preventDefault(); disconnect(); }}>
@@ -338,254 +323,73 @@ export default function Calendar() {
       {callbackResult === "success" && sync.isSynced && !sync.syncError && <p className="workspace-info" role="status">Google Calendar is connected. Your events will synchronize with the studio calendar.</p>}
   </>;
   return (
-    <div className="studio-calendar-page scheduling-workspace scheduling-calendar" data-calendar-view={view}>
-      <WorkspaceHeader
-        title={IS_COMMERCIAL_DEPLOYMENT ? "Calendar" : "Studio calendar"}
-        description="Plan your shoots, consultations and crew assignments."
-      >
-        {canSchedule && <button className="studio-button primary" onClick={openNew} disabled={identityLoading}>
-          <Plus size={15} />
-          Schedule event
-        </button>}
-      </WorkspaceHeader>
+    <div className="studio-calendar-page scheduling-workspace scheduling-calendar calendar-register" data-calendar-view={view}>
+      <header className="calendar-page-heading">
+        <WorkspaceMotionTitle>{IS_COMMERCIAL_DEPLOYMENT ? 'Calendar' : 'Studio calendar'}</WorkspaceMotionTitle>
+        {canSchedule && <StudioButton type="button" variant="primary" icon={Plus} onClick={openNew} disabled={identityLoading}>Schedule event</StudioButton>}
+      </header>
       {creationRequest && !canSchedule && <p className="workspace-info" role="status">Your workspace access allows you to view events. Ask a studio administrator to schedule this session.</p>}
-      {!IS_COMMERCIAL_DEPLOYMENT && googleConnection}
+      {returnTo && <Link className="studio-button small calendar-return-link" to={returnTo}><ChevronLeft size={15} aria-hidden="true" /> Back to previous page</Link>}
       <WorkspaceError error={error} retry={reload} />
-      {returnTo && <Link className="studio-button small calendar-return-link" to={returnTo}><ChevronLeft size={15} /> Back to previous page</Link>}
       {eventId && !loading && !error && !linkedEvent && <WorkspaceError error="This event could not be found. It may have been removed or is no longer accessible." />}
-      <section className="studio-card workspace-calendar" ref={calendarPanel}>
-        <div className="workspace-calendar-heading">
-          <div className="workspace-calendar-nav">
-            <div className="workspace-calendar-paging">
-              <button
-                className="studio-icon-button"
-                aria-label={view === "week" ? "Previous week" : "Previous month"}
-                onClick={() => changeMonth(-1)}
-              >
-                <ChevronLeft size={17} />
-              </button>
-              <h2>
-                {rangeLabel}
-              </h2>
-              <button
-                className="studio-icon-button"
-                aria-label={view === "week" ? "Next week" : "Next month"}
-                onClick={() => changeMonth(1)}
-              >
-                <ChevronRight size={17} />
-              </button>
+      <section className="studio-card workspace-calendar calendar-panel" ref={calendarPanel} aria-label="Studio calendar">
+        <div className="calendar-tools">
+          <div className="calendar-period-bar">
+            <div className="calendar-period-nav">
+              <StudioButton type="button" variant="icon" label={'Previous ' + unit} icon={ChevronLeft} onClick={() => changePeriod(-1)} />
+              <h2 aria-live="polite">{rangeLabel}</h2>
+              <StudioButton type="button" variant="icon" label={'Next ' + unit} icon={ChevronRight} onClick={() => changePeriod(1)} />
             </div>
-            <button
-              className="studio-button small"
-              onClick={() => {
-                const today = studioDayKey(new Date(), timezone);
-                setMonth(today.slice(0, 7));
-                setSelected(today);
-                if (view === "agenda") setAgendaScope("day");
-              }}
-            >
-              Today
-            </button>
-          </div>
-          <div className="studio-tabs workspace-view-tabs" data-section-selector={IS_COMMERCIAL_DEPLOYMENT ? "pill" : undefined} role="group" aria-label="Calendar view">
-            {(IS_COMMERCIAL_DEPLOYMENT ? ["week", "month", "agenda"] : ["month", "agenda"]).map((mode) => (
-              <button
-                key={mode}
-                className={view === mode ? "active" : ""}
-                onClick={() => { setView(mode); if (mode === "agenda") setAgendaScope("month"); }}
-                aria-pressed={view === mode}
-              >
-                {mode === "week" ? "Week" : mode === "month" ? "Month" : "Agenda"}
-              </button>
-            ))}
-            {IS_COMMERCIAL_DEPLOYMENT && <SectionSelectionIndicator selection={view} />}
-          </div>
-        </div>
-        <div className="studio-toolbar scheduling-calendar-filters" data-topbar-search={useTopbarSearch || undefined}>
-          {!useTopbarSearch && <WorkspaceSearch
-            value={query}
-            onChange={setQuery}
-            placeholder="Search events or locations…"
-          />}
-          <label className="scheduling-filter-field"><span>Crew</span><StudioSelect
-            className="studio-input workspace-select"
-            aria-label="Filter calendar crew"
-            value={crewFilter}
-            onChange={(e) => setCrewFilter(e.target.value)}
-          >
-            <option value="all">All crew</option>
-            {crew.map((c) => (
-              <option key={c._id} value={c.name}>
-                {c.name}
-              </option>
-            ))}
-          </StudioSelect></label>
-          {((!useTopbarSearch && query.trim()) || crewFilter !== 'all') && <button type="button" className="studio-button scheduling-clear-filters" onClick={() => { setQuery(''); setCrewFilter('all'); }}>Clear filters</button>}
-        </div>
-        {nextEvent && <ScheduledWorkAction
-          title={'Next event · ' + nextEvent.title}
-          detail={[dateLabel(eventStartDay(nextEvent, timezone)), eventTime(nextEvent), nextEvent.location || 'Venue to confirm'].join(' · ')}
-          action="Review event"
-          onOpen={() => {
-            const day = eventStartDay(nextEvent, timezone);
-            setMonth(day.slice(0, 7));
-            setSelected(day);
-            setDetail(nextEvent);
-          }}
-        />}
-        <div className="sx-calendar-motion-surface">
-        {view === 'agenda' && <div className="workspace-agenda-heading"><div><h3 ref={dayHeading} tabIndex={-1}>{agendaScope === 'day' ? dateLabel(selected) : 'Agenda for ' + dateLabel(`${month}-01`, { month: 'long', year: 'numeric', day: undefined })}</h3><p className="studio-muted">{agendaEvents.length} {agendaEvents.length === 1 ? 'event' : 'events'} · {timezone}</p></div>{agendaScope === 'day' && <button type="button" className="studio-button small" onClick={() => setAgendaScope('month')}>Show whole month</button>}</div>}
-        {loading ? (
-          <WorkspaceEmpty loading />
-        ) : view === "week" ? (
-          <CalendarWeek selected={selected} today={todayKey} events={visible} timezone={timezone} time={time} openEvent={setDetail} onSelectDay={openDayAgenda} />
-        ) : view === "month" ? (
-          <>
-            <div className="workspace-calendar-scroll">
-              <div
-                className="workspace-calendar-grid"
-                role="group"
-                aria-label="Studio month calendar"
-              >
-                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-                  <div
-                    className="workspace-weekday"
-                    key={day}
-                  >
-                    {day}
-                  </div>
+            <div className="calendar-view-bar">
+              <div className="studio-tabs workspace-view-tabs" data-section-selector={IS_COMMERCIAL_DEPLOYMENT ? 'pill' : undefined} role="group" aria-label="Calendar view">
+                {views.map(mode => (
+                  <button key={mode} type="button" className={view === mode ? 'active' : ''} aria-pressed={view === mode}
+                    onClick={() => { if (mode !== view) changeCalendar({ view: mode, scope: '' }); }}>
+                    {mode[0].toUpperCase() + mode.slice(1)}
+                  </button>
                 ))}
-                {days.map((day) => {
-                  const dayEvents = eventsByDay.get(day);
-                  return (
-                    <div
-                      role="group"
-                      aria-label={dayLabels.get(day)}
-                      className={
-                        "workspace-calendar-day" +
-                        (day.slice(0, 7) !== month ? " outside" : "") +
-                        (day === selected ? " selected" : "")
-                      }
-                      key={day}
-                    >
-                      <button
-                        className={
-                          "workspace-day-number" +
-                          (day === todayKey ? " today" : "")
-                        }
-                        aria-label={"Select " + dayLabels.get(day) + (dayEvents.length ? `, ${dayEvents.length} event${dayEvents.length === 1 ? '' : 's'}` : '')}
-                        aria-pressed={day === selected}
-                        onClick={() => setSelected(day)}
-                      >
-                        <span>{Number(day.slice(8, 10))}</span>
-                        <span className="workspace-calendar-day-count" aria-hidden="true">
-                          {dayEvents.length > 0 && <i />}
-                          {dayEvents.length > 1 && <small>{dayEvents.length}</small>}
-                        </span>
-                      </button>
-                      {dayEvents
-                        .slice(0, 3)
-                        .map((event) => (
-                          <button
-                            className={
-                              "workspace-calendar-event type-" +
-                              String(event.type || 'Other').toLowerCase().replace(/[^a-z]/g, "")
-                            }
-                            key={event._id}
-                            onClick={() => setDetail(event)}
-                          >
-                            {event.title}
-                          </button>
-                        ))}
-                      {dayEvents.length > 3 && (
-                        <button
-                          className="workspace-more-events"
-                          onClick={() => openDayAgenda(day)}
-                        >
-                          More events →
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+                {IS_COMMERCIAL_DEPLOYMENT && <SectionSelectionIndicator selection={view} />}
               </div>
             </div>
-            <section className="workspace-mobile-day-events" aria-label={'Events for ' + dateLabel(selected)}>
-              <h3>{dateLabel(selected)}</h3>
-              <p>Tap a day to review its events.</p>
-              {selectedEvents.length ? selectedEvents.map(event => (
-                <button key={event._id} className="workspace-agenda-event" onClick={() => setDetail(event)}>
-                  <span>
-                    <strong>{event.title}</strong>
-                    <small>{eventTime(event)} · {event.location || 'Location to be confirmed'}</small>
-                  </span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-              )) : <p className="workspace-day-empty">No events scheduled for this day.</p>}
-            </section>
-          </>
-        ) : agendaEvents.length ? (
-          <div className="workspace-agenda">
-            {agendaEvents.map((event) => (
-                <button
-                  key={event._id}
-                  className="workspace-agenda-event"
-                  onClick={() => setDetail(event)}
-                >
-                  <span className="workspace-date-tile">
-                    <small>
-                      {dateLabel(eventStartDay(event, timezone), { month: "short" })}
-                    </small>
-                    <strong>{dateLabel(eventStartDay(event, timezone), { day: "numeric" })}</strong>
-                  </span>
-                  <span>
-                    <strong>{event.title}</strong>
-                    <small>
-                      {eventTime(event)} ·{" "}
-                      {event.location || "Location to be confirmed"}
-                    </small>
-                    <small>
-                      {(event.teamMembers || []).join(", ") ||
-                        "Crew not assigned"}
-                    </small>
-                  </span>
-                  <span className="studio-badge gold">{event.type}</span>
-                </button>
-              ))}
           </div>
-        ) : (
-          <WorkspaceEmpty
-            title={query.trim() || crewFilter !== "all" ? "No matching events" : "A little space in the diary"}
-            description={query.trim() || crewFilter !== "all" ? "Try another search or choose All crew." : agendaScope === 'day' ? "No events are scheduled for this selected day." : "Schedule the next shoot or consultation for this month."}
-          />
-        )}
+          <div className="calendar-filter-bar">
+            {!useTopbarSearch && <WorkspaceSearch value={query} onChange={setQuery} placeholder="Search events or locations" maxLength={512} />}
+            {canReadCrew && (crew.length > 0 || crewFilter !== 'all') && <StudioSelect
+              aria-label="Filter calendar crew" value={crewFilter} onChange={event => changeCalendar({ crew: event.target.value === 'all' ? '' : event.target.value })}>
+              <option value="all">All crew</option>
+              {crewFilter !== 'all' && !crew.some(person => person.name === crewFilter) && <option value={crewFilter}>{crewFilter}</option>}
+              {[...new Set(crew.map(person => person.name).filter(Boolean))].map(name => <option key={name} value={name}>{name}</option>)}
+            </StudioSelect>}
+            {useTopbarSearch && query.trim() && <span className="calendar-query-status" role="status">“{query.trim()}”</span>}
+            {filtered && <StudioButton type="button" variant="ghost" onClick={clearFilters}>Clear filters</StudioButton>}
+            <StudioButton type="button" className="calendar-today" onClick={goToday}>Today</StudioButton>
+          </div>
+        </div>
+        <WorkspaceError error={crewSource.error && 'Crew filters could not be loaded.'} retry={crewSource.reload} />
+        <div className="sx-calendar-motion-surface" aria-busy={loading}>
+          {loading && !data.length ? <WorkspaceEmpty loading /> : error && !data.length ? null : view === 'week' ? (
+            <CalendarWeek selected={selected} today={todayKey} events={visible} timezone={timezone} time={time} dateLabel={dateLabel}
+              filtered={filtered} openEvent={setDetail} onSelectDay={openDayAgenda} />
+          ) : view === 'month' ? (
+            <CalendarMonth days={days} month={month} selected={selected} today={todayKey} eventsByDay={eventsByDay} selectedEvents={selectedEvents}
+              dateLabel={dateLabel} eventTime={eventTime} onSelect={selectDay} openEvent={setDetail} onOpenDay={openDayAgenda} />
+          ) : (
+            <CalendarAgenda groups={agenda} dayHeading={dayHeading} scope={agendaScope} selected={selected} timezone={timezone}
+              dateLabel={dateLabel} eventTime={eventTime} openEvent={setDetail} showMonth={() => changeCalendar({ scope: '' })}
+              canSchedule={canSchedule && !identityLoading} onSchedule={openNew} filtered={filtered} onClearFilters={clearFilters} />
+          )}
         </div>
       </section>
-      {IS_COMMERCIAL_DEPLOYMENT && googleConnection}
-      <dl className="calendar-summary" aria-label="Calendar summary">
-        <div><dt>This month</dt><dd>{loading || error ? '—' : monthEvents.length}<span>events</span></dd></div>
-        <div><dt>Upcoming</dt><dd>{loading || error ? '—' : schedule.upcomingEvents.length}<span>events</span></dd></div>
-        <div><dt>Crew overlaps</dt><dd>{loading || error ? '—' : schedule.conflicts.length}<span>to review</span></dd></div>
-      </dl>
-      <CalendarInsights key={month + timezone} monthLoad={monthLoad} dayLabels={dayLabels} selected={selected} onSelect={setSelected} loading={loading} />
-      {schedule.conflicts.length > 0 && (
-        <div className="workspace-info">
-          <UsersRound size={17} />
-          <p>
-            {schedule.conflicts.length} overlapping crew assignments need
-            review. {hasModuleAccess(user, 'crew') && <Link to="/admin/crew">Open Crew & scheduling →</Link>}
-          </p>
-        </div>
-      )}
-      {sync.syncError && (
-        <WorkspaceError error={"Google sync: " + sync.syncError} />
-      )}
-      <p className="workspace-calendar-timezone">
-        Times shown in {timezone}.{" "}
-        {sync.lastSyncAt
-          ? "Last Google sync: " + dateLabel(sync.lastSyncAt)
-          : ""}
-      </p>
+      {nextEvent && !selectedEvents.includes(nextEvent) && <div className="calendar-register-next"><ScheduledWorkAction
+        title={'Next event · ' + nextEvent.title}
+        detail={[dateLabel(eventStartDay(nextEvent, timezone)), eventTime(nextEvent), nextEvent.location].filter(Boolean).join(' · ')}
+        action="Review event" onOpen={() => { selectDay(eventStartDay(nextEvent, timezone)); setDetail(nextEvent); }}
+      /></div>}
+      <CalendarInsights key={month + timezone} monthLoad={monthLoad} dayLabels={dayLabels} onSelect={openDayAgenda}
+        loading={loading} error={error} upcomingCount={schedule.upcomingEvents.length} conflictCount={schedule.conflicts.length} canReviewCrew={canReadCrew} />
+      {googleConnection}
+      {sync.syncError && <WorkspaceError error={'Google sync: ' + sync.syncError} />}
+      <p className="calendar-time-note">Times shown in {timezone}.{sync.lastSyncAt && ' Last Google sync ' + dateLabel(sync.lastSyncAt)}</p>
       {canSchedule && editing !== undefined && !identityLoading && (
         <CalendarEventEditor
           key={creationRequest?.key || editing?._id || editing?.contactId || 'new-event'}
@@ -593,86 +397,21 @@ export default function Calendar() {
           timezone={timezone}
           crew={crew}
           leads={leads}
+          crewLookup={crewSource}
+          leadLookup={leadSource}
           busy={busy}
           error={saveError}
           onClose={closeEditor}
           onSave={save}
         />
       )}{" "}
-      {detail && (
-        <WorkspaceDialog
-          title={detail.title}
-          onClose={closeDetail}
-          footer={
-            <>
-              {canSchedule && !detail.isReadOnly && (
-                <>
-                  {canRemove && <button
-                    className="studio-button danger"
-                    onClick={() => {
-                      setDeleting(detail);
-                      closeDetail();
-                      setSaveError("");
-                    }}
-                  >
-                    <Trash2 size={14} />
-                    Remove
-                  </button>}
-                  <button
-                    className="studio-button primary"
-                    onClick={() => {
-                      setEditing(detail);
-                      closeDetail();
-                      setSaveError("");
-                    }}
-                  >
-                    <Pencil size={14} />
-                    Edit event
-                  </button>
-                </>
-              )}
-            </>
-          }
-        >
-          <div className="workspace-event-detail">
-            <p>
-              <CalendarDays size={16} />
-              {dateLabel(eventStartDay(detail, timezone))} · {eventTime(detail)}
-            </p>
-            <p>
-              <MapPin size={16} />
-              {detail.location || "Location not set"}
-            </p>
-            <p>
-              <UsersRound size={16} />
-              {(detail.teamMembers || []).join(", ") || "Crew not assigned"}
-            </p>
-            <p className="workspace-preserve">
-              {detail.description || "No shoot notes recorded."}
-            </p>
-            {detail.isReadOnly && (
-              <span className="studio-badge">
-                Managed by Google · read only
-              </span>
-            )}
-          </div>
-        </WorkspaceDialog>
-      )}
-      {canRemove && deleting && (
-        <WorkspaceDialog
-          title="Remove this studio event?"
-          onClose={() => setDeleting(null)}
-          onSubmit={remove}
-          busy={busy}
-          error={saveError}
-          submitLabel="Remove event"
-        >
-          <p>
-            {deleting.title} will be removed from the studio calendar and its
-            linked Google calendar when synchronization is available.
-          </p>
-        </WorkspaceDialog>
-      )}
+      {detail && <CalendarEventDetails event={detail} timezone={timezone} dateLabel={dateLabel} eventTime={eventTime}
+        showCrew={hasModuleAccess(user, 'crew')} onClose={closeDetail}
+        onEdit={canSchedule && !detail.isReadOnly ? () => { setEditing(detail); closeDetail(); setSaveError(''); } : undefined}
+        onRemove={canRemove && !detail.isReadOnly ? () => { setDeleting(detail); closeDetail(); setSaveError(''); } : undefined}
+      />}
+      {canRemove && deleting && <CalendarEventRemoval event={deleting} onClose={() => setDeleting(null)}
+        onRemove={remove} busy={busy} error={saveError} />}
     </div>
   );
 }

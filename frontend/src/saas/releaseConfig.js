@@ -32,7 +32,8 @@ function setMeta(html, attribute, key, value) {
 // Runs before HTML is delivered; personal production HTML is left byte-identical.
 export function transformDeploymentHtml(html, env = {}) {
   if (!resolveStudioDeployment(env).isCommercial) return html;
-  let result = html.replace(/<title>[^<]*<\/title>/i, `<title>${PRODUCT_METADATA.title}</title>`);
+  let result = html.replace(/<html\b(?![^>]*\bdata-studio-deployment=)/i, '$& data-studio-deployment="commercial"');
+  result = result.replace(/<title>[^<]*<\/title>/i, `<title>${PRODUCT_METADATA.title}</title>`);
   result = setMeta(result, 'name', 'description', PRODUCT_METADATA.description);
   result = setMeta(result, 'name', 'theme-color', PRODUCT_METADATA.themeColor);
   result = setMeta(result, 'property', 'og:title', PRODUCT_METADATA.title);

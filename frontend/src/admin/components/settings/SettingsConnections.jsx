@@ -1,0 +1,61 @@
+import { useId } from 'react';
+import { ArrowUpRight, UsersRound, Webhook } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../../context/AuthContext';
+import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
+import { canAccessStudioPath } from '../../../utils/moduleAccess';
+import StudioAppIcon from '../common/StudioAppIcon';
+import IntegrationLogo from '../integrations/IntegrationLogo';
+import './settingsConnections.css';
+
+const assistantsPath = '/admin/integrations#assistants';
+const communication = [
+  { to: '/admin/email', title: 'Gmail & Email', copy: 'Connect Gmail or open your studio mailbox.', brand: 'gmail' },
+  { to: '/admin/whatsapp', title: 'WhatsApp Business', copy: 'Open your WhatsApp setup and client sharing tools.', brand: 'whatsapp-business' },
+  { to: '/admin/calendar', title: 'Google Calendar', copy: 'Manage your connection and sync studio events.', brand: 'google-calendar' },
+];
+const studioServices = [
+  { to: '/admin/integrations#drive', title: 'Google Drive', copy: 'Connect Drive to store encrypted recovery copies.', brand: 'drive' },
+  { to: '/admin/integrations', title: 'Website enquiries', copy: 'Manage the webhook that brings website enquiries into your studio.', icon: Webhook, tone: 'violet' },
+  { to: '/admin/users', title: 'Team & access', copy: 'Manage studio team accounts.', icon: UsersRound, tone: 'cyan' },
+];
+const assistants = [
+  { to: assistantsPath, title: 'ChatGPT', copy: 'Set up OpenAI drafting for client replies, quotes and project updates.', brand: 'openai' },
+  { to: assistantsPath, title: 'Claude', copy: 'Set up Anthropic drafting and review for studio messages.', brand: 'claude' },
+];
+const openClaw = { to: assistantsPath, title: 'OpenClaw', copy: 'Check your private assistant gateway and restricted drafting agent.', brand: 'openclaw' };
+
+function ConnectionGroup({ title, entries }) {
+  const titleId = useId();
+  return <section className="settings-connection-group" aria-labelledby={titleId}>
+    <h3 id={titleId}>{title}</h3>
+    <ul>
+      {entries.map(({ to, title, copy, brand, icon, tone }) => (
+        <li key={title}>
+          <Link className="settings-connection-row" to={to}>
+            {brand ? <IntegrationLogo brand={brand} size={34} /> : <StudioAppIcon icon={icon} tone={tone} size={34} />}
+            <span className="settings-connection-label"><strong>{title}</strong><span>{copy}</span></span>
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  </section>;
+}
+
+export default function SettingsConnections() {
+  const { user } = useAuth();
+  const allowed = entries => entries.filter(({ to }) => canAccessStudioPath(user, to.split('#')[0]));
+  const groups = [
+    { title: 'Communication & scheduling', entries: allowed(communication) },
+    { title: 'Writing assistants', entries: allowed(!IS_COMMERCIAL_DEPLOYMENT && !user?.workspace ? [...assistants, openClaw] : assistants) },
+    { title: 'Workspace services', entries: allowed(studioServices) },
+  ].filter(({ entries }) => entries.length);
+
+  if (!groups.length) return <p className="settings-connection-note">Your account has no connection settings to manage.</p>;
+
+  return <div className="settings-connection-directory">
+    {groups.map(group => <ConnectionGroup key={group.title} {...group} />)}
+    <p className="settings-connection-note">Manage the WhatsApp, Instagram and Facebook links that clients see in Studio profile.</p>
+  </div>;
+}

@@ -1,0 +1,95 @@
+.directory-register {
+  --directory-register-gap: calc(16px * var(--sx-view-density, 1));
+  min-width: 0;
+}
+
+:is(#sx-workspace-shell, .studio-app) .directory-register .directory-register-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px var(--directory-register-gap);
+  margin: 0 0 var(--directory-register-gap);
+}
+
+.directory-register .directory-register-count {
+  margin: 4px 0 0;
+  color: var(--studio-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.directory-register > .studio-search { margin-bottom: var(--directory-register-gap); }
+.directory-register .directory-register-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px var(--directory-register-gap);
+  margin-bottom: var(--directory-register-gap);
+}
+
+:is(#sx-workspace-shell, .studio-app) .directory-register-toolbar .record-views {
+  width: auto;
+  margin: 0;
+}
+
+.directory-register-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.directory-register-filters > .studio-select { inline-size: auto; min-inline-size: 0; }
+.directory-register .directory-search-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0 0 var(--directory-register-gap);
+  padding: 6px 12px;
+  border: 1px solid var(--studio-border);
+  border-radius: 10px;
+  background: var(--studio-selected);
+  color: var(--studio-text);
+  font: inherit;
+  cursor: pointer;
+}
+.directory-search-filter span { overflow-wrap: anywhere; }
+.directory-search-filter svg { flex: none; }
+.directory-register-results { min-width: 0; }
+.directory-register-results .studio-empty h3 { margin-top: 0; }
+
+@media (max-width: 768px) {
+  .directory-register .directory-register-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is(#sx-workspace-shell, .studio-app) .directory-register-toolbar .record-views { width: 100%; }
+  .directory-register-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    margin: 0;
+  }
+  .directory-register-filters > .studio-select { width: 100%; }
+}
+
+.project-register .project-earlier-bookings {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  margin-top: var(--directory-register-gap);
+  color: var(--studio-muted);
+  text-underline-offset: 3px;
+}
+.project-register .project-earlier-bookings:hover { color: var(--studio-text); }
+
+@media (max-width: 768px) {
+  .directory-register-filters > .studio-select:only-child { grid-column: 1 / -1; }
+}

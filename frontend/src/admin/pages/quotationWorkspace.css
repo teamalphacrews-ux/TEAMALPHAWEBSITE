@@ -394,9 +394,6 @@
   resize: vertical;
   line-height: 1.7;
 }
-.qw-title {
-  font-size: 16px !important;
-}
 .qw-item-labels,
 .qw-item {
   display: grid;

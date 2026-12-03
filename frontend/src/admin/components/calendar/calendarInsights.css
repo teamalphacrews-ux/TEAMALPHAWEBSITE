@@ -1,0 +1,167 @@
+.calendar-overview {
+  --calendar-overview-gap: calc(12px * var(--sx-view-density, 1));
+  min-width: 0;
+  display: grid;
+  gap: var(--calendar-overview-gap);
+  margin-block: 20px var(--calendar-overview-gap);
+  padding: var(--calendar-overview-gap) calc(16px * var(--sx-view-density, 1));
+  border: 1px solid var(--studio-border);
+  border-radius: var(--studio-radius-panel, 16px);
+  background: var(--studio-surface);
+  color: var(--studio-text);
+}
+
+.calendar-overview-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--calendar-overview-gap);
+  min-width: 0;
+}
+
+.calendar-overview-summary h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.calendar-overview-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--calendar-overview-gap);
+  margin: 0;
+  font-size: .875rem;
+}
+
+.calendar-overview-totals > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.calendar-overview-totals dt {
+  color: var(--studio-muted);
+  overflow-wrap: anywhere;
+}
+
+.calendar-overview-totals dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-overview-details,
+.calendar-overview-conflicts {
+  border-block-start: 1px solid var(--studio-border);
+}
+
+.calendar-overview-details summary,
+.calendar-overview-conflicts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding-block: 6px;
+  line-height: 1.4;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.calendar-overview-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.calendar-overview-details summary svg,
+.calendar-overview-conflicts svg,
+.calendar-overview-days button svg {
+  flex: none;
+}
+
+.calendar-overview-details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.calendar-overview-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-overview-days button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--studio-border);
+  border-radius: var(--studio-radius-control, 12px);
+  background: var(--studio-canvas);
+  color: var(--studio-text);
+  text-align: start;
+  font: inherit;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.calendar-overview-days button:hover,
+.calendar-overview-days button:focus-visible {
+  border-color: var(--studio-control-border, var(--studio-border));
+  background: var(--studio-hover);
+}
+
+.calendar-overview-days button span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--studio-muted);
+}
+
+.calendar-overview .calendar-overview-conflicts {
+  justify-content: start;
+  text-decoration: none;
+  color: var(--studio-warning-ink, var(--studio-text));
+}
+
+.calendar-overview-conflicts:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.calendar-overview-conflicts svg:last-child {
+  margin-inline-start: auto;
+}
+
+.calendar-overview :is(button, summary, a):focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 540px) {
+  .calendar-overview-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendar-overview-totals > div {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .calendar-overview-totals dt {
+    flex: 1;
+  }
+}

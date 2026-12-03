@@ -1,3 +1,4 @@
+import { deadlineDay, studioDayKey, validStudioDay } from './studioTime.js';
 import { quotationStatus } from './quotationStatus.js';
 
 const id = value => typeof value === 'object' ? value?._id : value;
@@ -23,7 +24,16 @@ export function enquiryQuoteDestination({ lead, project }) {
   return '/admin/quotations?' + new URLSearchParams({ contact: contactId, project: projectId });
 }
 
-export function enquiryNextStep(lead, { canProject, canQuote, canUpdate = true, today }) {
+export function enquiryFollowUp(lead, today, timezone) {
+  const day = deadlineDay(lead?.followUpDate, timezone);
+  if (!day) return { day: '', timing: 'unscheduled' };
+  if (lead.status === 'Converted' || lead.status === 'Archived') return { day, timing: 'inactive' };
+  const todayDay = validStudioDay(today) ? today : studioDayKey(today ?? Date.now(), timezone);
+  if (day === todayDay) return { day, timing: 'today' };
+  return { day, timing: day < todayDay ? 'overdue' : 'upcoming' };
+}
+
+export function enquiryNextStep(lead, { canProject, canQuote, canUpdate = true, today, timezone }) {
   if (lead.status === 'Archived') return { description: 'This enquiry is archived.' };
   if (!canUpdate) {
     if (canProject && enquiryProjectId(lead)) return { action: 'project', description: 'Review this enquiry’s linked project.' };
@@ -35,10 +45,10 @@ export function enquiryNextStep(lead, { canProject, canQuote, canUpdate = true, 
       : { description: 'This enquiry is booked.' };
   }
 
-  const followUp = lead.followUpDate?.slice(0, 10);
-  if (followUp && followUp <= today) return {
+  const { timing } = enquiryFollowUp(lead, today, timezone);
+  if (timing === 'overdue' || timing === 'today') return {
     action: 'followup', label: 'Review follow-up',
-    description: followUp === today ? 'The follow-up is due today.' : 'The follow-up date has passed. Record the outcome or choose a new date.',
+    description: timing === 'today' ? 'The follow-up is due today.' : 'The follow-up date has passed. Record the outcome or choose a new date.',
   };
   if (canQuote && enquiryQuoteId(lead)) {
     const savedQuote = typeof lead.quotationId === 'object' ? lead.quotationId : {};
@@ -52,7 +62,7 @@ export function enquiryNextStep(lead, { canProject, canQuote, canUpdate = true, 
     return { action: 'quote', description: descriptions[status && quotationStatus({ ...savedQuote, status })] || 'Review the quote linked to this enquiry.' };
   }
   if (canQuote && ['Meeting', 'Negotiation'].includes(lead.status)) return { action: 'quote', description: 'Use the event details to prepare a quote for the client.' };
-  return followUp
+  return timing === 'upcoming'
     ? { action: 'followup', label: 'Review follow-up', description: 'A follow-up is scheduled.' }
     : { action: 'followup', label: 'Set follow-up', description: 'Choose when to get back to the client.' };
 }

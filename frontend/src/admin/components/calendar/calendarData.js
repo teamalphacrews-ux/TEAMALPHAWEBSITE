@@ -1,6 +1,18 @@
-import { DEFAULT_STUDIO_TIMEZONE, hasAllDayRange, formatStudioDate, shiftDayKey, studioDateTimeToISO, studioDayBounds, studioDayKey } from '../../../utils/studioTime.js';
+import { DEFAULT_STUDIO_TIMEZONE, eventStartDay, hasAllDayRange, formatStudioDate, shiftDayKey, studioDateTimeToISO, studioDayBounds, studioDayKey, validStudioDay } from '../../../utils/studioTime.js';
+import { normalizeCrewName } from '../operations/crewSchedule.js';
 
 const validMonth = value => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(value));
+const searchText = value => String(value ?? '').trim().replace(/\s+/g, ' ')
+  .normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').toLowerCase();
+
+export function filterCalendarEvents(events, { query = '', crew = 'all' } = {}) {
+  const search = searchText(query);
+  const member = crew === 'all' ? '' : normalizeCrewName(crew);
+  return events.filter(event =>
+    (!member || (event.teamMembers || []).some(name => normalizeCrewName(name) === member)) &&
+    (!search || searchText([event.title, event.location, event.type].join(' ')).includes(search))
+  );
+}
 
 export function calendarCreationRequest(params, { day, timezone, leads, loading }) {
   const contactId = params.get('contact') || '';
@@ -45,6 +57,37 @@ export function shiftCalendarMonth(month, offset) {
   if (!validMonth(month) || !Number.isInteger(offset)) return '';
   const [year, number] = month.split('-').map(Number);
   return new Date(Date.UTC(year, number - 1 + offset, 15)).toISOString().slice(0, 7);
+}
+
+export function shiftCalendarPeriod(day, { view, agendaScope, offset }) {
+  if (!validStudioDay(day) || !Number.isInteger(offset)) return day;
+  if (view === 'week') return shiftDayKey(day, offset * 7);
+  if (view === 'agenda' && agendaScope === 'day') return shiftDayKey(day, offset);
+
+  const nextMonth = shiftCalendarMonth(day.slice(0, 7), offset);
+  const lastDay = new Date(nextMonth + '-01T12:00:00Z');
+  lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
+  const nextDay = Math.min(lastDay.getUTCDate(), Number(day.slice(8, 10)));
+  return nextMonth + '-' + String(nextDay).padStart(2, '0');
+}
+
+// A multi-day event appears once in the month agenda. If it began earlier,
+// group it under the first day of the visible period.
+export function calendarAgendaGroups(events, { startDay, timezone }) {
+  const entries = [];
+  for (const event of events) {
+    const begins = eventStartDay(event, timezone);
+    if (begins) entries.push({ day: startDay > begins ? startDay : begins, event });
+  }
+  entries.sort((a, b) => a.day.localeCompare(b.day) ||
+    Number(Boolean(b.event.allDay)) - Number(Boolean(a.event.allDay)) ||
+    Date.parse(a.event.start) - Date.parse(b.event.start));
+  const groups = new Map();
+  for (const { day, event } of entries) {
+    if (!groups.has(day)) groups.set(day, { day, events: [] });
+    groups.get(day).events.push(event);
+  }
+  return [...groups.values()];
 }
 
 // Keep all-day dates independent of viewer timezone. Timed intervals use the

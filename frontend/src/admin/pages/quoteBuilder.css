@@ -49,10 +49,16 @@
     line-height: 1.3;
     letter-spacing: -.025em;
   }
-  .quote-builder-summary h2:focus-visible {
+  .quote-builder-summary h2:focus,
+  .quote-builder-settings:focus,
+  .quote-builder-settings .studio-document-settings-toggle:focus {
     outline: 2px solid var(--studio-control-ring);
-    outline-offset: 4px;
+    outline-offset: 2px;
     border-radius: 4px;
+  }
+  .quote-builder-settings:focus,
+  .quote-builder-settings .studio-document-settings-toggle:focus {
+    outline-offset: -2px;
   }
   .quote-builder-settings {
     border-top: 1px solid var(--studio-border);
@@ -77,6 +83,9 @@
     overflow-wrap: anywhere;
   }
   :is(#sx-workspace-shell, .studio-app) .quote-builder-totals dt > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     min-height: 44px;
     padding: 0 8px 0 0;
     border: 0;
@@ -86,6 +95,7 @@
     text-align: start;
     text-underline-offset: 3px;
   }
+  .quote-builder-totals dt > button svg { flex: none; }
   .quote-builder-totals dt > button:hover { text-decoration: underline; }
   .quote-builder-total {
     display: flex;
@@ -127,11 +137,66 @@
     color: var(--studio-text);
   }
   .quote-builder-sharing {
-    display: grid;
-    gap: 8px;
-    padding-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 12px;
   }
-  :is(#sx-workspace-shell, .studio-app) .quote-builder-sharing h3 { margin: 0; }
+  :is(#sx-workspace-shell, .studio-app) .quote-builder-sharing h3 {
+    margin: 0;
+    font-size: var(--document-copy-size);
+    line-height: 1.35;
+  }
+
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .quote-builder .quote-builder-settings :is(.document-settings-group, .qw-field, .studio-document-settings-panel) {
+    min-inline-size: 0;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .quote-builder .quote-builder-settings .qw-field > input[type="date"] {
+    box-sizing: border-box;
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: 44px;
+  }
+  .quote-builder-settings input[type="date"]::-webkit-date-and-time-value { text-align: start; }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .quote-builder .quote-builder-settings .qw-client {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .quote-builder .quote-builder-settings .qw-client :is(strong, small) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .quote-builder .quote-builder-settings :is(.qw-client, .qw-reminder-summary) > .studio-button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: 8px;
+    font-size: var(--document-copy-size);
+  }
+  .quote-builder-settings .qw-reminder-options:not([hidden]) {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+  }
+  .quote-builder-settings .qw-reminder-options .qw-check-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(92px, 100%), 1fr));
+    gap: 4px 10px;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .quote-builder-settings .qw-check-list legend {
+    padding: 0;
+    font-weight: 600;
+  }
+  .quote-builder-settings .qw-check-list label {
+    min-block-size: 44px;
+    cursor: pointer;
+  }
 
   .quote-builder-context {
     display: flex;
@@ -185,9 +250,18 @@
       margin-block-start: var(--document-editor-gap);
     }
     :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, clamp(70px, 19vw, 120px)));
       min-height: 60px;
+      gap: 8px;
       padding-inline: var(--document-editor-gutter);
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total > button {
+      min-width: 0;
+      min-height: 44px;
+      padding: 6px;
+      font-size: var(--document-copy-size);
+      white-space: normal;
     }
     :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total > div > span {
       color: var(--studio-text);
@@ -204,17 +278,11 @@
       padding-block: 6px max(6px, env(safe-area-inset-bottom));
     }
     :is(#sx-workspace-shell, .studio-app) .quote-builder-mobile-total > div {
-      flex: 1;
       min-width: 0;
       gap: 0;
     }
     :is(#sx-workspace-shell, .studio-app) .quote-builder-mobile-total > div > span {
       overflow-wrap: anywhere;
-    }
-    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total > button {
-      min-height: 44px;
-      padding: 6px 8px;
-      font-size: .8125rem !important;
     }
     html[data-studio-keyboard] :is(#sx-workspace-shell, .studio-app) .quote-builder.qw-fullscreen {
       inset-block: var(--studio-visible-top, 0px) auto;
@@ -222,8 +290,5 @@
       height: var(--studio-visible-height, 100dvh);
     }
     html[data-studio-keyboard] :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total { display: none; }
-  }
-  @media (min-width: 769px) {
-    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-settings-jump { display: none; }
   }
 }

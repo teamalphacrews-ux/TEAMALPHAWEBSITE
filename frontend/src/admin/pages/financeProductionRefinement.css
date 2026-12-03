@@ -14,7 +14,6 @@
 .studio-app.studio-app.studio-app .finance-workspace-refined .finance-balance-explainer summary { display:flex; align-items:center; gap:8px; min-height:44px; width:fit-content; cursor:pointer; font-size:13px; font-weight:600; color:var(--studio-text); }
 .studio-app.studio-app.studio-app .finance-workspace-refined .finance-balance-explainer p { margin:0 0 12px; max-width:72ch; font-size:13px; line-height:1.6; }
 .studio-app.studio-app.studio-app .finance-workspace-refined .workspace-two-column { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:20px; align-items:start; }
-.studio-app.studio-app.studio-app .finance-workspace-refined .finance-due-summary-link { display:inline-flex; align-items:center; gap:8px; min-height:44px; margin:-6px 0; color:var(--appearance-link); text-decoration:none; }
 .studio-app.studio-app.studio-app .finance-workspace-refined .finance-register { padding:0; overflow:hidden; }
 .studio-app.studio-app.studio-app .finance-workspace-refined .finance-register-tabs { padding:8px 16px 0; margin:0; gap:8px; border-bottom:1px solid var(--studio-border); }
 .studio-app.studio-app.studio-app .finance-workspace-refined .finance-register-context { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:20px 20px 12px; }
@@ -168,10 +167,6 @@
 #sx-workspace-shell .finance-record-count {
   padding-top: 0;
 }
-#sx-workspace-shell .finance-account-card .studio-metric:not(:first-child) .workspace-metric-label {
-  min-height: 2lh;
-}
-
 #sx-workspace-shell .finance-due-queue > :is(header, footer) {
   padding: 16px 20px;
 }

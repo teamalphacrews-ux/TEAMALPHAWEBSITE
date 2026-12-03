@@ -1,15 +1,22 @@
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleAccess } from '../../../utils/moduleAccess';
-import {useStudioPreferences} from '../common/StudioPreferences';
-import {useStudioIdentity} from '../../../utils/studioIdentity';
-import {formatWorkspaceDate,formatWorkspaceTime,resolveWorkspaceTimezone} from '../../../utils/workspaceLocale';
+import { useStudioPreferences } from '../common/StudioPreferences';
+import { useStudioIdentity } from '../../../utils/studioIdentity';
+import { formatWorkspaceDate, formatWorkspaceTime, resolveWorkspaceTimezone } from '../../../utils/workspaceLocale';
+import { eventScheduleRange } from '../../../utils/eventSchedule';
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { recordDate, rupees } from "../operations/workspaceData";
+import { rupees } from "../operations/workspaceData";
 import { contactPaymentTotals } from "./contactPaymentTotals";
 import { quotationStatus } from "../../../utils/quotationStatus";
 
 const phoneTableClasses = " studio-phone-record-table studio-phone-detail-table";
+
+function useContactLocale() {
+  const { preferences } = useStudioPreferences();
+  const { identity } = useStudioIdentity();
+  return { preferences, timezone: resolveWorkspaceTimezone(preferences, identity?.timezone) };
+}
 
 export function ContactDocuments({
   quotations = [],
@@ -19,6 +26,7 @@ export function ContactDocuments({
   fitContactPanel = false,
 }) {
   const { user } = useAuth();
+  const { preferences, timezone } = useContactLocale();
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     const interval = setInterval(() => setClock(Date.now()), 60000);
@@ -27,12 +35,11 @@ export function ContactDocuments({
   const rows = [
     ...quotations.filter(() => hasModuleAccess(user, 'quotations')).map((item) => ({
       ...item,
-      label:
-        (item.documentNumber ? `Quote #${item.documentNumber} · ` : "") +
-        item.title,
+      label: item.title || (item.documentNumber ? `Quote #${item.documentNumber}` : "Quote"),
+      reference: item.title && item.documentNumber ? `Quote #${item.documentNumber}` : "",
       kind: "Quote",
       status: quotationStatus(item, clock),
-      amount: rupees(item.totalPaise / 100),
+      amount: item.totalPaise == null ? "—" : rupees(item.totalPaise / 100),
       url: "/admin/quotations?quote=" + item._id,
     })),
     ...invoices.filter(() => hasModuleAccess(user, 'invoices')).map((item) => ({
@@ -41,18 +48,18 @@ export function ContactDocuments({
         "Invoice" +
         (item.invoiceNumber || item.documentNumber
           ? ` #${item.invoiceNumber || item.documentNumber}`
-          : " · " + item.clientName),
-      status: item.documentStatus || item.status,
+          : item.clientName ? " · " + item.clientName : ""),
+      status: item.documentStatus === 'Sent' ? 'Issued' : item.documentStatus || item.status,
       kind: "Invoice",
-      amount: rupees(item.total),
+      amount: item.total == null ? "—" : rupees(item.total),
       url: "/admin/invoices/" + item._id,
     })),
     ...documents
       .filter((item) => item.type !== 'Message' && hasModuleAccess(user, 'contacts'))
       .map((item) => ({
         ...item,
-        label: item.title,
-        kind: item.type,
+        label: item.title || item.type || "Document",
+        kind: item.type || "Document",
         amount: "—",
       })),
   ];
@@ -74,12 +81,16 @@ export function ContactDocuments({
               <td role="cell" data-label="Document">
                 {item.url ? (
                   <Link className="reference-green-link" to={item.url}>
-                    {item.label}
+                    <span>
+                      <strong>{item.label}</strong>
+                      {item.reference && <><br />{item.reference}</>}
+                    </span>
                   </Link>
                 ) : (
                   <button
                     type="button"
                     className="reference-text-button"
+                    aria-haspopup="dialog"
                     onClick={() => onDraft(item)}
                   >
                     {item.label}
@@ -88,10 +99,10 @@ export function ContactDocuments({
               </td>
               <td role="cell" data-label="Type">{item.kind}</td>
               <td role="cell" data-label="Status">
-                <span className="reference-status neutral">{item.status}</span>
+                {item.status ? <span className="reference-status neutral">{item.status}</span> : "—"}
               </td>
               <td role="cell" data-label="Amount" className="contact-amount-cell">{item.amount}</td>
-              <td role="cell" data-label="Created">{recordDate(item.createdAt || item.invoiceDate)}</td>
+              <td role="cell" data-label="Created">{formatWorkspaceDate(item.createdAt, preferences, timezone)}</td>
             </tr>
           ))}
         </tbody>
@@ -99,7 +110,7 @@ export function ContactDocuments({
     </div>
   ) : (
     <p className="reference-empty">
-      No documents yet. Create an invoice, quote, contract, or questionnaire.
+      No documents to show.
     </p>
   );
 }
@@ -131,7 +142,7 @@ export function ContactPayments({ invoices = [], fitContactPanel = false }) {
                   className="reference-green-link"
                   to={`/admin/invoices/${item._id}`}
                 >
-                  {item.invoiceNumber || item.documentNumber || item.clientName}
+                  {item.invoiceNumber || item.documentNumber || item.clientName || "Invoice"}
                 </Link>
               </td>
               <td role="cell" data-label="Total" className="contact-amount-cell">{rupees(item.total)}</td>
@@ -143,7 +154,7 @@ export function ContactPayments({ invoices = [], fitContactPanel = false }) {
                     : Math.max(0, (item.total || 0) - (item.advancePaid || 0)),
                 )}
               </td>
-              <td role="cell" data-label="Status">{item.status}</td>
+              <td role="cell" data-label="Status">{item.status || "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -175,26 +186,25 @@ export function ContactPaymentSummary({ invoices = [] }) {
   );
 }
 export function ContactSessions({ sessions = [] }) {
-  const {preferences}=useStudioPreferences(),{identity}=useStudioIdentity(),timezone=resolveWorkspaceTimezone(preferences,identity?.timezone);
+  const { preferences, timezone } = useContactLocale();
   return sessions.length ? (
     <div className="reference-list">
-      {sessions.map((item) => (
-        <Link
-          to={'/admin/calendar?event='+item._id}
-          className="reference-list-row"
-          key={item._id}
-        >
-          <span>
-            <strong>{item.title}</strong>
-            <small>
-              {formatWorkspaceDate(item.start,preferences,timezone)} ·{" "}
-              {item.allDay?'All day':formatWorkspaceTime(item.start,preferences,timezone)} · {timezone}
-              {item.location ? " · " + item.location : ""}
-            </small>
-          </span>
-          <span className="reference-status neutral">{item.type}</span>
-        </Link>
-      ))}
+      {sessions.map((item) => {
+        const { startDay, endDay, multiDay } = eventScheduleRange(item, timezone);
+        const date = day => formatWorkspaceDate(day, preferences, timezone);
+        const dateLabel = item.allDay && multiDay ? `${date(startDay)} – ${date(endDay)}` : date(startDay);
+        const timeLabel = item.allDay ? "All day" : `${formatWorkspaceTime(item.start, preferences, timezone)} · ${timezone}`;
+        const schedule = startDay ? `${dateLabel} · ${timeLabel}` : "Date not set";
+        return (
+          <Link to={'/admin/calendar?event=' + item._id} className="reference-list-row" key={item._id}>
+            <span>
+              <strong>{item.title || "Untitled session"}</strong>
+              <small>{schedule}{item.location && ` · ${item.location}`}</small>
+            </span>
+            {item.type && <span className="reference-status neutral">{item.type}</span>}
+          </Link>
+        );
+      })}
     </div>
   ) : (
     <p className="reference-empty">No sessions scheduled yet.</p>
@@ -206,19 +216,21 @@ export function ContactConversations({ documents = [], onDraft }) {
     <div className="reference-list">
       {messages.map((item) => (
         <button
+          type="button"
+          aria-haspopup="dialog"
           className="reference-list-row"
           key={item._id}
           onClick={() => onDraft(item)}
         >
           <span>
-            <strong>{item.title}</strong>
-            <small>{item.content.slice(0, 110) || "No message text yet"}</small>
+            <strong>{item.title || "Untitled message"}</strong>
+            <small>{item.content?.trim().slice(0, 110) || "No message text yet"}</small>
           </span>
-          <span className="reference-status neutral">Draft</span>
+          <span className="reference-status neutral">{item.status || "Draft"}</span>
         </button>
       ))}
     </div>
   ) : (
-    <p className="reference-empty">No conversations from this contact yet.</p>
+    <p className="reference-empty">No message drafts yet.</p>
   );
 }

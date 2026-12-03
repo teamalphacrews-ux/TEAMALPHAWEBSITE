@@ -1,5 +1,6 @@
 import { hasModuleAccess } from '../../utils/moduleAccess';
-import StudioIcon from '../components/common/StudioIcon';
+import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
+import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import StudioSelect from '../components/common/StudioSelect';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
 import StudioButton from '../components/common/StudioButton';
@@ -8,70 +9,96 @@ import {
   Plus,
   FileText,
   ArrowUpRight,
-  Wallet, CreditCard,
+  Wallet,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useStudioIdentity } from '../../utils/studioIdentity';
-import { formatStudioDate, studioDayKey, studioTimezone } from '../../utils/studioTime';
+import { deadlineDay, formatStudioDate, studioDayKey, studioTimezone } from '../../utils/studioTime';
 import { invoiceDueQueue, invoiceOutstandingBalance } from '../components/finance/duePayments';
 import DuePayments from '../components/finance/DuePayments.jsx';
 import {
-  WorkspaceHeader,
-  WorkspaceMetrics,
   WorkspaceError,
   WorkspaceSearch,
   WorkspaceEmpty,
-  WorkspaceDialog,
-  WorkspaceField,
 } from "../components/operations/WorkspaceUI";
 import {
   useWorkspaceData,
   workspaceRequest,
   recordError,
-  rupees,
 } from "../components/operations/workspaceData";
-import { remainingAmount } from "../components/studio/leadUtils";
 import FinanceAnalysis from "../components/finance/FinanceAnalysis";
 import ExpenseBreakdown from "../components/finance/ExpenseBreakdown";
 import { bookingCollections } from "../components/operations/insightData";
 import API from '../../utils/apiConfig';
-import ReceiptCapture from '../components/finance/ReceiptCapture';
-import {WorkspaceActionMenu} from '../components/operations/WorkspaceActionMenu';
+import { BookingPaymentDialog, FinanceEntryDialog, RemoveExpenseDialog } from '../components/finance/FinanceDialogs';
 import {useAuth} from '../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import AccountCashFlow from '../components/finance/AccountCashFlow';
+import FinanceAccountSummary from '../components/finance/FinanceAccountSummary';
+import FinanceRecords from './FinanceRecords';
 import './financeProductionRefinement.css';
+import './financeRegister.css';
+const emptyFinanceRows = [];
+
 export default function Finance() {
-  const navigate=useNavigate();
   const {token,user}=useAuth();
+  if (!hasModuleAccess(user, 'finance')) return null;
+  const scope = JSON.stringify([user?._id || user?.id, user?.workspace?._id || user?.workspace?.id,
+    user?.workspaceRole, user?.moduleAccess, canWriteWorkspaceModule(user, 'finance'), canWriteWorkspaceModule(user, 'invoices')]);
+  return <FinanceWorkspace key={scope} user={user} token={token} />;
+}
+
+function FinanceWorkspace({ user, token }) {
+  const canViewBookings = hasModuleAccess(user, 'enquiries');
+  const canViewInvoices = hasModuleAccess(user, 'invoices');
+  const canReadProjects = hasModuleAccess(user, 'projects');
+  const canEditFinance = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'finance');
+  const canRecordBookings = canViewBookings && canEditFinance;
+  const canEditInvoices = canViewInvoices && (!IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'invoices'));
+  const canDeleteExpenses = !IS_COMMERCIAL_DEPLOYMENT || canDeleteWorkspaceModule(user, 'finance');
   const [receiptFile,setReceiptFile]=useState(null),[openingReceipt,setOpeningReceipt]=useState('');
-  const expenseRequest=useRef(''),saveLock=useRef(false);
+  const expenseRequest=useRef(''),saveLock=useRef(false), invoiceStatusLock=useRef(false);
   const [params, setParams] = useSearchParams();
   const financeViews = [
-    ['bookings', 'Booking payments'],
-    ...(hasModuleAccess(user, 'invoices') ? [['due', 'Due now'], ['invoices', 'Invoices']] : []),
-    ['ledger', 'Cash ledger'],
+    ...(canViewBookings ? [['bookings', 'Bookings']] : []),
+    ...(canViewInvoices ? [['due', 'Due now'], ['invoices', 'Invoices']] : []),
+    ['ledger', 'Ledger'],
   ];
   const requestedView = params.get('view');
-  const tab = financeViews.some(([key]) => key === requestedView) ? requestedView : 'bookings';
-  const setTab = value => setParams(current => { const next = new URLSearchParams(current); next.set('view', value); return next; });
+  const tab = financeViews.some(([key]) => key === requestedView) ? requestedView : canViewBookings ? 'bookings' : 'ledger';
+  const query = params.get('search') || '';
+  const wantedType = params.get('type');
+  const ledgerType = tab === 'ledger' && ['income', 'expense'].includes(wantedType) ? wantedType : 'all';
+  const updateFinance = (changes, replace = true) => setParams(current => {
+    const next = new URLSearchParams(current);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    return next;
+  }, { replace, preventScrollReset: true });
+  const setQuery = search => updateFinance({ search });
+  const changeView = (view, search = '', type = '') => updateFinance({ view, search, type, new: '' }, false);
+  const retained = new URLSearchParams({ view: tab });
+  if (query) retained.set('search', query);
+  if (ledgerType !== 'all') retained.set('type', ledgerType);
+  const invoiceFinanceState = { invoiceFinanceSearch: '?' + retained.toString() };
   const { identity } = useStudioIdentity();
   const timezone = studioTimezone(identity?.timezone);
-  const recordDate = value => formatStudioDate(value, {}, timezone);
+  const recordDate = value => formatStudioDate(deadlineDay(value, timezone), {}, 'UTC');
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, []);
-  const { data, loading, error, reload } = useWorkspaceData([
-    "/api/studio/finance",
-    hasModuleAccess(user, 'invoices') ? '/api/invoices' : null,
-    hasModuleAccess(user, 'projects') ? '/api/studio-projects' : null,
-  ]);
-  const { leads = [], entries = [] } = data[0] || {};
-  const invoices = data[1] || [];
-  const projects=data[2]||[];
+  const financeSource = useWorkspaceData(['/api/studio/finance']);
+  const invoicesSource = useWorkspaceData([canViewInvoices ? '/api/invoices' : null]);
+  const projectSource = useWorkspaceData([canEditFinance && canReadProjects ? '/api/studio-projects' : null]);
+  const { leads = emptyFinanceRows, entries = emptyFinanceRows } = financeSource.data[0] || {};
+  const [invoices = emptyFinanceRows] = invoicesSource.data;
+  const [projects = emptyFinanceRows] = projectSource.data;
+  const registerSource = tab === 'due' || tab === 'invoices' ? invoicesSource : financeSource;
+  const { loading, error, reload } = registerSource;
   const collections = bookingCollections(leads);
-  const [query, setQuery] = useState(""),
-    [entry, setEntry] = useState(undefined),
+  const [entry, setEntry] = useState(undefined),
     [form, setForm] = useState({}),
     [payment, setPayment] = useState(null),
     [busy, setBusy] = useState(false),
@@ -87,16 +114,17 @@ export default function Finance() {
     rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
   const invoiceBalance = invoiceOutstandingBalance;
   const openEntry = (row) => {
+    if (!canEditFinance) return;
     setReceiptFile(null);
     setEntry(row || null);
     setForm(
       row
         ? {
             title: row.description,
-            studioProjectId:row.studioProjectId||"",
+            studioProjectId: row.studioProjectId?._id || row.studioProjectId || "",
             amount: row.amount,
             category: row.category,
-            date: studioDayKey(row.date, timezone),
+            date: deadlineDay(row.date, timezone),
             type: row.type,
             status: row.status,
           }
@@ -115,17 +143,27 @@ export default function Finance() {
   const change = (name, value) =>
     setForm((current) => ({ ...current, [name]: value }));
   useEffect(()=>{
-    if(params.get('new')!=='expense'||expenseRequest.current===params.toString())return;
+    if(!canEditFinance||params.get('new')!=='expense'||expenseRequest.current===params.toString())return;
     const signature=params.toString();let active=true;Promise.resolve().then(()=>{if(active){expenseRequest.current=signature;openEntry(null);}});return()=>{active=false;};
     // New-entry defaults follow the current studio date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[params,timezone]);
-  const closeEntry=()=>{setEntry(undefined);setReceiptFile(null);setParams(current=>{const next=new URLSearchParams(current);next.delete('new');return next;},{replace:true});expenseRequest.current='';};
+  },[params,timezone,canEditFinance]);
+  const closeEntry = () => {
+    setEntry(undefined);
+    setReceiptFile(null);
+    if (params.has('new')) updateFinance({ new: '' });
+    expenseRequest.current = '';
+  };
   const saveEntry=async event=>{
-    event.preventDefault();if(saveLock.current)return;saveLock.current=true;setBusy(true);setSaveError('');
-    let record=entry;
+    event.preventDefault();if(saveLock.current || !canEditFinance)return;saveLock.current=true;setBusy(true);setSaveError('');
+    let record;
     try{
-      record=await workspaceRequest(entry?'put':'post',entry?'/api/studio/ledger/'+entry._id:'/api/studio/ledger',{...form,amount:String(form.amount)});
+      const payload = { ...form, amount: String(form.amount) };
+      const existingProject = entry?.studioProjectId?._id || entry?.studioProjectId || '';
+      if (!canReadProjects || form.type !== 'expense' || (entry && form.studioProjectId === existingProject)) {
+        delete payload.studioProjectId;
+      }
+      record=await workspaceRequest(entry?'put':'post',entry?'/api/studio/ledger/'+entry._id:'/api/studio/ledger',payload);
       if(!record?._id)throw new Error('The server did not confirm the transaction.');
       setEntry(record);
       if(receiptFile&&form.type==='expense'){
@@ -133,8 +171,8 @@ export default function Finance() {
         const response=await fetch(API+'/api/studio/ledger/'+record._id+'/receipt',{method:'POST',headers:{Authorization:'Bearer '+token},body});
         if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'Receipt upload failed. The expense is saved; retry to attach its photo.');}
       }
-      closeEntry();reload();toast.success('Transaction saved');
-    }catch(err){if(record?._id){setEntry(record);reload();setSaveError('The expense is saved. '+(err.message||recordError(err))+' Retry here to update this same record.');}else setSaveError(recordError(err));}
+      closeEntry();financeSource.reload();toast.success('Transaction saved');
+    }catch(err){if(record?._id){setEntry(record);financeSource.reload();setSaveError('The expense is saved. '+(err.message||recordError(err))+' Retry here to attach the receipt.');}else setSaveError(recordError(err));}
     finally{setBusy(false);saveLock.current=false;}
   };
   const viewReceipt=async row=>{
@@ -147,15 +185,22 @@ export default function Finance() {
       else{const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
     }catch(err){toast.error(err.message);}finally{setOpeningReceipt('');}
   };
+  const openPayment = row => {
+    if (!canRecordBookings) return;
+    setPayment(row);
+    setForm({ paymentStatus: row.paymentStatus, totalAmount: row.totalAmount, depositAmount: row.depositAmount });
+    setSaveError('');
+  };
   const savePayment = async (event) => {
     event.preventDefault();
-    if (busy) return;
+    if (!canRecordBookings || !payment || saveLock.current) return;
+    saveLock.current = true;
     setBusy(true);
     setSaveError("");
     try {
       const totalAmount = Number(form.totalAmount),
         depositAmount = Number(form.depositAmount);
-      if (totalAmount < 0 || depositAmount < 0 || depositAmount > totalAmount)
+      if (!Number.isFinite(totalAmount) || !Number.isFinite(depositAmount) || totalAmount < 0 || depositAmount < 0 || depositAmount > totalAmount)
         throw new Error("Deposit must be between zero and the project value.");
       await workspaceRequest(
         "patch",
@@ -167,7 +212,7 @@ export default function Finance() {
         },
       );
       setPayment(null);
-      reload();
+      financeSource.reload();
       toast.success("Booking payment record saved");
     } catch (err) {
       setSaveError(
@@ -176,433 +221,145 @@ export default function Finance() {
           : recordError(err),
       );
     } finally {
+      saveLock.current = false;
       setBusy(false);
     }
   };
   const removeExpense = async (event) => {
     event.preventDefault();
-    if (busy) return;
+    if (!canDeleteExpenses || !deleting || saveLock.current) return;
+    saveLock.current = true;
     setBusy(true);
     try {
       await workspaceRequest("delete", "/api/studio/ledger/" + deleting._id);
       setDeleting(null);
-      reload();
+      financeSource.reload();
       toast.success("Expense removed");
     } catch (err) {
       setSaveError(recordError(err));
     } finally {
+      saveLock.current = false;
       setBusy(false);
     }
   };
   const invoiceStatus = async (row, status) => {
-    if (updatingInvoice || status === row.status) return;
+    if (!canEditInvoices || invoiceStatusLock.current || status === row.status) return;
+    invoiceStatusLock.current = true;
     setUpdatingInvoice(row._id);
     try {
       await workspaceRequest("put", "/api/invoices/" + row._id, { status });
-      reload();
+      invoicesSource.reload();
       toast.success("Invoice status updated");
     } catch (err) {
       toast.error(recordError(err));
     } finally {
+      invoiceStatusLock.current = false;
       setUpdatingInvoice("");
     }
   };
   const expenseTotal = sum(paidExpenses, "amount");
-  const visible = (
-    tab === "bookings" ? bookings : tab === "invoices" ? invoices : entries
-  ).filter((row) =>
-    [
-      row.name,
-      row.clientName,
-      row.description,
-      row.category,
-      row.status,
-      row.paymentStatus,
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+  const searchText = value => String(value || '').normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').toLowerCase().replace(/\s+/g, ' ').trim();
+  const term = searchText(query);
+  const visible = (tab === 'bookings' ? bookings : tab === 'invoices' ? invoices : entries)
+    .filter(row => (ledgerType === 'all' || row.type === ledgerType) && (!term ||
+      searchText([row.name, row.clientName, row.description, row.title, row.category, row.type,
+        row.documentNumber, row.invoiceNumber, row.status, row.paymentStatus].filter(Boolean).join(' ')).includes(term)));
   const viewContent = {
-    bookings: { title: 'Booking payments', description: 'Project values, payments received and balances for confirmed enquiries.', searchLabel: 'Search clients or payment status', empty: 'No confirmed bookings yet', hint: 'Confirmed enquiries and their payment records will appear here.' },
+    bookings: { title: 'Booking payments', searchLabel: 'Search clients or payment status', empty: 'No confirmed bookings yet', hint: 'Payment records for confirmed enquiries will appear here.' },
     due: { title: 'Due now', searchLabel: 'Search due invoices or clients' },
-    invoices: { title: 'Invoices', description: 'Review invoice balances and update payment records after receiving payment.', searchLabel: 'Search invoices by client or status', empty: 'No invoices yet', hint: 'Create an invoice or accept a quotation to prepare your first invoice.' },
-    ledger: { title: 'Cash ledger', description: 'Income and expenses recorded by your studio.', searchLabel: 'Search descriptions, categories or status', empty: 'No transactions yet', hint: 'Record income or an expense to begin your studio cash ledger.' },
+    invoices: { title: 'Invoice balances', searchLabel: 'Search invoice number, client or status', empty: 'No invoices yet', hint: 'Invoices issued or saved by your studio will appear here.' },
+    ledger: { title: 'Cash ledger', searchLabel: 'Search transactions or categories', empty: 'No transactions yet', hint: 'Recorded income and expenses will appear here.' },
   }[tab];
   const usesTopbarSearch = useWorkspaceModuleSearch({
     label: viewContent.searchLabel,
     query,
     onChange: setQuery,
   });
-  const metrics = (
-    <WorkspaceMetrics
-        loading={loading || (!!error && !data.length)}
-        items={[
-          {
-            label: "Received on bookings",
-            value: rupees(collections.received),
-            note: "CRM payment records only",
-          },
-          {
-            label: "Booking balances",
-            value: rupees(collections.remaining),
-            note: "Confirmed enquiry balances",
-          },
-          {
-            label: "Paid expenses",
-            value: rupees(expenseTotal),
-            note: "From your cash ledger",
-          },
-          {
-            label: "Due now",
-            value: <Link className="finance-due-summary-link" to="/admin/finance?view=due" aria-label="Review invoice payments due now">{rupees(dueRows.reduce((sum, row) => sum + Math.round(row.amountDue * 100), 0) / 100)}<ArrowUpRight size={17} /></Link>,
-            note: "Issued INR invoices · today & overdue",
-          },
-        ].filter(item => item.label !== 'Due now' || hasModuleAccess(user, 'invoices'))}
-      />
-  );
+  const dueTotal = dueRows.reduce((total, row) => total + Math.round(row.amountDue * 100), 0) / 100;
+  const financeLoading = financeSource.loading && !financeSource.data.length;
+  const financeUnavailable = Boolean(financeSource.error && !financeSource.data.length);
   return (
     <div className="finance-workspace-refined">
-      <WorkspaceHeader
-        title="Finance"
-        description="Track what is received, what is due and what your studio spends."
-      >
-        {hasModuleAccess(user, 'invoices') && <StudioButton icon={FileText} onClick={() => navigate("/admin/invoices/new")}>New invoice</StudioButton>}
-        <StudioButton variant="primary" icon={Plus} onClick={() => openEntry(null)}>Record transaction</StudioButton>
-      </WorkspaceHeader>
-      {IS_COMMERCIAL_DEPLOYMENT ? <div className="finance-account-overview">
-        <section className="finance-account-card" aria-label="Booking and payment summary">
-          <h2><Wallet size={16} aria-hidden="true" />Studio account</h2>
-          {metrics}
-        </section>
-        <AccountCashFlow entries={entries} loading={loading} unavailable={!!error && !data.length} />
-      </div> : metrics}
-      <WorkspaceError error={error} retry={reload} />
-      <details className="finance-balance-explainer"><summary><Wallet size={16} />How balances work</summary>
-        <p>
-          Booking and invoice balances are shown separately to avoid counting
-          the same client payment twice. Ledger totals reflect only the
-          transactions entered there.
-        </p>
-      </details>
-      <div className={tab === 'due' ? 'finance-due-layout' : 'workspace-two-column'}>
-        <section className="studio-card finance-register" aria-label={viewContent.title}>
-          <div className="studio-phone-filter finance-view-filter">
-            <StudioSelect aria-label="View finance records" value={tab} onChange={event => { setTab(event.target.value); setQuery(''); }}>
-              {financeViews.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </StudioSelect>
-          </div>
-          <div className="studio-tabs finance-register-tabs" role="group" aria-label="View finance records">
-            {financeViews.map(([key, label]) => (
-              <button
-                type="button"
-                className={tab === key ? "active" : ""}
-                aria-pressed={tab === key}
-                key={key}
-                onClick={() => {
-                  setTab(key);
-                  setQuery("");
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {tab !== 'due' && <div className="finance-register-context">
-            <div><h2>{viewContent.title}</h2><p>{viewContent.description}</p></div>
-            {!loading && !error && <span className="finance-record-count" role="status">{visible.length} {visible.length === 1 ? 'record' : 'records'}</span>}
-          </div>}
-          {!usesTopbarSearch && <div className="studio-toolbar finance-register-toolbar">
-            <WorkspaceSearch
-              value={query}
-              onChange={setQuery}
-              placeholder={viewContent.searchLabel + '…'}
-            />
-            {query.trim() && <StudioButton variant="ghost" onClick={() => setQuery('')}>Clear search</StudioButton>}
-          </div>}
-          {tab === 'due' ? <DuePayments rows={dueRows} loading={loading || (!!error && !data.length)} query={query} timezone={timezone} /> : loading || !visible.length ? (
-            <WorkspaceEmpty
-              loading={loading}
-              title={query.trim() ? "No matching financial records" : viewContent.empty}
-              description={query.trim() ? "Try another client, category or status." : viewContent.hint}
-            />
-          ) : (
-            <div className="studio-table-wrap finance-register-records" role="region" aria-label={viewContent.title} tabIndex={0}>
-              <table role="table" aria-label="Financial records" className="studio-table studio-phone-record-table">
-                <thead role="rowgroup">
-                  <tr role="row">
-                    <th role="columnheader">{tab === "ledger" ? "Transaction" : "Client"}</th>
-                    <th role="columnheader">{tab === "ledger" ? "Amount" : "Total"}</th>
-                    <th role="columnheader">{tab === "ledger" ? "Date" : "Balance"}</th>
-                    <th role="columnheader">Status</th>
-                    <th role="columnheader">Actions</th>
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {visible.map((row) => (
-                    <tr role="row" key={row._id}>
-                      <td role="cell" data-label="Record">
-                        <strong>
-                          {row.name || row.clientName || row.description}
-                        </strong>
-                        <small>
-                          {tab === "ledger"
-                            ? row.type + " · " + row.category
-                            : tab === "bookings"
-                              ? recordDate(row.eventDate)
-                              : recordDate(row.invoiceDate)}
-                        </small>
-                      </td>
-                      <td role="cell" data-label={tab === "ledger" ? "Amount" : "Total"}>
-                        {rupees(
-                          tab === "ledger"
-                            ? row.amount
-                            : tab === "bookings"
-                              ? row.totalAmount
-                              : row.total,
-                        )}
-                      </td>
-                      <td role="cell" data-label={tab === "ledger" ? "Date" : "Balance"}>
-                        {tab === "ledger"
-                          ? recordDate(row.date)
-                          : rupees(
-                              tab === "bookings"
-                                ? remainingAmount(row)
-                                : invoiceBalance(row),
-                            )}
-                      </td>
-                      <td role="cell" data-label="Status">
-                        <span
-                          className={
-                            "studio-badge " +
-                            (["Paid", "Received"].includes(
-                              row.status || row.paymentStatus,
-                            )
-                              ? "green"
-                              : "gold")
-                          }
-                        >
-                          {tab === "invoices" && row.documentStatus === "Sent" && row.status === "Paid" && <StudioIcon icon={CreditCard} size={16} status="success" label="Payment recorded as paid" />}
-                          {row.documentStatus === "Draft" ? "Draft" : row.documentStatus === "Cancelled" ? "Cancelled" : row.paymentStatus || row.status}
-                        </span>
-                        {tab === "invoices" && (
-                          <StudioSelect
-                            className="studio-input workspace-invoice-status"
-                            aria-label={"Invoice status for " + row.clientName}
-                            disabled={Boolean(updatingInvoice) || ["Draft", "Cancelled"].includes(row.documentStatus)}
-                            value={row.status}
-                            onChange={(e) => invoiceStatus(row, e.target.value)}
-                          >
-                            {["Pending", "Paid", "Cancelled"].map((v) => (
-                              <option key={v}>{v}</option>
-                            ))}
-                          </StudioSelect>
-                        )}
-                      </td>
-                      <td role="cell" data-label="Actions">
-                        {tab === "bookings" ? (
-                          <button
-                            className="studio-button small"
-                            onClick={() => {
-                              setPayment(row);
-                              setForm({
-                                paymentStatus: row.paymentStatus,
-                                totalAmount: row.totalAmount,
-                                depositAmount: row.depositAmount,
-                              });
-                              setSaveError("");
-                            }}
-                          >
-                            Record payment
-                          </button>
-                        ) : tab === "invoices" ? (
-                          <button
-                            className="studio-icon-button"
-                            aria-label={"View invoice " + row.clientName}
-                            onClick={() => navigate("/admin/invoices/"+row._id)}
-                          >
-                            <ArrowUpRight size={15} /><span className="studio-phone-action-label">Open invoice</span>
-                          </button>
-                        ) : row.type === "expense" ? (
-                          <WorkspaceActionMenu label="Expense options">
-                            <button type="button" onClick={()=>openEntry(row)}>Edit expense / receipt</button>
-                            {row.receipt?.bytes>0&&<button type="button" disabled={Boolean(openingReceipt)} onClick={()=>viewReceipt(row)}>View receipt</button>}
-                            <button type="button" onClick={()=>{setDeleting(row);setSaveError('');}}>Remove expense</button>
-                          </WorkspaceActionMenu>
-                        ) : (
-                          <span className="studio-muted" aria-label="No actions">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <header className="finance-page-heading">
+        <WorkspaceMotionTitle>Finance</WorkspaceMotionTitle>
+        <div className="finance-page-actions">
+          {canEditInvoices && <Link className="studio-button" to="/admin/invoices/new" state={invoiceFinanceState}><FileText size={16} aria-hidden="true" />New invoice</Link>}
+          {canEditFinance && <StudioButton type="button" variant="primary" icon={Plus} onClick={() => openEntry(null)}>Record transaction</StudioButton>}
+        </div>
+      </header>
+      {!canEditFinance && params.get('new') === 'expense' && <p className="workspace-info" role="status">Your workspace access allows you to review ledger transactions.</p>}
+      <div className="finance-account-summary">
+        <FinanceAccountSummary collections={collections} expenseTotal={expenseTotal} dueTotal={dueTotal}
+          canViewBookings={canViewBookings} canViewInvoices={canViewInvoices} loading={financeLoading} unavailable={financeUnavailable}
+          invoicesLoading={invoicesSource.loading && !invoicesSource.data.length}
+          invoicesUnavailable={Boolean(invoicesSource.error && !invoicesSource.data.length)} />
+        {IS_COMMERCIAL_DEPLOYMENT && <AccountCashFlow entries={entries} timezone={timezone} now={now}
+          loading={financeLoading} unavailable={financeUnavailable} />}
+      </div>
+      {registerSource !== invoicesSource && canViewInvoices && invoicesSource.error && (
+        <WorkspaceError error="Invoice balances could not be loaded." retry={invoicesSource.reload} />
+      )}
+      {registerSource !== financeSource && financeSource.error && (
+        <WorkspaceError error="Booking and ledger figures could not be loaded." retry={financeSource.reload} />
+      )}
+      <nav className="finance-view-navigation" aria-label="View finance records">
+        {financeViews.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => { if (key !== tab) changeView(key); }}>
+          {label}
+        </button>)}
+      </nav>
+      <div className={tab === 'due' ? 'finance-due-layout' : 'finance-content-layout'}>
+        <section className="studio-card finance-register finance-main-register" aria-label={viewContent.title} aria-busy={loading}>
+          {tab !== 'due' && <header className="finance-main-register-heading">
+            <div>
+              <h2>{viewContent.title}</h2>
+              {!loading && !error && <p role="status">{visible.length} {tab === 'ledger' ? visible.length === 1 ? 'transaction' : 'transactions' : visible.length === 1 ? 'record' : 'records'}</p>}
             </div>
+            {tab === 'ledger' && <StudioSelect aria-label="Transaction type" value={ledgerType}
+              onChange={event => updateFinance({ type: event.target.value === 'all' ? '' : event.target.value })}>
+              <option value="all">All transactions</option><option value="income">Income</option><option value="expense">Expenses</option>
+            </StudioSelect>}
+          </header>}
+          {(!usesTopbarSearch || query.trim()) && <div className="finance-search-actions">
+            {!usesTopbarSearch && <WorkspaceSearch value={query} onChange={setQuery} placeholder={viewContent.searchLabel} maxLength={512} />}
+            {usesTopbarSearch && query.trim() && <span>“{query.trim()}”</span>}
+            {query.trim() && <StudioButton type="button" variant="ghost" onClick={() => setQuery('')}>Clear search</StudioButton>}
+          </div>}
+          <WorkspaceError error={error} retry={reload} />
+          {loading && !registerSource.data.length ? <WorkspaceEmpty loading /> : error && !registerSource.data.length ? null
+            : tab === 'due' ? <DuePayments rows={dueRows} query={query} timezone={timezone} invoiceLinkState={invoiceFinanceState} onClearSearch={() => setQuery('')} />
+            : !visible.length ? (
+              <WorkspaceEmpty title={term ? 'No matching financial records' : ledgerType !== 'all' ? 'No ' + (ledgerType === 'income' ? 'income entries' : 'expenses') : viewContent.empty}
+                description={term ? 'Try another search or clear the current search.' : ledgerType !== 'all' ? 'Choose All transactions to review other ledger entries.' : viewContent.hint} />
+            ) : (
+            <FinanceRecords tab={tab} rows={visible} recordDate={recordDate} invoiceBalance={invoiceBalance}
+              invoiceFinanceState={invoiceFinanceState} canWriteBookings={canRecordBookings} canWriteInvoices={canEditInvoices}
+              canWriteLedger={canEditFinance} canDeleteLedger={canDeleteExpenses} openingReceipt={openingReceipt} updatingInvoice={updatingInvoice}
+              onRecordPayment={openPayment} onInvoiceStatus={invoiceStatus} onEditLedger={openEntry} onViewReceipt={viewReceipt}
+              onRemoveLedger={row => { setDeleting(row); setSaveError(''); }} />
           )}
         </section>
-        {tab !== 'due' && <aside className="workspace-rail">
-          <ExpenseBreakdown entries={entries} loading={loading} onCategory={category => { setTab("ledger"); setQuery(category); }} />
-          <section className="studio-card">
-            <h2 className="studio-section-title">Cash ledger snapshot</h2>
-            <p className="studio-card-subtitle">
-              Manual ledger receipts and payments.
-            </p>
-            <dl className="workspace-summary">
-              <dt>Received income</dt>
-              <dd>
-                {rupees(
-                  sum(
-                    entries.filter(
-                      (r) =>
-                        r.type === "income" &&
-                        ["Received", "Paid"].includes(r.status),
-                    ),
-                    "amount",
-                  ),
-                )}
-              </dd>
-              <dt>Paid expenses</dt>
-              <dd>{rupees(expenseTotal)}</dd>
-            </dl>
-            <p className="studio-muted">
-              Updating a booking payment records its CRM status. Add a ledger
-              receipt separately when using the cash ledger.
-            </p>
-          </section>
-        </aside>}
+        {tab !== 'due' && <ExpenseBreakdown entries={entries} loading={financeSource.loading} unavailable={Boolean(financeSource.error)}
+          onCategory={category => {
+            changeView('ledger', category, 'expense');
+            document.querySelector('.finance-view-navigation')?.scrollIntoView({ block: 'start' });
+          }} />}
       </div>
-      {tab!=='due'&&<FinanceAnalysis entries={entries} leads={leads} loading={loading||!!error}/>}
+      {tab !== 'due' && <FinanceAnalysis entries={entries} leads={leads} showBookings={canViewBookings} timezone={timezone} now={now}
+        loading={financeSource.loading} unavailable={Boolean(financeSource.error)} />}
+      <details className="finance-balance-explainer">
+        <summary><Wallet size={16} aria-hidden="true" />How balances work</summary>
+        <p>Booking payments, invoice balances, and cash ledger entries are recorded separately. Recording a booking payment updates the enquiry. Add a ledger entry to include it in cash flow.</p>
+      </details>
       {entry !== undefined && (
-        <WorkspaceDialog
-          title={entry ? "Edit expense" : "Record a transaction"}
-          onClose={closeEntry}
-          onSubmit={saveEntry}
-          busy={busy}
-          error={saveError}
-        >
-          <div className="studio-form-grid">
-            {!entry && (
-              <WorkspaceField
-                label="Transaction type"
-                name="type"
-                value={form.type}
-                onChange={(name, value) =>
-                  setForm((c) => ({
-                    ...c,
-                    [name]: value,
-                    status: value === "income" ? "Received" : "Paid",
-                  }))
-                }
-                options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]}
-              />
-            )}
-            {form.type==='expense'&&<WorkspaceField label="Project (optional)" name="studioProjectId" value={form.studioProjectId||''} onChange={change} options={[{value:'',label:'Studio overhead'},...projects.map(project=>({value:project._id,label:project.name}))]}/>}
-            <WorkspaceField
-              label="Description"
-              name="title"
-              value={form.title}
-              onChange={change}
-              required
-            />
-            <WorkspaceField
-              label="Amount (₹)"
-              name="amount"
-              value={form.amount}
-              onChange={change}
-              type="number"
-              min="0.01"
-              step="0.01"
-              required
-            />
-            <WorkspaceField
-              label="Category"
-              name="category"
-              value={form.category}
-              onChange={change}
-              required
-            />
-            <WorkspaceField
-              label="Date"
-              name="date"
-              value={form.date}
-              onChange={change}
-              type="date"
-              required
-            />
-            <WorkspaceField
-              label="Status"
-              name="status"
-              value={form.status}
-              onChange={change}
-              options={
-                form.type === "income"
-                  ? ["Received", "Pending"]
-                  : ["Paid", "Pending"]
-              }
-            />
-          </div>
-          {form.type==='expense'&&<ReceiptCapture file={receiptFile} onChange={setReceiptFile} disabled={busy} existing={Boolean(entry?.receipt?.bytes)}/>}
-        </WorkspaceDialog>
+        <FinanceEntryDialog entry={entry} form={form} onChange={change} projects={projects} canReadProjects={canReadProjects} projectLookup={projectSource}
+          onTypeChange={(name, value) => setForm(current => ({ ...current, [name]: value, status: value === 'income' ? 'Received' : 'Paid' }))}
+          file={receiptFile} onFileChange={setReceiptFile} busy={busy} error={saveError} onClose={closeEntry} onSubmit={saveEntry}
+        />
       )}
-      {payment && (
-        <WorkspaceDialog
-          title={"Payment record · " + payment.name}
-          onClose={() => setPayment(null)}
-          onSubmit={savePayment}
-          busy={busy}
-          error={saveError}
-        >
-          <div className="studio-form-grid">
-            <WorkspaceField
-              label="Project value (₹)"
-              name="totalAmount"
-              value={form.totalAmount}
-              onChange={change}
-              type="number"
-              min="0"
-              step="0.01"
-              required
-            />
-            <WorkspaceField
-              label="Deposit received (₹)"
-              name="depositAmount"
-              value={form.depositAmount}
-              onChange={change}
-              type="number"
-              min="0"
-              step="0.01"
-              required
-            />
-            <WorkspaceField
-              wide
-              label="Payment status"
-              name="paymentStatus"
-              value={form.paymentStatus}
-              onChange={change}
-              options={["Unpaid", "Deposit Paid", "Paid"]}
-            />
-          </div>
-          <p className="studio-muted">
-            This updates the booking record. No money is transferred.
-          </p>
-        </WorkspaceDialog>
-      )}
-      {deleting && (
-        <WorkspaceDialog
-          title="Remove this expense?"
-          onClose={() => setDeleting(null)}
-          onSubmit={removeExpense}
-          busy={busy}
-          error={saveError}
-          submitLabel="Remove expense"
-        >
-          <p>
-            {deleting.description} will be permanently removed from the cash
-            ledger.
-          </p>
-        </WorkspaceDialog>
-      )}
-
+      {payment && <BookingPaymentDialog payment={payment} form={form} onChange={change}
+        busy={busy} error={saveError} onClose={() => setPayment(null)} onSubmit={savePayment} />}
+      {deleting && <RemoveExpenseDialog entry={deleting} busy={busy} error={saveError}
+        onClose={() => setDeleting(null)} onSubmit={removeExpense} />}
     </div>
   );
 }

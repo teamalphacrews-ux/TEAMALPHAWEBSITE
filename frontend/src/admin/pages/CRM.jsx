@@ -8,169 +8,111 @@ import StudioSelect from '../components/common/StudioSelect';
 import StudioButton from '../components/common/StudioButton';
 import { OperationsError, OperationsModal } from '../components/operations/OperationsUI';
 import useReducedStudioMotion from '../components/operations/useReducedStudioMotion';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AnimatePresence, motion as Motion, useIsPresent } from 'framer-motion';
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
-import { Plus, Search, ArrowUpRight, Users, RefreshCw, CalendarDays, Columns3, List, X, Trash2, Archive } from "lucide-react";
+import { Plus, Search, ArrowUpRight, RefreshCw, Columns3, List, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { invoiceForLead, invoiceDestination } from "../components/operations/invoiceNavigation";
 import StudioLeadForm from "../components/studio/StudioLeadForm";
 import StudioLeadDetails from "../components/studio/StudioLeadDetails";
-import { studioApi, studioAuth, LEAD_STATUSES, money, displayDate, initials, statusClass, leadStatusLabel, matchesLead, matchesLeadStage, mergeLead } from "../components/studio/leadUtils";
+import { studioApi, studioAuth, money, leadStatusLabel, mergeLead } from "../components/studio/leadUtils";
 import "../studio-crm.css";
 import "./studioRecordDesk.css";
 import RecordViewSwitch from './RecordViewSwitch';
+import { useStudioPreferences } from '../components/common/StudioPreferences';
+import { resolveWorkspaceTimezone } from '../../utils/workspaceLocale';
+import { useStudioIdentity } from '../../utils/studioIdentity';
+import { studioDayKey } from '../../utils/studioTime';
+import { buildEnquiryRegister, registerStages } from '../components/studio/enquiryRegisterData';
+import './enquiryRegister.css';
 import { safeStudioReturn } from '../../utils/studioNavigation';
-import { quotationStatus } from '../../utils/quotationStatus';
+import { EnquiryList, EnquiryPipeline, EnquiryResultsState } from './EnquiryRecords';
 import { enquiryProjectId, enquiryQuoteId, enquiryProjectDestination, enquiryQuoteDestination, enquiryRemovalAction } from '../../utils/enquiryWorkflow';
 
-function EnquiryRowActions({ lead, onSelect, onDelete }) {
-  const openButton = useRef(null);
-  const archiveHadFocus = useRef(false);
-  const action = enquiryRemovalAction(lead);
-  const archive = action === 'archive';
-  const actionLabel = archive ? 'Archive enquiry' : 'Delete enquiry';
-  useLayoutEffect(() => {
-    if (lead.status === 'Archived' && archiveHadFocus.current) {
-      archiveHadFocus.current = false;
-      if (document.hasFocus() && document.activeElement === document.body) openButton.current?.focus({ preventScroll: true });
-    }
-  }, [lead.status]);
-  return <div className="studio-crm-row-actions">
-    <button ref={openButton} type="button" className="studio-icon-button" aria-label={`Open ${lead.name}`} onClick={event => { event.stopPropagation(); onSelect(lead); }}>
-      <ArrowUpRight size={18} aria-hidden="true" /><span className="studio-phone-action-label">Open<span className="enquiry-action-object"> enquiry</span></span>
-    </button>
-    {onDelete && action && <StudioButton
-      type="button" variant={archive ? 'outline' : 'destructive'} size="sm"
-      className="studio-crm-remove-enquiry"
-      data-action={archive ? 'archive' : 'delete'}
-      aria-label={`${actionLabel} for ${lead.name}`}
-      icon={archive ? Archive : Trash2}
-      onClick={event => { event.stopPropagation(); archiveHadFocus.current = archive && document.activeElement === event.currentTarget; onDelete(lead); }}
-    ><span>{archive ? 'Archive' : 'Delete'}<span className="enquiry-action-object"> enquiry</span></span></StudioButton>}
-  </div>;
-}
+const quickStageLabels = { All: 'All enquiries', Active: 'Open enquiries', Attention: 'Needs attention' };
+const stageLabel = stage => quickStageLabels[stage] || leadStatusLabel(stage);
 
-function EnquiryRow({ lead, onSelect, reducedMotion, children }) {
-  const rowRef = useRef(null);
-  const focusWithin = useRef(false);
-  const isPresent = useIsPresent();
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    if (isPresent || !row || !focusWithin.current || !document.hasFocus()) return;
-    if (document.activeElement !== document.body && !row.contains(document.activeElement)) return;
-    const rows = [...row.parentElement.querySelectorAll('[data-enquiry-id]')];
-    const index = rows.indexOf(row);
-    const next = [...rows.slice(index + 1), ...rows.slice(0, index).reverse()].find(item => item.dataset.exiting !== 'true');
-    const toolbar = row.closest('.studio-enquiries-page')?.querySelector('.studio-crm-toolbar');
-    const target = next?.querySelector('.studio-crm-row-actions button')
-      || toolbar?.querySelector('input[aria-label="Search enquiries"]')
-      || toolbar?.querySelector('button[title="Refresh enquiries"]');
-    target?.focus({ preventScroll: true });
-  }, [isPresent]);
-  return <Motion.tr ref={rowRef} role="row" data-enquiry-id={lead._id} data-exiting={!isPresent || undefined}
-    layout={reducedMotion ? false : 'position'} initial={false} animate={{ opacity: 1, x: 0 }}
-    exit={{ opacity: 0, x: reducedMotion ? 0 : 10 }}
-    transition={{ opacity: { duration: reducedMotion ? 0 : .16 }, x: { duration: reducedMotion ? 0 : .16 }, layout: { duration: reducedMotion ? 0 : .24, ease: [.16, 1, .3, 1] } }}
-    inert={!isPresent || undefined}
-    onFocusCapture={() => { focusWithin.current = true; }}
-    onBlurCapture={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) focusWithin.current = false; }}
-    onClick={() => { if (isPresent) onSelect(lead); }}
-    className="studio-crm-clickable-row">{children}</Motion.tr>;
-}
-
-function ProjectCell({ lead }) {
-  const { user } = useAuth();
-  const id = lead.studioProjectId?._id || lead.studioProjectId;
-  const name = lead.projectName || lead.eventType || "To be confirmed";
-  return <><strong>{id && hasModuleAccess(user, 'projects') ? <Link className="studio-crm-text-link" to={`/admin/studio-projects/${id}`} onClick={event => event.stopPropagation()}>{name}</Link> : name}</strong><small>{lead.projectName && lead.eventType ? `${lead.eventType} · ` : ""}{displayDate(lead.eventDate, "Date to be confirmed")}</small></>;
-}
-function QuoteState({ lead }) {
-  const { user } = useAuth();
-  if (!hasModuleAccess(user, 'quotations')) return null;
-  const id = lead.quotationId?._id || lead.quotationId;
-  const quote = { ...(lead.quotationId && typeof lead.quotationId === 'object' ? lead.quotationId : {}), status: lead.quotationId?.status || lead.quotationStatus || 'Draft' };
-  const knownValidity = quote.expiryEnabled === false || quote.validUntil || quote.expiresAt || !['Draft', 'Sent', 'Open'].includes(quote.status);
-  return id ? <small><Link className="studio-crm-text-link" to={`/admin/quotations?quote=${encodeURIComponent(id)}`} title={lead.quotationNumber || "Open quotation"} onClick={event => event.stopPropagation()}>{knownValidity ? 'Quote ' + quotationStatus(quote).toLowerCase() : 'View quote'}</Link></small> : null;
-}
-
-function EnquiryPipeline({ leads, finance, onSelect, onDelete }) {
-  const lanes = new Map();
-  LEAD_STATUSES.forEach(stage => lanes.set(stage, []));
-  leads.forEach(lead => {
-    const stage = lead.status || 'New';
-    if (!lanes.has(stage)) lanes.set(stage, []);
-    lanes.get(stage).push(lead);
-  });
-  return <div className="record-pipeline" role="group" aria-label="Enquiries by stage">{[...lanes].filter(([, rows]) => rows.length).map(([stage, rows]) =>
-    <section className="record-enquiry-lane" key={stage}><h2><i aria-hidden="true" />{leadStatusLabel(stage)} <span>{rows.length}</span></h2>
-      {rows.map((lead, index) => <article key={lead._id} style={{ '--record-order': Math.min(index, 10) }}><h3><button type="button" onClick={() => onSelect(lead)}>{lead.name}</button></h3>
-        <div className="record-enquiry-project"><ProjectCell lead={lead} /><QuoteState lead={lead} /></div>
-        <dl>{finance && <div><dt>Project value</dt><dd>{money(lead.totalAmount)}</dd></div>}
-          <div><dt>Follow-up</dt><dd>{displayDate(lead.followUpDate, 'Not scheduled')}</dd></div></dl>
-        <EnquiryRowActions lead={lead} onSelect={onSelect} onDelete={onDelete} />
-      </article>)}</section>)}</div>;
-}
-
-export function EnquiriesView({ leads = [], loading = false, error = "", query = "", onQuery = () => {}, status = "All", onStatus = () => {}, sort = "newest", onSort = () => {}, onSelect = () => {}, onCreate, onDelete, onRefresh = () => {}, navigation = null }) {
+export function EnquiriesView({ leads = [], loading = false, error = "", query = "", onQuery = () => {}, status = "All", onStatus = () => {}, sort = "newest", onSort = () => {}, onSelect = () => {}, onCreate, onDelete, onRefresh = () => {}, onClearFilters, timezone, navigation = null }) {
   const { user } = useAuth();
   const useTopbarSearch = useWorkspaceModuleSearch({ label: 'Search enquiries', query, onChange: onQuery });
   const reducedMotion = useReducedStudioMotion();
   const [view, setView] = useState(IS_COMMERCIAL_DEPLOYMENT ? 'pipeline' : 'list');
   const finance = hasModuleAccess(user, 'finance');
-  const open = leads.filter((lead) => !["Converted", "Archived"].includes(lead.status));
-  const converted = leads.filter((lead) => lead.status === "Converted");
-  const attention = open.filter((lead) => lead.status === "New" || (lead.followUpDate && new Date(lead.followUpDate) < new Date()));
-  const stages = ["All", ...(status === "Active" ? ["Active"] : []), ...LEAD_STATUSES];
-  const countForStage = stage => stage === "All" ? leads.length : leads.filter(lead => matchesLeadStage(lead, stage)).length;
-  const hasFilters = Boolean(query.trim()) || status !== "All";
-  const clearFilters = () => { onQuery(""); onStatus("All"); };
-  const filtered = leads.filter((lead) => matchesLeadStage(lead, status) && (matchesLead(lead, query) || [lead.projectName, lead.quotationNumber].some(value => String(value || "").toLowerCase().includes(query.toLowerCase())))).sort((a, b) => {
-    if (sort === "name") return (a.name || "").localeCompare(b.name || "");
-    if (sort === "event") return (a.eventDate ? new Date(a.eventDate).getTime() : Infinity) - (b.eventDate ? new Date(b.eventDate).getTime() : Infinity);
-    if (sort === "value") return (Number(b.totalAmount) || 0) - (Number(a.totalAmount) || 0);
-    if (sort === "oldest") return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
-    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-  });
-  const stageFilters = <div className="studio-crm-stage-filters" role="group" aria-label="Filter by enquiry stage">
-    {stages.map(stage => <button type="button" key={stage} aria-pressed={status === stage} onClick={() => onStatus(stage)} className={status === stage ? "active" : ""}>
-      {stage === "All" ? "All enquiries" : leadStatusLabel(stage)}<span>{countForStage(stage)}</span>
-    </button>)}
-  </div>;
+  const today = studioDayKey(new Date(), timezone);
+  const { filtered, stageCounts, openValue, followUpFor } = buildEnquiryRegister(leads, { query, status, sort, today, timezone });
+  const summaryFilters = ['Active', 'Attention', ...(hasModuleAccess(user, 'projects') ? ['Converted'] : [])];
+  const search = query.trim();
+  const hasFilters = Boolean(search) || status !== 'All';
+  const clearFilters = onClearFilters || (() => { onQuery(''); onStatus('All'); });
   return <div className={'studio-enquiries-page' + (IS_COMMERCIAL_DEPLOYMENT ? ' record-enquiries' : '')}>
-    <div className="studio-page-heading"><div><WorkspaceMotionTitle>Enquiries</WorkspaceMotionTitle><p className="studio-muted">{IS_COMMERCIAL_DEPLOYMENT && !loading && !error ? `${open.length} open · ${attention.length} need attention` : 'Follow up, prepare quotations and keep each client moving forward.'}</p></div><div className="studio-heading-actions">{hasModuleAccess(user, 'projects') && <Link className="studio-button" to="/admin/studio-projects">View projects <ArrowUpRight size={15} /></Link>}{onCreate && <button className="studio-button primary" onClick={onCreate}><Plus size={17} />New enquiry</button>}</div></div>
-    {navigation}
-    {IS_COMMERCIAL_DEPLOYMENT && <RecordViewSwitch value={view} onChange={setView} label="Enquiry view"
-      views={[{ id: 'pipeline', label: 'Pipeline', icon: Columns3 }, { id: 'list', label: 'List', icon: List }]}
-      surfaceSelector=".record-pipeline,.studio-crm-table-scroll" />}
-    <section className="studio-card studio-crm-table-card" aria-label="Enquiry pipeline" aria-busy={loading}>
-      <div className="studio-toolbar studio-crm-toolbar" data-topbar-search={useTopbarSearch || undefined}>
-        {useTopbarSearch ? stageFilters : <div className="studio-search studio-crm-search"><Search size={18} aria-hidden="true" /><input aria-label="Search enquiries" value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Search enquiries" autoComplete="off" />{query && <button type="button" className="studio-crm-clear-search" aria-label="Clear enquiry search" onClick={() => onQuery("")}><X size={16} aria-hidden="true" /></button>}</div>}
-        <div className="studio-phone-filter"><StudioSelect aria-label="Filter by enquiry stage" value={status} onChange={event => onStatus(event.target.value)}>{stages.map(stage => <option key={stage} value={stage}>{stage === "All" ? "All enquiries" : leadStatusLabel(stage)} · {countForStage(stage)}</option>)}</StudioSelect></div>
-        <div className="studio-crm-toolbar-actions">
-          <StudioSelect aria-label="Sort enquiries" className="studio-input studio-crm-sort" value={sort} onChange={(event) => onSort(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="event">Event date</option><option value="name">Client name</option>{finance && <option value="value">Project value</option>}</StudioSelect>
-          <button type="button" className="studio-icon-button" aria-label={loading ? "Refreshing enquiries" : "Refresh enquiries"} title="Refresh enquiries" disabled={loading} onClick={onRefresh}><RefreshCw size={17} className={loading ? "studio-crm-spin" : undefined} /></button>
-        </div>
+    <div className="studio-page-heading">
+      <WorkspaceMotionTitle>Enquiries</WorkspaceMotionTitle>
+      <div className="studio-heading-actions">
+        {hasModuleAccess(user, 'projects') && <Link className="studio-button" to="/admin/studio-projects">View projects <ArrowUpRight size={15} /></Link>}
+        {onCreate && <button type="button" className="studio-button primary" onClick={onCreate}><Plus size={17} />New enquiry</button>}
       </div>
-      {!useTopbarSearch && stageFilters}
-      {error ? <div className="studio-error studio-crm-load-error" role="alert"><p>{error}</p><button className="studio-button small" onClick={onRefresh}>Try again</button></div> : view === 'pipeline' && !loading && filtered.length ? <EnquiryPipeline leads={filtered} finance={finance} onSelect={onSelect} onDelete={onDelete} /> : <div className="studio-crm-table-scroll"><table role="table" aria-label="Enquiries" className="studio-table studio-crm-table studio-phone-record-table"><thead role="rowgroup"><tr role="row"><th role="columnheader">Client</th><th role="columnheader">Project & date</th><th role="columnheader">Stage</th>{finance && <th role="columnheader">Project value</th>}<th role="columnheader">Next follow-up</th><th role="columnheader"><span className="studio-crm-sr-only">Actions</span></th></tr></thead><tbody role="rowgroup">
-        <AnimatePresence initial={false}>{loading ? <tr role="row" key="loading"><td role="cell" colSpan={finance ? 6 : 5}><div className="studio-empty"><RefreshCw size={25} className="studio-crm-spin" /><h3>Loading your enquiries…</h3><p>Bringing the latest conversations into view.</p></div></td></tr> : filtered.length ? filtered.map((lead) => <EnquiryRow key={lead._id} lead={lead} onSelect={onSelect} reducedMotion={reducedMotion}><td role="cell" data-label="Client"><div className="studio-crm-client"><span className="studio-crm-avatar">{initials(lead.name)}</span><div><strong>{lead.name}</strong><small>{lead.email}</small></div></div></td><td role="cell" data-label="Project & date"><ProjectCell lead={lead} /></td><td role="cell" data-label="Stage"><AnimatePresence initial={false} mode="wait"><Motion.span key={lead.status} className={`studio-badge studio-crm-badge ${statusClass(lead.status)}`} initial={{ opacity: reducedMotion ? 1 : .35 }} animate={{ opacity: 1 }} exit={{ opacity: reducedMotion ? 1 : .35 }} transition={{ duration: reducedMotion ? 0 : .1 }}>{leadStatusLabel(lead.status)}</Motion.span></AnimatePresence><QuoteState lead={lead} /></td>{finance && <td role="cell" data-label="Project value"><strong>{money(lead.totalAmount)}</strong><small>{lead.paymentStatus || "Unpaid"}</small></td>}<td role="cell" data-label="Follow-up"><span className={`studio-crm-followup-cell ${lead.followUpDate && new Date(lead.followUpDate) < new Date() ? "overdue" : ""}`}>{lead.followUpDate && <CalendarDays size={13} />}{displayDate(lead.followUpDate, "Not scheduled")}</span></td><td role="cell" data-label="Actions"><EnquiryRowActions lead={lead} onSelect={onSelect} onDelete={onDelete} /></td></EnquiryRow>) : <tr role="row" key="empty"><td role="cell" colSpan={finance ? 6 : 5}><div className="studio-empty"><Users size={28} /><h3>{leads.length ? "No matching enquiries" : "No enquiries yet"}</h3><p>{leads.length ? "Try a different search or clear your filters." : "Add your first enquiry and keep every detail in one place."}</p>{leads.length ? <button type="button" className="studio-button" onClick={clearFilters}>Clear filters</button> : onCreate && <button type="button" className="studio-button primary" onClick={onCreate}><Plus size={16} />Add an enquiry</button>}</div></td></tr>}</AnimatePresence>
-      </tbody></table></div>}
-      {!loading && !error && <div className="studio-crm-table-footer"><span role="status">{hasFilters ? `${filtered.length} of ${leads.length}` : leads.length} {leads.length === 1 ? "enquiry" : "enquiries"}{status !== "All" && ` · ${leadStatusLabel(status)}`}</span>{hasFilters && <button type="button" className="studio-crm-text-link" onClick={clearFilters}>Clear filters</button>}</div>}
-    </section>
-    <details className="studio-details-section"><summary>Enquiry insights</summary>    <div className="studio-metric-grid studio-crm-metrics">
-      <div className="studio-metric"><span>Open enquiries</span><strong>{loading ? "—" : open.length}</strong><small>Conversations in progress</small></div>
-      <div className="studio-metric"><span>Needs attention</span><strong>{loading ? "—" : attention.length}</strong><small>New enquiries & overdue follow-ups</small></div>
-      {hasModuleAccess(user, 'projects') && <div className="studio-metric"><span>Booked projects</span><strong>{loading ? "—" : converted.length}</strong><small>Accepted quotes and confirmed bookings</small></div>}
-      {finance && <div className="studio-metric"><span>Pipeline value</span><strong>{loading ? "—" : money(open.reduce((sum, lead) => sum + (Number(lead.totalAmount) || 0), 0))}</strong><small>Across your open enquiries</small></div>}
     </div>
-</details>
+    {navigation}
+    <div className="enquiry-summary" role="group" aria-label="Enquiry summary">
+      {summaryFilters.map(stage => <button type="button" className="enquiry-summary-item" key={stage}
+        aria-pressed={status === stage} disabled={loading || Boolean(error)}
+        title={stage === 'Attention' ? 'New enquiries and follow-ups due today or earlier' : undefined}
+        onClick={() => onStatus(status === stage ? 'All' : stage)}>
+        <span className="enquiry-summary-label">{stageLabel(stage)} <ArrowUpRight size={13} aria-hidden="true" /></span>
+        <strong>{loading || error ? '—' : stageCounts[stage]}</strong>
+      </button>)}
+      {finance && <div className="enquiry-summary-item">
+        <span className="enquiry-summary-label">Open pipeline value</span>
+        <strong>{loading || error ? '—' : money(openValue)}</strong>
+      </div>}
+    </div>
+    <div className="enquiry-register-toolbar studio-crm-toolbar" role="group" aria-label="Enquiry views and filters">
+      {IS_COMMERCIAL_DEPLOYMENT && <RecordViewSwitch value={view} onChange={setView} label="Enquiry view"
+        views={[{ id: 'pipeline', label: 'Pipeline', icon: Columns3 }, { id: 'list', label: 'List', icon: List }]}
+        surfaceSelector=".record-pipeline,.studio-crm-table-scroll" />}
+      {!useTopbarSearch && <div className="studio-search studio-crm-search">
+        <Search size={18} aria-hidden="true" />
+        <input aria-label="Search enquiries" value={query} onChange={event => onQuery(event.target.value)} placeholder="Search enquiries" autoComplete="off" />
+        {query && <button type="button" className="studio-crm-clear-search" aria-label="Clear enquiry search" onClick={() => onQuery('')}><X size={16} /></button>}
+      </div>}
+      <div className="enquiry-filter-controls">
+        <StudioSelect aria-label="Filter by enquiry stage" value={status} onChange={event => onStatus(event.target.value)}>
+          {registerStages.map(stage => <option key={stage} value={stage}>{stageLabel(stage)} · {stageCounts[stage]}</option>)}
+        </StudioSelect>
+        <StudioSelect aria-label="Sort enquiries" value={sort} onChange={event => onSort(event.target.value)}>
+          <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+          <option value="followup">Next follow-up</option><option value="event">Event date</option>
+          <option value="name">Client name</option>{finance && <option value="value">Project value</option>}
+        </StudioSelect>
+        <button type="button" className="studio-icon-button" aria-label="Refresh enquiries" title="Refresh enquiries" disabled={loading} onClick={onRefresh}>
+          <RefreshCw size={17} aria-hidden="true" className={loading ? 'studio-crm-spin' : undefined} />
+        </button>
+      </div>
+    </div>
+    <section className="studio-card studio-crm-table-card enquiry-register-results" aria-label="Enquiry results" aria-busy={loading}>
+      {error ? <div className="studio-error studio-crm-load-error" role="alert"><p>{error}</p><button className="studio-button small" onClick={onRefresh}>Try again</button></div> : loading || !filtered.length ? (
+        <EnquiryResultsState loading={loading} hasLeads={leads.length > 0} onClear={clearFilters} onCreate={onCreate} />
+      ) : view === 'pipeline' ? (
+        <EnquiryPipeline leads={filtered} finance={finance} followUpFor={followUpFor} onSelect={onSelect} onDelete={onDelete} />
+      ) : (
+        <EnquiryList leads={filtered} finance={finance} followUpFor={followUpFor} onSelect={onSelect} onDelete={onDelete} reducedMotion={reducedMotion} />
+      )}
+      {!loading && !error && <div className="studio-crm-table-footer">
+        <span role="status">{hasFilters ? `${filtered.length} of ${leads.length}` : leads.length} {leads.length === 1 ? 'enquiry' : 'enquiries'}
+          {status !== 'All' && ` · ${stageLabel(status)}`}{search && ` · “${search}”`}
+        </span>
+        {hasFilters && (filtered.length > 0 || leads.length === 0) && <button type="button" className="studio-crm-text-link" onClick={clearFilters}>Clear filters</button>}
+      </div>}
+    </section>
   </div>;
 }
 
 export default function CRM() {
   const { user } = useAuth();
+  const { identity } = useStudioIdentity();
+  const { preferences } = useStudioPreferences();
+  const timezone = resolveWorkspaceTimezone(preferences, identity?.timezone || user?.workspace?.timezone);
   const canUpdate = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'enquiries');
   const canDelete = canDeleteWorkspaceModule(user, 'enquiries');
   const navigate = useNavigate();
@@ -192,11 +134,17 @@ export default function CRM() {
   const returnTo = searchParams.get('returnTo');
   const [leadFormOpen, setShowLeadForm] = useState(false);
   const showLeadForm = leadFormOpen || searchParams.get("new") === "1";
-  const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
-  const [previousUrlSearch, setPreviousUrlSearch] = useState(searchParams.get("search") || "");
-  const urlSearch = searchParams.get("search") || "";
-  if (previousUrlSearch !== urlSearch) { setPreviousUrlSearch(urlSearch); setSearchQuery(urlSearch); }
-  const [filterStatus, setFilterStatus] = useState(() => ["Active", ...LEAD_STATUSES].includes(searchParams.get("stage")) ? searchParams.get("stage") : "All");
+  const searchQuery = searchParams.get('search') || '';
+  const requestedStage = searchParams.get('stage');
+  const filterStatus = registerStages.includes(requestedStage) ? requestedStage : 'All';
+  const changeFilters = changes => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setSearchParams(next, { replace: true });
+  };
   const [sortBy, setSortBy] = useState("newest");
   const fetchLeads = () => axios.get(`${studioApi}/api/leads`, studioAuth())
     .then(({ data }) => { setLeads(Array.isArray(data) ? data : []); setError(""); })
@@ -304,9 +252,9 @@ export default function CRM() {
   };
   return <div className="studio-crm">
     {requestedLeadId && !loading && !error && !activeLead && <div className="studio-error" role="status"><span>This enquiry is unavailable or has been removed.</span><Link className="studio-button small" to={safeStudioReturn(returnTo)}>Back to overview</Link></div>}
-    <EnquiriesView leads={leads} loading={loading} error={error} query={searchQuery} onQuery={setSearchQuery} status={filterStatus} onStatus={setFilterStatus} sort={sortBy} onSort={setSortBy} onSelect={selectLead} onCreate={canUpdate ? () => setShowLeadForm(true) : undefined} onDelete={canDelete ? reviewRemoval : undefined} onRefresh={() => { setLoading(true); setError(""); fetchLeads(); }} />
+    <EnquiriesView timezone={timezone} leads={leads} loading={loading} error={error} query={searchQuery} onQuery={value => changeFilters({ search: value })} status={filterStatus} onStatus={value => changeFilters({ stage: value === 'All' ? '' : value })} onClearFilters={() => changeFilters({ search: '', stage: '' })} sort={sortBy} onSort={setSortBy} onSelect={selectLead} onCreate={canUpdate ? () => setShowLeadForm(true) : undefined} onDelete={canDelete ? reviewRemoval : undefined} onRefresh={() => { setLoading(true); setError(""); fetchLeads(); }} />
     {canUpdate && showLeadForm && <StudioLeadForm onClose={closeLeadForm} onSaved={createLead} />}
-    {activeLead && <StudioLeadDetails key={activeLead._id} lead={activeLead} onClose={closeLead} onUpdate={updateLead} onRemove={canDelete ? reviewRemoval : undefined} onGenerateInvoice={hasModuleAccess(user, 'invoices') ? openInvoice : null} existingInvoice={invoiceForLead(invoices, activeLead)} onOpenProject={hasModuleAccess(user, 'projects') ? lead => continueEnquiry(lead, 'project') : null} onPrepareQuote={hasModuleAccess(user, 'quotations') && (hasModuleAccess(user, 'projects') || (IS_COMMERCIAL_DEPLOYMENT && enquiryQuoteId(activeLead))) ? lead => continueEnquiry(lead, 'quote') : null} workflowBusy={workflowBusy} workflowError={workflowError} />}
+    {activeLead && <StudioLeadDetails key={activeLead._id} timezone={timezone} lead={activeLead} onClose={closeLead} onUpdate={updateLead} onRemove={canDelete ? reviewRemoval : undefined} onGenerateInvoice={hasModuleAccess(user, 'invoices') ? openInvoice : null} existingInvoice={invoiceForLead(invoices, activeLead)} onOpenProject={hasModuleAccess(user, 'projects') ? lead => continueEnquiry(lead, 'project') : null} onPrepareQuote={hasModuleAccess(user, 'quotations') && (hasModuleAccess(user, 'projects') || (IS_COMMERCIAL_DEPLOYMENT && enquiryQuoteId(activeLead))) ? lead => continueEnquiry(lead, 'quote') : null} workflowBusy={workflowBusy} workflowError={workflowError} />}
     {removal && <OperationsModal className="studio-enquiry-remove-overlay"
       title={removal.archive ? 'Archive enquiry' : 'Delete enquiry'}
       description={removal.lead.name} onClose={closeRemoval} busy={removing}

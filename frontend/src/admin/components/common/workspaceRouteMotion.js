@@ -3,7 +3,7 @@ import { workspaceMotionAllowed } from './workspaceMotion';
 // Animate the live page. App navigation and persistence remain owned by the router.
 const panels = [
   '.studio-card', '.studio-metric', '.reference-section', '.ops-card', '.settings-pref-section',
-  '.settings-group', '.settings-main-panel', '.studio-integration-card', '.account-flow-card',
+  '.settings-group', '.settings-main-panel', '.studio-integration-card',
   '.qw-list-table', '.workspace-team-card', '.support-inbox', '.support-conversation',
   '.sx-desk-card', '.sx-desk-account', '.record-project-tile', '.record-person', '.sx-task-lane',
 ].join(',');

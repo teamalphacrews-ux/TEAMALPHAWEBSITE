@@ -1,0 +1,163 @@
+.finance-register-records {
+  --finance-record-gap: calc(12px * var(--sx-view-density, 1));
+  --finance-record-inset: calc(16px * var(--sx-view-density, 1));
+  --finance-record-columns: minmax(0, 1.6fr) minmax(0, 2.4fr);
+  container: finance-records / inline-size;
+  min-width: 0;
+  margin-inline: var(--finance-record-inset);
+}
+.finance-register-records[data-actions] {
+  --finance-record-columns: minmax(0, 1.6fr) minmax(0, 2.4fr) minmax(130px, 1.05fr);
+}
+.finance-register-records .finance-record-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finance-register-records :is(.finance-record, .finance-record-columns) {
+  display: grid;
+  grid-template-columns: var(--finance-record-columns);
+  align-items: center;
+  gap: var(--finance-record-gap);
+  min-width: 0;
+  margin: 0;
+}
+.finance-register-records .finance-record-columns {
+  padding-block: 4px 8px;
+  color: var(--studio-muted);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.finance-record-columns > span:last-child:not(:first-child),
+.finance-record-actions {
+  text-align: end;
+}
+.finance-register-records .finance-record {
+  padding-block: var(--finance-record-gap);
+  border-top: 1px solid var(--studio-border);
+}
+.finance-record-columns > div,
+.finance-record-values {
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--finance-record-gap);
+  min-width: 0;
+  margin: 0;
+}
+.finance-record-values > div,
+.finance-record-identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.finance-record-identity strong {
+  font-size: .9375rem;
+  font-weight: 650;
+}
+.finance-record-identity small {
+  display: block;
+  margin-top: 3px;
+  color: var(--studio-muted);
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+.finance-register-records .finance-record-identity a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--studio-text);
+  text-decoration: none;
+}
+.finance-record-identity a svg {
+  flex: none;
+  color: var(--studio-muted);
+}
+.finance-record-identity a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.finance-record-values dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.finance-record-values dd {
+  margin: 0;
+  color: var(--studio-text);
+  font-size: .875rem;
+  line-height: 1.45;
+}
+.finance-record-money {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.finance-record-balance dd {
+  font-weight: 650;
+}
+.finance-record-status {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--studio-border);
+  border-radius: 999px;
+  background: var(--studio-surface-2);
+  color: var(--studio-text);
+  font-size: .75rem;
+  line-height: 1.35;
+}
+.finance-record-status[data-tone=settled] {
+  border-color: var(--studio-success-border, var(--studio-border));
+  background: var(--studio-success-surface, var(--studio-surface-2));
+  color: var(--studio-success-ink, var(--studio-text));
+}
+.finance-record-actions {
+  min-width: 0;
+}
+.finance-record-actions .studio-button {
+  min-height: 44px;
+  max-width: 100%;
+}
+.finance-record-actions .studio-button .studio-button-content {
+  white-space: normal;
+}
+
+@container finance-records (max-width: 690px) {
+  .finance-register-records .finance-record {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .finance-register-records .finance-record-columns {
+    display: none;
+  }
+  .finance-record-identity a {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .finance-record-values {
+    align-items: start;
+  }
+  .finance-record-values dt {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 4px;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--studio-muted);
+    font-size: .75rem;
+    line-height: 1.35;
+  }
+  .finance-record-money {
+    text-align: start;
+  }
+  .finance-record-actions:empty {
+    display: none;
+  }
+}

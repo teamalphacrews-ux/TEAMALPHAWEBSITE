@@ -1,0 +1,86 @@
+/* Personal view size changes the workspace's geometry independently of its text. */
+@media screen {
+  html[data-studio-view-size="small"] { --sx-view-density: .78; }
+  html[data-studio-view-size="big"] { --sx-view-density: 1.22; }
+
+  html:is([data-studio-view-size="small"], [data-studio-view-size="big"])
+    :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) {
+    --sx-view-gutter: calc(28px * var(--sx-view-density));
+    --sx-view-panel: calc(clamp(16px, 2vw, 24px) * var(--sx-view-density));
+    --sx-view-section: calc(20px * var(--sx-view-density));
+    --sx-view-card-gap: calc(16px * var(--sx-view-density));
+    --sx-view-gap: calc(12px * var(--sx-view-density));
+    --sx-view-inset: calc(8px * var(--sx-view-density));
+    --studio-page-gutter: var(--sx-view-gutter);
+    --studio-control-height: max(var(--sx-view-hit-floor, 36px), calc(44px * var(--sx-view-density)));
+    --studio-control-gap: var(--sx-view-inset);
+
+    &:not(.studio-focus-mode) .studio-main {
+      padding-left: max(var(--sx-view-gutter), env(safe-area-inset-left));
+      padding-right: max(var(--sx-view-gutter), env(safe-area-inset-right));
+    }
+
+    & :is(.project-contact-workspace, .project-hub, .studio-integrations, .studio-settings-page, .studio-overview-reference) {
+      --workspace-panel-pad: var(--sx-view-panel);
+      --workspace-section-gap: var(--sx-view-section);
+      --overview-gap: var(--sx-view-section);
+      --ov-gap: var(--sx-view-section);
+    }
+    & .contact-detail-workspace { --contact-card-padding: var(--sx-view-panel); }
+    & .sx-desk-flow { --desk-card-gap: var(--sx-view-card-gap); }
+    & .document-register-panel { --register-inset: var(--sx-view-panel); }
+    & .document-editor-shell {
+      --document-editor-gutter: max(var(--sx-view-gutter), env(safe-area-inset-left), env(safe-area-inset-right));
+      --document-editor-gap: var(--sx-view-gap);
+      --document-panel-padding: var(--sx-view-panel);
+    }
+
+    & :is(.studio-page-heading, .reference-heading, .settings-page-title, .document-register-heading) {
+      margin-block-end: var(--sx-view-section);
+    }
+    & :is(.studio-card:not(.studio-table-wrap, .studio-crm-table-card, .ops-task-workspace, .finance-register),
+           .sx-desk-card, .sx-desk-account, .workspace-calendar) {
+      padding: var(--sx-view-panel);
+    }
+    & .sx-task-card { padding: var(--sx-view-card-gap); }
+    & .invoice-installment-card { padding: calc(clamp(12px, 1.4vw, 20px) * var(--sx-view-density)); }
+    & :is(.studio-heading-actions, .document-register-controls, .document-editor-actions) {
+      gap: var(--sx-view-inset);
+    }
+    & .studio-calendar-page .studio-heading-actions { gap: calc(10px * var(--sx-view-density)); }
+    & .invoice-schedule { gap: var(--sx-view-gap); }
+    & .settings-layout { gap: calc(16px * var(--sx-view-density)); }
+    & .invoice-fields { gap: calc(18px * var(--sx-view-density)) calc(20px * var(--sx-view-density)); }
+    & .document-editor-header { padding-block: var(--sx-view-gap); }
+    & :is(.studio-button, .workspace-action-trigger, .reference-button, .studio-select-trigger, .studio-select-native,
+           .document-editor-header .document-editor-actions :is([data-document-action], .document-actions-menu > button),
+           .sx-desk-tools :is(.sx-desk-new, .studio-control-button), .studio-nav-item) {
+      min-height: var(--studio-control-height);
+    }
+    & .studio-nav-item { padding-block: var(--sx-view-inset); }
+    & :is(.qw-field, .invoice-field, .studio-field, .invoice-installment-field) > :is(input:not([type="checkbox"], [type="radio"]), textarea) {
+      min-height: var(--studio-control-height);
+    }
+
+    @media (min-width: 769px) {
+      & .studio-table :is(th, td) { padding-block: var(--sx-view-gap); }
+    }
+    @media (max-width: 768px) {
+      --sx-view-gutter: calc(12px * var(--sx-view-density));
+      --sx-view-panel: calc(16px * var(--sx-view-density));
+      --sx-view-section: calc(14px * var(--sx-view-density));
+      --sx-view-card-gap: var(--sx-view-gap);
+      --workspace-phone-gutter: var(--sx-view-gutter);
+      --workspace-phone-card-pad: var(--sx-view-panel);
+      --workspace-phone-stack-gap: var(--sx-view-gap);
+
+      & .invoice-fields { gap: calc(14px * var(--sx-view-density)); }
+      & .document-editor-header > .document-editor-actions { gap: calc(6px * var(--sx-view-density)); }
+      & .studio-calendar-page .workspace-calendar { padding: var(--sx-view-gap); }
+      & .sx-task-card { padding: var(--workspace-phone-card-pad); }
+    }
+    @media (max-width: 768px), (pointer: coarse) {
+      --sx-view-hit-floor: 44px;
+    }
+  }
+}

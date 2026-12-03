@@ -30,7 +30,7 @@ export default function AdminProfileModal({ profile, onClose, onSave }) {
       <form onSubmit={save}>
         {error && <div className="studio-error" role="alert">{error}</div>}
         <label className="studio-field">Display name<input className="studio-input" value={name} onChange={event => setName(event.target.value)} autoComplete="name" maxLength={100} required data-autofocus /></label>
-        <p className="studio-muted" style={{ marginTop: 20, fontSize: 11, display: 'flex', gap: 7, alignItems: 'center' }}><ShieldCheck size={15} />Studio administrator <span style={{ marginLeft: 'auto' }}>{profile?.email}</span></p>
+        <p className="studio-muted studio-profile-identity"><ShieldCheck size={15} />Studio administrator <span style={{ marginLeft: 'auto' }}>{profile?.email}</span></p>
         <div className="studio-modal-footer"><button className="studio-button" type="button" onClick={logout}>Sign out</button><button className="studio-button primary" disabled={busy}><Save size={14} />{busy ? 'Saving…' : 'Save profile'}</button></div>
       </form>
     </section>

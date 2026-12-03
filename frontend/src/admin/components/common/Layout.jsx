@@ -11,6 +11,7 @@ import '../../studio-mobile.css';
 import '../../studio-brand.css';
 import { useAuth } from '../../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
+import { workspaceId } from '../../../saas/workspaceValues';
 import useStudioDialog from '../studio/useStudioDialog';
 import StudioProductBrand from '../../../components/StudioProductBrand';
 import { StudioPreferencesProvider, useStudioPreferences } from './StudioPreferences';
@@ -44,6 +45,7 @@ import '../../studio-workspace-shell.css';
 import '../../studio-workspace-phone.css';
 import '../../workspace-route-motion.css';
 import '../../studio-color-themes.css';
+import '../../studio-view-size.css';
 import { enterWorkspacePage, followPrimaryAction, routeDirection } from './workspaceRouteMotion';
 
 const StudioControlReview = import.meta.env.DEV ? lazy(() => import('./StudioControlReview')) : null;
@@ -85,6 +87,12 @@ function IPhoneNavigation() {
     <MobileNavigation appMenu menuOpen={open} onMenuClick={event => { opener.current = event.currentTarget; setOpen(true); }} controlsId="studio-iphone-more" />
     {present && <IPhoneMoreMenu leaving={leaving} onClose={() => setOpen(false)} />}
   </div>;
+}
+
+function StudioOutlet({ setIsFocusMode }) {
+  // Browser history can leave a section without going through its discard dialog.
+  const settingsDraft = useState(null);
+  return <Outlet context={{ setIsFocusMode, settingsDraft }} />;
 }
 
 function StudioLayout() {
@@ -149,6 +157,7 @@ function StudioLayout() {
     if (IS_COMMERCIAL_DEPLOYMENT && mainRef.current) return followPrimaryAction(mainRef.current);
   }, []);
   const { user, sessionError } = useAuth();
+  const outletKey = [user?._id || user?.id || user?.email, workspaceId(user?.workspace), user?.workspaceDataVersion, user?.workspaceRole].join('/');
   const nativePhoneNavigation = useIPhoneAppNavigation(user, { allowMobileWeb: !IS_COMMERCIAL_DEPLOYMENT });
   const iPhoneNavigation = nativePhoneNavigation || (IS_COMMERCIAL_DEPLOYMENT && smallScreen);
   useEffect(() => {
@@ -211,7 +220,7 @@ function StudioLayout() {
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="studio-preview-label" hidden={!user?.isPreview}>DESIGN PREVIEW · SAMPLE DATA · Changes in this local preview are temporary.</div>}
         <main ref={mainRef} id="studio-main" className={"studio-main" + (["/admin/users", "/admin/activity-log"].includes(location.pathname) ? " studio-legacy-page" : "")} tabIndex={-1}>
         <Suspense fallback={<div className="studio-loading" role="status"><span className="studio-loader" /> Opening your workspace…</div>}>
-          {!canAccessStudioPath(user, location.pathname) ? <section className="studio-card studio-empty" role="status"><h1>Module unavailable</h1><p>Your account has not been assigned access to this area.</p><Link className="studio-button" to="/admin">Open your workspace</Link></section> : StudioControlReview && new URLSearchParams(location.search).get('controls') === 'review' ? <StudioControlReview /> : <Outlet context={{ setIsFocusMode }} />}
+          {!canAccessStudioPath(user, location.pathname) ? <section className="studio-card studio-empty" role="status"><h1>Module unavailable</h1><p>Your account has not been assigned access to this area.</p><Link className="studio-button" to="/admin">Open your workspace</Link></section> : StudioControlReview && new URLSearchParams(location.search).get('controls') === 'review' ? <StudioControlReview /> : <StudioOutlet key={outletKey} setIsFocusMode={setIsFocusMode} />}
         </Suspense>
       </main>
       {!isFocusMode && <footer className="studio-footer"><span className="studio-product-footer-identity"><StudioProductBrand /><span>{user?.workspace?.name || 'Team Alpha'}</span></span>{IS_COMMERCIAL_DEPLOYMENT && user?.isPreview ? <span className="studio-preview-label">Sample workspace · Changes in this preview are temporary.</span> : <span>Made for the stories you create.</span>}</footer>}

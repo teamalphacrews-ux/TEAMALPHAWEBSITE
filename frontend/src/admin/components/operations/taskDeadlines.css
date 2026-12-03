@@ -1,0 +1,55 @@
+#sx-workspace-shell .sx-task-page .task-deadlines {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 20px);
+}
+
+.sx-task-page .task-deadlines-heading,
+.sx-task-page .task-deadlines-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.sx-task-page .task-deadlines-heading { justify-content: space-between; }
+.sx-task-page .task-deadlines-heading h2 { margin: 0; }
+.sx-task-page .task-deadlines-progress { gap: 8px; color: var(--studio-muted); font-variant-numeric: tabular-nums; }
+.sx-task-page .task-deadlines-progress progress {
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  width: 56px;
+  height: 4px;
+  overflow: hidden;
+  background: var(--studio-border);
+  color: var(--studio-text);
+}
+.sx-task-page .task-deadlines-progress progress::-webkit-progress-bar { background: var(--studio-border); }
+.sx-task-page .task-deadlines-progress progress::-webkit-progress-value { background: var(--studio-text); }
+.sx-task-page .task-deadlines-progress progress::-moz-progress-bar { background: var(--studio-text); }
+
+.sx-task-page .task-deadlines-list { list-style: none; padding: 0; margin: 12px 0 0; }
+.sx-task-page .task-deadlines-list > li { min-width: 0; border-block-start: 1px solid var(--studio-border); }
+.sx-task-page .task-deadline-link {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,auto) 16px;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 2px;
+  color: var(--studio-text);
+  text-decoration: none;
+  line-height: 1.4;
+}
+.sx-task-page .task-deadline-link:is(:hover,:focus-visible) { background: var(--studio-hover); }
+.sx-task-page .task-deadline-link:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.sx-task-page .task-deadline-record,
+.sx-task-page .task-deadline-when { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.sx-task-page .task-deadline-record > strong { font-weight: 600; }
+.sx-task-page .task-deadline-when { max-width: 16ch; text-align: end; font-variant-numeric: tabular-nums; }
+.sx-task-page .task-deadline-link :is(small,svg) { color: var(--studio-muted); }
+.sx-task-page .task-deadline-overdue { color: var(--studio-danger-ink); }
+@media (min-width: 940px) {
+  .sx-task-page .task-deadlines-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 24px; }
+  .sx-task-page .task-deadlines-list > li:only-child { grid-column: 1/-1; }
+}

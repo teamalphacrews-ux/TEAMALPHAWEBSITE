@@ -1,0 +1,66 @@
+.production-workspace-refined {
+  --task-register-gap: calc(16px * var(--sx-view-density, 1));
+}
+:is(#sx-workspace-shell, .studio-app) .task-register-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px var(--task-register-gap);
+  margin: 0 0 var(--task-register-gap);
+}
+.task-register-heading > div { min-width: 0; }
+.task-register-heading h1 { margin: 0; }
+.task-register-heading .task-register-count {
+  margin: 4px 0 0;
+  color: var(--studio-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+:is(#sx-workspace-shell, .studio-app) .task-register-header-actions,
+.task-register-toolbar, .task-filter-fields, .task-filter-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.task-register-controls { margin-bottom: var(--task-register-gap); }
+.task-register-search { margin: 0 0 8px; }
+.task-register-toolbar { justify-content: space-between; gap: 8px var(--task-register-gap); }
+.task-filter-fields { margin-inline-start: auto; max-width: 100%; }
+.task-filter-fields > .studio-select { max-inline-size: min(18rem, 100%); }
+:is(#sx-workspace-shell, .studio-app) .task-register-toolbar > .record-views { width: auto; margin: 0; }
+:is(#sx-workspace-shell, .studio-app) .task-register-toolbar > .task-filter-toggle { display: none; }
+.task-filter-summary {
+  justify-content: space-between;
+  color: var(--studio-muted);
+  font-variant-numeric: tabular-nums;
+  margin-top: 8px;
+}
+.task-filter-summary > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 768px) {
+  :is(#sx-workspace-shell, .studio-app) .task-register-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  :is(#sx-workspace-shell, .studio-app) .task-register-header-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+    width: 100%;
+  }
+  .task-register-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+  :is(#sx-workspace-shell, .studio-app) .task-register-toolbar > .record-views { width: 100%; }
+  :is(#sx-workspace-shell, .studio-app) .task-register-toolbar > .task-filter-toggle {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; justify-self: end;
+  }
+  .task-filter-fields { display: none; grid-column: 1 / -1; margin: 0; }
+  .task-filter-fields[data-expanded="true"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    gap: 8px;
+  }
+  .task-filter-fields > .studio-select { width: 100%; max-inline-size: none; }
+}

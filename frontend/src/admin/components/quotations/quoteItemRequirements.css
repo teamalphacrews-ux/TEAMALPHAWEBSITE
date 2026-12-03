@@ -7,6 +7,12 @@
   color: var(--studio-accent-ink-text, var(--studio-text));
 }
 
+.quote-requirements-dialog > .ops-modal {
+  --studio-glass-strong: var(--studio-canvas);
+  --studio-glass-bg: var(--studio-canvas);
+  background-color: var(--studio-canvas);
+}
+
 .quote-requirements-groups {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -17,8 +23,8 @@
   min-width: 0;
   margin: 0;
   padding: 4px 8px 8px;
-  border: 1px solid var(--studio-border);
-  border-radius: 12px;
+  border: 0;
+  border-top: 1px solid var(--studio-border);
 }
 .quote-requirements-groups legend {
   padding: 0 6px;
@@ -66,5 +72,5 @@
 }
 @media (min-width: 680px) {
   .studio-ops.quote-requirements-dialog .ops-modal { max-width: 760px; }
-  .quote-requirements-groups { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .quote-requirements-groups { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
 }

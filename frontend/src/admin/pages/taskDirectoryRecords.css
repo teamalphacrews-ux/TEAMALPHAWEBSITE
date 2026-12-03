@@ -1,0 +1,100 @@
+:is(#sx-workspace-shell,.studio-app) .task-directory-records {
+  --task-gap: calc(10px * var(--sx-view-density, 1));
+  --task-inset: calc(14px * var(--sx-view-density, 1));
+  --task-rule: 1px solid var(--studio-border);
+  min-width: 0; color: var(--studio-text);
+  &.sx-task-client-boards { display: grid; gap: calc(var(--task-inset) * 1.5); }
+  & .task-board-group { display: grid; gap: var(--task-gap); min-width: 0; }
+  & .sx-task-client-heading { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 4px var(--task-gap); min-height: 32px; }
+  & .sx-task-client-heading h3 { min-width: 0; margin: 0; color: var(--studio-text); font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
+  & .sx-task-client-heading > span { color: var(--studio-muted); font-size: 13px; }
+  & .task-empty-stage-toggle, & .task-record-menu > button {
+    display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 0; min-height: 36px;
+    margin: 0; padding: 4px 8px; gap: 4px; font: inherit; font-size: 13px; line-height: 1.3; color: var(--studio-text);
+    border: 1px solid transparent; border-radius: 8px; background: transparent; box-shadow: none; cursor: pointer;
+  }
+  & .task-empty-stage-toggle { margin-inline-start: auto; color: var(--studio-muted); }
+  & .task-empty-stage-toggle[aria-expanded=true] > svg { transform: rotate(180deg); }
+  & :is(.task-record-menu > button, .task-empty-stage-toggle):is(:hover, :focus-visible, [aria-expanded=true]) { border-color: var(--studio-border); background: var(--studio-surface-2); color: var(--studio-text); }
+  & button:focus-visible { outline: 2px solid var(--studio-control-accent); outline-offset: 1px; }
+  & .sx-task-board {
+    display: grid; grid-template-columns: repeat(var(--sx-task-lane-count), minmax(min(208px, 100%), 1fr)); gap: var(--task-gap);
+    align-items: start; width: 100%; max-width: calc(var(--sx-task-lane-count) * (315px + var(--task-gap)) - var(--task-gap));
+    overflow-x: auto; padding: 1px 1px 3px;
+  }
+  & .task-record-lane {
+    display: grid; align-content: start; gap: var(--task-gap); min-width: 0; padding: var(--task-gap);
+    border: var(--task-rule); border-radius: 14px; background: var(--studio-surface-2);
+  }
+  & .task-record-lane[data-drop-target] { outline: 2px solid var(--studio-control-accent); outline-offset: -2px; }
+  & .task-record-lane > header { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding-inline: 3px; }
+  & .task-record-lane > header h4 { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--studio-text); font-size: 14px; font-weight: 600; }
+  & .task-record-lane > header > span { color: var(--studio-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  & .task-record-lane > header h4::before, & .task-stage-label::before { content: ''; display: inline-block; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--studio-muted); }
+  & :is([data-lane=working], [data-lane=review]) > header h4::before, & .task-stage-label:is([data-stage=working],[data-stage=review])::before { background: var(--studio-control-accent); }
+  & [data-lane=complete] > header h4::before, & .task-stage-label[data-stage=complete]::before { background: var(--studio-success-ink, var(--studio-control-accent)); }
+  & .task-record-lane-empty { margin: 0; padding: var(--task-inset) 6px; color: var(--studio-muted); font-size: 13px; }
+  & .task-record-card {
+    display: grid; min-width: 0; gap: 6px; padding: var(--task-inset); border: var(--task-rule); border-radius: 10px; background: var(--studio-surface);
+  }
+  & .task-record-card[draggable=true] { cursor: grab; }
+  & .task-record-card[data-dragging] { border-color: var(--studio-control-accent); }
+  & .task-record-card > header { display: grid; min-width: 0; gap: 1px; }
+  & .task-record-title {
+    display: block; width: fit-content; max-width: 100%; min-width: 0; min-height: 32px; margin: 0; padding: 0;
+    border: 0; border-radius: 3px; color: var(--studio-text); background: transparent; box-shadow: none;
+    text-align: start; font: inherit; font-size: 16px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer;
+  }
+  & .task-record-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+  & :is(.task-record-descriptors,.task-assignee,.task-record-due) { min-width: 0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; color: var(--studio-muted); }
+  & .task-record-descriptors { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  & .task-record-descriptors:empty { display: none; }
+  & :is(.task-visibility,.task-assignee,.task-record-due) { display: inline-flex; align-items: flex-start; gap: 5px; }
+  & :is(.task-visibility,.task-assignee,.task-record-due) > svg { flex: none; margin-block-start: 1px; }
+  & .task-record-due { font-variant-numeric: tabular-nums; color: var(--studio-text); }
+  & .task-record-due[data-overdue] { color: var(--studio-danger-ink); }
+  & .task-stage-label {
+    display: inline-flex; align-items: baseline; gap: 5px; width: fit-content; max-width: 100%; padding: 2px 6px; border: var(--task-rule); border-radius: 7px;
+    color: var(--studio-text); background: var(--studio-surface-2); font-size: 12px; font-weight: 550; line-height: 1.4; overflow-wrap: anywhere;
+  }
+  & .task-record-card > footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 6px; margin-inline: 0; padding: 0; }
+  & .task-record-actions { flex: none; }
+  & .task-record-card .task-record-actions { margin-inline-start: auto; }
+
+  &.task-directory-list { container: task-list / inline-size; overflow: visible; padding: 0; border: 0; border-radius: 0; background: transparent; }
+  & .task-record-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border: var(--task-rule); border-radius: 14px; background: var(--studio-surface); overflow: clip; }
+  & .task-record-table col.col-task { width: 39%; }
+  & .task-record-table col.col-assignee { width: 18%; }
+  & .task-record-table col.col-actions { width: 90px; }
+  & .task-record-table :is(th,td) { padding: var(--task-gap) var(--task-inset); vertical-align: middle; text-align: start; }
+  & .task-record-table thead th { color: var(--studio-muted); font-size: 13px; font-weight: 550; }
+  & .task-record-table tbody :is(th,td) { border-top: var(--task-rule); }
+  & .task-record-group-label > th { background: var(--studio-surface-2); }
+  & .task-record-table .sx-task-client-heading { min-height: 0; }
+  & .task-record-table .sx-task-client-heading h3 { font-size: 15px; }
+  & .task-record-table .task-table-actions { padding-inline: 4px; text-align: end; }
+  & .task-table-identity > .task-record-descriptors { margin-top: 4px; }
+}
+@container task-list (max-width: 720px) {
+  :is(#sx-workspace-shell,.studio-app) .task-directory-list .task-record-table {
+    display: block;
+    & colgroup { display: none; }
+    & thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    & tbody, & .task-record-group-label, & .task-record-group-label > th { display: block; }
+    & tbody:first-of-type > .task-record-group-label th { border-top: 0; }
+    & tr[data-record-key] { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px var(--task-gap); padding: var(--task-inset); border-top: var(--task-rule); }
+    & tr[data-record-key] > td { display: block; padding: 0; min-width: 0; border: 0; }
+    & .task-table-identity { grid-area: 1 / 1 / 2 / -1; }
+    & tr:has(.task-table-actions) .task-table-identity { padding-inline-end: 76px; }
+    & .task-table-actions { grid-area: 1 / 2 / 2 / 3; justify-self: end; align-self: start; }
+    & .task-table-assignee { grid-area: 2 / 1 / 3 / -1; }
+    & .task-table-due { grid-area: 3 / 1 / 4 / 2; align-self: center; }
+    & .task-table-stage { grid-area: 3 / 2 / 4 / 3; justify-self: end; }
+  }
+}
+@media (max-width: 768px), (pointer: coarse) {
+  :is(#sx-workspace-shell,.studio-app) .task-directory-records :is(.task-record-title,.task-record-menu > button,.task-empty-stage-toggle) { min-height: 44px; }
+}
+@media (max-width: 768px) {
+  :is(#sx-workspace-shell,.studio-app) .task-directory-records .sx-task-board { grid-template-columns: minmax(0,1fr); max-width: 100%; overflow: visible; }
+}

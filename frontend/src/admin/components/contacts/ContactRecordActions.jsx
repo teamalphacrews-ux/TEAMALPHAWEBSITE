@@ -1,28 +1,9 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import StudioButton from '../common/StudioButton';
 import { OperationsError, OperationsModal } from '../operations/OperationsUI';
 import { recordError, workspaceRequest } from '../operations/workspaceData';
-
-const contactName = contact => [contact.firstName, contact.lastName].filter(Boolean).join(' ') || 'Unnamed contact';
-
-export function ContactDeleteButton({ contact, onDelete, detail = false }) {
-  return <StudioButton
-    type="button"
-    variant="destructive"
-    icon={Trash2}
-    className="contact-delete-shortcut"
-    aria-haspopup="dialog"
-    aria-label={detail ? undefined : 'Delete contact ' + contactName(contact)}
-    onClick={event => {
-      event.currentTarget.focus({ preventScroll: true });
-      onDelete(contact);
-    }}
-  >
-    {detail ? 'Delete contact' : 'Delete'}
-  </StudioButton>;
-}
+import { contactDisplayName } from './contactDirectoryData';
 
 export function ContactDeleteDialog({ contact, onClose, onDeleted }) {
   const [busy, setBusy] = useState(false);
@@ -53,7 +34,7 @@ export function ContactDeleteDialog({ contact, onClose, onDeleted }) {
         <StudioButton type="button" variant="destructive" loading={busy} loadingLabel="Deleting contact" onClick={remove}>Delete contact</StudioButton>
       </>}
     >
-      <p className="ops-delete-title contact-delete-name">{contactName(contact)}</p>
+      <p className="ops-delete-title contact-delete-name">{contactDisplayName(contact)}</p>
       {error && <OperationsError>{error}</OperationsError>}
     </OperationsModal>
   );

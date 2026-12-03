@@ -968,7 +968,6 @@ html:not([data-studio-appearance="dark"]) .studio-commercial-glass .reference-wo
 #sx-workspace-shell .contact-detail-workspace {
   --contact-card-padding: clamp(16px, 1.7vw, 24px);
 }
-#sx-workspace-shell[data-studio-text-size="comfortable"] .contact-detail-workspace { --contact-record-font: 16px; }
 #sx-workspace-shell .contact-detail-workspace > .reference-contact-heading { gap: 12px; margin-bottom: 16px; }
 #sx-workspace-shell .contact-detail-workspace .reference-section {
   min-width: 0;

@@ -102,6 +102,7 @@
 .studio-card-heading > a { color: var(--brand-accent); font-size: 9px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .studio-card-subtitle { font-size: 10px; color: var(--studio-muted); margin: 5px 0 0; }
 .studio-muted { color: var(--studio-muted); }
+.studio-modal .studio-profile-identity { display: flex; align-items: center; gap: 7px; margin-top: 20px; font-size: 11px; }
 .studio-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
 .studio-metric { background: white; border: 1px solid var(--studio-border); padding: 19px 20px; border-radius: 7px; min-width: 0; }
 .studio-metric-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #7a707f; font-size: 10px; }

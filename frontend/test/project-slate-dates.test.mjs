@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as jsxRuntime from 'react/jsx-runtime';
 import * as studioTime from '../src/utils/studioTime.js';
 import * as workspaceLocale from '../src/utils/workspaceLocale.js';
+import * as projectDirectory from '../src/admin/components/projects/projectDirectoryData.js';
 
 const source = readFileSync(new URL('../src/admin/pages/ProjectSlate.jsx', import.meta.url), 'utf8');
 const { code } = transformSync(source, { loader: 'jsx', jsx: 'automatic', format: 'cjs' });
@@ -33,6 +34,7 @@ function render(view, browserZone, studioZone) {
       '../../utils/studioIdentity': { useStudioIdentity: () => ({ identity: { timezone: studioZone } }) },
       '../../utils/studioTime': studioTime,
       '../../utils/workspaceLocale': workspaceLocale,
+      '../components/projects/projectDirectoryData.js': projectDirectory,
     };
     runInNewContext(code, { module, Date: FixedDate, require: name => mocks[name] });
     return renderToStaticMarkup(createElement(module.exports[view], { projects, progress: new Map(), pinned: [], togglePin: () => {} }));

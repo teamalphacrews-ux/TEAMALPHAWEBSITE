@@ -1,34 +1,125 @@
-.finance-due-queue { min-width:0; }
-.finance-due-layout { min-width:0; }
-.finance-due-queue>header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; padding:12px 22px 24px; }
-.finance-due-queue>header h2 { font-size:20px; margin:0; }
-.finance-due-queue>header p,.finance-due-queue>footer { color:var(--studio-muted); font-size:12px; line-height:1.7; }
-.finance-due-queue>header p { max-width:410px; margin-top:7px; }
-.finance-due-queue>header>strong { font-size:22px; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
-.finance-due-queue>header>strong small { display:block; color:var(--studio-muted); font-size:11px; font-weight:400; margin-top:5px; }
-.finance-due-date { display:inline-flex; gap:6px; align-items:center; white-space:nowrap; }
-.finance-due-queue>footer { border-top:1px solid var(--studio-border); padding:15px 22px; }
-.finance-due-table { min-width:690px; }
-.finance-due-summary-link { display:inline-flex; align-items:center; gap:10px; color:inherit; border-radius:8px; }
-.finance-due-summary-link:hover { text-decoration:underline; text-underline-offset:5px; }
-.finance-due-summary-link:focus-visible { outline:2px solid currentColor; outline-offset:5px; }
-@media(max-width:680px) { .finance-due-queue>header { flex-direction:column; padding:8px 0 22px; }.finance-due-queue>header>strong { text-align:left; }.finance-due-queue>footer { padding:16px 0; } }
-@media(max-width:760px) {
- .studio-app.studio-app .finance-due-queue .finance-due-records { overflow:visible; width:100%; max-width:100%; }
- .studio-app.studio-app .finance-due-queue .finance-due-table { display:block; min-width:0!important; width:100%; }
- .studio-app.studio-app .finance-due-queue .finance-due-table thead { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
- .studio-app.studio-app .finance-due-queue .finance-due-table tbody { display:grid; gap:12px; width:100%; }
- .studio-app.studio-app .finance-due-queue .finance-due-table tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:15px 12px; padding:16px; border:1px solid var(--studio-border); border-radius:18px; min-width:0; background:var(--studio-surface); }
- .studio-app.studio-app .finance-due-queue .finance-due-table td { display:block; min-width:0; padding:0; border:0; white-space:normal; background:transparent; }
- .studio-app.studio-app .finance-due-queue .finance-due-table td:before { content:attr(data-label); display:block; color:var(--studio-muted); font-size:10px; line-height:1.5; margin-bottom:4px; }
- .studio-app.studio-app .finance-due-queue .finance-due-table td:not([data-label]):before { display:none; }
- .studio-app.studio-app .finance-due-queue .finance-due-table .finance-due-client { grid-column:1; grid-row:1; align-self:center; overflow-wrap:anywhere; }
- .studio-app.studio-app .finance-due-queue .finance-due-table .finance-due-client strong { font-size:14px; line-height:1.5; }
- .studio-app.studio-app .finance-due-queue .finance-due-table .finance-due-action { grid-column:2; grid-row:1; align-self:start; }
- .studio-app.studio-app .finance-due-queue .finance-due-table .finance-due-action .studio-button { min-height:44px; padding:9px 12px; }
- .studio-app.studio-app .finance-due-queue .finance-due-table .finance-due-amount { grid-column:1; grid-row:2; }
- .studio-app.studio-app .finance-due-queue .finance-due-table .finance-due-amount strong { font-size:20px; line-height:1.3; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
- .studio-app.studio-app .finance-due-queue .finance-due-table .finance-due-timing { grid-column:2; grid-row:2; align-self:center; text-align:right; }
- .studio-app.studio-app .finance-due-queue .finance-due-table .finance-due-deadline { grid-column:1/-1; grid-row:3; padding-top:12px; border-top:1px solid var(--studio-border); }
- .studio-app.studio-app .finance-due-queue .finance-due-date { white-space:normal; }
+.finance-due-layout,
+.finance-due-queue { min-width: 0; }
+
+.finance-due-queue {
+  --due-inset: clamp(14px, 2vw, 20px);
+  --due-gap: calc(12px * var(--sx-view-density, 1));
+  container: finance-due / inline-size;
+}
+
+.finance-due-queue .finance-due-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 16px var(--due-inset);
+}
+
+.finance-due-heading h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.finance-due-heading p,
+.finance-due-queue > footer {
+  color: var(--studio-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+.finance-due-heading p { margin: 3px 0 0; }
+.finance-due-total { display: grid; gap: 2px; min-width: 0; text-align: end; overflow-wrap: anywhere; }
+.finance-due-total strong { font-size: 1.375rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.finance-due-total > span { color: var(--studio-muted); font-size: .8125rem; }
+.finance-due-records { position: relative; width: 100%; min-width: 0; }
+
+.finance-due-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--studio-text);
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.finance-due-table :is(th,td) {
+  padding: var(--due-gap) var(--due-inset);
+  text-align: start;
+  vertical-align: middle;
+  border-block-start: 1px solid var(--studio-border);
+  overflow-wrap: anywhere;
+}
+
+.finance-due-table th {
+  color: var(--studio-muted);
+  background: var(--studio-surface-2);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.finance-due-table td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--studio-muted);
+  font-size: .75rem;
+  line-height: 1.5;
+}
+
+.finance-due-table .finance-due-client strong { font-size: .9375rem; font-weight: 650; }
+.finance-due-table .finance-due-amount,
+.finance-due-table th:nth-child(3) { text-align: end; }
+.finance-due-amount > strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.finance-due-date { display: inline-flex; align-items: center; gap: 6px; }
+.finance-due-date svg { flex: none; color: var(--studio-muted); }
+.finance-due-timing.is-overdue { color: var(--studio-danger-ink, #a62b36); font-weight: 650; }
+.finance-due-timing.is-today { color: var(--studio-text); font-weight: 650; }
+.finance-due-table .finance-due-action { width: 1%; text-align: end; }
+.finance-due-queue .finance-open-invoice { gap: 5px; min-height: 44px; margin: 0; padding: 7px 10px; font-size: .8125rem; }
+.finance-due-queue .finance-open-invoice svg { flex: none; }
+.finance-due-mobile-label { display: none; }
+
+.finance-due-queue > footer {
+  border-top: 1px solid var(--studio-border);
+  padding: 12px var(--due-inset);
+}
+
+
+@container finance-due (max-width: 43rem) {
+  .finance-due-table { display: block; }
+  .finance-due-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .finance-due-table tbody { display: grid; gap: 8px; }
+  .finance-due-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+    grid-template-areas: 'client amount' 'deadline action';
+    align-items: start;
+    gap: 8px 12px;
+    padding: var(--due-gap);
+    border: 1px solid var(--studio-border);
+    border-radius: 12px;
+    background: var(--studio-surface);
+  }
+
+  .finance-due-table td { display: block; min-width: 0; padding: 0; border: 0; }
+  .finance-due-table .finance-due-client { grid-area: client; }
+  .finance-due-table .finance-due-amount { grid-area: amount; }
+  .finance-due-table .finance-due-deadline { grid-area: deadline; align-self: center; }
+  .finance-due-table .finance-due-action { grid-area: action; justify-self: end; align-self: end; width: auto; }
+  .finance-due-mobile-label { display: block; margin-bottom: 2px; color: var(--studio-muted); font-size: .6875rem; }
+  .finance-due-records { padding-inline: var(--due-inset); }
+  .finance-due-queue > footer { margin-top: 12px; }
+}
+
+@container finance-due (max-width: 24rem) {
+  .finance-due-heading > div { text-align: start; }
 }

@@ -4,10 +4,12 @@ import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/w
 import { hasModuleAccess } from '../../utils/moduleAccess';
 import { useId, useState } from "react";
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
-import { ContactDeleteButton, ContactDeleteDialog } from '../components/contacts/ContactRecordActions';
+import { ContactDeleteDialog } from '../components/contacts/ContactRecordActions';
 import { clientNextAction } from '../components/contacts/clientNextAction';
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
+import { contactDirectoryType, contactDisplayName } from '../components/contacts/contactDirectoryData';
+import { emailHref, phoneHref } from '../../utils/projectWorkspace';
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Mail, Pencil, Phone, Trash2 } from "lucide-react";
 import StudioSelect from "../components/common/StudioSelect";
 import toast from "react-hot-toast";
 import {
@@ -38,22 +40,29 @@ import {
 import "./referenceContacts.css";
 import "./projectContactRefinement.css";
 import "./studioRecordDesk.css";
+import "./contactDetailRefined.css";
 import { WorkspaceActionMenu } from "../components/operations/WorkspaceActionMenu";
 export default function ContactDetail() {
   const { id } = useParams();
-  return <ContactRecord key={IS_COMMERCIAL_DEPLOYMENT ? id : undefined} id={id} />;
+  return <ContactRecord key={id} id={id} />;
 }
 function ContactRecord({ id }) {
   const { user } = useAuth();
   const tabs = ['Overview', 'Documents', ...(hasModuleAccess(user, 'finance') && hasModuleAccess(user, 'invoices') ? ['Payments'] : []), ...(hasModuleAccess(user, 'calendar') ? ['Sessions'] : [])];
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const directorySearch = state?.contactDirectorySearch;
+  const query = typeof directorySearch === 'string' && directorySearch.startsWith('?')
+    ? new URLSearchParams(directorySearch).toString()
+    : '';
+  const directory = '/admin/contacts' + (query ? '?' + query : '');
   const canEditContact = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'contacts');
   const canDeleteContact = IS_COMMERCIAL_DEPLOYMENT && canDeleteWorkspaceModule(user, 'contacts');
   const canStartProject = hasModuleAccess(user, 'projects') && (!IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'projects'));
   const canSchedule = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'calendar');
   const { data, loading, error, reload } = useWorkspaceData([
       "/api/contacts/" + id,
-      "/api/contacts",
+      canStartProject ? "/api/contacts" : null,
     ]),
     [detail, contacts = []] = data;
   const [requestedTab, setTab] = useState("Overview"),
@@ -77,16 +86,15 @@ function ContactRecord({ id }) {
   if (!detail || String(detail.contact?._id) !== id)
     return (
       <div className="reference-workspace project-contact-workspace">
-        <Link to="/admin/contacts" className="reference-back">
+        <Link to={directory} className="reference-back">
           <ArrowLeft size={17} />
           Contacts
         </Link>
-        <WorkspaceError error={error} retry={reload} />
-        <WorkspaceEmpty
-          loading={loading || (!!detail && !error)}
-          title="Contact unavailable"
-          description="Choose another contact or try loading this one again."
-        />
+        {error && !loading ? <WorkspaceError error={error} retry={reload} /> : (
+          <WorkspaceEmpty loading={loading} title="Contact unavailable" description="Choose another contact or reload this record.">
+            <button type="button" className="studio-button" onClick={reload}>Reload contact</button>
+          </WorkspaceEmpty>
+        )}
       </div>
     );
   const {
@@ -98,8 +106,13 @@ function ContactRecord({ id }) {
     documents = [],
   } = detail;
   const nextAction = IS_COMMERCIAL_DEPLOYMENT && !loading && !error ? clientNextAction(user, detail) : null;
-  const name = `${contact.firstName} ${contact.lastName || ""}`.trim(),
-    address = [
+  const name = contactDisplayName(contact);
+  const type = contactDirectoryType(contact);
+  const methods = [
+    { label: 'Email', value: contact.email, href: emailHref(contact.email), icon: <Mail size={15} aria-hidden="true" /> },
+    { label: 'Phone', value: contact.phone, href: phoneHref(contact.phone), icon: <Phone size={15} aria-hidden="true" /> },
+  ].filter(method => method.value);
+  const address = [
       contact.addressLine1,
       contact.addressLine2,
       [contact.city, contact.state, contact.postalCode]
@@ -114,10 +127,11 @@ function ContactRecord({ id }) {
         : { type: typeOrRecord.type, record: typeOrRecord },
     );
   const changeType = async (contactType) => {
+    if (!canEditContact || busy || contactType === type) return;
     setBusy(true);
     try {
       await workspaceRequest("patch", "/api/contacts/" + id, { contactType });
-      reload();
+      await reload();
     } catch (err) {
       toast.error(recordError(err));
     } finally {
@@ -125,6 +139,7 @@ function ContactRecord({ id }) {
     }
   };
   const archive = async () => {
+    if (!canEditContact || busy) return;
     const archived = !contact.archived;
     if (
       !window.confirm(
@@ -132,58 +147,55 @@ function ContactRecord({ id }) {
       )
     )
       return;
+    setBusy(true);
     try {
       await workspaceRequest("patch", "/api/contacts/" + id, { archived });
       toast.success(archived ? "Contact archived" : "Contact restored");
-      if (archived) navigate("/admin/contacts");
-      else reload();
+      if (archived) navigate(directory);
+      else await reload();
     } catch (err) {
       toast.error(recordError(err));
+    } finally {
+      setBusy(false);
     }
   };
   return (
-    <div className="reference-workspace contact-detail-workspace project-contact-workspace project-contact-detail">
-      <div className="reference-heading reference-contact-heading">
-        <Link
-          to="/admin/contacts"
-          className="reference-back"
-          aria-label="Back to contacts"
-        >
-          <ArrowLeft size={18} />
+    <div className="reference-workspace contact-record-detail contact-detail-workspace project-contact-workspace project-contact-detail">
+      <header className="reference-heading reference-contact-heading">
+        <Link to={directory} className="reference-back" aria-label="Back to contacts" title="Back to contacts">
+          <ArrowLeft size={18} aria-hidden="true" />
         </Link>
         <div className="reference-contact-title">
-          <WorkspaceMotionTitle>{name}</WorkspaceMotionTitle>
-        <StudioSelect
-          className={`reference-status-select ${contact.contactType.toLowerCase()}`}
-          aria-label="Contact type"
-          disabled={busy || !canEditContact}
-          value={contact.contactType}
-          onChange={(event) => changeType(event.target.value)}
-        >
-          {["Client", "Lead", "Other"].map((type) => (
-            <option key={type}>{type}</option>
-          ))}
-        </StudioSelect>
+          <div className="contact-record-name">
+            <WorkspaceMotionTitle>{name}</WorkspaceMotionTitle>
+            <span className={`reference-status ${type.toLowerCase()}`}>{type}</span>
+            {contact.archived && <span className="reference-status neutral">Archived</span>}
+          </div>
+          {methods.length > 0 && <div className="contact-record-methods">
+            {methods.map(({ label, value, href, icon }) => {
+              const content = <>{icon}<span>{value}</span></>;
+              return href ? <a key={label} href={href}>{content}</a> : <span key={label}>{content}</span>;
+            })}
+          </div>}
         </div>
         <div className="reference-contact-actions">
-        {canEditContact && <WorkspaceActionMenu label="Contact actions">
-            <button onClick={() => setEditing(true)}>Edit contact</button>
-            <button onClick={archive}>
-              {contact.archived ? "Restore contact" : "Archive contact"}
-            </button>
-        </WorkspaceActionMenu>}
-        {contact.archived ? (
-          <span className="reference-status neutral">Archived</span>
-        ) : (
-          <ContactCreateMenu
+          {(canEditContact || canDeleteContact) && <WorkspaceActionMenu label="Contact actions" disabled={busy}>
+            {canEditContact && <button type="button" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit contact</button>}
+            {canEditContact && <button type="button" onClick={archive}>
+              {contact.archived ? <ArchiveRestore size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}
+              {contact.archived ? 'Restore contact' : 'Archive contact'}
+            </button>}
+            {canDeleteContact && <button type="button" className="danger" aria-haspopup="dialog" onClick={() => setDeleting(true)}>
+              <Trash2 size={16} aria-hidden="true" />Delete contact
+            </button>}
+          </WorkspaceActionMenu>}
+          {!contact.archived && <ContactCreateMenu
             contact={contact}
-            onProject={() => setNewProject(true)}
+            onProject={canStartProject ? () => setNewProject(true) : undefined}
             onDocument={openDocument}
-          />
-        )}
-        {canDeleteContact && <ContactDeleteButton contact={contact} detail onDelete={() => setDeleting(true)} />}
+          />}
         </div>
-      </div>
+      </header>
       <WorkspaceError error={error} retry={reload} />
       <div className="reference-tabs project-contact-detail-tabs" style={{ '--project-contact-tab-count': tabs.length }} role="tablist" aria-label="Contact sections" onKeyDown={navigateTabs}>
         {tabs.map((label) => (
@@ -227,23 +239,23 @@ function ContactRecord({ id }) {
                         <span>
                           <strong>{project.name}</strong>
                           <small>
-                            {project.type} ·{" "}
+                            {project.type && `${project.type} · `}
                             {project.startDate
                               ? recordDate(project.startDate)
                               : "Date to be confirmed"}
                           </small>
                         </span>
                         <span
-                          className={`reference-status ${project.status.toLowerCase()}`}
+                          className={`reference-status ${(project.status || '').toLowerCase()}`}
                         >
-                          {project.status}
+                          {project.status || "Status not set"}
                         </span>
                       </Link>
                     ))}
                   </div>
                 ) : (
                   <p className="reference-empty">
-                    {IS_COMMERCIAL_DEPLOYMENT ? "No projects yet." : "No projects yet. Use Create new to start one for this contact."}
+                    No projects linked to this contact.
                   </p>
                 )}
               </ReferenceSection>}
@@ -293,39 +305,23 @@ function ContactRecord({ id }) {
               <Pencil size={17} aria-hidden="true" />
             </button>
           )}>
-            <div className="reference-contact-identity">
-              <span className="reference-avatar" aria-hidden="true">
-                {contact.firstName[0]}
-                {contact.lastName?.[0]}
-              </span>
-              <strong>{name}</strong>
-            </div>
             <dl className="reference-details">
-              <dt>Email</dt>
-              <dd>
-                <a href={`mailto:${contact.email}`}>{contact.email}</a>
-              </dd>
-              <dt>Phone</dt>
-              <dd>
-                {contact.phone ? (
-                  <a href={`tel:${contact.phone}`}>{contact.phone}</a>
-                ) : (
-                  "—"
-                )}
-              </dd>
-              <dt>Company</dt>
-              <dd>{contact.company || "—"}</dd>
-              <dt>Address</dt>
-              <dd>
-                {address.length
-                  ? address.map((line, index) => (
-                      <span className="reference-address-line" key={index}>
-                        {line}
-                      </span>
-                    ))
-                  : "—"}
-              </dd>
+              {canEditContact && <>
+                <dt><label htmlFor="contact-record-type">Type</label></dt>
+                <dd>
+                  <StudioSelect id="contact-record-type" className="reference-status-select" aria-label="Contact type"
+                    disabled={busy} value={type} onChange={event => changeType(event.target.value)}>
+                    {['Client', 'Lead', 'Other'].map(option => <option key={option}>{option}</option>)}
+                  </StudioSelect>
+                </dd>
+              </>}
+              {contact.company && <><dt>Company</dt><dd>{contact.company}</dd></>}
+              {address.length > 0 && <><dt>Address</dt>
+                <dd>{address.map((line, index) => <span className="reference-address-line" key={index}>{line}</span>)}</dd>
+              </>}
             </dl>
+            {!contact.company && !address.length && <p className="reference-empty">No company or address recorded.</p>}
+            {methods.length === 0 && <p className="reference-empty">No email or phone recorded.</p>}
             <div className="contact-note-section">
               <h3>Note</h3>
               {canEditContact ? <ContactNote
@@ -334,7 +330,7 @@ function ContactRecord({ id }) {
                   await workspaceRequest("patch", "/api/contacts/" + id, { note });
                   await reload();
                 }}
-              /> : contact.note || "—"}
+              /> : contact.note || 'No note added.'}
             </div>
           </ReferenceSection>
         </aside>
@@ -342,7 +338,7 @@ function ContactRecord({ id }) {
       {deleting && canDeleteContact && <ContactDeleteDialog
         contact={contact}
         onClose={() => setDeleting(false)}
-        onDeleted={() => navigate('/admin/contacts', { replace: true })}
+        onDeleted={() => navigate(directory, { replace: true })}
       />}
       {editing && canEditContact && (
         <ContactForm

@@ -27,6 +27,7 @@ export const STUDIO_APP_SETTINGS = [
   ['notifications', 'Sound & notifications'], ['device','App & device'], ['profile', 'Studio profile'],
   ['branding', 'Brand & documents'], ['billing', 'Billing & payments'],
   ['automation', 'Reminders & alerts'], ['communication', 'Email & messages'],
+  ['quote-presets', 'Quote presets'],
   ['production', 'Production templates'], ['client', 'Client smart links'],
   ['connections', 'Connections'], ['security', 'Security & access'],
   ['backups', 'Backups & recovery'],

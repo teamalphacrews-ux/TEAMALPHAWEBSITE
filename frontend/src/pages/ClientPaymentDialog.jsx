@@ -19,12 +19,12 @@ const displayMoney = (paise, currency) => {
   catch { return 'Amount unavailable'; }
 };
 
-export default function ClientPaymentDialog({ invoice, onClose, amountPaise, theme = 'daylight' }) {
+export default function ClientPaymentDialog({ invoice, onClose, amountPaise, theme = 'daylight', preview = false }) {
   const id = useId(), panelRef = useRef(null), titleRef = useRef(null), closeRef = useRef(onClose), manualRef = useRef(null), mountedRef = useRef(false);
   const [feedback, setFeedback] = useState(''), [manual, setManual] = useState(null);
   const options = paymentOptions(invoice, { amountPaise });
   const available = options.available === true;
-  const canPayUPI = available && typeof options.upiUrl === 'string' && /^upi:\/\/pay\?/.test(options.upiUrl);
+  const canPayUPI = !preview && available && typeof options.upiUrl === 'string' && /^upi:\/\/pay\?/.test(options.upiUrl);
   const bankDetails = available && typeof options.bankDetails === 'string' ? options.bankDetails.trim() : '';
   const upiId = available && typeof options.upiId === 'string' ? options.upiId : '';
   const email = typeof invoice?.studio?.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invoice.studio.email) ? invoice.studio.email : '';
@@ -70,21 +70,21 @@ export default function ClientPaymentDialog({ invoice, onClose, amountPaise, the
   };
   return createPortal(<div className="cmp-payment-overlay" data-theme={theme} onMouseDown={event => { if (event.target === event.currentTarget) closeRef.current?.(); }}>
     <section className="cmp-payment-dialog" data-payment-state={paid ? "settled" : available ? "ready" : "unavailable"} ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={id + '-title'} aria-describedby={id + '-description'} tabIndex={-1}>
-      <header className="cmp-payment-header"><div><h2 id={id + '-title'} ref={titleRef} tabIndex={-1}>{paid ? 'Your invoice is settled' : available ? 'Make a payment' : 'Payment options unavailable'}</h2></div><button type="button" className="cmp-payment-close" aria-label="Close payment options" onClick={() => closeRef.current?.()}><X size={20} /></button></header>
+      <header className="cmp-payment-header"><div><h2 id={id + '-title'} ref={titleRef} tabIndex={-1}>{paid ? 'Your invoice is settled' : preview ? 'Payment instructions' : available ? 'Make a payment' : 'Payment options unavailable'}</h2></div><button type="button" className="cmp-payment-close" aria-label="Close payment options" onClick={() => closeRef.current?.()}><X size={20} /></button></header>
       <div className="cmp-payment-body">
-        <p id={id + '-description'} className="cmp-payment-description">{available ? 'Use the studio’s saved UPI or bank details below. Complete your payment in your payment or banking app.' : reasonText[options.reason] || 'Payment details are unavailable. Contact your studio before making a payment.'}</p>
+        <p id={id + '-description'} className="cmp-payment-description">{available ? (preview ? 'Review the saved payment details displayed to your client.' : 'Use the studio’s saved UPI or bank details below. Complete your payment in your payment or banking app.') : reasonText[options.reason] || 'Payment details are unavailable. Contact your studio before making a payment.'}</p>
         <section className="cmp-payment-summary" aria-label="Payment details"><div><span>Pay to</span><strong>{options.payee || invoice?.studio?.name || 'Your studio'}</strong></div><div className="cmp-payment-amount"><span>{paid ? 'Balance remaining' : 'For this payment'}</span><strong>{displayMoney(paid ? options.balancePaise : options.amountPaise, invoice?.currency)}</strong></div>{options.reference && <div className="cmp-payment-reference"><span>Invoice reference</span><strong>{options.reference}</strong><button type="button" className="cmp-payment-copy" aria-label="Copy invoice reference" onClick={() => copy(options.reference, 'Invoice reference')}><Copy size={15} /></button></div>}</section>
         {available ? <>
           <div className="cmp-payment-methods">
-            {upiId && <section className="cmp-payment-method" aria-labelledby={id + '-upi'}><div className="cmp-payment-method-heading"><span className="cmp-payment-method-icon"><Smartphone size={19} /></span><div><h3 id={id + '-upi'}>UPI</h3><p>Use any supported UPI app.</p></div></div><div className="cmp-payment-copy-row"><code>{upiId}</code><button type="button" className="cmp-payment-copy" aria-label="Copy UPI ID" onClick={() => copy(upiId, 'UPI ID')}><Copy size={16} /></button></div>{canPayUPI && <a className="cmp-payment-action" href={options.upiUrl} aria-describedby={id + '-verify'}>Pay with UPI<ArrowUpRight size={16} /></a>}<p className="cmp-payment-help">Open on a phone with a UPI app installed, or copy the UPI ID into your payment app.</p></section>}
+            {upiId && <section className="cmp-payment-method" aria-labelledby={id + '-upi'}><div className="cmp-payment-method-heading"><span className="cmp-payment-method-icon"><Smartphone size={19} /></span><div><h3 id={id + '-upi'}>UPI</h3><p>Use any supported UPI app.</p></div></div><div className="cmp-payment-copy-row"><code>{upiId}</code><button type="button" className="cmp-payment-copy" aria-label="Copy UPI ID" onClick={() => copy(upiId, 'UPI ID')}><Copy size={16} /></button></div>{canPayUPI && <a className="cmp-payment-action" href={options.upiUrl} aria-describedby={id + '-verify'}>Pay with UPI<ArrowUpRight size={16} /></a>}{!preview && <p className="cmp-payment-help">Open on a phone with a UPI app installed, or copy the UPI ID into your payment app.</p>}</section>}
             {bankDetails && <section className="cmp-payment-method" aria-labelledby={id + '-bank'}><div className="cmp-payment-method-heading"><span className="cmp-payment-method-icon"><Building2 size={19} /></span><div><h3 id={id + '-bank'}>Bank transfer</h3><p>Use these details in your banking app.</p></div></div><pre className="cmp-payment-bank-details">{bankDetails}</pre><button type="button" className="cmp-payment-action cmp-payment-secondary" onClick={() => copy(bankDetails, 'Bank details')}><Copy size={15} />Copy bank details</button>{options.reference && <p className="cmp-payment-help">Use {options.reference} as the transfer reference.</p>}</section>}
           </div>
-          <div className="cmp-payment-note" id={id + '-verify'}><LockKeyhole size={16} /><p>Confirm the payee name in your payment or banking app before paying. Your receipt and balance update after the studio confirms the payment.</p></div>
+          {!preview && <div className="cmp-payment-note" id={id + '-verify'}><LockKeyhole size={16} /><p>Confirm the payee name in your payment or banking app before paying. Your receipt and balance update after the studio confirms the payment.</p></div>}
         </> : !paid && email && <div className="cmp-payment-unavailable"><a className="cmp-payment-action cmp-payment-secondary" href={'mailto:' + encodeURIComponent(email)}><Mail size={16} />Contact studio</a></div>}
         {manual && <div className="cmp-payment-manual"><label htmlFor={id + '-manual'}>Copy {manual.label.toLowerCase()}<textarea id={id + '-manual'} ref={manualRef} readOnly value={manual.text} rows={manual.label === 'Bank details' ? 5 : 2} onFocus={event => event.currentTarget.select()} /></label><p>Select the text, then use your device’s Copy action.</p></div>}
         <p className="cmp-payment-feedback" role="status" aria-live="polite">{feedback}</p>
       </div>
-      <footer className="cmp-payment-footer"><span>Payment confirmation is handled by your studio.</span><button type="button" className="cmp-payment-done" onClick={() => closeRef.current?.()}>Done</button></footer>
+      <footer className="cmp-payment-footer"><span>{preview ? 'Owner preview' : 'Payment confirmation is handled by your studio.'}</span><button type="button" className="cmp-payment-done" onClick={() => closeRef.current?.()}>Done</button></footer>
     </section>
   </div>, document.body);
 }

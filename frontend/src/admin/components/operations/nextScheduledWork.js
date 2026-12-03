@@ -1,17 +1,16 @@
-import { hasAllDayRange, studioDayBounds } from '../../../utils/studioTime.js';
+import { deadlineDay, hasAllDayRange, studioDayBounds } from '../../../utils/studioTime.js';
 
 // Prefer the first unfinished deadline. Undated work stays discoverable even
 // when every dated task in the current view has finished.
-export function nextProductionTask(tasks) {
+export function nextProductionTask(tasks, timezone) {
   let next;
-  let earliest = Infinity;
+  let earliest = '';
   for (const task of tasks) {
     if (!task?._id || task.status === 'completed') continue;
-    const due = Date.parse(task.dueDate);
-    const rank = Number.isFinite(due) ? due : Infinity;
-    if (!next || rank < earliest) {
+    const day = deadlineDay(task.dueDate, timezone);
+    if (!next || (day && (!earliest || day < earliest))) {
       next = task;
-      earliest = rank;
+      earliest = day;
     }
   }
   return next;

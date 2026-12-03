@@ -5,6 +5,8 @@ import {runInNewContext} from 'node:vm';
 import {transformSync} from 'esbuild';
 import * as jsxRuntime from 'react/jsx-runtime';
 import {newRecordCreationKey} from '../src/utils/recordCreationKey.js';
+import {contactDirectoryType} from '../src/admin/components/contacts/contactDirectoryData.js';
+import {contactCountries} from '../src/admin/components/contacts/countries.js';
 
 const source = readFileSync(new URL('../src/admin/components/contacts/ContactWorkflowUI.jsx', import.meta.url), 'utf8');
 const code = transformSync(source, {loader:'jsx', jsx:'automatic', format:'cjs'}).code;
@@ -15,6 +17,8 @@ for (const component of ['ContactForm', 'ProjectForm']) {
     const props = {onSaved: row => saved.push(row)};
     let slots = [], cursor = 0, finishAttempt;
     const hooks = {
+      useId() { return 'field-' + cursor++; },
+      useEffect() {},
       useState(initial) {
         const slot = cursor++;
         if (!(slot in slots)) slots[slot] = typeof initial === 'function' ? initial() : initial;
@@ -34,14 +38,15 @@ for (const component of ['ContactForm', 'ProjectForm']) {
       react:hooks, 'react/jsx-runtime':jsxRuntime,
       'react-hot-toast':{success:()=>{}},
       '../../../utils/recordCreationKey.js':{newRecordCreationKey},
+      './contactDirectoryData':{contactDirectoryType},
+      './countries':{contactCountries},
       '../operations/workspaceData':{workspaceRequest:transport, recordError:e=>e.message},
     };
     const module = {exports:{}};
     runInNewContext(code, {module, require:name=>modules[name] || {}});
     const form = () => {
       cursor = 0;
-      const tree = module.exports[component](props);
-      return component === 'ContactForm' ? tree.props.children : tree;
+      return module.exports[component](props);
     };
     const event = {preventDefault:()=>{}};
     const submit = form().props.onSubmit;

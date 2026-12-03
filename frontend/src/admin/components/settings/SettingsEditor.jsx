@@ -1,17 +1,14 @@
-import { canAccessStudioPath } from '../../../utils/moduleAccess';
-import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import StudioButton from '../common/StudioButton';
 import StudioSelect from '../common/StudioSelect';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Upload, Plus, Trash2, ExternalLink, Instagram, Facebook, MessageCircle, UsersRound, Webhook, Mail, ChevronDown } from 'lucide-react';
+import { Upload, Plus, Trash2, ExternalLink, Instagram, Facebook, MessageCircle, Mail, ChevronDown } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { WorkspaceField, WorkspaceError } from '../operations/WorkspaceUI';
 import { recordError } from '../operations/workspaceData';
 import { operationAuth } from '../operations/operationsUtils';
 import StudioAppIcon from '../common/StudioAppIcon';
-import IntegrationLogo from '../integrations/IntegrationLogo';
+import SettingsConnections from './SettingsConnections';
 import API from '../../../utils/apiConfig';
 import { studioImageUrl, studioImageFallback, whatsappContactUrl } from '../../../utils/studioIdentity';
 import { confirmProfileImage, isStudioProfileImagePath, profilePhotoRemoval } from '../../../utils/studioProfileImage';
@@ -19,6 +16,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { SettingsGroup } from './SettingsDisclosures';
 import QuotePresetsEditor from './QuotePresetsEditor';
 import './productionTemplateSettings.css';
+import './settingsEditorPolish.css';
 
 export function SettingsToggle({ label, description, value, onChange, disabled = false }) {
   const descriptionId = useId();
@@ -44,7 +42,52 @@ function BrandPreview({ values }) {
 const Help = ({ children }) => <p className="settings-help">{children}</p>;
 const newId = () => 'tpl-' + Array.from(crypto.getRandomValues(new Uint8Array(10)), n => n.toString(16).padStart(2, '0')).join('');
 function ReminderDays({ label, value, onChange }) {
-  return <div className="settings-reminder-days"><strong>{label}</strong><div>{value.map((day, index) => <label key={index}>Day<input className="studio-input" type="number" min="1" max="365" value={day} aria-label={label + ' ' + (index + 1)} onChange={event => onChange(value.map((v, i) => i === index ? Number(event.target.value) : v))} /><button type="button" className="studio-icon-button" disabled={value.length <= 1} aria-label={'Remove ' + label + ' ' + (index + 1)} onClick={() => onChange(value.filter((_, i) => i !== index))}><Trash2 size={13} /></button></label>)}<button type="button" className="studio-button small" disabled={value.length >= 12} onClick={() => onChange([...value, Math.min(365, Math.max(...value) + 7)])}><Plus size={13} />Add day</button></div></div>;
+  return <fieldset className="settings-reminder-days">
+    <legend>{label}</legend>
+    <div>
+      {value.map((day, index) => <div className="settings-reminder-day" key={index}>
+        <span aria-hidden="true">Day</span>
+        <input className="studio-input" type="number" min="1" max="365" value={day} aria-label={label + ' ' + (index + 1)}
+          onChange={event => onChange(value.map((v, i) => i === index ? Number(event.target.value) : v))} />
+        <StudioButton type="button" variant="icon" icon={Trash2} label={'Remove ' + label + ' ' + (index + 1)}
+          disabled={value.length <= 1} onClick={() => onChange(value.filter((_, i) => i !== index))} />
+      </div>)}
+      <StudioButton type="button" variant="outline" icon={Plus} disabled={value.length >= 12}
+        onClick={() => onChange([...value, Math.min(365, Math.max(0, ...value) + 7)])}>Add day</StudioButton>
+    </div>
+  </fieldset>;
+}
+
+function PaymentMilestones({ value, onChange, defaultDays }) {
+  const allocated = value.reduce((sum, row) => sum + Number(row.percent), 0);
+  const valid = Math.abs(allocated - 100) <= .001;
+  const editMilestone = (index, key, next) => onChange(value.map((row, i) => i === index ? { ...row, [key]: next } : row));
+
+  return <>
+    <div className="settings-payment-plan">
+      {value.map((row, index) => <fieldset className="settings-milestone" key={index}>
+        <legend className="sr-only">Payment milestone {index + 1}</legend>
+        <label className="studio-field"><span>Milestone</span>
+          <input className="studio-input" value={row.label} maxLength={100} onChange={event => editMilestone(index, 'label', event.target.value)} />
+        </label>
+        <label className="studio-field"><span>Amount (%)</span>
+          <input className="studio-input" type="number" min=".01" max="100" step=".01" value={row.percent}
+            onChange={event => editMilestone(index, 'percent', Number(event.target.value))} />
+        </label>
+        <label className="studio-field"><span>Due in days</span>
+          <input className="studio-input" type="number" min="0" max="730" value={row.offsetDays}
+            onChange={event => editMilestone(index, 'offsetDays', Number(event.target.value))} />
+        </label>
+        <StudioButton type="button" variant="icon" icon={Trash2} label={'Remove payment milestone ' + (index + 1)}
+          disabled={value.length <= 1} onClick={() => onChange(value.filter((_, i) => i !== index))} />
+      </fieldset>)}
+    </div>
+    <div className="settings-inline-actions settings-milestone-footer">
+      <StudioButton type="button" variant="outline" icon={Plus} disabled={value.length >= 8}
+        onClick={() => onChange([...value, { label: 'New milestone', percent: 0, offsetDays: defaultDays }])}>Add milestone</StudioButton>
+      <strong className={valid ? 'settings-valid-total' : 'settings-invalid-total'}>{allocated.toFixed(2)}% of 100%</strong>
+    </div>
+  </>;
 }
 function ProfilePhoto({ values, change, beginProfilePhotoUpload, saving }) {
   const input = useRef(null);
@@ -103,9 +146,8 @@ function EmailStatus() {
   return <><div className="settings-mail-status"><StudioAppIcon icon={Mail} tone="rose" size={38} /><div><strong>{preview ? 'Email delivery preview' : status ? status.configured ? 'Email delivery configured' : 'Email delivery needs setup' : error ? 'Email delivery unavailable' : 'Checking email delivery…'}</strong><p>{preview ? 'Connect your studio mail service in the live workspace to send a test.' : status?.sender || 'Uses your studio’s secure mail service.'}</p></div><StudioButton type="button" size="sm" icon={Mail} disabled={preview || !status?.configured} loading={busy} onClick={test} loadingLabel="Sending test email">Send test to my email</StudioButton></div><WorkspaceError error={error} /></>;
 }
 export default function SettingsEditor({ tab, values, change, changeNested, beginProfilePhotoUpload, saving = false }) {
-  const { user } = useAuth();
   const field = (label, name, options = {}, group) => <WorkspaceField key={(group || '') + name} label={label} name={name} value={group ? values[group]?.[name] : values[name]} onChange={(key, value) => { const next = options.type === 'number' ? Number(value) : value; if (group) changeNested(group, key, next); else change(key, next); }} {...options} />;
-  const fields = (items, group) => <div className="studio-form-grid">{items.map(([label, name, options]) => field(label, name, options || {}, group))}</div>;
+  const fields = (items, group) => <div className="settings-editor-fields">{items.map(([label, name, options]) => field(label, name, options || {}, group))}</div>;
   const toggle = (group, key, label, description) => <SettingsToggle key={key} label={label} description={description} value={values[group][key]} onChange={value => changeNested(group, key, value)} />;
   const billing = values.billingDefaults, milestones = billing.paymentMilestones || [];
   const templates = values.productionDefaults.templates || [];
@@ -121,6 +163,17 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
   const activeTemplate = templates.find(template => template.id === selectedTemplate) || templates.find(template => template.id === values.productionDefaults.defaultTemplateId) || templates[0];
   const updateTemplate = (id, patch) => changeNested('productionDefaults', 'templates', templates.map(template => template.id === id ? { ...template, ...patch } : template));
   const updateStage = (template, index, patch) => updateTemplate(template.id, { stages: template.stages.map((stage, i) => i === index ? { ...stage, ...patch } : stage) });
+  const revealTemplate = (id, stageIndex) => requestAnimationFrame(() => {
+    const template = templateList.current?.querySelector('[data-settings-template="' + CSS.escape(id) + '"]');
+    if (stageIndex === undefined) {
+      template?.querySelector('.settings-template-heading')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    const stage = template?.querySelector('[data-settings-stage="' + stageIndex + '"]');
+    if (stage) stage.open = true;
+    stage?.scrollIntoView({ block: 'nearest' });
+    stage?.querySelector('summary')?.focus({ preventScroll: true });
+  });
   if (tab === 'profile') return <>
     <SettingsGroup defaultOpen title="Studio identity" description="The name and business details your clients recognise.">
       <ProfilePhoto values={values} change={change} beginProfilePhotoUpload={beginProfilePhotoUpload} saving={saving} />
@@ -142,8 +195,8 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
     <SettingsGroup title="Amounts & payment methods" description="Set your starting amounts and the payment details shown to clients.">{fields([['Default tax (%)', 'defaultTaxPercent', { type: 'number', min: 0, max: 100, step: '.01' }], ['Default discount type', 'defaultDiscountType', { options: [{ value: 'amount', label: 'Fixed amount (₹)' }, { value: 'percent', label: 'Percentage (%)' }] }], ['Default discount', 'defaultDiscountValue', { type: 'number', min: 0, max: billing.defaultDiscountType === 'percent' ? 100 : 100000000, step: '.01' }]], 'billingDefaults')}
     {fields([['Bank transfer details', 'bankDetails', { type: 'textarea', wide: true }], ['UPI ID', 'upiId'], ['Payment instructions', 'paymentInstructions', { type: 'textarea', wide: true }]])}</SettingsGroup>
     <SettingsGroup title="Default payment plan" description="Split new invoices into clear payment milestones.">{toggle('billingDefaults', 'paymentScheduleEnabled', 'Use a default payment plan', 'Create installments on new invoices using the milestones below.')}<Help>Due days are counted from issue date. Milestones must fit within the default invoice due date.</Help>
-    <div className="settings-payment-plan">{milestones.map((row, index) => <div className="settings-milestone" key={index}>{[['Milestone', 'label', 'text'], ['Amount (%)', 'percent', 'number'], ['Due in days', 'offsetDays', 'number']].map(([label, key, type]) => <label className="studio-field" key={key}>{label}<input className="studio-input" type={type} min={key === 'percent' ? '.01' : '0'} max={key === 'percent' ? '100' : '730'} step={key === 'percent' ? '.01' : undefined} maxLength={100} value={row[key]} onChange={event => changeNested('billingDefaults', 'paymentMilestones', milestones.map((item, i) => i === index ? { ...item, [key]: type === 'number' ? Number(event.target.value) : event.target.value } : item))} /></label>)}<button type="button" className="studio-icon-button" aria-label={'Remove payment milestone ' + (index + 1)} disabled={milestones.length <= 1} onClick={() => changeNested('billingDefaults', 'paymentMilestones', milestones.filter((_, i) => i !== index))}><Trash2 size={16} /></button></div>)}</div>
-    <div className="settings-inline-actions"><button type="button" className="studio-button small" disabled={milestones.length >= 8} onClick={() => changeNested('billingDefaults', 'paymentMilestones', [...milestones, { label: 'New milestone', percent: 0, offsetDays: billing.invoiceDueDays }])}><Plus size={14} />Add milestone</button><strong className={Math.abs(milestones.reduce((sum, row) => sum + Number(row.percent), 0) - 100) > .001 ? 'settings-invalid-total' : 'settings-valid-total'}>{milestones.reduce((sum, row) => sum + Number(row.percent), 0).toFixed(2)}% of 100%</strong></div></SettingsGroup>
+    <PaymentMilestones value={milestones} defaultDays={billing.invoiceDueDays}
+      onChange={value => changeNested('billingDefaults', 'paymentMilestones', value)} /></SettingsGroup>
   </>;
   if (tab === 'automation') return <>
     <SettingsGroup defaultOpen title="Quotation & invoice workflow" description="Choose what happens when a client accepts a quotation.">{fields([['Default quotation validity (days)', 'quotationValidityDays', { type: 'number', min: 0, max: 365, required: true }]])}
@@ -161,11 +214,11 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
   </>;
   if (tab === 'quote-presets') return <QuotePresetsEditor value={values.quotePresets}
     onChange={(key, list) => changeNested('quotePresets', key, list)} />;
-  if (tab === 'production') return <SettingsGroup defaultOpen className="settings-production-playbook" title="Your delivery playbook" description="Reusable stages for photos, films and albums.">
+  if (tab === 'production') return <SettingsGroup defaultOpen className="settings-production-playbook" title="Template library" description="Reusable checklists for photos, films and albums.">
     <Help>Your default template is applied when a new enquiry is booked. Task deadlines count from the event date, or from booking if no event date is set.</Help>
     <div className="settings-production-controls">
-      {field('Default production template', 'defaultTemplateId', { options: [{ value: '', label: 'Do not apply automatically' }, ...templates.map(template => ({ value: template.id, label: template.name || 'Untitled template' }))] }, 'productionDefaults')}
-      <StudioButton type="button" variant="outline" icon={Plus} disabled={templates.length >= 20} onClick={() => {
+      {field('Default production template', 'defaultTemplateId', { options: [{ value: '', label: 'No automatic template' }, ...templates.map(template => ({ value: template.id, label: template.name || 'Untitled template' }))] }, 'productionDefaults')}
+      <StudioButton type="button" variant="outline" icon={Plus} aria-label="Add production template" disabled={templates.length >= 20} onClick={() => {
         const id = newId();
         setSelectedTemplate(id);
         changeNested('productionDefaults', 'templates', [...templates, {
@@ -177,7 +230,8 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
             { title: 'Cinematic film', category: 'Cinematic video', dueDays: 60, clientVisible: true },
           ],
         }]);
-      }}>Add production template</StudioButton>
+        revealTemplate(id);
+      }}>Add template</StudioButton>
     </div>
     <div ref={templateList} className="settings-production-templates" hidden={!templates.length}>
       {templates.length > 0 && <label className="studio-field">
@@ -199,9 +253,9 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
             }} />
           </div>
           {template.stages.map((stage, index) => (
-            <details className="settings-production-task" key={index} open={index === 0}>
+            <details className="settings-production-task" key={index} data-settings-stage={index} open={index === 0}>
               <summary>
-                <span><strong>{stage.title || 'Untitled task'}</strong><small>{stage.category} · {stage.dueDays} days after the event</small></span>
+                <span><strong>{stage.title || 'Untitled task'}</strong><small>{stage.category} · {stage.dueDays === 0 ? 'Event day' : stage.dueDays + (stage.dueDays === 1 ? ' day' : ' days') + ' after the event'}</small></span>
                 <ChevronDown size={16} className="settings-production-task-chevron" aria-hidden="true" />
               </summary>
               <div className="settings-production-stage">
@@ -234,7 +288,10 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
             </details>
           ))}
           <StudioButton type="button" variant="outline" icon={Plus} size="sm" disabled={template.stages.length >= 30}
-            onClick={() => updateTemplate(template.id, { stages: [...template.stages, { title: 'New delivery task', category: 'Other', dueDays: 30, clientVisible: false }] })}>Add task</StudioButton>
+            onClick={() => {
+              updateTemplate(template.id, { stages: [...template.stages, { title: 'New delivery task', category: 'Other', dueDays: 30, clientVisible: false }] });
+              revealTemplate(template.id, template.stages.length);
+            }}>Add task</StudioButton>
         </section>
       ))}
     </div>
@@ -243,15 +300,5 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
     <SettingsGroup defaultOpen title="Client dashboard" description="Choose what clients can see in newly created smart links.">{[['showCrew', 'Assigned crew', 'Show crew names and roles.'], ['showProgress', 'Production progress', 'Show editing stages and client-facing updates.'], ['showDeliverables', 'Deliverable links', 'Show approved photo, album and video links.'], ['showPayments', 'Invoice & payment schedule', 'Show issued invoices and their payment schedules.'], ['allowChat', 'Client support chat', 'Allow messages through the shared project link.']].map(([key, label, description]) => toggle('clientLinkDefaults', key, label, description))}</SettingsGroup>
     <SettingsGroup title="Link lifetime" description="Control how long a new shared client link remains accessible.">{field('Shared link expires after (days)', 'linkExpiryDays', { type: 'number', min: 0, max: 3650, help: '0 keeps a link open until revoked. Separate from the quote acceptance deadline.' }, 'clientLinkDefaults')}<Help>Defaults are saved with new client documents. Manage an existing link’s expiry or revoke it from that document’s sharing controls.</Help></SettingsGroup>
   </>;
-  return <><div className="settings-connection-grid">{[
-    ['/admin/integrations#assistants', 'ChatGPT', 'Draft client replies, quotation wording and project updates with the OpenAI API.', null, null, 'openai'],
-    ['/admin/integrations#assistants', 'Claude', 'Write and review studio messages with the Anthropic API.', null, null, 'claude'],
-    ...(!IS_COMMERCIAL_DEPLOYMENT && !user?.workspace ? [['/admin/integrations#assistants', 'OpenClaw', 'Check your private assistant gateway. Drafting requires a restricted agent.', null, null, 'openclaw']] : []),
-    ['/admin/integrations#drive', 'Google Drive', 'Connect your own Drive for encrypted studio recovery copies.', null, null, 'drive'],
-    ['/admin/email', 'Gmail & Email', 'Review Gmail setup and open your mailbox once connected.', null, null, 'gmail'],
-    ['/admin/whatsapp', 'WhatsApp Business', 'Open manual client sharing and your existing WhatsApp workspace.', null, null, 'whatsapp-business'],
-    ['/admin/calendar', 'Google Calendar', 'Manage your connection and sync studio events.', null, null, 'google-calendar'],
-    ['/admin/integrations', 'Website enquiries', 'Review your website enquiry webhook and connected services.', Webhook, 'violet'],
-    ['/admin/users', 'Team & access', 'Manage studio team accounts.', UsersRound, 'cyan'],
-  ].filter(([to]) => canAccessStudioPath(user, to.split('#')[0])).map(([to, title, copy, icon, tone, brand]) => <Link className="settings-connection" to={to} key={title}>{brand ? <IntegrationLogo brand={brand} size={38} /> : <StudioAppIcon icon={icon} tone={tone} size={38} />}<h3>{title}</h3><p>{copy}</p><span>Open<ExternalLink size={13} /></span></Link>)}</div><Help>Assistant drafts are reviewed in Integrations. WhatsApp Business, Instagram and Facebook contact links are managed in Studio profile.</Help></>;
+  return <SettingsConnections />;
 }

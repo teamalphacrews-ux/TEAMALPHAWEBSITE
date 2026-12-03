@@ -1,0 +1,115 @@
+/* Keep the same record identity and action targets in the board and the list. */
+:is(#sx-workspace-shell, .studio-app) .studio-enquiries-page {
+  --enquiry-record-pad: calc(16px * var(--sx-view-density, 1));
+  --enquiry-record-gap: calc(12px * var(--sx-view-density, 1));
+
+  & .enquiry-identity-copy { min-width: 0; flex: 1; display: grid; gap: 3px; }
+  & .enquiry-name { display: block; overflow-wrap: anywhere; }
+  & .enquiry-identity-copy small { font-weight: 400; }
+  & .enquiry-initials {
+    display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 10px;
+    background: var(--studio-surface-2); border: 1px solid var(--studio-border); color: var(--studio-text);
+    font-size: 13px; font-weight: 650;
+  }
+  & .enquiry-open {
+    display: inline-flex; align-items: center; justify-content: start; gap: 10px; width: 100%; min-width: 0; min-height: 44px; max-width: 100%; margin: 0; padding: 0;
+    border: 0; background: transparent; box-shadow: none; color: var(--studio-text); text-align: start; cursor: pointer;
+    font-family: var(--studio-font); font-size: 17px; font-weight: 650; line-height: 1.3;
+  }
+  & :is(.enquiry-open span, .enquiry-identity-copy small, .enquiry-project, .enquiry-amount) { overflow-wrap: anywhere; }
+  & .enquiry-open svg { flex: none; color: var(--studio-muted); }
+  & :is(.enquiry-open:hover .enquiry-name, .enquiry-project a:hover, .enquiry-quote:hover) { text-decoration: underline; text-underline-offset: 3px; }
+  & :is(.enquiry-open, .enquiry-project a, .enquiry-quote):focus-visible { outline: 2px solid var(--studio-control-accent); outline-offset: 2px; border-radius: 4px; }
+  & .enquiry-more { position: relative; }
+  & .enquiry-more > button {
+    display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0;
+    color: var(--studio-muted); background: transparent; border: 1px solid transparent; box-shadow: none; border-radius: 10px;
+  }
+  & .enquiry-more > button:is(:hover, :focus-visible, [aria-expanded=true]) { color: var(--studio-text); border-color: var(--studio-border); background: var(--studio-surface-2); }
+  & :is(.enquiry-identity-copy, .enquiry-project, .enquiry-value-cell) small { display: block; font-size: 13px; color: var(--studio-muted); line-height: 1.4; }
+  & .enquiry-project strong { display: block; font-size: 15px; font-weight: 550; color: var(--studio-text); line-height: 1.35; }
+  & .enquiry-project { text-align: start; }
+  & .enquiry-project a { display: inline-flex; align-items: center; justify-content: start; max-width: 100%; }
+  & .enquiry-project a span { min-width: 0; overflow-wrap: anywhere; }
+  & .enquiry-project a svg { flex: none; }
+  & :is(.enquiry-project a, .enquiry-quote) { color: var(--studio-text); text-decoration: none; }
+  & :is(.enquiry-open, .enquiry-project a, .enquiry-quote) svg { display: inline-block; margin-inline-start: 4px; vertical-align: -2px; }
+  & .enquiry-quote { display: block; width: fit-content; font-size: 13px; line-height: 1.4; }
+  & .enquiry-due { display: inline-grid; gap: 3px; }
+  & .enquiry-due time { display: inline-flex; align-items: center; gap: 6px; }
+  & .enquiry-due svg { flex: none; color: var(--studio-muted); }
+  & .enquiry-due small { color: var(--studio-text); font-size: 12px; font-weight: 650; }
+  & .enquiry-due[data-timing=overdue] small { color: var(--studio-danger-text, var(--studio-text)); }
+  & .enquiry-unscheduled { color: var(--studio-muted); }
+  & :is(.enquiry-amount, .enquiry-value-cell, .enquiry-due) { font-variant-numeric: tabular-nums; }
+
+  & .enquiry-board {
+    display: grid; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 244px), 1fr));
+    gap: var(--enquiry-record-gap); margin: 0;
+  }
+  & .enquiry-lane {
+    min-width: 0; min-height: 0; padding: calc(8px * var(--sx-view-density, 1)); border: 1px solid var(--studio-border);
+    border-radius: 16px; background: var(--studio-surface-2);
+  }
+  & .enquiry-lane > h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 7px var(--enquiry-record-gap); font-size: 16px; font-weight: 650; }
+  & .enquiry-lane > h2 > span {
+    display: grid; place-items: center; min-width: 23px; min-height: 21px; margin: 0; padding: 1px 5px;
+    font-size: 13px; font-weight: 550; color: var(--studio-muted); border: 1px solid var(--studio-border); border-radius: 7px; font-variant-numeric: tabular-nums;
+  }
+  & .enquiry-lane-records { display: grid; gap: calc(8px * var(--sx-view-density, 1)); }
+  & .enquiry-board:has(> :only-child) .enquiry-lane-records { grid-template-columns: repeat(auto-fill, minmax(min(100%, 244px), 1fr)); }
+  & .enquiry-board-card {
+    display: grid; align-content: start; gap: var(--enquiry-record-gap); min-width: 0; margin: 0; padding: var(--enquiry-record-pad);
+    background: var(--studio-surface); border: 1px solid var(--studio-border); border-radius: 12px; box-shadow: none;
+  }
+  & .enquiry-board-card + .enquiry-board-card { margin: 0; }
+  & .enquiry-board-card > header { display: flex; justify-content: space-between; align-items: start; gap: 4px; }
+  & .enquiry-board-card .enquiry-open { flex: 1; }
+  & .enquiry-board-card .enquiry-secondary { flex: none; }
+  & .enquiry-board-project { display: grid; gap: 4px; }
+  & .enquiry-board-card dl { display: grid; gap: 8px; padding-top: var(--enquiry-record-gap); margin: 0; border-top: 1px solid var(--studio-border); }
+  & .enquiry-board-card dl > div { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: baseline; gap: 8px; }
+  & .enquiry-board-card dt { font-size: 13px; color: var(--studio-muted); }
+  & .enquiry-board-card dd { margin: 0; text-align: end; color: var(--studio-text); font-size: 14px; line-height: 1.4; }
+  & .enquiry-board-card .enquiry-amount { font-weight: 650; }
+
+  & .enquiry-record-list { width: 100%; padding: 0; overflow: visible; container: enquiry-records / inline-size; }
+  & .enquiry-record-table { width: 100%; table-layout: fixed; border-collapse: collapse; color: var(--studio-text); font-size: 15px; }
+  & .enquiry-record-table :is(th, td) { text-align: start; vertical-align: middle; padding: var(--enquiry-record-gap) var(--enquiry-record-pad); line-height: 1.4; overflow-wrap: anywhere; }
+  & .enquiry-record-table th { background: var(--studio-surface-2); color: var(--studio-muted); font-size: 13px; font-weight: 550; border-bottom: 1px solid var(--studio-border); }
+  & .enquiry-record-table th:first-child { width: 26%; }
+  & .enquiry-record-table th:nth-child(2) { width: 22%; }
+  & .enquiry-record-table .enquiry-menu-cell { width: 60px; padding-inline: 6px; }
+  & .enquiry-record-table .enquiry-value-cell { text-align: end; }
+  & .enquiry-value-cell strong { display: block; font-weight: 650; }
+  & .enquiry-record-table tbody tr + tr { border-top: 1px solid var(--studio-border); }
+  & .enquiry-record-table tbody tr { cursor: pointer; }
+  & .enquiry-record-table tbody tr:is(:hover, :focus-within) { background: var(--studio-surface-2); }
+  & .enquiry-stage-cell .enquiry-quote { margin-top: 6px; }
+  & .enquiry-results-state { display: grid; justify-items: center; gap: 10px; padding: 32px var(--enquiry-record-pad); }
+  & .enquiry-results-state h3 { margin: 0; }
+}
+
+@container enquiry-records (max-width: 740px) {
+  :is(#sx-workspace-shell, .studio-app) .studio-enquiries-page .enquiry-record-table {
+    display: block;
+    & thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    & tbody { display: grid; gap: var(--enquiry-record-gap); }
+    & tbody tr { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--enquiry-record-gap); align-items: start;
+      border: 1px solid var(--studio-border); border-radius: 12px; background: var(--studio-surface); padding: var(--enquiry-record-pad); }
+    & td { display: block; min-width: 0; padding: 0; }
+    & td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--studio-muted); font-size: 12px; }
+    & .enquiry-client-cell { grid-column: 1 / -1; grid-row: 1; border-bottom: 1px solid var(--studio-border); padding-bottom: var(--enquiry-record-gap); }
+    & tr:has(.enquiry-more) .enquiry-client-cell { padding-inline-end: 48px; }
+    & .enquiry-menu-cell { grid-column: 2; grid-row: 1; width: auto; justify-self: end; padding: 0; }
+    & .enquiry-project-cell { grid-column: 1; }
+    & .enquiry-stage-cell { grid-column: 2; }
+    & .enquiry-value-cell { text-align: start; }
+  }
+}
+
+@media (pointer: coarse) {
+  :is(#sx-workspace-shell, .studio-app) .studio-enquiries-page :is(.enquiry-project a, .enquiry-quote) {
+    display: inline-flex; gap: 3px; align-items: center; min-height: 44px;
+  }
+}

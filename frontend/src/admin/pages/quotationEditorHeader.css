@@ -1,0 +1,38 @@
+@media screen {
+  :is(#sx-workspace-shell, .studio-app) .quote-document-editor > .document-editor-header {
+    row-gap: 8px;
+    padding-block: 10px;
+  }
+  .quote-document-editor .document-editor-heading h1 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .quote-document-editor .document-editor-meta .qw-save-state {
+    color: var(--studio-muted);
+  }
+  :is(#sx-workspace-shell, .studio-app) .quote-document-editor .qw-quotation-toolbar > :is([data-document-action], .document-actions-menu) {
+    min-width: 0;
+    margin: 0;
+  }
+  @media (max-width: 768px) {
+    :is(#sx-workspace-shell, .studio-app) .quote-document-editor > .document-editor-header {
+      padding-block: 8px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-document-editor > .document-editor-header > .qw-quotation-toolbar {
+      display: grid;
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      gap: 6px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-document-editor .qw-quotation-toolbar > :is([data-document-action], .document-actions-menu) {
+      width: 100%;
+      min-height: 44px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-document-editor .qw-quotation-toolbar > .document-actions-menu > button {
+      width: 100%;
+      min-height: 44px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-document-editor .qw-quotation-toolbar > :only-child {
+      grid-column: 1 / -1;
+    }
+  }
+}

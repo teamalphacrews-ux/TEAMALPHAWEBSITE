@@ -1,16 +1,7 @@
 import { recordDestination } from './studioNavigation.js';
-import { dayKeyDifference, eventStartDay, hasAllDayRange, studioDayKey, validStudioDay } from './studioTime.js';
+import { dayKeyDifference, deadlineDay, eventStartDay, hasAllDayRange, studioDayKey } from './studioTime.js';
 
 const actionableLeadStages = new Set(['New', 'Follow-up', 'Meeting', 'Negotiation']);
-
-// Tasks and follow-ups are entered with date inputs. Mongo also returns these
-// calendar dates as UTC-midnight strings. Preserve the day the studio picked.
-function deadlineDay(value, timezone) {
-  if (!value) return '';
-  const calendarDate = /^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.000)?Z)?$/.exec(value);
-  if (calendarDate) return validStudioDay(calendarDate[1]) ? calendarDate[1] : '';
-  return studioDayKey(value, timezone);
-}
 
 const sameDayPriority = { event: 0, enquiry: 1, invoice: 2, task: 3 };
 

@@ -1,0 +1,198 @@
+#sx-workspace-shell .settings-personal-sections {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+#sx-workspace-shell .settings-personal-sections > .settings-disclosure {
+  margin-block: 0;
+}
+
+#sx-workspace-shell .settings-personal-sections .settings-disclosure-heading {
+  margin: 0;
+}
+
+#sx-workspace-shell .settings-personal-sections .settings-disclosure-heading > button {
+  min-height: 68px;
+  padding: 14px 18px;
+}
+
+#sx-workspace-shell .settings-personal-sections .settings-group-content:not([hidden]) {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+}
+
+#sx-workspace-shell .settings-personal-sections .settings-disclosure-heading strong {
+  line-height: 1.3;
+}
+
+#sx-workspace-shell .settings-personal-sections .settings-disclosure-heading small {
+  margin-block-start: 3px;
+  line-height: 1.45;
+}
+
+#sx-workspace-shell .settings-personal-sections :is(.settings-toggle, .settings-help) {
+  margin: 0;
+}
+
+#sx-workspace-shell .settings-personal-sections .settings-toggle + .settings-toggle {
+  border-block-start: 1px solid var(--studio-border);
+  padding-block-start: 12px;
+}
+
+.settings-personal-sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+  color: var(--studio-muted);
+  background: var(--studio-surface-2);
+}
+
+.settings-personal-sync > p,
+.settings-personal-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  color: var(--studio-muted);
+  font-size: .8125rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.settings-personal-sync svg,
+.settings-personal-note svg {
+  flex: none;
+  margin-block-start: 2px;
+}
+
+#sx-workspace-shell .settings-personal-sections .settings-personal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+#sx-workspace-shell .settings-personal-sections .settings-personal-actions > :is(a, button),
+#sx-workspace-shell .settings-personal-sync > button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#sx-workspace-shell .settings-personal-sections .settings-personal-actions > a {
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.settings-personal-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+
+#sx-workspace-shell .settings-personal-fields :is(.studio-field, .studio-input) {
+  min-width: 0;
+  margin: 0;
+}
+
+#sx-workspace-shell .settings-personal-fields .studio-input {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.settings-locale-sample {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+  background: var(--studio-surface-2);
+  overflow-wrap: anywhere;
+}
+
+.settings-locale-sample > small {
+  color: var(--studio-muted);
+}
+
+.settings-locale-sample > strong {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.settings-locale-formats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+  background: var(--studio-surface-2);
+}
+
+.settings-locale-formats > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.settings-locale-formats :is(dt, dd) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-locale-formats dt {
+  color: var(--studio-muted);
+  font-size: .8125rem;
+}
+
+.settings-locale-formats dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 620px) {
+  #sx-workspace-shell .settings-personal-sections .settings-disclosure-heading > button,
+  #sx-workspace-shell .settings-personal-sections .settings-group-content:not([hidden]) {
+    padding: 14px;
+  }
+
+  .settings-personal-fields {
+    gap: 12px;
+  }
+
+  .settings-personal-fields:not(.settings-personal-time-range) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #sx-workspace-shell .settings-personal-fields :is(input, select).studio-input {
+    font-size: max(16px, 1em);
+  }
+
+  .settings-locale-formats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-locale-formats > div {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .settings-locale-formats dd {
+    text-align: end;
+  }
+}

@@ -59,6 +59,16 @@ test("cash flow handles year rollover, Indian month boundaries and invalid amoun
   assert.equal(rows.at(-1).net, 0.3);
   assert.equal(studioMonthKey("invalid"), null);
 });
+test("cash flow uses the studio's current month and keeps ledger calendar dates across time zones", () => {
+  const rows = ledgerCashFlow([
+    { type: "income", status: "Received", amount: 20, date: "2026-11-01T00:00:00.000Z" },
+    { type: "expense", status: "Paid", amount: 5, date: "2026-12-01T01:00:00Z" },
+  ], 2, new Date("2026-12-01T02:00:00Z"), "America/Los_Angeles");
+  assert.deepEqual(rows.map(row => [row.key, row.income, row.expenses]), [
+    ["2026-10", 0, 0],
+    ["2026-11", 20, 5],
+  ]);
+});
 test("collections use only booked CRM payments and preserve payment state semantics", () => {
   const result = bookingCollections([
     {

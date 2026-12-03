@@ -1,7 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eventOnStudioDay, formatStudioTime, studioDateTimeInput, studioDateTimeToISO, studioDayBounds, studioDayKey, studioTimezone } from '../src/utils/studioTime.js';
-import { calendarCreationRequest, calendarMonthGrid, calendarMonthLoad, indexCalendarDays, shiftCalendarMonth } from '../src/admin/components/calendar/calendarData.js';
+import { calendarAgendaGroups, calendarCreationRequest, calendarMonthGrid, calendarMonthLoad, filterCalendarEvents, indexCalendarDays, shiftCalendarMonth, shiftCalendarPeriod } from '../src/admin/components/calendar/calendarData.js';
+
+test('calendar day, week and month paging preserves their period across boundaries', () => {
+  assert.equal(shiftCalendarPeriod('2026-12-31', { view: 'agenda', agendaScope: 'day', offset: 1 }), '2027-01-01');
+  assert.equal(shiftCalendarPeriod('2026-11-01', { view: 'week', offset: -1 }), '2026-10-25');
+  assert.equal(shiftCalendarPeriod('2028-01-31', { view: 'month', offset: 1 }), '2028-02-29');
+  assert.equal(shiftCalendarPeriod('2026-03-30', { view: 'agenda', agendaScope: 'month', offset: -1 }), '2026-02-28');
+});
+
+test('crew and search filters work together with original calendar names and accented event details', () => {
+  const first = { title: 'Wedding at Hôtel Royal', type: 'Wedding', teamMembers: [' Anu Nair '] };
+  const second = { title: 'Hôtel Royal', type: 'Meeting', teamMembers: ['Meera'] };
+  const third = { title: 'Anu Nair' };
+  assert.deepEqual(filterCalendarEvents([first, second, third], { query: ' Hotel  Royal ', crew: 'ANU NAIR' }), [first]);
+  assert.deepEqual(filterCalendarEvents([first, second, third], { crew: 'Anu Nair' }), [first]);
+  assert.deepEqual(filterCalendarEvents([first, second, third], { query: 'hotel royal' }), [first, second]);
+});
+
+test('agenda dates group by local day, put all-day events first and carry over earlier multi-day events once', () => {
+  const timed = { _id: 'timed', start: '2026-12-01T06:00:00Z', end: '2026-12-01T07:00:00Z' };
+  const allDay = { _id: 'all', allDay: true, startDate: '2026-12-01', endDateExclusive: '2026-12-02', start: '2026-12-01T08:00:00Z' };
+  const ongoing = { _id: 'ongoing', start: '2026-11-30T17:30:00Z', end: '2026-12-02T07:00:00Z' };
+  const nextDay = { _id: 'next', start: '2026-12-01T20:00:00Z', end: '2026-12-01T21:00:00Z' };
+  const groups = calendarAgendaGroups([nextDay, timed, allDay, ongoing], { startDay: '2026-12-01', timezone: 'Asia/Kolkata' });
+  assert.deepEqual(groups, [{ day: '2026-12-01', events: [allDay, ongoing, timed] }, { day: '2026-12-02', events: [nextDay] }]);
+});
 
 test('indexed calendar tiles match daily agendas across DST and adjacent months in source order', () => {
   const records = [

@@ -1,0 +1,107 @@
+/* Operations use the same layout in the project overview and its full-width panels. */
+#sx-workspace-shell .project-hub.sx-project-detail {
+  & .sx-project-contact-actions,
+  & .sx-project-schedule .project-hub-actions {
+    align-items: stretch;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--studio-border);
+  }
+
+  & .sx-project-contact-actions > .studio-button,
+  & .sx-project-schedule .project-hub-actions > .studio-button,
+  & .project-hub-crew-actions > :is(.studio-icon-button,.project-hub-crew-remove),
+  & .project-delivery-panel :is(.project-task-toggle,.project-task-advanced) {
+    background: transparent;
+    box-shadow: none;
+    color: var(--studio-text);
+  }
+
+  & .project-hub-crew-actions > :is(.studio-icon-button,.project-hub-crew-remove),
+  & .project-delivery-panel :is(.project-task-toggle,.project-task-advanced) {
+    border-color: transparent;
+  }
+
+  & :is(.sx-project-contact-actions,.sx-project-schedule .project-hub-actions) > .studio-button:is(:hover,:focus-visible),
+  & .project-hub-crew-actions > :is(.studio-icon-button,.studio-button):enabled:is(:hover,:focus-visible),
+  & .project-hub-crew-actions > a:is(:hover,:focus-visible),
+  & .project-delivery-panel :is(.project-task-toggle,.project-task-advanced):is(:hover,:focus-visible) {
+    background: var(--studio-hover);
+  }
+
+  & .project-hub-crew-actions > .project-hub-crew-remove:enabled:is(:hover,:focus-visible) {
+    color: var(--studio-danger-ink);
+  }
+
+  & .sx-project-schedule .reference-list-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 12px;
+    min-height: 44px;
+  }
+
+  & .sx-project-schedule .reference-list-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  & .sx-project-schedule .reference-status { max-width: 10em; white-space: normal; overflow-wrap: anywhere; }
+
+  & .project-crew-panel .project-hub-crew-actions { gap: 4px; }
+  & .project-crew-panel .project-hub-crew-actions:empty { display: none; }
+  & .project-crew-panel .project-hub-crew-actions > * { min-height: 44px; min-width: 44px; }
+  & .project-crew-panel .project-hub-crew strong,
+  & .project-delivery-panel .project-task-copy { min-width: 0; overflow-wrap: anywhere; }
+  & .project-delivery-panel .project-task-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    margin-block-start: 4px;
+  }
+
+  & .project-delivery-panel .project-task-meta > small { min-width: 0; margin: 0; }
+  & .project-delivery-panel .project-task-copy > p { margin: 4px 0 0; }
+  & .project-delivery-panel .project-task-copy > a { min-height: 44px; }
+  & .project-delivery-panel .project-task-toggle[aria-pressed="true"] { color: var(--studio-success-ink, var(--studio-text)); }
+  & .project-delivery-panel .project-hub-task { align-items: center; }
+  & .project-delivery-panel .project-task-toggle,
+  & .project-delivery-panel .project-hub-task > .studio-select { align-self: center; }
+  & .project-delivery-panel .project-task-advanced { width: fit-content; padding-inline: 0.5em; }
+  & :is(.project-crew-panel,.project-delivery-panel) .studio-field { display: grid; align-content: end; }
+  & :is(.project-crew-panel,.project-delivery-panel) .studio-field > .studio-input { margin: 0; }
+}
+
+@media (max-width: 768px) {
+  #sx-workspace-shell .project-hub.sx-project-detail {
+    & .sx-project-contact-actions {
+      grid-template-columns: repeat(auto-fit,minmax(min(100%,92px),1fr));
+      gap: 6px;
+    }
+    & .sx-project-contact-actions:has(> .studio-button:nth-child(4)) {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+    & .sx-project-contact-actions > .studio-button {
+      gap: 5px;
+      padding-inline: 6px;
+    }
+    & .project-delivery-panel .project-hub-task-add {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+    & .project-delivery-panel .project-hub-task-add > :is(label:first-child,button) { grid-column: 1 / -1; }
+    & .project-task-copy,
+    & .project-task-stage { grid-column: 2; }
+    & .project-delivery-panel .project-task-toggle { align-self: start; }
+    & .project-delivery-panel .project-hub-task > .studio-select {
+      justify-self: start;
+      max-width: 100%;
+      width: min(100%, 190px);
+    }
+  }
+}
+
+@media (max-width: 380px) {
+  #sx-workspace-shell .project-hub.sx-project-detail {
+    & .project-delivery-panel .project-hub-task-add { grid-template-columns: minmax(0,1fr); }
+    & .sx-project-schedule .reference-list-row { grid-template-columns: minmax(0,1fr); }
+    & .sx-project-schedule .reference-status { justify-self: start; }
+    & .project-crew-panel .project-hub-add { grid-template-columns: minmax(0,1fr); }
+    & .project-crew-panel .project-hub-add > button { justify-self: start; }
+  }
+}

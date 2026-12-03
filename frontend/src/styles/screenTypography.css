@@ -1,0 +1,38 @@
+@media screen {
+  :root[data-studio-deployment="commercial"] {
+    --sx-default-type-scale: .75;
+    --sx-screen-type-scale: var(--sx-default-type-scale);
+  }
+
+  /* Supply a base for inherited text without changing rem-based layout. */
+  :where(html:is([data-studio-deployment="commercial"], [data-studio-view-size]) body) {
+    font-size: 1rem;
+  }
+
+  /* The workspace provider marks the document while mounted, including dialogs
+     portaled directly to body. Personal deployments retain their 1× baseline. */
+  :where(html[data-studio-view-size] body) {
+    --sx-screen-type-scale: calc(var(--sx-default-type-scale, 1) * var(--sx-user-font-scale, 1));
+    --sx-touch-input-scale: max(1, var(--sx-user-font-scale, 1));
+  }
+
+  /* A client preview can share the same document as its editor. */
+  :where(html[data-studio-view-size] .invoice-full-preview,
+    html[data-studio-view-size] .studio-client-glass,
+    html[data-studio-view-size] .sq-owner-preview) {
+    --sx-screen-type-scale: var(--sx-default-type-scale, 1);
+    --sx-touch-input-scale: 1;
+    font-size: 1rem;
+  }
+}
+
+/* Keep native inputs readable when focusing on phones and touch tablets. */
+@media screen and (max-width: 768px), screen and (pointer: coarse) {
+  :where(html:is([data-studio-deployment="commercial"], [data-studio-view-size])) :where(input:not([type]), input:is([type="text"], [type="search"], [type="email"],
+    [type="tel"], [type="url"], [type="password"], [type="number"], [type="date"],
+    [type="month"], [type="week"], [type="time"], [type="datetime-local"]),
+    select, textarea, [contenteditable="true"]) {
+    --sx-screen-type-scale: var(--sx-touch-input-scale, 1);
+    font-size: max(16px, 1em) !important;
+  }
+}

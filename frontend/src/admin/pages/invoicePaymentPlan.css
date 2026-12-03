@@ -1,0 +1,145 @@
+@media screen {
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-editor .invoice-payment-plan {
+    --invoice-payment-gap: calc(12px * var(--sx-view-density, 1));
+    --invoice-payment-inset: calc(clamp(12px, 1.4vw, 20px) * var(--sx-view-density, 1));
+    container-type: inline-size;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-payment-plan > h2 {
+    margin: 0 0 6px;
+    scroll-margin-top: calc(var(--invoice-toolbar-height, 66px) + var(--document-editor-gap, 16px));
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-payment-plan .invoice-schedule {
+    display: grid;
+    gap: var(--invoice-payment-gap);
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-payment-plan .invoice-installment-card {
+    display: grid;
+    gap: var(--invoice-payment-gap);
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    padding: var(--invoice-payment-inset);
+    border: 1px solid var(--studio-border);
+    border-radius: 14px;
+    background: var(--studio-surface-2);
+    color: var(--studio-text);
+    box-shadow: none;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-payment-plan .invoice-installment-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+  }
+  .invoice-installment-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    min-width: 0;
+  }
+  .invoice-installment-title > strong {
+    color: var(--studio-text);
+    font-weight: 650;
+    font-size: var(--document-field-size, .875rem);
+    overflow-wrap: anywhere;
+  }
+  .invoice-installment-title > small {
+    color: var(--studio-muted);
+    font-size: var(--document-caption-size, .75rem);
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-payment-plan .invoice-installment-heading > .studio-button {
+    flex: 0 0 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    background: var(--studio-surface);
+    border: 1px solid var(--studio-border);
+    border-radius: var(--studio-radius-control, 12px);
+    box-shadow: none;
+  }
+  .invoice-installment-controls,
+  .invoice-installment-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: var(--invoice-payment-gap);
+    min-width: 0;
+    margin: 0;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-installment-controls .invoice-installment-field {
+    gap: 6px;
+    min-inline-size: 0;
+    font-size: var(--document-copy-size, .8125rem);
+    line-height: 1.4;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-installment-controls .invoice-installment-field > input {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-height: 44px;
+    font-variant-numeric: tabular-nums;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-installment-controls .invoice-installment-field > .studio-select {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .invoice-installment-facts { align-items: start; }
+  .invoice-installment-facts dt,
+  .invoice-installment-facts small {
+    color: var(--studio-muted);
+    font-size: var(--document-caption-size, .75rem);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .invoice-installment-facts dd {
+    display: grid;
+    gap: 3px;
+    margin: 4px 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .invoice-installment-facts strong {
+    font-size: var(--document-field-size, .875rem);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .invoice-installment-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px var(--invoice-payment-gap);
+    border-top: 1px solid var(--studio-border);
+    padding-top: var(--invoice-payment-gap);
+  }
+  .invoice-installment-footer p {
+    flex: 1 1 30ch;
+    margin: 0;
+    color: var(--studio-muted);
+    font-size: var(--document-copy-size, .8125rem);
+    line-height: 1.45;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-editor .invoice-payment-record {
+    container-type: inline-size;
+  }
+  @container (min-width: 620px) {
+    .invoice-installment-controls { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) repeat(2, minmax(0, 1.1fr)); }
+    :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-payment-record .invoice-fields {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: end;
+    }
+  }
+  @container (max-width: 295px) {
+    .invoice-installment-controls .invoice-installment-date-field { grid-column: 1 / -1; }
+  }
+  @media (max-width: 480px) {
+    :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-installment-controls .invoice-installment-field > input {
+      padding-inline: 8px;
+    }
+  }
+}

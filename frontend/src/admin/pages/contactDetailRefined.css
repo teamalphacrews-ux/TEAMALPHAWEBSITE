@@ -1,0 +1,99 @@
+#sx-workspace-shell .contact-record-detail > .reference-contact-heading {
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: var(--record-section-gap, 16px);
+}
+
+#sx-workspace-shell .contact-record-detail .reference-contact-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: start;
+  align-content: center;
+  gap: 4px;
+}
+
+.contact-record-name,
+.contact-record-methods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+#sx-workspace-shell .contact-record-detail .contact-record-name h1 {
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.contact-record-methods > :is(a, span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 30px;
+  color: var(--studio-muted);
+  text-underline-offset: 3px;
+  text-decoration: none;
+}
+
+.contact-record-methods a:is(:hover, :focus-visible) {
+  color: var(--studio-text);
+  text-decoration: underline;
+}
+
+.contact-record-methods svg { flex: none; }
+.contact-record-methods span { min-width: 0; overflow-wrap: anywhere; }
+
+@media (pointer: coarse) {
+  .contact-record-methods a { min-height: 44px; }
+}
+
+#sx-workspace-shell .contact-record-detail .reference-contact-actions { align-self: center; }
+#sx-workspace-shell .contact-record-detail .reference-contact-actions:empty { display: none; }
+#sx-workspace-shell .contact-record-detail .reference-contact-sidebar .reference-details {
+  grid-template-columns: minmax(4rem, .42fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+}
+#sx-workspace-shell .contact-record-detail .reference-contact-sidebar .studio-select { max-width: 100%; }
+#sx-workspace-shell .contact-record-detail .reference-contact-sidebar .reference-details dd { overflow-wrap: anywhere; }
+#sx-workspace-shell .contact-record-detail .sx-client-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  justify-content: space-between;
+  padding: calc(12px * var(--sx-view-density, 1)) var(--contact-card-padding, 16px);
+}
+#sx-workspace-shell .contact-record-detail .sx-client-next > div { flex: 1 1 9rem; min-width: 0; }
+#sx-workspace-shell .contact-record-detail .sx-client-next :is(h2, p) { overflow-wrap: anywhere; }
+
+@media (max-width: 768px) {
+  #sx-workspace-shell .contact-record-detail > .reference-contact-heading {
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+  }
+  #sx-workspace-shell .contact-record-detail .reference-contact-title { align-self: center; }
+  #sx-workspace-shell .contact-record-detail .contact-record-methods { gap: 0 12px; }
+  #sx-workspace-shell .contact-record-detail .reference-contact-actions {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+  }
+  #sx-workspace-shell .contact-record-detail .reference-contact-actions > :only-child { grid-column: 1 / -1; }
+  #sx-workspace-shell .contact-record-detail .reference-contact-actions > div,
+  #sx-workspace-shell .contact-record-detail .reference-contact-actions > div > button {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}

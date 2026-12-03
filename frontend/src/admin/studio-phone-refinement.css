@@ -57,13 +57,6 @@
  .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .support-empty h3{font-size:16px;line-height:1.4;margin:0 0 10px;text-align:center}
  .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .support-empty p{font-size:12px;line-height:1.65;margin:0;text-align:center}
  .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .support-sidebar{padding:16px}
- .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .studio-calendar-insight{padding:16px;border-radius:18px}
- .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .studio-calendar-load-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;width:100%}
- .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .studio-calendar-load-controls>.studio-select{min-width:0;width:100%}
- .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .studio-calendar-load-value{padding:0;background:none;min-width:0;align-self:center}
- .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .studio-calendar-load-value strong{display:none}
- .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .studio-calendar-load-value span{font-size:12px}
- .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .studio-calendar-load{height:84px;gap:3px;margin-top:14px;margin-bottom:24px}
  .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .studio-insight-note{font-size:10px;line-height:1.5}
  .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .studio-calendar-panel{padding:16px}
  .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .project-hub .reference-heading{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px 8px;align-items:center;margin:0 0 18px}

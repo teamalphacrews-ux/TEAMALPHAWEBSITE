@@ -61,9 +61,8 @@
   background: color-mix(in srgb, var(--studio-surface) 70%, var(--studio-selected));
 }
 
-.settings-display-option:has(input:focus),
-.settings-color-option:has(input:focus) {
-  border-color: var(--studio-border);
+.settings-display-option:has(input:focus-visible),
+.settings-color-option:has(input:focus-visible) {
   outline: 2px solid var(--studio-focus);
   outline-offset: 2px;
 }
@@ -117,7 +116,7 @@
 }
 
 .settings-color-themes {
-  margin-block: 24px 8px;
+  margin-block: 16px 8px;
 }
 
 .settings-color-grid {
@@ -284,6 +283,7 @@
 
   .settings-display-check,
   .settings-color-check {
+    background: Canvas;
     color: Highlight;
   }
 }

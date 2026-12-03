@@ -1,0 +1,263 @@
+.sx-week-schedule {
+  --week-line: var(--calendar-rim, var(--studio-border));
+  --week-columns: 46px repeat(7, minmax(0, 1fr));
+  container: calendar-week / inline-size;
+  color: var(--studio-text);
+  min-width: 0;
+}
+
+.sx-week-compact { display: none; }
+
+.sx-week-scroll {
+  max-width: 100%;
+  border: 1px solid var(--week-line);
+  border-radius: var(--studio-radius-panel, 16px);
+  overflow: hidden;
+}
+
+.sx-week-head,
+.sx-week-all,
+.sx-week-body {
+  display: grid;
+  grid-template-columns: var(--week-columns);
+}
+
+.sx-week-head,
+.sx-week-compact-dates {
+  background: var(--studio-surface-2);
+}
+
+.sx-week-schedule .sx-week-date {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 6px 2px;
+  border: 0;
+  border-inline-start: 1px solid var(--week-line);
+  background: transparent;
+  color: var(--studio-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sx-week-date:hover,
+.sx-week-date.is-selected { background: var(--studio-selected); }
+
+.sx-week-date.is-selected::after {
+  content: '';
+  position: absolute;
+  inset: auto 14% 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--studio-accent);
+}
+
+.sx-week-weekday,
+.sx-week-date-count {
+  font-size: .75rem;
+  color: var(--studio-muted);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.sx-week-weekday { overflow-wrap: anywhere; }
+.sx-week-date-count { grid-row: 3; min-height: 1em; }
+.sx-week-date strong {
+  display: grid;
+  place-items: center;
+  min-inline-size: 1.65em;
+  min-block-size: 1.65em;
+  border-radius: 50%;
+  font-size: .9375rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.sx-week-date.is-today strong {
+  color: var(--studio-on-accent);
+  background: var(--studio-accent);
+}
+
+.sx-week-all > * {
+  min-width: 0;
+  padding: 4px;
+  border-block-start: 1px solid var(--week-line);
+}
+
+.sx-week-all > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  border-inline-start: 1px solid var(--week-line);
+}
+
+.sx-week-all > span,
+.sx-week-clock {
+  color: var(--studio-muted);
+  font-size: .6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sx-week-all > span {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  text-align: center;
+}
+
+.sx-week-booking {
+  border: 1px solid color-mix(in srgb, var(--booking-ink, var(--studio-text)) 14%, transparent);
+  border-radius: 8px;
+  background: var(--booking-fill, var(--studio-selected));
+  color: var(--booking-ink, var(--studio-text));
+  padding: 4px 6px;
+  text-align: start;
+  font: inherit;
+  font-size: .8125rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.sx-week-all .sx-week-booking { min-height: 44px; overflow-wrap: anywhere; }
+
+.sx-week-booking:is([data-event-type="Meeting"],[data-event-type="Consultation"]) {
+  background: var(--booking-alt, var(--studio-surface-2));
+  color: var(--studio-text);
+}
+
+.sx-week-clock time {
+  display: block;
+  height: var(--week-hour-height);
+  border-block-start: 1px solid var(--week-line);
+  padding: 3px 4px;
+  text-align: end;
+}
+
+.sx-week-day {
+  position: relative;
+  min-width: 0;
+  border-inline-start: 1px solid var(--week-line);
+  background-image: repeating-linear-gradient(to bottom, var(--week-line) 0 1px, transparent 1px var(--week-hour-height));
+}
+
+.sx-week-day.is-today { background-color: var(--calendar-today-fill, var(--studio-selected)); }
+
+.sx-week-day .sx-week-booking {
+  position: absolute;
+  display: grid;
+  align-content: start;
+  overflow: hidden;
+  min-height: 4px;
+  box-sizing: border-box;
+  margin-inline-start: 2px;
+}
+
+.sx-week-day .sx-week-marker {
+  min-width: 3px;
+  padding: 0;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.sx-week-booking strong,
+.sx-week-booking small {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sx-week-booking small { font-size: .6875rem; font-variant-numeric: tabular-nums; }
+.sx-week-booking:hover { border-color: currentColor; }
+
+.sx-week-booking:focus-visible,
+.sx-week-date:focus-visible,
+.sx-week-agenda-event:focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: -2px;
+  z-index: 1;
+}
+
+.sx-week-agenda-day {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 6px;
+}
+
+.sx-week-agenda-day :is(h3,h4) {
+  margin: 0;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
+.sx-week-agenda-events {
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--week-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.sx-week-agenda-event {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sx-week-agenda-event + .sx-week-agenda-event { border-block-start: 1px solid var(--week-line); }
+.sx-week-agenda-event:hover { background: var(--studio-hover); }
+
+.sx-week-agenda-event > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sx-week-agenda-event strong { font-size: .875rem; font-weight: 650; line-height: 1.4; }
+.sx-week-agenda-event small { color: var(--studio-muted); font-size: .75rem; line-height: 1.45; }
+.sx-week-agenda-time { color: var(--studio-text); font-variant-numeric: tabular-nums; }
+.sx-week-agenda-event > svg { color: var(--studio-muted); }
+
+.sx-week-dense { display: grid; gap: 12px; margin-block-start: 16px; }
+.sx-week-dense > h3 { margin: 0; font: inherit; font-size: .9375rem; font-weight: 650; }
+.sx-week-dense > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.sx-week-empty { margin: 0; padding: 16px; color: var(--studio-muted); font-size: .875rem; text-align: center; }
+
+@container calendar-week (max-width: 710px) {
+  .sx-week-scroll, .sx-week-dense { display: none; }
+  .sx-week-compact { display: grid; min-width: 0; gap: 12px; }
+  .sx-week-compact-dates {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border: 1px solid var(--week-line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .sx-week-compact-dates .sx-week-date:first-child { border-inline-start: 0; }
+  .sx-week-compact-dates .sx-week-date-count { color: var(--studio-text); }
+  .sx-week-compact .sx-week-empty { padding: 4px 8px; text-align: start; }
+}
+
+@container calendar-week (max-width: 310px) {
+  .sx-week-compact .sx-week-date strong { min-inline-size: 1.4em; min-block-size: 1.4em; }
+  .sx-week-compact .sx-week-weekday { font-size: .6875rem; }
+}

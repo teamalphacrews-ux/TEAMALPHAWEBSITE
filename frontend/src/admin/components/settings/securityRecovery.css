@@ -1,25 +1,72 @@
-.security-recovery-panel { display: grid; gap: 20px; }
-.security-recovery-panel h2 { display: flex; align-items: center; gap: 8px; }
-.security-recovery-panel .studio-form-grid { margin: 18px 0; }
-.security-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.security-session-list { margin: 18px 0; }
-.security-session-list > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--studio-border); }
-.security-session-list > div > div:first-child { min-width: 0; flex: 1; }
-.security-session-list strong, .security-session-list small { display: block; overflow-wrap: anywhere; }
-.security-session-list strong { font-size: 13px; font-weight: 500; }
-.security-session-list small { color: var(--studio-muted); font-size: 11px; margin-top: 6px; }
-.security-confirmation { border-color: #b8c6dc !important; }
-.security-confirmation .studio-field { margin: 18px 0; }
-@media(max-width:680px) { .security-session-list > div { align-items: flex-start; flex-direction: column; } .security-actions { width: 100%; } }
+.security-recovery-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
 
-.security-preview{padding:32px!important}
-.security-preview>svg{color:var(--studio-muted);margin-bottom:18px}
-.security-preview h2{font-size:19px!important}
-.security-preview p{font-size:12px;line-height:1.8;max-width:560px}
-.security-preview .studio-badge{margin-top:15px}
-.security-recovery-panel .studio-muted{font-size:12px;line-height:1.8;overflow-wrap:anywhere}
-.security-recovery-panel .security-confirmation{border-color:var(--studio-border)!important}
-.security-session-list>div{min-width:0}
-.security-session-list small{line-height:1.7}
-.security-recovery-panel .studio-button{min-height:40px}
-@media(max-width:680px){.security-actions>.studio-button{flex:1;justify-content:center;min-height:44px}.security-session-list>div>.studio-button{min-height:44px}.security-recovery-panel .studio-input{font-size:16px}}
+.security-recovery-panel .studio-form-grid { margin-block: 12px 16px; }
+.security-recovery-panel .studio-muted,
+.security-recovery-message {
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.security-status {
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--studio-border);
+  border-radius: 14px;
+  background: var(--studio-surface);
+  color: var(--studio-muted);
+}
+
+.security-status strong { color: var(--studio-text); font-size: 17px; line-height: 1.4; }
+.security-status p { margin: 4px 0 0; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+
+.settings-session-toolbar,
+.security-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settings-session-toolbar { justify-content: space-between; margin-bottom: 8px; }
+.settings-session-toolbar p { margin: 0; }
+.security-recovery-panel .studio-button { min-height: 44px; }
+.security-recovery-panel .studio-button-content { white-space: normal; }
+
+.security-session-list { margin: 0 0 12px; padding: 0; list-style: none; }
+.security-session-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  min-width: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--studio-border);
+}
+
+.security-record-detail {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.security-record-detail strong { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.security-record-detail small { color: var(--studio-muted); font-size: 15px; line-height: 1.5; }
+.security-restore-dialog .studio-field { margin: 0; }
+.security-restore-dialog .studio-modal-footer { flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 480px) {
+  .security-session-list > li { align-items: flex-start; }
+  .security-session-list > li > .security-actions { width: 100%; }
+  .security-restore-dialog .studio-modal-footer > .studio-button { flex: 1 1 auto; }
+}

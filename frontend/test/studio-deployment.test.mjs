@@ -25,6 +25,7 @@ test('personal HTML and original banner preload are unchanged without commercial
 
 test('commercial HTML starts with product identity and does not preload personal hero media', () => {
   const html = transformDeploymentHtml(personalHtml, { VITE_STUDIO_DEPLOYMENT: 'commercial' });
+  assert.match(html, /<html[^>]*data-studio-deployment="commercial"/);
   assert.ok(html.includes(`<title>${PRODUCT_METADATA.title}</title>`));
   assert.ok(html.includes(`href="${STUDIO_X_FAVICON}"`));
   assert.ok(html.includes(`href="${STUDIO_X_TOUCH_ICON}"`));

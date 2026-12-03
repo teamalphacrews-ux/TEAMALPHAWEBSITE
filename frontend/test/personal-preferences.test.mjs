@@ -51,3 +51,22 @@ test('malformed caches are normalized without arbitrary zones, strings-as-boolea
   for (const zone of ['', null, 5, 'UTC+5', 'Asia/Unknown', 'A'.repeat(81)]) assert.equal(isValidPreferenceTimezone(zone), false);
   const copy = defaultPersonalPreferences(); copy.notificationCategories.pop(); assert.equal(defaultPersonalPreferences().notificationCategories.length, 6);
 });
+
+test('display preferences migrate comfortable text only until an explicit percentage is saved', () => {
+  const legacy = { textSize: 'comfortable' };
+  assert.equal(normalizeOverviewPreferences(legacy).fontSizePercent, 110);
+  assert.equal(normalizeOverviewPreferences({ textSize: 'compact' }).fontSizePercent, 100);
+  assert.equal(normalizePersonalPreferences({ viewSize: 'invalid' }).viewSize, 'default');
+  assert.equal(normalizePersonalPreferences({ fontSizePercent: 150 }).fontSizePercent, 100);
+  assert.equal(normalizePersonalPreferences({ fontSizePercent: 83 }).fontSizePercent, 100);
+  assert.equal(normalizePersonalPreferences({ ...legacy, fontSizePercent: 83 }).fontSizePercent, 110);
+  for (const fontSizePercent of [80, 100, 115, 140]) {
+    for (const viewSize of ['small', 'default', 'big']) {
+      const input = { ...legacy, viewSize, fontSizePercent };
+      const normalized = normalizeOverviewPreferences(input);
+      assert.equal(normalized.fontSizePercent, fontSizePercent);
+      assert.equal(normalized.viewSize, viewSize);
+      assert.deepEqual(backend.parsePreferences(input), input);
+    }
+  }
+});

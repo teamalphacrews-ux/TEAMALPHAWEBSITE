@@ -14,9 +14,10 @@ test('the app catalog covers every current sidebar route', async () => {
 
 test('all actual settings sections are reachable in the app preview', async () => {
   const source = await readFile(new URL('../admin/pages/Settings.jsx', import.meta.url), 'utf8');
-  const ids = [...source.matchAll(/^\s*\['([a-z]+)', '[^']+', '/gm)].map(match => match[1]);
-  assert.equal(ids.length, 14);
-  for (const id of ids) assert.ok(STUDIO_APP_SETTINGS.some(item => item.id === id), 'Missing setting: ' + id);
+  const settings = source.slice(source.indexOf('const sections = ['), source.indexOf('].map(([id, title'));
+  const ids = [...settings.matchAll(/^\s*\['([a-z-]+)',/gm)].map(match => match[1]);
+  assert.deepEqual(STUDIO_APP_SETTINGS.map(item => item.id).sort(), ids.sort());
+  for (const { path } of STUDIO_APP_SETTINGS) assert.equal(appPreviewDestination(path), path);
 });
 
 test('preview navigation supports real editors and rejects origin escapes', () => {

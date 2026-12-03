@@ -1,0 +1,73 @@
+.task-record-dialog > .ops-modal {
+  --studio-glass-strong: var(--studio-canvas);
+  --studio-glass-bg: var(--studio-canvas);
+  background-color: var(--studio-canvas);
+}
+
+.task-record-dialog .task-record-form {
+  display: grid;
+  gap: 18px;
+}
+
+.task-record-dialog .task-form-group,
+.task-record-dialog .task-read-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.task-record-dialog .task-form-wide,
+.task-record-dialog .task-sharing-control {
+  grid-column: 1 / -1;
+}
+
+.task-record-dialog .task-visibility-group {
+  padding-top: 14px;
+  border-top: 1px solid var(--studio-border);
+}
+
+.task-record-dialog .task-sharing-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.task-record-dialog .task-sharing-control input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--control-accent, currentColor);
+}
+
+.task-record-dialog .task-visibility-group > p,
+.task-record-dialog .task-delete-note,
+.task-record-dialog .task-read-details dt,
+.task-record-dialog .studio-field small {
+  margin: 0;
+  color: var(--studio-muted);
+  line-height: 1.45;
+}
+
+.task-record-dialog .task-read-details dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.task-record-dialog .studio-field .task-field-error {
+  color: var(--studio-danger, #ba3948);
+}
+
+@media (max-width: 600px) {
+  .task-record-dialog .task-form-group {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+}

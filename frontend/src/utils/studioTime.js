@@ -34,6 +34,16 @@ export function studioDayKey(value, timezone = DEFAULT_STUDIO_TIMEZONE) {
   return parts ? `${parts.year}-${parts.month}-${parts.day}` : '';
 }
 
+// Date inputs can be saved as UTC midnight by Mongo. Other timestamps refer
+// to an instant and take their calendar day from the studio's time zone.
+export function deadlineDay(value, timezone) {
+  if (!value) return '';
+  if (value instanceof Date && Number.isFinite(value.getTime())) value = value.toISOString();
+  const calendarDate = /^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.0{1,3})?(?:Z|\+00:00))?$/.exec(value);
+  if (calendarDate) return validStudioDay(calendarDate[1]) ? calendarDate[1] : '';
+  return studioDayKey(value, timezone);
+}
+
 export function studioDateTimeInput(value, timezone = DEFAULT_STUDIO_TIMEZONE) {
   const parts = partsAt(value, timezone);
   return parts ? `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}` : '';

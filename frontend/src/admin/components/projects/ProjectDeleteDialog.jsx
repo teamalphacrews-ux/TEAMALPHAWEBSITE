@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import StudioButton from "../common/StudioButton";
 import { OperationsModal } from "../operations/OperationsUI";
@@ -7,19 +6,6 @@ import { WorkspaceError } from "../operations/WorkspaceUI";
 import { recordError, workspaceRequest } from "../operations/workspaceData";
 
 const projectName = project => project.name || "Untitled project";
-
-export function ProjectDeleteButton({ project, onDelete, iconOnly = true, disabled = false }) {
-  return <StudioButton
-    type="button"
-    variant={iconOnly ? "icon" : "outline"}
-    className="sx-project-delete"
-    icon={Trash2}
-    label={iconOnly ? `Delete project: ${projectName(project)}` : "Delete project"}
-    aria-haspopup="dialog"
-    disabled={disabled}
-    onClick={() => onDelete(project)}
-  />;
-}
 
 export default function ProjectDeleteDialog({ project, onClose, onDeleted }) {
   const [pending, setPending] = useState(false);

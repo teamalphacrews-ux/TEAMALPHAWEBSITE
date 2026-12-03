@@ -1,0 +1,173 @@
+.settings-workspace-sizing {
+  --settings-sizing-gap: calc(16px * var(--sx-view-density, 1));
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: var(--settings-sizing-gap) calc(var(--settings-sizing-gap) * 1.5);
+  margin-block-start: var(--settings-sizing-gap);
+  padding-block: var(--settings-sizing-gap);
+  border-block: 1px solid var(--studio-border);
+}
+
+.settings-font-size,
+.settings-view-size {
+  min-inline-size: 0;
+}
+
+.settings-font-size-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-font-size-heading label,
+.settings-view-size legend {
+  color: var(--studio-text);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.settings-font-size-heading output {
+  flex: none;
+  color: var(--studio-text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-font-size input[type="range"] {
+  --settings-font-track: linear-gradient(90deg, var(--studio-focus) 0 var(--settings-font-progress), var(--studio-border) var(--settings-font-progress) 100%);
+  appearance: none;
+  display: block;
+  inline-size: 100%;
+  min-block-size: 44px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  accent-color: var(--studio-focus);
+  cursor: pointer;
+}
+
+.settings-font-size input[type="range"]:dir(rtl) {
+  --settings-font-track: linear-gradient(270deg, var(--studio-focus) 0 var(--settings-font-progress), var(--studio-border) var(--settings-font-progress) 100%);
+}
+
+.settings-font-size input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--settings-font-track);
+}
+
+.settings-font-size input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-block-start: -7px;
+  border: 2px solid var(--studio-focus);
+  border-radius: 50%;
+  background: var(--studio-canvas);
+}
+
+.settings-font-size input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--settings-font-track);
+}
+
+.settings-font-size input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--studio-focus);
+  border-radius: 50%;
+  background: var(--studio-canvas);
+}
+
+.settings-font-size-scale {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  color: var(--studio-muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-font-size-scale > span:last-child { text-align: end; }
+.settings-font-size-scale > .studio-button { min-height: 44px; }
+
+.settings-view-size {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-view-size legend {
+  padding: 0;
+}
+
+.settings-view-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block-start: 8px;
+  padding: 3px;
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+  background: var(--studio-surface-2);
+}
+
+.settings-view-options label {
+  position: relative;
+  min-inline-size: 0;
+  cursor: pointer;
+}
+
+.settings-view-options input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+}
+
+.settings-view-options span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+  min-block-size: 44px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--studio-muted);
+  font-weight: 550;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.settings-view-options input:checked + span {
+  border-color: var(--studio-focus);
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  font-weight: 700;
+}
+
+.settings-view-options svg { display: none; flex-shrink: 0; }
+.settings-view-options input:checked + span svg { display: block; color: var(--studio-focus); }
+
+.settings-view-options input:focus-visible + span,
+.settings-font-size input:focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .settings-font-size input[type="range"] { appearance: auto; accent-color: Highlight; }
+  .settings-view-options input:checked + span {
+    border-color: Highlight;
+  }
+  .settings-view-options input:checked + span svg { color: Highlight; }
+}

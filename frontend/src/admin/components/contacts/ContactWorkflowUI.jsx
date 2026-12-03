@@ -3,7 +3,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import { canWriteWorkspaceModule } from '../../../utils/workspaceActions';
 import { hasModuleAccess } from '../../../utils/moduleAccess';
-import { useState, useRef } from "react";
+import { useEffect, useId, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CalendarDays,
@@ -25,13 +25,41 @@ import {
 import { workspaceRequest, recordError } from "../operations/workspaceData";
 import "../../pages/referenceContacts.css";
 import { contactCountries } from "./countries";
+import { contactDirectoryType, contactDisplayName } from "./contactDirectoryData";
+import "./contactForm.css";
+import "./projectForm.css";
 import { WorkspaceActionMenu } from "../operations/WorkspaceActionMenu";
+
+function ContactTextField({ field, label, form, change, type = "text", wide, required, pattern, autoComplete, maxLength }) {
+  const id = useId();
+  const [error, setError] = useState("");
+  const Control = type === "textarea" ? "textarea" : "input";
+  const message = control => {
+    if (control.validity.valueMissing) return `Enter the contact’s ${label.toLowerCase()}.`;
+    if (field === "firstName" && control.validity.patternMismatch) return "Enter a first name.";
+    if (field === "email" && !control.validity.valid) return "Enter an email address such as name@example.com.";
+    return control.validationMessage;
+  };
+  return (
+    <div className={"studio-field" + (wide ? " workspace-wide" : "")}>
+      <label htmlFor={id}>{label}{required && <span aria-hidden="true"> *</span>}</label>
+      <Control id={id} name={field} className="studio-input" type={type === "textarea" ? undefined : type}
+        required={required} pattern={pattern} autoComplete={autoComplete} maxLength={maxLength}
+        value={form[field] ?? ""} aria-invalid={error ? true : undefined} aria-describedby={error ? id + "-error" : undefined}
+        onInvalid={event => setError(message(event.currentTarget))}
+        onChange={event => {
+          change(field, event.currentTarget.value);
+          if (error) setError(message(event.currentTarget));
+        }}
+      />
+      {error && <small className="contact-form-error" id={id + "-error"}>{error}</small>}
+    </div>
+  );
+}
 
 export function ContactForm({ record, onClose, onSaved, title, submitLabel }) {
   const writing = useRef(false);
   const [form, setForm] = useState(() => ({
-    contactType: "Client",
-    firstName: "",
     lastName: "",
     company: "",
     email: "",
@@ -44,11 +72,20 @@ export function ContactForm({ record, onClose, onSaved, title, submitLabel }) {
     country: "",
     note: "",
     ...record,
+    contactType: contactDirectoryType(record || {}),
+    firstName: record?.firstName || (!record?.lastName && (record?.name || record?.fullName)) || "",
     ...(record ? {} : { creationKey: newRecordCreationKey() }),
   }));
-  const [additional, setAdditional] = useState(!!record?.addressLine1),
+  const additionalId = useId();
+  const feedback = useRef(null);
+  const [additional, setAdditional] = useState(() =>
+    ["addressLine1", "addressLine2", "city", "state", "postalCode", "country", "note"].some(key => String(record?.[key] ?? "").trim()),
+  ),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  useEffect(() => {
+    if (error) feedback.current?.focus();
+  }, [error]);
   const change = (name, value) =>
     setForm((current) => ({ ...current, [name]: value }));
   const save = async (event) => {
@@ -72,123 +109,45 @@ export function ContactForm({ record, onClose, onSaved, title, submitLabel }) {
       setBusy(false);
     }
   };
+  const inputs = { form, change };
   return (
-    <div className="reference-contact-modal">
-      <WorkspaceDialog
-        title={title || (record ? "Edit contact" : "Add contact")}
-        onClose={onClose}
-        onSubmit={save}
-        busy={busy}
-        error={error}
-        submitLabel={submitLabel || (record ? "Save contact" : "Add contact")}
-      >
-        <WorkspaceField
-          label="Contact type"
-          name="contactType"
-          value={form.contactType}
-          onChange={change}
-          options={["Client", "Lead", "Other"]}
-          wide
-        />
-        <WorkspaceField
-          label="First name"
-          name="firstName"
-          value={form.firstName}
-          onChange={change}
-          required
-        />
-        <WorkspaceField
-          label="Last name"
-          name="lastName"
-          value={form.lastName}
-          onChange={change}
-        />
-        <WorkspaceField
-          label="Company"
-          name="company"
-          value={form.company}
-          onChange={change}
-          wide
-        />
-        <WorkspaceField
-          label="Email"
-          name="email"
-          type="email"
-          value={form.email}
-          onChange={change}
-          required
-          wide
-        />
-        <WorkspaceField
-          label="Phone"
-          name="phone"
-          value={form.phone}
-          onChange={change}
-          type="tel"
-          wide
-        />
-        <button
-          type="button"
-          className="reference-text-button workspace-wide"
-          onClick={() => setAdditional(!additional)}
-          aria-expanded={additional}
-        >
-          Additional info <ChevronDown size={13} />
+    <WorkspaceDialog
+      title={title || (record ? "Edit contact" : "Add contact")}
+      onClose={onClose}
+      onSubmit={save}
+      busy={busy}
+      submitLabel={submitLabel || (record ? "Save contact" : "Add contact")}
+    >
+      <fieldset disabled={busy} className="contact-form-fields workspace-wide">
+        <legend className="sr-only">Contact details</legend>
+        <ContactTextField {...inputs} field="firstName" label="First name" autoComplete="given-name" maxLength={100} pattern={String.raw`.*\S.*`} required />
+        <ContactTextField {...inputs} field="lastName" label="Last name" autoComplete="family-name" maxLength={100} />
+        <ContactTextField {...inputs} field="email" label="Email" type="email" autoComplete="email" maxLength={254} pattern={String.raw`[^\s@]+@[^\s@]+\.[^\s@]+`} required />
+        <ContactTextField {...inputs} field="phone" label="Phone" type="tel" autoComplete="tel" maxLength={60} />
+        <WorkspaceField label="Contact type" name="contactType" value={form.contactType} onChange={change} options={["Client", "Lead", "Other"]} />
+        <ContactTextField {...inputs} field="company" label="Company" autoComplete="organization" maxLength={200} />
+        <button type="button" className="contact-form-disclosure" aria-expanded={additional} aria-controls={additionalId}
+          onClick={() => setAdditional(open => !open)}>
+          Address and notes <ChevronDown size={16} aria-hidden="true" />
         </button>
-        {additional && (
-          <>
-            <WorkspaceField
-              label="Address line 1"
-              name="addressLine1"
-              value={form.addressLine1}
-              onChange={change}
-              wide
-            />
-            <WorkspaceField
-              label="Address line 2"
-              name="addressLine2"
-              value={form.addressLine2}
-              onChange={change}
-              wide
-            />
-            {[
-              ["city", "City"],
-              ["state", "State / Province"],
-              ["postalCode", "ZIP / Postal code"],
-            ].map(([name, label]) => (
-              <WorkspaceField
-                key={name}
-                label={label}
-                name={name}
-                value={form[name]}
-                onChange={change}
-              />
-            ))}
-            <WorkspaceField
-              label="Country"
-              name="country"
-              value={form.country}
-              onChange={change}
-              options={[
-                { value: "", label: "Please select a country" },
-                ...contactCountries,
-                ...(form.country && !contactCountries.includes(form.country)
-                  ? [form.country]
-                  : []),
-              ]}
-            />
-            <WorkspaceField
-              label="Note"
-              name="note"
-              value={form.note}
-              onChange={change}
-              type="textarea"
-              wide
-            />
-          </>
-        )}
-      </WorkspaceDialog>
-    </div>
+        <div className="contact-form-additional" id={additionalId} hidden={!additional}>
+          <ContactTextField {...inputs} field="addressLine1" label="Address line 1" autoComplete="address-line1" maxLength={250} wide />
+          <ContactTextField {...inputs} field="addressLine2" label="Address line 2" autoComplete="address-line2" maxLength={250} wide />
+          <ContactTextField {...inputs} field="city" label="City" autoComplete="address-level2" maxLength={100} />
+          <ContactTextField {...inputs} field="state" label="State / Province" autoComplete="address-level1" maxLength={100} />
+          <ContactTextField {...inputs} field="postalCode" label="ZIP / Postal code" autoComplete="postal-code" maxLength={30} />
+          <WorkspaceField label="Country" name="country" value={form.country} onChange={change}
+            options={[
+              { value: "", label: "Select a country" },
+              ...contactCountries,
+              ...(form.country && !contactCountries.includes(form.country) ? [form.country] : []),
+            ]}
+          />
+          <ContactTextField {...inputs} field="note" label="Note" type="textarea" maxLength={5000} wide />
+        </div>
+      </fieldset>
+      {error && <div className="workspace-wide" tabIndex={-1} ref={feedback}><WorkspaceError error={error} /></div>}
+    </WorkspaceDialog>
   );
 }
 export function ProjectForm({
@@ -201,7 +160,7 @@ export function ProjectForm({
   const writing = useRef(false);
   const [form, setForm] = useState(() => ({
     contactId: contact?._id || "",
-    name: contact ? `${contact.firstName}'s Project` : "",
+    name: contact ? `${contact.firstName || contactDisplayName(contact)}'s Project` : "",
     type: "Wedding",
     status: "Inquiry",
     startDate: "",
@@ -215,14 +174,34 @@ export function ProjectForm({
           contactId: project.contactId?._id || project.contactId,
           startDate: project.startDate?.slice(0, 10) || "",
           endDate: project.endDate?.slice(0, 10) || "",
-          additionalClients: (project.additionalClients || []).map(
-            (item) => item._id || item,
-          ),
+          additionalClients: (project.additionalClients || []).filter(Boolean).map(item => item._id || item),
         }
       : { creationKey: newRecordCreationKey() }),
   }));
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [nameChecked, setNameChecked] = useState(false);
+  const nameErrorId = useId();
+  const dateErrorId = useId();
+  const feedback = useRef(null);
+  useEffect(() => {
+    if (error) feedback.current?.focus();
+  }, [error]);
+  const nameError = nameChecked && !form.name?.trim();
+  const invalidRange = Boolean(form.startDate && form.endDate && form.endDate < form.startDate);
+  const types = ["Wedding", "Engagement", "Pre-Wedding", "Family", "Maternity", "Newborn", "Portrait", "Commercial", "Other"];
+  if (form.type && !types.includes(form.type)) types.push(form.type);
+
+  // Keep the current client selectable even when the directory omits that record.
+  const clients = new Map(contacts.map(item => [item._id, contactDisplayName(item)]));
+  const linkedClient = contact?._id ? contact : project?.contactId;
+  const linkedId = linkedClient?._id || linkedClient;
+  if (linkedId && !clients.has(linkedId)) {
+    const label = typeof linkedClient === "object" ? contactDisplayName(linkedClient) : "Current client";
+    clients.set(linkedId, label);
+  }
+  const clientOptions = Array.from(clients, ([value, label]) => ({ value, label }));
+  const additionalClients = clientOptions.filter(client => client.value !== form.contactId);
   const change = (name, value) =>
     setForm((current) => ({
       ...current,
@@ -262,119 +241,65 @@ export function ProjectForm({
       onClose={onClose}
       onSubmit={save}
       busy={busy}
-      error={error}
       submitLabel={project ? "Save project" : "Create project"}
     >
-      <WorkspaceField
-        label="Primary client"
-        name="contactId"
-        value={form.contactId}
-        onChange={change}
-        options={[
-          { value: "", label: "Choose a client" },
-          ...contacts.map((item) => ({
-            value: item._id,
-            label: `${item.firstName} ${item.lastName || ""}`,
-          })),
-          ...(!contacts.some((item) => item._id === contact?._id) && contact
-            ? [
-                {
-                  value: contact._id,
-                  label: `${contact.firstName} ${contact.lastName || ""}`,
-                },
-              ]
-            : []),
-        ]}
-        required
-        wide
-      />
-      <WorkspaceField
-        label="Project name"
-        name="name"
-        value={form.name}
-        onChange={change}
-        required
-        wide
-      />
-      <WorkspaceField
-        label="Project type"
-        name="type"
-        value={form.type}
-        onChange={change}
-        options={[
-          "Wedding",
-          "Engagement",
-          "Pre-Wedding",
-          "Family",
-          "Maternity",
-          "Newborn",
-          "Portrait",
-          "Commercial",
-          "Other",
-        ]}
-      />
-      <WorkspaceField
-        label="Status"
-        name="status"
-        value={form.status}
-        onChange={change}
-        options={["Inquiry", "Booked", "Completed", "Archived"]}
-      />
-      <WorkspaceField
-        label="Project date"
-        name="startDate"
-        value={form.startDate}
-        onChange={change}
-        type="date"
-      />
-      <WorkspaceField
-        label="End date"
-        name="endDate"
-        value={form.endDate}
-        onChange={change}
-        type="date"
-      />
-      <WorkspaceField
-        label="Location"
-        name="location"
-        value={form.location}
-        onChange={change}
-        wide
-      />
-      <WorkspaceField
-        label="Description"
-        name="description"
-        value={form.description}
-        onChange={change}
-        type="textarea"
-        wide
-      />
-      {contacts.length > 1 && (
-        <fieldset className="reference-additional-clients workspace-wide">
-          <legend>Additional clients</legend>
-          {contacts
-            .filter((item) => item._id !== form.contactId)
-            .map((item) => (
-              <label key={item._id}>
-                <input
-                  type="checkbox"
-                  checked={form.additionalClients.includes(item._id)}
-                  onChange={(event) =>
-                    change(
-                      "additionalClients",
-                      event.target.checked
-                        ? [...form.additionalClients, item._id]
-                        : form.additionalClients.filter(
-                            (id) => id !== item._id,
-                          ),
-                    )
-                  }
-                />
-                {item.firstName} {item.lastName}
-              </label>
-            ))}
-        </fieldset>
-      )}
+      <fieldset className="project-form-fields workspace-wide" disabled={busy}>
+        <legend className="sr-only">Project details</legend>
+        <label className="studio-field workspace-wide">
+          <span>Project name <span aria-hidden="true">*</span></span>
+          <input className="studio-input" name="name" required maxLength={200} pattern={String.raw`.*\S.*`}
+            value={form.name ?? ""} onChange={event => change("name", event.currentTarget.value)}
+            onInvalid={() => setNameChecked(true)} aria-invalid={nameError || undefined}
+            aria-describedby={nameError ? nameErrorId : undefined} />
+          {nameError && <small className="project-form-error" id={nameErrorId}>Enter a project name.</small>}
+        </label>
+        <WorkspaceField label="Project type" name="type" value={form.type} onChange={change} options={types} />
+        <WorkspaceField label="Status" name="status" value={form.status} onChange={change}
+          options={["Inquiry", "Booked", "Completed", "Archived"]} />
+      </fieldset>
+      <fieldset className="project-form-fields workspace-wide" disabled={busy}>
+        <legend>Clients</legend>
+        <WorkspaceField label="Primary client" name="contactId" value={form.contactId} onChange={change}
+          options={[{ value: "", label: "Choose a client" }, ...clientOptions]}
+          required wide />
+        {additionalClients.length > 0 && (
+          <fieldset className="project-form-clients workspace-wide">
+            <legend>Additional clients</legend>
+            <div className="project-form-client-list">
+              {additionalClients.map(({ value: id, label }) => (
+                <label key={id}>
+                  <input type="checkbox" checked={form.additionalClients.includes(id)}
+                    onChange={event => change("additionalClients", event.target.checked
+                      ? [...form.additionalClients, id] : form.additionalClients.filter(value => value !== id))} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+      </fieldset>
+      <fieldset className="project-form-fields workspace-wide" disabled={busy}>
+        <legend>Schedule and location</legend>
+        <WorkspaceField label="Project date" name="startDate" type="date" value={form.startDate} onChange={change} />
+        <label className="studio-field">
+          <span>End date</span>
+          <input className="studio-input" type="date" name="endDate" min={form.startDate || undefined}
+            value={form.endDate} onChange={event => change("endDate", event.currentTarget.value)}
+            aria-invalid={invalidRange || undefined} aria-describedby={invalidRange ? dateErrorId : undefined} />
+          {invalidRange && <small className="project-form-error" id={dateErrorId}>Choose the project date or a later day.</small>}
+        </label>
+        <label className="studio-field workspace-wide">
+          <span>Location</span>
+          <input className="studio-input" name="location" maxLength={300} value={form.location ?? ""}
+            onChange={event => change("location", event.currentTarget.value)} />
+        </label>
+        <label className="studio-field workspace-wide">
+          <span>Description</span>
+          <textarea className="studio-input" name="description" maxLength={5000} value={form.description ?? ""}
+            onChange={event => change("description", event.currentTarget.value)} />
+        </label>
+      </fieldset>
+      {error && <div className="workspace-wide" tabIndex={-1} ref={feedback}><WorkspaceError error={error} /></div>}
     </WorkspaceDialog>
   );
 }

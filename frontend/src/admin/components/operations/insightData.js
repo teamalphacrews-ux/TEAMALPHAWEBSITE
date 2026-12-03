@@ -1,40 +1,31 @@
+import { deadlineDay, studioDayKey } from '../../../utils/studioTime.js';
+
 // Financial series use integer paise internally; API amounts are in rupees.
 const paise = (value) => {
   const cents = Math.round(Number(value) * 100);
   return Number.isSafeInteger(cents) && cents > 0 ? cents : 0;
 };
-const monthFormatter = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  year: "numeric",
-  month: "2-digit",
-});
-export function studioMonthKey(value) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return null;
-  const parts = Object.fromEntries(
-    monthFormatter.formatToParts(date).map((p) => [p.type, p.value]),
-  );
-  return `${parts.year}-${parts.month}`;
+export function studioMonthKey(value, timezone) {
+  return studioDayKey(value, timezone).slice(0, 7) || null;
 }
-export function ledgerCashFlow(entries = [], months = 6, now = new Date()) {
-  const key = studioMonthKey(now);
+export function ledgerCashFlow(entries = [], months = 6, now = new Date(), timezone) {
+  const key = studioMonthKey(now, timezone);
   if (!key) return [];
   const [year, month] = key.split("-").map(Number);
   const count = Math.max(1, Math.min(12, Math.floor(months) || 6));
   const rows = Array.from({ length: count }, (_, index) => {
     const date = new Date(Date.UTC(year, month - count + index, 15));
-    const monthKey = studioMonthKey(date);
+    const monthKey = date.toISOString().slice(0, 7);
     return {
       key: monthKey,
       label: date.toLocaleDateString("en-IN", {
         month: "short",
-        timeZone: "Asia/Kolkata",
+        timeZone: "UTC",
       }),
       fullLabel: date.toLocaleDateString("en-IN", {
         month: "long",
         year: "numeric",
-        timeZone: "Asia/Kolkata",
+        timeZone: "UTC",
       }),
       incomePaise: 0,
       expensesPaise: 0,
@@ -42,7 +33,7 @@ export function ledgerCashFlow(entries = [], months = 6, now = new Date()) {
   });
   const byMonth = new Map(rows.map((row) => [row.key, row]));
   for (const entry of entries) {
-    const row = byMonth.get(studioMonthKey(entry.date));
+    const row = byMonth.get(deadlineDay(entry.date, timezone).slice(0, 7));
     if (!row || !Number.isFinite(Number(entry.amount))) continue;
     if (entry.type === "income" && ["Received", "Paid"].includes(entry.status))
       row.incomePaise += paise(entry.amount);

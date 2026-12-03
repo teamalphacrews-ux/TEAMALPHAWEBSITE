@@ -1,0 +1,105 @@
+/* Enquiry detail is portalled outside the workspace shell. */
+#studio-enquiry-detail {
+  --enquiry-card-pad: clamp(16px, 2vw, 22px);
+  --enquiry-gap: calc(14px * var(--sx-view-density, 1));
+  background: var(--studio-surface);
+}
+
+#studio-enquiry-detail .enquiry-detail-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: auto 1fr;
+  gap: var(--enquiry-gap);
+  align-items: start;
+}
+
+#studio-enquiry-detail .enquiry-detail-overview:not(:has(.enquiry-detail-summary)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#studio-enquiry-detail .enquiry-detail-summary {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+#studio-enquiry-detail .enquiry-detail-operations { grid-column: 1; }
+#studio-enquiry-detail .studio-crm-detail-stack { gap: var(--enquiry-gap); }
+#studio-enquiry-detail .studio-crm-workflow-actions:empty { display: none; }
+#studio-enquiry-detail .studio-crm-detail-remove[data-variant="destructive"] {
+  color: var(--studio-danger-ink, var(--studio-danger)) !important;
+  -webkit-text-fill-color: currentColor !important;
+  background: var(--studio-danger-surface, var(--studio-surface)) !important;
+  border-color: var(--studio-danger-border, var(--studio-border)) !important;
+}
+
+#studio-enquiry-detail .studio-crm-next-steps {
+  margin-bottom: var(--enquiry-gap);
+  background: var(--studio-surface-2);
+}
+
+#studio-enquiry-detail .enquiry-detail-followup-editor {
+  flex-basis: 100%;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--studio-border);
+}
+
+#studio-enquiry-detail .enquiry-detail-followup-caption {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--studio-text);
+}
+
+#studio-enquiry-detail .enquiry-detail-followup-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+#studio-enquiry-detail .enquiry-detail-followup-form input {
+  flex: 1 1 11rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#studio-enquiry-detail .enquiry-detail-followup-editor input { max-width: min(100%, 20rem); }
+#studio-enquiry-detail .enquiry-detail-followup-form .studio-crm-card-footer { margin: 0; flex-wrap: wrap; }
+#studio-enquiry-detail .studio-crm-facts { gap: 16px 20px; }
+#studio-enquiry-detail .studio-crm-workflow-number { margin-top: 8px; }
+
+@media (max-width: 768px) {
+  #studio-enquiry-detail { --enquiry-gap: calc(12px * var(--sx-view-density, 1)); }
+  #studio-enquiry-detail .studio-crm-detail-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+  #studio-enquiry-detail .studio-crm-enquiry-actions {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+  }
+  #studio-enquiry-detail .studio-crm-enquiry-actions :is(.studio-crm-edit-details, .studio-crm-detail-remove, .studio-crm-close-details) {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    margin: 0;
+  }
+  #studio-enquiry-detail .studio-crm-detail-remove-label { display: none; }
+  #studio-enquiry-detail .studio-crm-detail-tabs { gap: 4px; }
+  #studio-enquiry-detail .enquiry-detail-overview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  #studio-enquiry-detail .enquiry-detail-summary { grid-column: auto; grid-row: auto; }
+  #studio-enquiry-detail .studio-crm-facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr)); gap: 12px; }
+  #studio-enquiry-detail .studio-crm-facts > div { gap: 6px; }
+  #studio-enquiry-detail .studio-crm-facts svg { width: 16px; height: 16px; }
+  #studio-enquiry-detail .enquiry-detail-followup-editor input { max-width: 100%; }
+}
+
+@media (max-width: 430px) {
+  #studio-enquiry-detail .studio-crm-facts > div:has(a[href^="mailto:"]) { grid-column: 1 / -1; }
+}

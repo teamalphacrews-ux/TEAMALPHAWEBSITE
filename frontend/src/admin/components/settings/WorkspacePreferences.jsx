@@ -1,4 +1,5 @@
 import StudioSelect from '../common/StudioSelect';
+import StudioButton from '../common/StudioButton';
 import { createElement, useId, useState } from 'react';
 import { Sun, Moon, Monitor, SlidersHorizontal, RotateCcw, Check, Cloud, RefreshCw } from 'lucide-react';
 import { useStudioPreferences } from '../common/StudioPreferences';
@@ -7,12 +8,14 @@ import { SettingsToggle } from './SettingsEditor';
 import { SettingsGroup } from './SettingsDisclosures';
 import { Link } from 'react-router-dom';
 import { STUDIO_LANDING_PAGES, OVERVIEW_CARDS } from '../../../utils/overviewPreferences';
+import { FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_STEP, FONT_SIZE_DEFAULT } from '../../../utils/personalPreferences';
 import WorkspaceColorThemes from './WorkspaceColorThemes';
+import './WorkspacePreferences.css';
 
 const themes = [
   { value: 'light', label: 'Daylight', description: 'Light workspace surfaces', icon: Sun },
-  { value: 'dark', label: 'Dark mode', description: 'A softer evening workspace', icon: Moon },
-  { value: 'system', label: 'Device setting', description: 'Changes with your device', icon: Monitor },
+  { value: 'dark', label: 'Dark mode', description: 'Black workspace background', icon: Moon },
+  { value: 'system', label: 'Device setting', description: 'Follows your device appearance', icon: Monitor },
 ];
 const syncMessages = {
   loading: 'Loading your personal preferences…',
@@ -26,10 +29,12 @@ const syncMessages = {
 export default function WorkspacePreferences() {
   const { preferences, update, resetPreferences, syncState, retrySave } = useStudioPreferences();
   const [customizing, setCustomizing] = useState(false), [confirmReset, setConfirmReset] = useState(false), [notice, setNotice] = useState('');
-  const themeGroup = useId();
+  const themeGroup = useId(), fontSizeId = useId(), viewGroup = useId();
+  const fontSize = preferences.fontSizePercent;
+  const fontProgress = (fontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN) * 100;
   return <div className="settings-pref-panel">
     <div className="settings-pref-status" role="status"><Cloud size={17} aria-hidden="true" /><span>{syncMessages[syncState] || syncMessages.loading}</span>{['local', 'memory'].includes(syncState) && <button type="button" className="studio-button small" onClick={retrySave}><RefreshCw size={14} />Retry sync</button>}</div>
-    <SettingsGroup defaultOpen className="settings-pref-section" title="Appearance & motion" description="Choose your display mode, colors, and motion preferences.">
+    <SettingsGroup defaultOpen className="settings-pref-section" title="Appearance & motion">
       <fieldset className="settings-display-modes">
         <legend>Display mode</legend>
         <div className="settings-display-grid">
@@ -43,13 +48,45 @@ export default function WorkspacePreferences() {
           ))}
         </div>
       </fieldset>
+      <div className="settings-workspace-sizing">
+        <div className="settings-font-size">
+          <div className="settings-font-size-heading">
+            <label htmlFor={fontSizeId}>Font size</label>
+            <output htmlFor={fontSizeId} aria-hidden="true">{fontSize}%</output>
+          </div>
+          <p id={fontSizeId + '-hint'}>The default workspace text size is {FONT_SIZE_DEFAULT}%.</p>
+          <input id={fontSizeId} type="range" min={FONT_SIZE_MIN} max={FONT_SIZE_MAX} step={FONT_SIZE_STEP}
+            value={fontSize} aria-valuetext={fontSize + '%'} aria-describedby={fontSizeId + '-hint'}
+            style={{ '--settings-font-progress': fontProgress + '%' }}
+            onChange={event => update({ fontSizePercent: event.currentTarget.valueAsNumber })} />
+          <div className="settings-font-size-scale">
+            <span aria-hidden="true">{FONT_SIZE_MIN}%</span>
+            <StudioButton type="button" variant="ghost" size="sm" aria-label={`Reset font size to ${FONT_SIZE_DEFAULT}%`}
+              onClick={() => update({ fontSizePercent: FONT_SIZE_DEFAULT })} disabled={fontSize === FONT_SIZE_DEFAULT}>Reset</StudioButton>
+            <span aria-hidden="true">{FONT_SIZE_MAX}%</span>
+          </div>
+        </div>
+        <fieldset className="settings-view-size" aria-describedby={viewGroup + '-hint'}>
+          <legend>Overall view</legend>
+          <p id={viewGroup + '-hint'}>Spacing for cards, rows, and controls.</p>
+          <div className="settings-view-options">
+            {['Small', 'Default', 'Big'].map(label => (
+              <label key={label}>
+                <input type="radio" name={viewGroup} value={label.toLowerCase()}
+                  checked={preferences.viewSize === label.toLowerCase()}
+                  onChange={event => update({ viewSize: event.currentTarget.value })} />
+                <span>{label}<Check size={14} aria-hidden="true" /></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
       <WorkspaceColorThemes current={preferences.colorTheme} onChange={colorTheme => update({ colorTheme })} />
       <SettingsToggle label="Reduce motion" description="Keep dashboard cards and transitions still. Your device’s reduced-motion preference is always respected." value={preferences.reduceMotion} onChange={reduceMotion => update({ reduceMotion })} />
     </SettingsGroup>
     <SettingsGroup className="settings-pref-section" title="Phone layout & overview" description="Keep your daily workspace focused.">
       <label className="studio-field">Bottom navigation<StudioSelect title="Bottom navigation" className="studio-input" value={preferences.mobileTab} onChange={event => update({mobileTab:event.target.value})}><option value="projects">Show Projects</option><option value="finance">Show Finance</option></StudioSelect></label>
       <label className="studio-field">Overview opens in<StudioSelect title="Overview opens in" className="studio-input" value={preferences.overviewMode} onChange={event => update({overviewMode:event.target.value})}><option value="today">Today · Work and next actions</option><option value="insights">Insights · Charts and custom cards</option></StudioSelect></label>
-      <label className="studio-field">Text size<StudioSelect title="Text size" className="studio-input" value={preferences.textSize} onChange={event => update({textSize:event.target.value})}><option value="compact">Compact</option><option value="comfortable">Larger text</option></StudioSelect></label>
       <SettingsToggle label="Photography tips card" description="Show rotating tips and business encouragement in Overview." value={preferences.showInspiration} onChange={showInspiration=>update({showInspiration})}/>
       <SettingsToggle label="Weekly activity strip" description="Show your activity streak between insight cards." value={preferences.showActivityStreak} onChange={showActivityStreak=>update({showActivityStreak})}/>
       <Link className="studio-button" to="/admin/offline-drafts">Open offline drafts</Link>

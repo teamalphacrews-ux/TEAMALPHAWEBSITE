@@ -1,0 +1,67 @@
+.studio-app.studio-modal-overlay > .studio-modal.ops-modal:has(.contact-form-fields) {
+  /* Keep letters from the contact list from showing through the dialog. */
+  background-color: var(--studio-surface, Canvas) !important;
+}
+
+.contact-form-fields,
+.contact-form-additional {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+fieldset.contact-form-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.contact-form-fields .studio-field {
+  min-width: 0;
+  margin: 0;
+}
+
+.contact-form-fields .studio-field > label {
+  color: var(--studio-muted);
+  font: inherit;
+}
+
+.contact-form-additional,
+.contact-form-disclosure,
+.contact-form-fields .workspace-wide {
+  grid-column: 1 / -1;
+}
+
+.contact-form-additional[hidden] {
+  display: none;
+}
+
+.contact-form-fields .contact-form-disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 0;
+  border-top: 1px solid var(--studio-border);
+  color: var(--studio-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+}
+
+.contact-form-disclosure[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.contact-form-fields .contact-form-error {
+  color: var(--studio-danger, #bf3746);
+}
+
+@media (max-width: 600px) {
+  .contact-form-fields,
+  .contact-form-additional {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+}

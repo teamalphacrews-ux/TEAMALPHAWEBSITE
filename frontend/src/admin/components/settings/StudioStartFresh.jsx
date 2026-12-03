@@ -121,8 +121,8 @@ export default function StudioStartFresh({ disabled, onComplete }) {
   const [open, setOpen] = useState(false);
   const studioId = workspaceId(user.workspace);
   return <section className="studio-start-fresh" aria-labelledby="studio-start-fresh-title">
-    <div><h3 id="studio-start-fresh-title">Start fresh</h3><p>Delete this studio’s records and set up the workspace again.</p></div>
-    <StudioButton type="button" icon={Trash2} disabled={disabled || !token || !studioId} onClick={() => setOpen(true)}>Reset studio data</StudioButton>
+    <div><h3 id="studio-start-fresh-title">Start fresh</h3><p>Review permanent deletion of studio records, settings and team access before starting setup again.</p></div>
+    <StudioButton type="button" variant="outline" icon={Trash2} disabled={disabled || !token || !studioId} onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>Reset studio data</StudioButton>
     {open && <StudioResetReview key={studioId} token={token} studioId={studioId} studioName={user.workspace.name} onClose={() => setOpen(false)} onComplete={onComplete} />}
   </section>;
 }

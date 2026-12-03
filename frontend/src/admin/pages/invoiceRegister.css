@@ -1,76 +1,100 @@
-.invoice-register-toolbar {
-  flex: 0 1 360px;
+.invoice-register-page {
+  --invoice-register-gap: calc(16px * var(--sx-view-density, 1));
+  min-width: 0;
 }
-.invoice-register-toolbar:not(.is-topbar-search) {
-  flex-grow: 1;
+:is(#sx-workspace-shell, .studio-app) .invoice-register-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: var(--invoice-register-gap);
 }
-.invoice-register-selectors {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+.invoice-register-header > div {
+  min-width: 0;
+}
+.invoice-register-header h1 {
+  margin: 0;
+  color: var(--studio-text);
+  font-size: clamp(1.5rem, 3vw, 2.125rem);
+  font-weight: 650;
+  line-height: 1.2;
+}
+.invoice-register-header p {
+  margin: 5px 0 0;
+  color: var(--studio-muted);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.invoice-register-header > a {
+  min-height: 44px;
+}
+.invoice-register-toolbar,
+.invoice-register-selection,
+.invoice-register-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  width: 100%;
 }
-.invoice-register-selectors > .studio-select {
-  width: 100%;
+.invoice-register-toolbar {
+  margin-bottom: var(--invoice-register-gap);
 }
-.invoice-register-scroll:focus-visible {
-  outline: 2px solid var(--studio-control-ring);
-  outline-offset: 2px;
+.invoice-register-toolbar > .studio-search {
+  flex: 1 1 240px;
+  min-width: 0;
 }
-.invoice-register-table {
-  width: 100%;
-  min-width: 740px;
-  table-layout: fixed;
+.invoice-register-selection {
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--studio-muted);
 }
-.invoice-register-table col:first-child {
-  width: 22%;
-}
-.invoice-register-table col:nth-child(2) {
-  width: 19%;
-}
-.invoice-register-table col:nth-child(3) {
-  width: 12%;
-}
-.invoice-register-table col:nth-child(4) {
-  width: 11%;
-}
-.invoice-register-table col:nth-child(5) {
-  width: 11%;
-}
-.invoice-register-table col:nth-child(6) {
-  width: 12%;
-}
-.invoice-register-table col:last-child {
-  width: 13%;
-}
-:is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table :is(th, td) {
-  padding: 8px;
+.invoice-register-selection > span {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-:is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table :is(th, td):first-child {
-  padding-inline-start: 0;
+:is(#sx-workspace-shell, .studio-app) .invoice-register {
+  --invoice-columns: minmax(0, 1.44fr) minmax(0, 3.56fr);
+  --invoice-meta-columns: repeat(2, minmax(0, .84fr)) minmax(0, .85fr) minmax(0, 1.05fr) minmax(0, 1.25fr);
+  container: invoice-list / inline-size;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-surface);
 }
-:is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table :is(th, td):last-child {
-  padding-inline-end: 0;
+:is(.invoice-register-columns, .invoice-register-row) {
+  display: grid;
+  grid-template-columns: var(--invoice-columns);
+  align-items: center;
+  gap: var(--invoice-register-gap);
+  min-width: 0;
 }
-:is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table th {
-  background: transparent;
+.invoice-register-columns {
+  padding-block: 0 10px;
   color: var(--studio-muted);
-  font-size: 13px;
+  font-size: .8125rem;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.4;
 }
-:is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table td {
-  vertical-align: middle;
+.invoice-register-row {
+  padding-block: 12px;
+  border-top: 1px solid var(--studio-border);
 }
-:is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-reference > a {
+.invoice-register-reference,
+.invoice-register-metadata > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.invoice-register-reference h2 {
+  margin: 0;
+  font-size: .9375rem;
+  line-height: 1.4;
+}
+:is(#sx-workspace-shell, .studio-app) .invoice-register-reference a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
   max-width: 100%;
   color: var(--studio-text);
-  line-height: 1.45;
   text-decoration: none;
 }
 .invoice-register-reference a:hover strong {
@@ -81,89 +105,184 @@
   flex: none;
   color: var(--studio-muted);
 }
-:is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table td strong {
-  font-size: 13px;
-  font-weight: 650;
-}
-:is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table td small {
-  display: block;
-  margin: 2px 0 0;
+.invoice-register-reference p,
+.invoice-register-reference a small {
+  margin: 0;
   color: var(--studio-muted);
-  font-size: 12px;
+  font-size: .8125rem;
+  font-weight: 400;
   line-height: 1.45;
 }
-:is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-money {
+.invoice-register-reference a small,
+.invoice-register-metadata small {
+  display: block;
+  margin-top: 2px;
+}
+.invoice-register-metadata {
+  display: grid;
+  grid-template-columns: var(--invoice-meta-columns);
+  align-items: center;
+  gap: 10px 12px;
+  min-width: 0;
+  margin: 0;
+}
+.invoice-register-metadata dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.invoice-register-metadata dd {
+  margin: 0;
+  color: var(--studio-text);
+  font-size: .875rem;
+  line-height: 1.45;
+}
+.invoice-register-money {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+.invoice-register-balance dd {
+  font-weight: 700;
+}
+.invoice-register-badge {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--studio-border);
+  border-radius: 999px;
+  background: var(--studio-surface-2);
+  color: var(--studio-text);
+  font-size: .75rem;
+  line-height: 1.35;
+}
+.invoice-register-badge[data-paid] {
+  border-color: var(--studio-success-border, var(--studio-border));
+  background: var(--studio-success-surface, var(--studio-surface-2));
+  color: var(--studio-success-ink, var(--studio-text));
+}
+.invoice-register-deadline dd small,
+.invoice-register-timing {
+  color: var(--studio-muted);
+  font-size: .75rem;
+}
 .invoice-register-timing {
   display: block;
-  margin: 2px 0 0;
-  color: var(--studio-muted);
-  font-size: 12px;
+  margin-top: 2px;
 }
-.invoice-register-timing.is-overdue {
-  color: var(--studio-text);
-  font-weight: 600;
+.invoice-register-timing[data-overdue] {
+  color: var(--studio-danger-ink, var(--studio-danger));
+  font-weight: 650;
 }
 .invoice-register-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-block-start: 12px;
+  gap: 10px 16px;
+  padding-top: 12px;
   border-top: 1px solid var(--studio-border);
   color: var(--studio-muted);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: .8125rem;
+  line-height: 1.45;
 }
-.invoice-register-footer span {
-  display: block;
-}
-.invoice-register-footer span + span {
-  margin-block-start: 4px;
-}
-.invoice-register-pages {
+.invoice-register-footer > div {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
 }
-.invoice-register-pages .studio-button {
-  min-height: 44px;
+.invoice-register-footer small {
+  font-size: inherit;
 }
-@media (max-width: 768px) {
-  .invoice-register-toolbar {
-    flex: 1 1 100%;
-  }
-  .invoice-register-table colgroup {
+@container invoice-list (max-width: 825px) {
+  .invoice-register-columns {
     display: none;
   }
-  :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table tbody {
+  .invoice-register-row {
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    padding: 0;
   }
-  :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table tbody > tr {
-    gap: 8px 12px;
-    padding: 12px;
+  .invoice-register-row:first-of-type {
+    border-top: 0;
+    padding-top: 0;
   }
-  :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table tbody > tr > td {
-    padding: 0;
+  .invoice-register-reference a {
+    justify-content: space-between;
+    width: 100%;
   }
-  :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table .invoice-register-reference {
-    grid-column: auto;
-    border: 0;
+  .invoice-register-metadata dt {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 4px;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--studio-muted);
+    font-size: .75rem;
+    line-height: 1.35;
   }
-  :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table :is(.invoice-register-reference, .invoice-register-deadline)::before {
-    display: block;
+  .invoice-register-metadata {
+    align-items: start;
   }
-  :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-table .invoice-register-deadline {
-    display: block;
-    padding-block-start: 8px;
-  }
-  :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register-money {
+  .invoice-register-money {
     text-align: start;
   }
-  .invoice-register-footer {
-    margin-block-start: 12px;
+}
+@container invoice-list (max-width: 490px) {
+  .invoice-register-metadata {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .invoice-register-deadline {
+    grid-column: 1 / -1;
+  }
+  .invoice-register-deadline dd {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+}
+@media (max-width: 768px) {
+  :is(#sx-workspace-shell, .studio-app) .invoice-register-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .invoice-register-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .invoice-register-toolbar > .studio-search {
+    grid-column: 1 / -1;
+  }
+  .invoice-register-toolbar > .studio-select {
+    width: 100%;
+    min-width: 0;
+  }
+  .invoice-register-toolbar > .studio-select > :is(select, button) {
+    height: 100%;
+    min-height: 44px;
+  }
+  .invoice-register-toolbar .studio-select-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .invoice-register {
+    --register-inset: 12px;
+  }
+}
+@media (max-width: 365px) {
+  :is(#sx-workspace-shell, .studio-app) .invoice-register-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .invoice-register-header > a {
+    justify-self: start;
   }
 }
