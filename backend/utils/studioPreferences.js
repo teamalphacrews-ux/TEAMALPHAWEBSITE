@@ -10,6 +10,7 @@ const PERSONAL_ENUMS = {
   mobileTab: ['projects', 'finance'],
   overviewMode: ['today', 'insights'],
   textSize: ['compact', 'comfortable'],
+  viewSize: ['small', 'default', 'big'],
   language: LANGUAGES,
   region: REGIONS,
   dateFormat: ['day-first', 'month-first', 'iso'],
@@ -28,8 +29,18 @@ function validTimezone(value) {
   if (typeof value !== 'string' || value.length > 80 || !/^(?:[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+|UTC|GMT)$/.test(value)) return false;
   try { new Intl.DateTimeFormat('en', { timeZone: value }).format(); return true; } catch { return false; }
 }
-const personalDefaults = () => ({ colorTheme: 'default', sidebarSort: 'default', sidebarOrder: [], mobileTab: 'projects', overviewMode: 'today', textSize: 'compact', showInspiration: true, showActivityStreak: false, language: 'en', region: 'IN', timezone: 'studio', dateFormat: 'day-first', timeFormat: '12h', numberFormat: 'indian', notificationBadges: true, notificationToasts: true, notificationSound: false, notificationVolume: 50, notificationTone: 'chime', notificationCategories: [...NOTIFICATION_CATEGORIES], quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00' });
+const validFontSizePercent = value => Number.isInteger(value) && value >= 80 && value <= 140 && value % 5 === 0;
+const legacyFontSizePercent = textSize => textSize === 'comfortable' ? 110 : 100;
+const personalDefaults = () => ({ colorTheme: 'default', fontSizePercent: 100, viewSize: 'default', sidebarSort: 'default', sidebarOrder: [], mobileTab: 'projects', overviewMode: 'today', textSize: 'compact', showInspiration: true, showActivityStreak: false, language: 'en', region: 'IN', timezone: 'studio', dateFormat: 'day-first', timeFormat: '12h', numberFormat: 'indian', notificationBadges: true, notificationToasts: true, notificationSound: false, notificationVolume: 50, notificationTone: 'chime', notificationCategories: [...NOTIFICATION_CATEGORIES], quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00' });
 const defaults = () => ({ theme: 'light', reduceMotion: false, landingPage: '/admin', layoutVersion: 3, visibleCards: [...CARD_IDS], cardOrder: [...DEFAULT_CARD_ORDER], ...personalDefaults() });
+function resolvedPreferences(stored) {
+  const values = stored?.toObject?.() ?? stored ?? {};
+  return {
+    ...defaults(),
+    ...values,
+    fontSizePercent: validFontSizePercent(values.fontSizePercent) ? values.fontSizePercent : legacyFontSizePercent(values.textSize),
+  };
+}
 function parsePreferences(body) {
   const fail = () => { throw Object.assign(new Error('Choose valid workspace, language, region and notification preferences.'), { status: 400 }); };
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail();
@@ -47,6 +58,10 @@ function parsePreferences(body) {
   }
   for (const [key, options] of Object.entries(PERSONAL_ENUMS)) if (body[key] !== undefined) { if (!options.includes(body[key])) fail(); result[key] = body[key]; }
   for (const key of PERSONAL_BOOLEANS) if (body[key] !== undefined) { if (typeof body[key] !== 'boolean') fail(); result[key] = body[key]; }
+  if (body.fontSizePercent !== undefined) {
+    if (!validFontSizePercent(body.fontSizePercent)) fail();
+    result.fontSizePercent = body.fontSizePercent;
+  }
   if (body.sidebarOrder !== undefined) {
     if (!validSidebarOrder(body.sidebarOrder)) fail();
     result.sidebarOrder = [...body.sidebarOrder];
@@ -60,4 +75,4 @@ function parsePreferences(body) {
   for (const key of ['quietHoursStart', 'quietHoursEnd']) if (body[key] !== undefined) { if (!validClockTime(body[key])) fail(); result[key] = body[key]; }
   return result;
 }
-module.exports = { CARD_IDS, DEFAULT_CARD_ORDER, LANDING_PAGES, LANGUAGES, REGIONS, NOTIFICATION_CATEGORIES, PERSONAL_ENUMS, PERSONAL_BOOLEANS, personalDefaults, validSidebarOrder, validTimezone, validClockTime, defaults, parsePreferences };
+module.exports = { CARD_IDS, DEFAULT_CARD_ORDER, LANDING_PAGES, LANGUAGES, REGIONS, NOTIFICATION_CATEGORIES, PERSONAL_ENUMS, PERSONAL_BOOLEANS, personalDefaults, validFontSizePercent, resolvedPreferences, validSidebarOrder, validTimezone, validClockTime, defaults, parsePreferences };

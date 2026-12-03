@@ -99,21 +99,27 @@ test('legacy User documents receive safe personal defaults and the schema persis
 test('personal preference PATCH then GET round trip is scoped to the account and preserves unrelated preferences', async t => {
   const jwt = require('jsonwebtoken'), User = require('../models/User');
   const id = '507f1f77bcf86cd79943fd02'; process.env.JWT_SECRET = 'preferences-test-secret';
-  let stored = { ...defaults(), theme: 'dark', cardOrder: [...defaults().cardOrder].reverse() }, captured;
-  t.mock.method(User, 'findById', () => ({ select: async () => ({ _id: id, role: 'admin', sessionVersion: 0, studioPreferences: stored }) }));
+  let stored = { theme: 'dark', textSize: 'comfortable', cardOrder: [...defaults().cardOrder].reverse() }, captured;
+  const hydratedPreferences = () => User.hydrate({ studioPreferences: stored }).studioPreferences;
+  t.mock.method(User, 'findById', () => ({ select: async () => ({ _id: id, role: 'admin', sessionVersion: 0, studioPreferences: hydratedPreferences() }) }));
   t.mock.method(User, 'findOneAndUpdate', (filter, update) => ({ select: async () => {
     captured = { filter, update };
     stored = { ...stored, ...Object.fromEntries(Object.entries(update.$set).map(([path, value]) => [path.replace('studioPreferences.', ''), value])) };
-    return { studioPreferences: stored };
+    return { studioPreferences: hydratedPreferences() };
   } }));
   const token = jwt.sign({ user: { id, role: 'admin' } }, process.env.JWT_SECRET), router = require('../routes/studioPreferencesRoutes');
   const call = (method, body) => new Promise((resolve, reject) => router.handle({ method, url: '/preferences', body, headers: { authorization: 'Bearer ' + token }, header: name => name.toLowerCase() === 'authorization' ? 'Bearer ' + token : undefined }, { set() {}, status(status) { this.statusCode = status; return this; }, json(body) { resolve({ status: this.statusCode || 200, body }); } }, reject));
-  const patch = { sidebarSort: 'custom', sidebarOrder: ['/admin/calendar', '/admin'], language: 'kn', region: 'IN', notificationSound: true, notificationVolume: 20, notificationCategories: ['calendar'], quietHoursEnabled: true };
+  assert.equal((await call('GET')).body.preferences.fontSizePercent, 110);
+  assert.equal((await call('PATCH', { viewSize: 'big' })).body.preferences.fontSizePercent, 110);
+  assert.deepEqual(captured.update.$set, { 'studioPreferences.viewSize': 'big' });
+  const patch = { fontSizePercent: 100, sidebarSort: 'custom', sidebarOrder: ['/admin/calendar', '/admin'], language: 'kn', region: 'IN', notificationSound: true, notificationVolume: 20, notificationCategories: ['calendar'], quietHoursEnabled: true };
   const saved = await call('PATCH', patch);
   assert.equal(saved.status, 200); assert.deepEqual(captured.filter, { _id: id, role: 'admin' });
   assert.deepEqual(captured.update.$set, Object.fromEntries(Object.entries(patch).map(([key, value]) => ['studioPreferences.' + key, value])));
   const loaded = await call('GET'); assert.equal(loaded.status, 200);
   assert.deepEqual(loaded.body.preferences, saved.body.preferences);
+  assert.equal(loaded.body.preferences.fontSizePercent, 100);
+  assert.equal(loaded.body.preferences.viewSize, 'big');
   assert.equal(loaded.body.preferences.theme, 'dark'); assert.deepEqual(loaded.body.preferences.cardOrder, [...defaults().cardOrder].reverse());
   assert.equal(loaded.body.preferences.sidebarSort, 'custom'); assert.deepEqual(loaded.body.preferences.sidebarOrder, patch.sidebarOrder);
   assert.equal(loaded.body.preferences.language, 'kn'); assert.equal(loaded.body.preferences.notificationVolume, 20);
@@ -128,4 +134,19 @@ test('personal preference PATCH then GET round trip is scoped to the account and
   assert.equal(reset.body.preferences.colorTheme, 'default');
   assert.equal(reset.body.preferences.theme, 'light');
   assert.deepEqual(reset.body.preferences.sidebarOrder, patch.sidebarOrder);
+});
+
+test('display preferences validate the allowed percentage and view size', () => {
+  const User = require('../models/User');
+  for (const patch of [{ fontSizePercent: 80 }, { fontSizePercent: 105 }, { fontSizePercent: 140 }, { viewSize: 'small' }, { viewSize: 'default' }, { viewSize: 'big' }]) {
+    assert.deepEqual(parsePreferences(patch), patch);
+    assert.equal(new User({ studioPreferences: patch }).studioPreferences.validateSync(), undefined);
+  }
+  for (const patch of [{ fontSizePercent: 79 }, { fontSizePercent: 141 }, { fontSizePercent: 83 }, { fontSizePercent: 100.5 }, { viewSize: 'large' }]) {
+    assert.throws(() => parsePreferences(patch), { status: 400 });
+    assert.ok(new User({ studioPreferences: patch }).studioPreferences.validateSync());
+  }
+  for (const fontSizePercent of [null, true, '100']) {
+    assert.throws(() => parsePreferences({ fontSizePercent }), { status: 400 });
+  }
 });

@@ -1,5 +1,6 @@
 const router = require("express").Router();
 const { manualCreation } = require('../utils/manualCreation');
+const { hasModule } = require('../utils/moduleAccess');
 const Task = require("../models/Task");
 const Lead = require("../models/Lead");
 const { taskValues, validateTaskLinks, createProductionTask } = require("../utils/productionTask");
@@ -36,14 +37,21 @@ async function saveTaskEdit(task, patch, session) {
 }
 router.get(
   "/",
-  wrap(async (req, res) =>
-    res.json(
-      await Task.find()
-        .populate("lead")
-        .populate("assignee", "name specialty")
-        .sort({ createdAt: -1 }),
-    ),
-  ),
+  wrap(async (req, res) => {
+    const lead = req.query?.clientNames === '1' && hasModule(req.user, 'contacts')
+      ? {
+          path: 'lead',
+          populate: {
+            path: 'contactId',
+            select: 'firstName lastName',
+            match: { archived: { $ne: true } },
+            // Keep tasks grouped when a previously linked contact is unavailable.
+            transform: (contact, id) => contact ?? id,
+          },
+        }
+      : 'lead';
+    res.json(await Task.find().populate(lead).populate('assignee', 'name specialty').sort({ createdAt: -1 }));
+  }),
 );
 router.post(
   '/apply-template',

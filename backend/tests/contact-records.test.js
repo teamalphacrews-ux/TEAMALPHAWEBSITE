@@ -119,13 +119,24 @@ test('contact detail requires explicit links or a unique matching identity for s
     assert.ok(email.test(address)); return addressOwners;
   });
   const calls = {};
+  const allDay = { allDay: true, startDate: '2026-12-03', endDateExclusive: '2026-12-04', dateTimezone: 'Asia/Kolkata' };
+  const createdAt = '2026-12-01T12:00:00Z';
   for (const name of ['StudioProject', 'Quotation', 'Invoice', 'Event', 'ContactDocument']) {
     t.mock.method(require('../models/' + name), 'find', filter => {
       calls[name] = filter;
-      return { select() { return this; }, sort() { return this; }, lean: async () => [] };
+      const fixture = name === 'Event' ? allDay : name === 'Invoice' ? { createdAt } : null;
+      let selected;
+      return {
+        select(fields) { selected = fields.split(' '); return this; },
+        sort() { return this; },
+        lean: async () => fixture ? [Object.fromEntries(Object.entries(fixture).filter(([key]) => selected.includes(key)))] : [],
+      };
     });
   }
-  assert.equal((await dispatch('GET', '/contacts/' + contactId)).status, 200);
+  const response = await dispatch('GET', '/contacts/' + contactId);
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body.sessions, [allDay]);
+  assert.equal(response.body.invoices[0].createdAt, createdAt);
   for (const [model, emailField] of [['Quotation', 'email'], ['Invoice', 'clientEmail']]) {
     const [direct, legacy] = calls[model].$or;
     assert.deepEqual(direct, { contactId });

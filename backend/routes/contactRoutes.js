@@ -99,12 +99,12 @@ async function documentsFor(contact, studioProjectId, user) {
       .lean() : [],
     modules.hasModule(user, 'invoices') ? Invoice.find(invoiceFilter)
       .select(
-        "clientName invoiceNumber documentNumber invoiceDate dueDate documentStatus paymentScheduleEnabled paymentSchedule total advancePaid status contactId studioProjectId",
+        "clientName invoiceNumber documentNumber createdAt invoiceDate dueDate documentStatus paymentScheduleEnabled paymentSchedule total advancePaid status contactId studioProjectId",
       )
       .sort({ createdAt: -1 })
       .lean() : [],
     modules.hasModule(user, 'calendar') ? Event.find(projectFilter)
-      .select("title start end location type contactId studioProjectId description teamMembers lead")
+      .select("title start end allDay startDate endDateExclusive dateTimezone location type contactId studioProjectId description teamMembers lead")
       .sort({ start: -1 })
       .lean() : [],
     modules.hasModule(user, 'contacts') ? Document.find({ ...projectFilter, status: { $ne: "Archived" } })

@@ -6,6 +6,9 @@ const personalPreferenceFields = {
   ...Object.fromEntries(preferences.PERSONAL_BOOLEANS.map(key => [key, { type: Boolean, default: personalDefaults[key] }])),
   sidebarOrder: { type: [String], default: () => [], validate: preferences.validSidebarOrder },
   timezone: { type: String, default: 'studio', maxlength: 80, validate: preferences.validTimezone },
+  // Leave an absent value distinguishable from a user who explicitly chose 100%.
+  // The preferences API derives the starting percentage from the legacy text size.
+  fontSizePercent: { type: Number, validate: preferences.validFontSizePercent },
   notificationVolume: { type: Number, default: 50, min: 0, max: 100, validate: Number.isInteger },
   notificationCategories: { type: [String], enum: preferences.NOTIFICATION_CATEGORIES, default: () => [...preferences.NOTIFICATION_CATEGORIES], validate: value => new Set(value).size === value.length },
   quietHoursStart: { type: String, default: '22:00', validate: preferences.validClockTime },
