@@ -1,0 +1,99 @@
+.sx-device {
+  --mock-canvas: #fcfaf7;
+  --mock-panel: #fff;
+  --mock-raised: #f3f0ec;
+  --mock-ink: #201e1c;
+  --mock-muted: #625d56;
+  --mock-border: #ded9d0;
+  --mock-accent: #84501b;
+  --mock-accent-surface: #ffe2bb;
+  --mock-ok: #256045;
+  --mock-ok-surface: #e4f4eb;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--mock-canvas);
+  color: var(--mock-ink);
+  border: 1px solid #69646d;
+  border-radius: 16px;
+  box-shadow: 0 20px 42px #0706113d;
+  color-scheme: light;
+  font-family: Urbanist, var(--sx-public-font, sans-serif);
+}
+
+.sx-device[data-device-theme="dark"] {
+  --mock-canvas: #111114;
+  --mock-panel: #1a191e;
+  --mock-raised: #242328;
+  --mock-ink: #f7f4ee;
+  --mock-muted: #c0bbca;
+  --mock-border: #3b3841;
+  --mock-accent: #ffc583;
+  --mock-accent-surface: #412918;
+  --mock-ok: #a8e1c0;
+  --mock-ok-surface: #1e3b2f;
+  color-scheme: dark;
+}
+
+.sx-device[data-device="phone"] {
+  max-width: 330px;
+  border: 6px solid #1e1d23;
+  border-radius: 32px;
+  outline: 1px solid #73717d;
+  outline-offset: -1px;
+}
+
+.sx-device-chrome, .sx-device-status, .sx-device-home {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.sx-device-chrome {
+  justify-content: space-between;
+  padding: 0 13px;
+  min-height: 31px;
+  border-bottom: 1px solid #41404c;
+  background: #222128;
+  color: #e6e0ea;
+  font-size: .75rem;
+  font-weight: 650;
+}
+
+.sx-device-chrome > span:first-child { display: flex; gap: 4px; }
+.sx-device-chrome i { width: 6px; height: 6px; border-radius: 50%; background: #a09aaa; }
+
+.sx-device-status {
+  position: relative;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 13px;
+  background: var(--mock-canvas);
+  color: var(--mock-ink);
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.sx-device-status > span:last-child { display: flex; align-items: center; gap: 3px; }
+.sx-device-status svg { width: 11px; height: 11px; flex: none; }
+.sx-device-status svg:last-child { width: 15px; }
+.sx-device-camera {
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  width: 59px;
+  height: 17px;
+  border: 1px solid #2b2930;
+  border-radius: 16px;
+  background: #08080a;
+  transform: translateX(-50%);
+}
+
+.sx-device-screen { min-width: 0; }
+.sx-device-home {
+  min-height: 16px;
+  justify-content: center;
+  background: var(--mock-canvas);
+}
+
+.sx-device-home i { width: 29%; height: 3px; background: var(--mock-ink); border-radius: 5px; }

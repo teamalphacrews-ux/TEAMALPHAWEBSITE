@@ -1,0 +1,154 @@
+.sos-product #on-the-go.sos-mobile-gallery {
+  padding-block: 44px;
+  scroll-margin-top: calc(66px + env(safe-area-inset-top));
+}
+
+.sos-mobile-gallery-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.sos-mobile-gallery .sos-mobile-copy {
+  grid-area: auto;
+  align-self: start;
+  min-width: 0;
+}
+
+.sos-mobile-gallery-toolbar {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 320px);
+  margin-inline: auto;
+}
+
+.sos-mobile-gallery-toolbar > span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: var(--sos-heading, #f1f2fa);
+  text-align: center;
+}
+
+.sos-mobile-gallery-toolbar strong { font-size: 15px; }
+.sos-mobile-gallery-toolbar small { color: var(--sos-text-secondary, #c1c7db); font-size: 13px; }
+
+.sos-mobile-gallery :is(.sos-mobile-gallery-toolbar, .sos-mobile-gallery-dialog-bar) button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--sos-boundary, #43434b);
+  border-radius: 12px;
+  background: var(--sos-surface-control, #222228);
+  color: var(--sos-heading, #f1f2fa);
+  cursor: pointer;
+}
+
+.sos-mobile-gallery-toolbar button:disabled { opacity: .4; cursor: default; }
+.sos-mobile-gallery button:focus-visible { outline: 2px solid var(--sos-focus, #d3bdff); outline-offset: 2px; }
+
+.sos-mobile-gallery-rail {
+  display: flex;
+  margin: 0;
+  padding: 4px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+  list-style: none;
+}
+
+.sos-mobile-gallery-rail::-webkit-scrollbar { display: none; }
+.sos-mobile-gallery-rail > li {
+  display: grid;
+  justify-items: center;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  padding-inline: 4px;
+  scroll-snap-align: center;
+}
+
+.sos-mobile-gallery-shot {
+  display: block;
+  width: min(100%, 320px);
+  padding: 0;
+  border: 1px solid var(--sos-boundary, #43434b);
+  border-radius: 23px;
+  background: var(--sos-surface-control, #222228);
+  cursor: zoom-in;
+}
+
+.sos-mobile-gallery-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+}
+
+.sos-mobile-gallery-dialog {
+  width: min(calc(100% - 24px), 430px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid var(--sos-boundary, #43434b);
+  border-radius: 18px;
+  background: var(--sos-surface, #15151a);
+  color: var(--sos-heading, #f1f2fa);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+html:has(.sos-mobile-gallery-dialog[open]) { overflow: hidden; }
+.sos-mobile-gallery-dialog::backdrop { background: rgb(0 0 0 / 78%); }
+.sos-mobile-gallery-dialog-bar {
+  position: sticky;
+  z-index: 1;
+  top: -10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-block: -10px 8px;
+  padding-block: 10px 8px;
+  background: var(--sos-surface, #15151a);
+}
+
+.sos-mobile-gallery-dialog-bar h3 { margin: 0; font-size: 16px; }
+.sos-mobile-gallery-dialog img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 18px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sos-mobile-gallery-rail { scroll-behavior: smooth; }
+}
+
+@media screen and (max-width: 600px) {
+  .sos-product #on-the-go.sos-mobile-gallery { padding-block: var(--sx-phone-section-space, 44px); }
+  .sos-mobile-gallery-layout { row-gap: 14px; }
+  .sos-mobile-gallery-toolbar {
+    grid-template-columns: var(--sx-phone-tap, 48px) minmax(0, 1fr) var(--sx-phone-tap, 48px);
+  }
+  .sos-mobile-gallery-toolbar strong,
+  .sos-mobile-gallery-dialog-bar h3 {
+    font-size: max(14px, calc(1rem * var(--sx-screen-type-scale, 1)));
+  }
+  .sos-mobile-gallery-toolbar small {
+    font-size: max(12px, calc(.875rem * var(--sx-screen-type-scale, 1)));
+    font-variant-numeric: tabular-nums;
+  }
+  .sos-mobile-gallery .sos-mobile-gallery-toolbar button { min-height: var(--sx-phone-tap, 48px); }
+  .sos-mobile-gallery-dialog {
+    width: min(calc(100% - max(16px, env(safe-area-inset-left) + env(safe-area-inset-right))), 430px);
+    padding-inline: 6px;
+  }
+  .sos-mobile-gallery-dialog-bar { padding-inline: 4px; }
+}

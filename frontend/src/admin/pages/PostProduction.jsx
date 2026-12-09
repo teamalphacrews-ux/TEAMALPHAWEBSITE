@@ -347,14 +347,14 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
   ];
   return (
     <div ref={workspace} className={"studio-ops production-workspace-refined" + (IS_COMMERCIAL_DEPLOYMENT ? " sx-task-page" : "")} data-task-view={IS_COMMERCIAL_DEPLOYMENT ? taskView : undefined}>
-      <header className="studio-page-heading task-register-heading">
+      <header className="studio-page-heading task-register-heading workspace-register-heading">
         <div>
           <WorkspaceMotionTitle>{IS_COMMERCIAL_DEPLOYMENT ? 'Tasks' : 'Post-production'}</WorkspaceMotionTitle>
           <p className="task-register-count">
             {!loading && !loadError && `${pending.length} open ${pending.length === 1 ? 'task' : 'tasks'} · ${overdue.length ? overdue.length + ' overdue' : dueSoon.length + ' due in the next 7 days'}`}
           </p>
         </div>
-        {canWrite && <div className="task-register-header-actions">
+        {canWrite && <div className="task-register-header-actions workspace-register-actions">
           {(canEnquiries || !IS_COMMERCIAL_DEPLOYMENT) && <ApplyProductionTemplate onApplied={fetchWorkspace} initialProject={['all', 'unassigned'].includes(projectFilter) ? '' : projectFilter} />}
           <StudioButton type="button" variant="primary" icon={Plus} onClick={() => openEditor()}>Add task</StudioButton>
         </div>}

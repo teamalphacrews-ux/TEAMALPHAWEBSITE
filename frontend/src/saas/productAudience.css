@@ -28,3 +28,113 @@
 @media(max-width:850px){.sos-product .sos-audience{padding-block:80px}.sos-product .sos-audience-heading{display:block;margin-bottom:30px}.sos-product .sos-audience-heading>p{max-width:500px;margin-top:20px;font-size:15px}.sos-product .sos-audience-heading h2{font-size:44px}.sos-product .sos-audience-panel{grid-template-columns:1fr;gap:30px}.sos-product .sos-audience-tabs{margin-bottom:32px}.sos-product .sos-audience-tabs>button{flex-direction:column;align-items:flex-start;gap:10px;position:relative}.sos-product .sos-audience-tabs>button>svg{position:absolute;top:20px;right:14px}.sos-product .sos-audience-tabs small{font-size:10px}.sos-product .sos-audience-story h3{font-size:33px}.sos-product .sos-audience-story>p{max-width:620px}.sos-product .sos-audience-cases{margin-top:24px}.sos-product .sos-audience-stage{padding:24px;max-width:none}.sos-product .sos-audience-screen{min-height:0}.sos-product .sos-audience-screen>div{padding:27px}.sos-product .sos-audience-stage-caption>span:last-child{display:block}.sos-product .sos-audience-finance-stats strong{font-size:30px}.sos-product .sos-audience-client-tiles>div{padding:18px}.sos-product .sos-audience-client-tiles strong{font-size:11px}.sos-product .sos-audience-client-tiles small{font-size:9px}.sos-product .sos-audience-visual-title h4{font-size:27px}.sos-product .sos-audience-lead strong{font-size:14px}.sos-product .sos-audience-chip{font-size:9px}.sos-product .sos-audience-thread>div>span{font-size:13px}.sos-product .sos-audience-thread small{font-size:11px}.sos-product .sos-audience-note p{font-size:12px}.sos-product .sos-audience-milestone strong{font-size:13px}.sos-product .sos-audience-milestone small{font-size:11px}.sos-product .sos-audience-shoot h5{font-size:21px}.sos-product .sos-audience-shoot.secondary h5{font-size:18px}.sos-product .sos-audience-people strong{font-size:12px}.sos-product .sos-audience-people small{font-size:10px}.sos-product .sos-audience-production-row strong{font-size:14px}.sos-product .sos-audience-production-row p{font-size:11px}.sos-product .sos-audience-client-update strong{font-size:14px}.sos-product .sos-audience-client-update p{font-size:12px}}
 @media(max-width:600px){.sos-product .sos-audience{padding-block:66px}.sos-product .sos-audience-heading h2{font-size:35px}.sos-product .sos-audience-heading>p{font-size:14px}.sos-product .sos-audience-tabs{padding:4px;gap:3px;border-radius:12px}.sos-product .sos-audience-tabs>button{padding:12px 9px;border-radius:8px;min-height:99px;gap:12px}.sos-product .sos-audience-tabs strong{font-size:12px}.sos-product .sos-audience-tabs small{display:none}.sos-product .sos-audience-tabs>button>svg{display:none}.sos-product .sos-audience-tab-icon{height:29px;width:29px;border-radius:8px}.sos-product .sos-audience-tab-icon svg{width:16px}.sos-product .sos-audience-story h3{font-size:29px}.sos-product .sos-audience-story>p{font-size:14px}.sos-product .sos-audience-cases strong{font-size:14px}.sos-product .sos-audience-cases>button{gap:11px}.sos-product .sos-audience-case-details>span{font-size:13px}.sos-product .sos-audience-stage{padding:16px;border-radius:16px}.sos-product .sos-audience-stage-caption{font-size:7px;gap:9px;margin-bottom:16px}.sos-product .sos-audience-stage-caption>span:last-child{display:none}.sos-product .sos-audience-screenbar{padding:12px}.sos-product .sos-audience-screenbar>span{font-size:8px}.sos-product .sos-audience-screen>div{padding:18px 13px}.sos-product .sos-audience-visual-title h4{font-size:22px}.sos-product .sos-audience-visual-title>p{font-size:10px}.sos-product .sos-audience-lead{gap:7px;padding:12px 9px}.sos-product .sos-audience-avatar{width:28px;height:28px;font-size:8px}.sos-product .sos-audience-lead strong{font-size:11px}.sos-product .sos-audience-lead small{font-size:8px}.sos-product .sos-audience-chip{font-size:7px;padding:4px}.sos-product .sos-audience-thread>div>span{font-size:11px}.sos-product .sos-audience-thread small{font-size:9px}.sos-product .sos-audience-note p{font-size:10px}.sos-product .sos-audience-outcome>p{font-size:14px}.sos-product .sos-audience-finance-stats strong{font-size:23px}.sos-product .sos-audience-milestone{gap:8px}.sos-product .sos-audience-milestone strong{font-size:10px}.sos-product .sos-audience-milestone small{font-size:8px}.sos-product .sos-audience-milestone b{font-size:11px}.sos-product .sos-audience-milestone>span{width:27px;height:27px}.sos-product .sos-audience-shoot{padding:15px 12px}.sos-product .sos-audience-shoot h5{font-size:18px}.sos-product .sos-audience-shoot.secondary{padding:14px 12px}.sos-product .sos-audience-people{gap:8px}.sos-product .sos-audience-people>span{gap:7px}.sos-product .sos-audience-people i{width:25px;height:25px;font-size:8px}.sos-product .sos-audience-people strong{font-size:10px}.sos-product .sos-audience-people small{font-size:8px}.sos-product .sos-audience-production-row strong{font-size:12px}.sos-product .sos-audience-production-row p{font-size:10px}.sos-product .sos-audience-client-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sos-product .sos-audience-client-tiles>div{padding:14px}.sos-product .sos-audience-client-update strong{font-size:12px}.sos-product .sos-audience-client-update p{font-size:11px}.sos-product .sos-audience-screenbar>span:last-child{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.sos-product .sos-audience *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Audience choices and the matching sample workflow. */
+.sos-product #for-photographers .sos-audience-heading > p {
+  max-width: 37ch;
+  margin: 0;
+}
+.sos-product #for-photographers .sos-audience-tabs > button > span:last-child {
+  min-width: 0;
+}
+.sos-product #for-photographers .sos-audience-panel {
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: clamp(24px, 5vw, 72px);
+  align-items: start;
+}
+.sos-product .sos-audience-case {
+  border-bottom: 1px solid var(--sx-public-edge, #303a52);
+}
+.sos-product .sos-audience-case h4 {
+  margin: 0;
+}
+.sos-product .sos-audience-case button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 58px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sos-text-secondary, #afbcd5);
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.35;
+  text-align: left;
+}
+.sos-product .sos-audience-case button:hover,
+.sos-product .sos-audience-case button.is-active {
+  color: var(--sos-heading, #f4f6ff);
+}
+.sos-product .sos-audience-case button svg {
+  flex: none;
+}
+.sos-product .sos-audience-case button.is-active svg {
+  transform: rotate(180deg);
+  color: var(--sos-heading-accent, #bac9ff);
+}
+.sos-product #for-photographers .sos-audience-case-details {
+  padding-block: 0 16px;
+}
+.sos-product .sos-audience-case-details > small {
+  font-size: .8125rem;
+}
+.sos-product .sos-audience-case-details > p {
+  padding: 0;
+  margin: 0;
+  color: var(--sos-text-secondary, #b0c0dc);
+  font-size: .9375rem;
+  line-height: 1.5;
+  max-width: 43ch;
+}
+.sos-product #for-photographers .sos-audience-stage {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: clamp(10px, 1.5vw, 20px);
+  background: var(--sos-surface, #121925);
+  border: 1px solid var(--sx-public-edge, #303a52);
+  box-shadow: none;
+}
+.sos-product #sos-main #for-photographers .sos-audience-preview-caption {
+  display: grid;
+  gap: 4px;
+  padding: 2px 2px 0;
+  color: var(--sos-text-secondary, #afbcd5);
+  font: 450 .875rem/1.45 var(--sx-public-font, system-ui);
+}
+.sos-product .sos-audience-preview-caption span {
+  font-weight: 600;
+  color: var(--sos-heading, #f4f6ff);
+}
+.sos-product .sos-audience-preview-caption p {
+  margin: 0;
+}
+@media (max-width: 850px) {
+  .sos-product #for-photographers .sos-audience-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+@media (max-width: 600px) {
+  .sos-product #sos-main #for-photographers .sos-audience-heading > p {
+    display: block;
+    color: var(--sx-public-muted, #afbcd5);
+    font-size: .9375rem;
+    line-height: 1.5;
+  }
+  .sos-product .sos-audience-case button {
+    min-height: 48px;
+  }
+}
+
+.sos-product #sos-main #for-photographers .sos-audience-tabs > button[aria-selected="true"] {
+  border-color: var(--sos-heading-accent, #f6b95e);
+}
+.sos-product #sos-main #for-photographers .sos-audience-tabs > button[aria-selected="true"] .sos-audience-tab-icon {
+  color: var(--sos-heading-accent, #f6b95e);
+  background: var(--sos-surface-raised, #303238);
+}

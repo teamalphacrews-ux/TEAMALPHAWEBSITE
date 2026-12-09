@@ -19,12 +19,12 @@ export default function QuotationRegister({
   const countLabel = (filtered ? rows.length + ' of ' : '') + total + (total === 1 ? ' quote' : ' quotes');
   const ready = !loading && !error;
   return <>
-    <header className="quote-register-header">
+    <header className="quote-register-header workspace-register-heading">
       <div>
         <WorkspaceMotionTitle>Quotations</WorkspaceMotionTitle>
         {ready && <p role="status">{countLabel}</p>}
       </div>
-      <div className="quote-register-heading-actions">
+      <div className="quote-register-heading-actions workspace-register-actions">
         {canUseTemplates && <Link className="studio-button" to="/admin/quote-templates"><Copy size={16} aria-hidden="true" />Templates</Link>}
         {canWrite && <StudioButton type="button" variant="primary" icon={Plus} onClick={onNew}>New quote</StudioButton>}
       </div>

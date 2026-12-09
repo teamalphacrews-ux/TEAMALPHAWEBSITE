@@ -8,3 +8,17 @@ html[data-studio-native="ios"] .studio-nav { -webkit-overflow-scrolling: touch; 
   html[data-studio-native="ios"] .studio-app :is(input,select,textarea) { font-size: max(16px, 1em); }
   html[data-studio-native="ios"] .studio-app :is(.studio-button,.studio-icon-button) { min-height: 44px; }
 }
+
+.studio-preview-start {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px;
+  background: #111319;
+  color: #f4f5fa;
+  font-family: system-ui;
+}
+.studio-preview-start > div { max-width: 320px; text-align: center; }
+.studio-preview-start-title { margin-bottom: 12px; font-size: 22px; }
+.studio-preview-start p[role] { color: #b4bdce; font-size: 13px; line-height: 1.8; }
+.studio-preview-start button { margin-top: 20px; padding: 10px 20px; }

@@ -162,7 +162,7 @@ export default function Invoices() {
   };
 
   return <div className="invoice-register-page document-register-page">
-    <header className="invoice-register-header">
+    <header className="invoice-register-header workspace-register-heading">
       <div>
         <WorkspaceMotionTitle>Invoices</WorkspaceMotionTitle>
         {ready && <p role="status">{countLabel}{!filtered && overdue > 0 && ' · ' + overdue + ' overdue'}</p>}

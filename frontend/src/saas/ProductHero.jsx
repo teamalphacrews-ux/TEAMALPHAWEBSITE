@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowDown, ArrowUpRight, Camera, Images, Link2, Pause, Play, UsersRound } from 'lucide-react';
 import { PRODUCT_BRAND } from './productBrandAssets';
 import PrismaticField from './PrismaticField';
@@ -9,6 +9,18 @@ import './prismaticHero.css';
 const bounded = value => Math.max(0, Math.min(1, value));
 const interval = (value, start, end) => { const point = bounded((value - start) / (end - start)); return point * point * (3 - 2 * point); };
 
+const compactHeroQuery = '(max-width: 767px), (max-width: 960px) and (max-height: 520px) and (pointer: coarse)';
+
+function subscribeToCompactHero(onChange) {
+  const query = window.matchMedia(compactHeroQuery);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+function compactHero() {
+  return window.matchMedia(compactHeroQuery).matches;
+}
+
 export default function ProductHero({ children }) {
   const launch = useRef(null);
   const chamber = useRef(null);
@@ -18,6 +30,7 @@ export default function ProductHero({ children }) {
   const pointerFrame = useRef(0);
   const pointerPosition = useRef(null);
   const [paused, setPaused] = useState(false);
+  const usesPoster = useSyncExternalStore(subscribeToCompactHero, compactHero, () => true);
 
   useLayoutEffect(() => {
     const surface = launch.current;
@@ -68,7 +81,6 @@ export default function ProductHero({ children }) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const desktop = window.matchMedia('(min-width: 851px) and (pointer: fine)');
     const shortViewport = window.matchMedia('(max-height: 699px)');
-    const phoneViewport = window.matchMedia('(max-width: 600px)');
     const header = surface.closest('.sos-product')?.querySelector('.sos-header');
     let frame = 0;
     let stickyTop = 82;
@@ -97,7 +109,7 @@ export default function ProductHero({ children }) {
       const bounds = measurements.runway;
       // Expanded text and narrow screens must remain in ordinary document flow
       // whenever the whole message, actions and scroll cue cannot fit together.
-      const canPin = !phoneViewport.matches && !reducedMotion.matches && !shortViewport.matches && contentHeight + 50 <= window.innerHeight - stickyTop;
+      const canPin = desktop.matches && !reducedMotion.matches && !shortViewport.matches && contentHeight + 50 <= window.innerHeight - stickyTop;
       const pausedMotion = surface.dataset.heroPaused === 'true';
       const keyboardFocus = measurements.keyboardFocus;
       const mode = reducedMotion.matches ? 'reduced' : !canPin ? 'compact' : pausedMotion ? 'paused' : keyboardFocus ? 'focus' : 'pinned';
@@ -260,32 +272,34 @@ export default function ProductHero({ children }) {
     <div ref={heroRunway} className="sos-hero-runway">
     <div ref={heroPin} className="sos-hero-pin">
     <div ref={chamber} className="sos-optical-chamber" aria-hidden="true">
-      <PrismaticField />
-      <div className="sos-prism-emblem">
-        <div className="sos-emblem-scroll">
-        <div className="sos-emblem-turntable">
-          <div className="sos-emblem-sculpture">
-            <img className="sos-emblem-solid" src={PRODUCT_BRAND.symbol} width="768" height="768" alt="" fetchPriority="high" decoding="async" />
-            <EmblemDust />
-            <div className="sos-emblem-assembly">{[0, 1, 2, 3].map(index => <i key={index} className={'sos-emblem-fragment fragment-' + index}><img src={PRODUCT_BRAND.symbol} width="768" height="768" alt="" decoding="async" /></i>)}</div>
-            <span className="sos-emblem-sheen" style={{ maskImage: `url(${PRODUCT_BRAND.symbol})`, WebkitMaskImage: `url(${PRODUCT_BRAND.symbol})` }}><i/></span>
+      {!usesPoster && <>
+        <PrismaticField />
+        <div className="sos-prism-emblem">
+          <div className="sos-emblem-scroll">
+            <div className="sos-emblem-turntable">
+              <div className="sos-emblem-sculpture">
+                <img className="sos-emblem-solid" src={PRODUCT_BRAND.symbol} width="768" height="768" alt="" fetchPriority="high" decoding="async" />
+                <EmblemDust />
+                <div className="sos-emblem-assembly">{[0, 1, 2, 3].map(index => <i key={index} className={'sos-emblem-fragment fragment-' + index}><img src={PRODUCT_BRAND.symbol} width="768" height="768" alt="" decoding="async" /></i>)}</div>
+                <span className="sos-emblem-sheen" style={{ maskImage: `url(${PRODUCT_BRAND.symbol})`, WebkitMaskImage: `url(${PRODUCT_BRAND.symbol})` }}><i/></span>
+              </div>
+            </div>
           </div>
         </div>
-        </div>
-      </div>
+      </>}
     </div>
-    <button type="button" className="sos-hero-motion-toggle" aria-label={paused ? 'Resume motion' : 'Pause motion'} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={15}/> : <Pause size={15}/>}<span>{paused ? 'Resume motion' : 'Pause motion'}</span></button>
+    {!usesPoster && <button type="button" className="sos-hero-motion-toggle" aria-label={paused ? 'Resume motion' : 'Pause motion'} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={15}/> : <Pause size={15}/>}<span>{paused ? 'Resume motion' : 'Pause motion'}</span></button>}
     <div className="sos-container">
       <div className="sos-launch-intro">
         <div className="sos-launch-headline">
-          <HeroLightning />
-          <h1><span className="sos-headline-line line-first"><span className="sos-headline-word word-supercharge"><span>Supercharge</span></span>{' '}<span className="sos-headline-word word-your"><span>your</span></span></span>{' '}<span className="sos-headline-line line-second"><span className="sos-headline-word word-photography"><span>photography</span></span>{' '}<span className="sos-headline-word word-business"><span>business.</span></span></span></h1>
+          {!usesPoster && <HeroLightning />}
+          <h1><span className="sos-headline-line line-first"><span className="sos-headline-word word-supercharge"><span>Supercharge</span></span>{' '}<span className="sos-headline-word word-your"><span>your</span></span></span>{' '}<span className="sos-headline-line line-second"><span className="sos-headline-word word-photography"><span>photography</span></span>{' '}<span className="sos-headline-word word-business"><span>business.</span></span></span><span className="sos-phone-headline">Your photography studio. <em>One workspace.</em></span></h1>
         </div>
         <div className="sos-launch-pitch">
           <p><span>One photographer. Or an entire studio.</span><br/>Bring your clients, crew, money and delivery into one connected workspace.</p>
           <div className="sos-launch-actions">
-            <a href="#plans" className="sos-button dark">Explore plans<ArrowUpRight size={17}/></a>
             <a href="#product-demo" className="sos-launch-tour"><Images size={17}/><span className="sos-hero-action-wide">Explore product screens</span><span className="sos-hero-action-short">Workspace tour</span></a>
+            <a href="#plans" className="sos-button dark">Explore plans<ArrowUpRight size={17}/></a>
           </div>
           <p className="sos-preview-readiness">Commercial preview · Registration & pricing are being prepared.</p>
         </div>

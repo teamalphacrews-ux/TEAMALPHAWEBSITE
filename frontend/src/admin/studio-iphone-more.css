@@ -46,12 +46,12 @@ html[data-studio-keyboard] .studio-app.studio-app.studio-native-phone .studio-ip
 }
 .studio-iphone-more-overlay .studio-more-dialog {
   position: absolute;
-  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + var(--workspace-dock-lift, 0px));
   left: max(10px, env(safe-area-inset-left, 0px));
   right: max(10px, env(safe-area-inset-right, 0px));
   width: auto;
   max-width: 540px;
-  max-height: calc(100% - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--workspace-dock-lift, 0px));
   margin-inline: auto;
   display: flex;
   flex-direction: column;

@@ -204,3 +204,64 @@
 @media (prefers-reduced-motion: reduce) {
   .sos-product.sos-prismatic .sos-project-table * { scroll-behavior: auto !important; }
 }
+
+.sos-product #workflow .sos-journey-heading {
+  align-items: end;
+}
+.sos-product #workflow .sos-journey-navigation > button {
+  justify-content: center;
+}
+.sos-product #workflow .sos-journey-navigation > button svg {
+  flex: none;
+}
+.sos-product #workflow .sos-project-figure {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.sos-product #workflow .sos-project-plate-caption {
+  text-align: start;
+  color: var(--sos-text-secondary, #adbcd7);
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+@media (min-width: 851px) and (min-height: 761px) and (prefers-reduced-motion: no-preference) {
+  .sos-product #workflow[data-project-mode="pinned"] .sos-project-figure {
+    align-self: center;
+    height: max-content;
+  }
+}
+@media (max-width: 600px) {
+  .sos-product #sos-main #workflow .sos-journey-navigation > button {
+    min-height: 56px;
+  }
+  .sos-product #sos-main #workflow .sos-journey-navigation > button strong {
+    font-size: .75rem;
+  }
+}
+
+.sos-product #sos-main #workflow .sos-journey-navigation {
+  border-color: var(--sx-public-edge, #42434a);
+  background: var(--sos-surface, #222326);
+}
+.sos-product #sos-main #workflow .sos-journey-navigation > button[aria-pressed="true"] {
+  border-color: var(--sos-heading-accent, #f6b95e);
+  background: var(--sos-surface-raised, #303238);
+  color: var(--sos-heading, #f0f0f1);
+}
+.sos-product #sos-main #workflow .sos-journey-navigation > button[aria-pressed="true"] svg {
+  color: var(--sos-heading-accent, #f6b95e);
+}
+
+@media (min-width: 851px) {
+  .sos-product #workflow .sos-project-composition {
+    display: grid;
+    grid-template-columns: minmax(0, .76fr) minmax(0, 1.24fr);
+    align-items: center;
+  }
+  .sos-product #workflow[data-project-mode="pinned"] .sos-project-composition {
+    align-items: stretch;
+  }
+}

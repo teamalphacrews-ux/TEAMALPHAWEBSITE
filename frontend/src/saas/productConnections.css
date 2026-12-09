@@ -1,12 +1,12 @@
 .sos-product .sos-connections.sos-connections-expanded {
   height: auto;
   max-width: 1000px;
-  margin: 0 auto 56px;
+  margin: 0 auto 34px;
 }
 
 .sos-connections-expanded .sos-connections-map {
   position: relative;
-  height: 500px;
+  height: 376px;
 }
 
 .sos-product .sos-connections-expanded .sos-connections-lines {
@@ -16,9 +16,9 @@
 
 .sos-product .sos-connections-expanded .sos-connections-core {
   top: 50%;
-  width: 160px;
-  height: 160px;
-  padding: 34px;
+  width: 140px;
+  height: 140px;
+  padding: 29px;
   border-radius: 32px;
 }
 
@@ -79,7 +79,7 @@
   font-size: 14px;
   line-height: 1.6;
   text-align: center;
-  margin-top: 30px;
+  margin-top: 40px;
 }
 
 @media (max-width: 850px) {
@@ -87,7 +87,7 @@
 }
 
 @media (min-width: 651px) {
-  .sos-product .sos-connections-expanded .sos-connection-node:nth-child(-n+4) { flex-direction: column-reverse; }
+  .sos-product .sos-connections-expanded .sos-connection-node[data-placement="top"] { flex-direction: column-reverse; }
 }
 
 @media (max-width: 650px) {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanSessionToken, draftScopeToPurge, isCurrentSession, sessionIdentity, shouldRedirectExpiredSession, verifyStoredSession } from '../src/utils/authSession.js';
+import { canWriteWorkspaceModule, isWorkspaceSubscriptionReadOnly } from '../src/utils/workspaceActions.js';
 
 const id = '507f1f77bcf86cd799439011';
 const session = { token: 'synthetic-session', user: { id, role: 'admin', firstName: 'Old name', workspace: { id: 'workspace-a' } } };
@@ -40,6 +41,26 @@ test('invalid or ended sessions expire but transient failures preserve the saved
   for (const status of [429, 500, 503]) assert.equal((await verifyStoredSession(session, { fetcher: async () => response(status) })).status, 'unavailable');
   assert.equal((await verifyStoredSession(session, { fetcher: async () => { throw new TypeError('Network unavailable'); } })).status, 'unavailable');
   assert.equal(session.token, 'synthetic-session');
+});
+
+test('verified subscription changes update record creation access after a reload', async () => {
+  const expired = { ...session.user.workspace, state: 'active', subscriptionStatus: 'trialing', status: 'trialing', trialEndsAt: '2000-01-01T00:00:00.000Z' };
+  const cached = { ...session, user: { ...session.user, workspaceRole: 'owner', workspace: expired } };
+  const profile = { id, role: 'admin', workspaceRole: 'owner', workspace: { ...expired, setupRequired: false, subscriptionStatus: 'active', status: 'active' } };
+  assert.equal(isWorkspaceSubscriptionReadOnly(cached.user.workspace), true);
+  assert.equal(canWriteWorkspaceModule(cached.user, 'contacts'), false);
+
+  const refreshed = await verifyStoredSession(cached, { fetcher: async () => response(200, profile) });
+  assert.deepEqual(refreshed.user.workspace, { ...profile.workspace, role: 'owner' });
+  assert.equal(isWorkspaceSubscriptionReadOnly(refreshed.user.workspace), false);
+  assert.equal(canWriteWorkspaceModule(refreshed.user, 'contacts'), true);
+  assert.equal(cached.user.workspace.subscriptionStatus, 'trialing');
+
+  const lapsed = await verifyStoredSession({ ...cached, user: refreshed.user }, { fetcher: async () => response(200, {
+    ...profile, workspace: { ...profile.workspace, subscriptionStatus: 'past_due', status: 'past_due' },
+  }) });
+  assert.equal(isWorkspaceSubscriptionReadOnly(lapsed.user.workspace), true);
+  assert.equal(canWriteWorkspaceModule(lapsed.user, 'contacts'), false);
 });
 
 test('a delayed failure from a former sign-in cannot invalidate the current session', async () => {

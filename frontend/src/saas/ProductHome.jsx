@@ -25,12 +25,11 @@ import './productBold.css';
 import './productReactor.css';
 import './commercialPublicSurface.css';
 import './productHandset.css';
-import { mountProductImageViewer } from './productImageViewer.js';
-import './productImageViewer.css';
 import './productPhoneChapters.css';
 import './productPhoneHero.css';
 import './productPhoneGalleries.css';
 import './productPhoneClosing.css';
+import './productHomePolish.css';
 
 const faqs = [
   ['Is Studio X OS ready for new studios?','The commercial version is currently in preview. Private workspaces, team roles, invitations and subscription screens are being developed and tested. Registration, provider connections and paid plans will open after launch checks are complete.'],
@@ -63,7 +62,6 @@ function SmartLinkDemo(){
 export default function ProductHome(){
   const [menuOpen,setMenuOpen]=useState(false),menuButton=useRef(null),pageRef=useRef(null);
   useProductMotion(pageRef);
-  useEffect(() => mountProductImageViewer(pageRef.current), []);
   useEffect(()=>{
     const title=document.title;
     document.title=PRODUCT_METADATA.title;
@@ -77,8 +75,44 @@ export default function ProductHome(){
     });
     return()=>{document.title=title;restore.forEach(reset=>reset());};
   },[]);
-  useEffect(()=>{if(!menuOpen)return;const escape=event=>{if(event.key==='Escape'){setMenuOpen(false);menuButton.current?.focus();}};document.addEventListener('keydown',escape);return()=>document.removeEventListener('keydown',escape);},[menuOpen]);
-  return <div className="sos-product sos-prismatic sos-bold sos-reactor" ref={pageRef} onPointerOver={warmAccountOnIntent} onFocusCapture={warmAccountOnIntent} onPointerDownCapture={warmAccountOnIntent}><div className="sos-page-progress" aria-hidden="true"/><a className="sos-skip" href="#sos-main">Skip to content</a><header className="sos-header"><div className="sos-container sos-header-inner"><Brand/><nav className="sos-desktop-nav" aria-label="Product navigation">{navigation.map(([label,href])=><a key={href} href={href}>{label}</a>)}</nav><div className="sos-header-actions"><Link className="sos-signin" to="/studio-os/login">Sign in</Link><a className="sos-button dark small" href="#plans">Explore plans<ArrowUpRight size={14}/></a><button ref={menuButton} type="button" className="sos-menu-button" aria-label={menuOpen?'Close navigation':'Open navigation'} aria-expanded={menuOpen} aria-controls="sos-mobile-menu" onClick={()=>setMenuOpen(value=>!value)}>{menuOpen?<X size={22}/>:<Menu size={22}/>}</button></div></div>{menuOpen&&<nav className="sos-mobile-nav" id="sos-mobile-menu" aria-label="Mobile product navigation">{mobileNavigation.map(([label,href])=><a key={href} href={href} onClick={()=>setMenuOpen(false)}>{label}<ArrowUpRight size={17}/></a>)}<Link to="/studio-os/login" onClick={()=>setMenuOpen(false)}>Sign in<ArrowUpRight size={17}/></Link></nav>}</header>
+  useEffect(() => {
+    if (!menuOpen) return;
+    const compact = matchMedia('(max-width: 850px), (max-width: 960px) and (max-height: 520px) and (pointer: coarse)');
+    const escape = event => {
+      if (event.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
+    const dismissOutside = event => {
+      if (!event.target.closest?.('.sos-header')) setMenuOpen(false);
+    };
+    const resize = () => { if (!compact.matches) setMenuOpen(false); };
+    document.addEventListener('keydown', escape);
+    document.addEventListener('pointerdown', dismissOutside);
+    compact.addEventListener('change', resize);
+    return () => {
+      document.removeEventListener('keydown', escape);
+      document.removeEventListener('pointerdown', dismissOutside);
+      compact.removeEventListener('change', resize);
+    };
+  }, [menuOpen]);
+  const chooseMobileSection = event => {
+    const hash = event.currentTarget.hash;
+    setMenuOpen(false);
+    if (!hash || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const section = document.getElementById(hash.slice(1));
+    if (!section) return;
+    event.preventDefault();
+    if (location.hash !== hash) history.pushState(history.state, '', hash);
+    requestAnimationFrame(() => {
+      if (!section.hasAttribute('tabindex')) section.tabIndex = -1;
+      section.focus({ preventScroll: true });
+      const header = pageRef.current?.querySelector('.sos-header');
+      const offset = (header?.getBoundingClientRect().height || 0) + 16;
+      window.scrollTo({ top: window.scrollY + section.getBoundingClientRect().top - offset, behavior: 'instant' });
+    });
+  };
+  return <div className="sos-product sos-prismatic sos-bold sos-reactor" ref={pageRef} onPointerOver={warmAccountOnIntent} onFocusCapture={warmAccountOnIntent} onPointerDownCapture={warmAccountOnIntent}><div className="sos-page-progress" aria-hidden="true"/><a className="sos-skip" href="#sos-main">Skip to content</a><header className="sos-header"><div className="sos-container sos-header-inner"><Brand/><nav className="sos-desktop-nav" aria-label="Product navigation">{navigation.map(([label,href])=><a key={href} href={href}>{label}</a>)}</nav><div className="sos-header-actions"><Link className="sos-signin" to="/studio-os/login">Sign in</Link><a className="sos-button dark small" href="#plans">Explore plans<ArrowUpRight size={14}/></a><button ref={menuButton} type="button" className="sos-menu-button" aria-label={menuOpen?'Close navigation':'Open navigation'} aria-expanded={menuOpen} aria-controls="sos-mobile-menu" onClick={()=>setMenuOpen(value=>!value)}>{menuOpen?<X size={22}/>:<Menu size={22}/>}</button></div></div>{menuOpen&&<nav className="sos-mobile-nav" id="sos-mobile-menu" aria-label="Mobile product navigation">{mobileNavigation.map(([label,href])=><a key={href} href={href} onClick={chooseMobileSection}>{label}<ArrowUpRight size={17}/></a>)}<Link to="/studio-os/login" onClick={()=>setMenuOpen(false)}>Sign in<ArrowUpRight size={17}/></Link></nav>}</header>
   <main id="sos-main" tabIndex={-1}><ProductHero><ProductScreens/></ProductHero>
   <ProductAudience/>
   <ProductJourney/>
@@ -98,6 +132,6 @@ export default function ProductHome(){
   </fieldset><div className="sos-plan-cards">{productPlans.map((plan,index)=><article key={plan.name} data-plan={plan.name.toLowerCase()} className={index===0?'is-featured':''}><div className="sos-plan-identity"><header><span>{plan.name}</span>{index===0&&<small>YOUR STARTING POINT</small>}</header><p>{plan.label}</p></div><div className="sos-plan-seats"><small>Up to</small><strong>{plan.seats}</strong><span>team members<br/> in your studio</span></div><ul>{plan.features.map(feature=><li key={feature}><Check size={15}/>{feature}</li>)}</ul><div className="sos-plan-next"><div className="sos-plan-pricing"><span>Pricing to be announced</span><small>Monthly subscription · INR</small></div><Link to={signupHref(plan.name.toLowerCase())} className={'sos-button '+(index===0?'dark':'outline')}>Check {plan.name} status<ArrowUpRight size={15}/></Link></div></article>)}</div><p className="sos-plans-note"><ShieldCheck size={14}/>A 14-day trial is planned for new studios. Registration is currently in preview; no payment is collected here.</p></section>
   <ProductDocsTeaser/>
   <section className="sos-faq sos-container" id="questions"><div><span className="sos-eyebrow">A FEW THINGS, MADE CLEAR</span><h2>Before your<br/>next chapter.</h2><p>The details matter.<br/>Here are the ones worth knowing.</p></div><div className="sos-faq-list">{faqs.map(([question,answer])=><details key={question}><summary>{question}<Plus size={18}/></summary><p>{answer}</p></details>)}</div></section>
-  <section className="sos-final-section" id="start"><div className="sos-container"><span className="sos-eyebrow">LESS ADMIN. MORE ART.</span><h2>Your best work.<br/><span>Your strongest business.</span></h2><p>Explore the preview. See what your next chapter could look like.</p><div className="sos-final-actions"><a className="sos-button light" href="#product-demo">Explore product screens<ArrowUpRight size={17}/></a><Link className="sos-button ghost" to="/signup">Check registration status<ArrowUpRight size={17}/></Link></div><p className="sos-registration-note">Registration and paid plans are being prepared. Google and Apple sign-in will be available after secure setup and registration opens.</p></div><div className="sos-final-brand" aria-hidden="true"><img src={PRODUCT_BRAND.symbolWhite} alt="" width="512" height="512" loading="lazy" decoding="async"/></div></section>
+  <section className="sos-final-section" id="start"><div className="sos-container"><span className="sos-eyebrow">LESS ADMIN. MORE ART.</span><h2>Your best work.<br/><span>Your strongest business.</span></h2><p>Explore the preview. See what your next chapter could look like.</p><div className="sos-final-actions"><a className="sos-button light" href="#product-demo">Explore the workspace<ArrowUpRight size={17}/></a><Link className="sos-button ghost" to="/signup">Check registration status<ArrowUpRight size={17}/></Link></div><p className="sos-registration-note">Registration and paid plans are being prepared. Google and Apple sign-in will be available after secure setup and registration opens.</p></div><div className="sos-final-brand" aria-hidden="true"><img src={PRODUCT_BRAND.symbolWhite} alt="" width="512" height="512" loading="lazy" decoding="async"/></div></section>
   </main><footer className="sos-footer"><div className="sos-container"><div className="sos-footer-top"><div><Brand/><p>The workspace behind your best work.</p></div><div><a href="#workflow">Workflow</a><a href="#smart-link">Client smart link</a><a href="#integrations">Integrations</a><a href="/studio-os/docs">Docs</a><Link to="/studio-os/login">Sign in<ArrowUpRight size={13}/></Link></div></div><nav className="sos-footer-help" aria-label="Team Alpha policies and contact"><a href={PRODUCT_HELP_LINKS.privacy}>Team Alpha privacy<ArrowUpRight size={12}/></a><a href={PRODUCT_HELP_LINKS.terms}>Team Alpha terms<ArrowUpRight size={12}/></a><a href={PRODUCT_HELP_LINKS.support}>Contact support<ArrowUpRight size={12}/></a></nav><a className="sos-footer-wordmark" data-motion-unit="closing-wordmark" href="#sos-main" aria-label="Back to Studio X OS home"><img src={PRODUCT_BRAND.wordmark} srcSet={PRODUCT_BRAND.wordmarkSrcSet} sizes={PRODUCT_BRAND.wordmarkSizes} alt="" width="4096" height="759" loading="lazy" decoding="async"/></a><div className="sos-footer-bottom"><span>© {new Date().getFullYear()} Studio X OS · By Team Alpha</span><span>Commercial product preview</span><a href="https://teamalpha.photography">Visit Team Alpha<ArrowUpRight size={12}/></a></div></div></footer></div>;
 }

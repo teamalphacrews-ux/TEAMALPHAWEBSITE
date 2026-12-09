@@ -81,7 +81,7 @@ export default function Contacts() {
   const resultCount = (filtered ? visible.length + ' of ' : '') + counts.All + (counts.All === 1 ? ' contact' : ' contacts');
 
   return <div className={'directory-register contact-register reference-workspace project-contact-workspace project-contact-register' + (IS_COMMERCIAL_DEPLOYMENT ? ' record-desk record-contact-directory' : '')}>
-    <div className="studio-page-heading directory-register-heading">
+    <div className="studio-page-heading directory-register-heading workspace-register-heading">
       <div>
         <WorkspaceMotionTitle>Contacts</WorkspaceMotionTitle>
         <p className="directory-register-count" role="status">{!loading && !error && resultCount}</p>

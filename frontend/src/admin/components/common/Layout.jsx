@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, Suspense, lazy } from 're
 import { Outlet, Link, useLocation, useNavigationType } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
+import { isWorkspaceSubscriptionReadOnly } from '../../../utils/workspaceActions';
 import Topbar from './Topbar';
 import { OfflineDraftsProvider } from '../../../offline/OfflineDrafts';
 import { NativeDeviceBridge } from '../../../native/NativeDeviceBridge';
@@ -50,6 +51,7 @@ import { enterWorkspacePage, followPrimaryAction, routeDirection } from './works
 
 const StudioControlReview = import.meta.env.DEV ? lazy(() => import('./StudioControlReview')) : null;
 const PHONE_WORKSPACE_QUERY = '(max-width: 768px)';
+const RECORD_REGISTERS = /^\/admin\/(?:contacts|studio-projects|projects|crm|post-production|quotations|invoices)\/?$/;
 
 const pageTitles = {
   '': 'Overview', 'shoot-day': 'Shoot day', 'offline-drafts': 'Offline drafts',
@@ -198,6 +200,8 @@ function StudioLayout() {
     return () => { document.title = previous; };
   }, [location.pathname, user?.workspace?.name]);
   const drawerOpen = !iPhoneNavigation && isDrawerLayout && isSidebarOpen;
+  const showSubscriptionNotice = IS_COMMERCIAL_DEPLOYMENT && !isFocusMode &&
+    RECORD_REGISTERS.test(location.pathname) && isWorkspaceSubscriptionReadOnly(user?.workspace);
   const compact = isSidebarCompact && !isDrawerLayout;
   const drawerRef = useStudioDialog(() => setIsSidebarOpen(false), { enabled: drawerOpen });
   const openSidebar = event => {
@@ -217,6 +221,10 @@ function StudioLayout() {
     <div className="studio-workspace">
       {!isFocusMode && <Topbar nativeNavigation={iPhoneNavigation} navOpen={drawerOpen} onMenuClick={openSidebar} />}
       {sessionError && <div className="studio-session-warning" role="status"><span>{sessionError}</span><button className="studio-button small" type="button" onClick={() => window.location.reload()}>Retry connection</button></div>}
+      {showSubscriptionNotice && <div className="studio-session-warning studio-subscription-notice" role="status">
+        <span>This studio is read-only. An active subscription is required to create records.</span>
+        {canAccessStudioPath(user, '/admin/subscription') && <Link className="studio-button small" to="/admin/subscription">View subscription</Link>}
+      </div>}
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="studio-preview-label" hidden={!user?.isPreview}>DESIGN PREVIEW · SAMPLE DATA · Changes in this local preview are temporary.</div>}
         <main ref={mainRef} id="studio-main" className={"studio-main" + (["/admin/users", "/admin/activity-log"].includes(location.pathname) ? " studio-legacy-page" : "")} tabIndex={-1}>
         <Suspense fallback={<div className="studio-loading" role="status"><span className="studio-loader" /> Opening your workspace…</div>}>

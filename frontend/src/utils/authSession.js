@@ -46,7 +46,7 @@ export async function verifyStoredSession(session, { fetcher, api = '', signal, 
     const profile = await response.json();
     const id = String(profile?._id || profile?.id || '');
     if (profile?.role !== 'admin' || !id || id !== String(session.user._id || session.user.id || '')) return { status: 'expired' };
-    // Keep workspace metadata while accepting only verified identity fields.
+    // Keep local workspace context and refresh the fields supplied by the verified profile.
     const user = { ...session.user, id, role: profile.role };
     for (const field of ['firstName', 'lastName', 'email']) if (typeof profile[field] === 'string') user[field] = profile[field];
     user.moduleAccess = Array.isArray(profile.moduleAccess) ? [...profile.moduleAccess] : profile.moduleAccess == null ? null : [];
@@ -58,6 +58,9 @@ export async function verifyStoredSession(session, { fetcher, api = '', signal, 
       if (typeof workspace.id !== 'string' || !workspace.id || (user.workspace?.id && user.workspace.id !== workspace.id)) return { status: 'expired' };
       user.workspace = { ...user.workspace, id: workspace.id, setupRequired: workspace.setupRequired };
       if (typeof workspace.name === 'string') user.workspace.name = workspace.name;
+      for (const field of ['state', 'subscriptionStatus', 'status', 'trialEndsAt']) {
+        if (typeof workspace[field] === 'string') user.workspace[field] = workspace[field];
+      }
       if (['owner', 'admin', 'staff'].includes(profile.workspaceRole)) {
         user.workspaceRole = profile.workspaceRole;
         user.workspace.role = profile.workspaceRole;

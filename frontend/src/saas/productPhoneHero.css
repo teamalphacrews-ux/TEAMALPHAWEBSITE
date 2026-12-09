@@ -1,9 +1,8 @@
 /* The phone opens on a short introduction and the actual workspace tour. */
-.sos-hero-action-short { display: none; }
+.sos-hero-action-short,
+.sos-phone-headline { display: none; }
 
 @media screen and (max-width: 600px) {
-  #workspace .sos-hero-action-short { display: inline; }
-  #workspace .sos-hero-action-wide { display: none; }
   .sos-product.sos-prismatic.sos-reactor .sos-header .sos-header-inner {
     width: 100%;
     min-height: 60px;
@@ -77,15 +76,25 @@
   }
   .sos-product.sos-prismatic .sos-menu-button[aria-expanded="true"]::after { transform: rotate(-45deg); }
 
+}
+
+/* Compact hero layout, including phones in landscape. */
+@media screen and (max-width: 767px),
+  screen and (max-width: 960px) and (max-height: 520px) and (pointer: coarse) {
+  #workspace .sos-hero-action-short { display: inline; }
+  #workspace .sos-hero-action-wide { display: none; }
   .sos-product #workspace {
-    --hero-gutter: clamp(16px, 4.6vw, 26px);
+    --hero-gutter: clamp(16px, 4.6vw, 28px);
+    --hero-display-size: clamp(2.45rem, 12vw, 4rem);
+    --hero-cover-top: 90px;
+    --hero-cover-bottom: 26px;
     --hero-pad-start: max(var(--hero-gutter), env(safe-area-inset-left));
     --hero-pad-end: max(var(--hero-gutter), env(safe-area-inset-right));
   }
   .sos-product.sos-preview-refined #sos-reference-hero {
     min-height: 0;
     align-items: stretch;
-    padding: 94px var(--hero-pad-end) 26px var(--hero-pad-start);
+    padding: calc(var(--hero-cover-top) + env(safe-area-inset-top)) var(--hero-pad-end) var(--hero-cover-bottom) var(--hero-pad-start);
   }
   .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-content {
     align-items: start;
@@ -95,7 +104,7 @@
     text-align: start;
   }
   .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-overlay {
-    background: linear-gradient(100deg, rgb(0 0 0 / 76%) 0%, rgb(0 0 0 / 42%) 66%, rgb(0 0 0 / 18%));
+    background: linear-gradient(100deg, rgb(0 0 0 / 84%), rgb(0 0 0 / 62%) 66%, rgb(0 0 0 / 22%));
   }
   .sos-product #sos-reference-hero :is(.sos-reference-mark, .sos-reference-connections),
   .sos-product #workspace .sos-launch-audiences,
@@ -107,10 +116,10 @@
     margin: 0;
     color: #faf9f6;
     font-family: var(--sx-public-font);
-    font-size: clamp(2.35rem, 10.8vw, 3.5rem);
-    font-weight: 630;
-    line-height: 1.035;
-    letter-spacing: -.035em;
+    font-size: var(--hero-display-size);
+    font-weight: 650;
+    line-height: 1.08;
+    letter-spacing: -.03em;
     text-align: start;
     text-shadow: none;
     text-wrap: wrap;
@@ -125,11 +134,11 @@
   .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-pitch,
   .sos-product.sos-prismatic #workspace .sos-launch-pitch > p:first-child {
     width: 100%;
-    max-width: 34ch;
+    max-width: 45ch;
     margin: 14px 0 0;
-    color: #e3e2e4;
+    color: #e9e7e7;
     text-align: start;
-    font: 480 1rem/1.5 var(--sx-public-font);
+    font: 500 1.1667rem/1.5 var(--sx-public-font);
   }
   .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-pitch > p { margin: 0; color: inherit; font: inherit; }
   .sos-product #workspace :is(.sos-reference-pitch, .sos-launch-pitch) > p:first-child :is(span, br) { display: none; }
@@ -137,11 +146,11 @@
   .sos-product.sos-prismatic #workspace .sos-launch-actions {
     display: flex;
     flex-flow: row wrap;
-    align-items: center;
+    align-items: stretch;
     justify-content: start;
     width: 100%;
-    max-width: none;
-    gap: 4px 10px;
+    max-width: 24rem;
+    gap: 8px;
     margin: 20px 0 0;
   }
   .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-actions a,
@@ -149,19 +158,20 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 auto;
-    min-height: 46px;
+    flex: 1 1 8rem;
+    min-width: 0;
+    min-height: 48px;
     width: auto;
     margin: 0;
-    padding: 10px 12px;
-    gap: 6px;
+    padding: 9px 10px;
+    gap: 7px;
     border-radius: 10px;
-    font: 650 .9rem/1.35 var(--sx-public-font);
+    font: 650 1.0833rem/1.3 var(--sx-public-font);
+    font-size: 1.0833rem !important;
     white-space: normal;
     box-shadow: none;
   }
   .sos-product.sos-prismatic #workspace .sos-launch-actions > .sos-launch-tour {
-    order: -1;
     background: var(--sx-public-action);
     color: var(--sx-public-on-action) !important;
   }
@@ -179,20 +189,33 @@
   }
   .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-readiness,
   .sos-product.sos-prismatic #workspace .sos-launch-pitch > .sos-preview-readiness {
-    max-width: 32ch;
+    max-width: min(38ch, 100% - 56px);
     margin: 12px 0 0;
-    color: #d0cdd0;
-    font: 470 .8125rem/1.45 var(--sx-public-font);
+    color: #e0d9dc !important;
+    font: 500 1rem/1.45 var(--sx-public-font);
+    font-size: 1rem !important;
     text-align: start;
   }
   .sos-product.sos-preview-refined #sos-reference-hero .sos-hero-motion-toggle {
     top: auto;
     right: var(--hero-pad-end);
-    bottom: 14px;
+    bottom: var(--hero-cover-bottom);
     width: 44px;
     height: 44px;
+    padding: 0;
+    background: #181719ed;
   }
-  .sos-product #sos-reference-hero .sos-hero-motion-toggle[aria-disabled="true"] { display: none; }
+  .sos-product #sos-reference-hero .sos-hero-motion-toggle > span { display: none; }
+
+  /* Let the invitation and its controls be usable from the first paint. */
+  .sos-product.sos-preview-refined #sos-reference-hero [data-reference-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .sos-product #workspace :is(.sos-headline-word > span, .sos-launch-pitch) {
+    animation: none;
+  }
 
   /* The alternate app entry uses the same mobile cover and natural scroll. */
   .sos-product.sos-prismatic #workspace .sos-hero-runway { height: auto; }
@@ -200,8 +223,8 @@
     position: relative;
     top: auto;
     height: auto;
-    padding: 34px 0 26px;
-    background: linear-gradient(100deg, #000b, #0006 65%, #0003), url("/assets/studio-x-os/media/20261115/fluid-hero-poster-c2fb6664b63b.jpg") center / cover;
+    padding: calc(var(--hero-cover-top) - 60px) 0 var(--hero-cover-bottom);
+    background: linear-gradient(100deg, #000d, #000a 66%, #0004), url("/assets/studio-x-os/media/20261115/fluid-hero-poster-c2fb6664b63b.jpg") center / cover;
   }
   .sos-product.sos-prismatic #workspace .sos-hero-pin :is(.sos-optical-chamber, .sos-hero-motion-toggle, .sos-hero-lightning) { display: none; }
   .sos-product.sos-prismatic #workspace .sos-hero-pin .sos-container {
@@ -225,3 +248,20 @@
     margin-top: 20px;
   }
 }
+
+@media screen and (max-width: 960px) and (max-height: 520px) and (pointer: coarse) {
+  .sos-product #workspace {
+    --hero-display-size: clamp(2.85rem, 6.6vw, 4.25rem);
+    --hero-cover-top: 84px;
+    --hero-cover-bottom: 20px;
+  }
+  .sos-product.sos-preview-refined #sos-reference-hero .sos-reference-content { margin-inline: 0; }
+}
+
+@media (hover: none) {
+  .sos-product #workspace :is(.sos-reference-actions, .sos-launch-actions) > a:hover {
+    transform: none;
+  }
+}
+
+.sos-product #sos-reference-hero .sos-hero-motion-toggle[aria-disabled="true"] { display: none; }

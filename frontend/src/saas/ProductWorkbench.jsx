@@ -1,42 +1,43 @@
-import { createElement, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Camera, ShieldCheck, SlidersHorizontal, UsersRound } from 'lucide-react';
-import ProductWorkspaceCapture from './ProductWorkspaceCapture';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import ProductFullPhoneCapture from './ProductFullPhoneCapture';
+import ProductWorkspaceMockup from './ProductWorkspaceMockup';
+import { hasOriginalPhoneCaptures, originalPhoneCapture } from './productPhoneCaptures';
 import './productWorkbench.css';
 
 const mediaQuery = '(max-width: 850px), (max-height: 760px), (prefers-reduced-motion: reduce)';
 const capabilities = [
-  { name: 'People', screen: 'team', theme: 'light', caption: 'Team members and their workspace roles', icon: UsersRound, title: 'People, in the right place.', copy: 'Contacts, team invitations and owner, administrator and staff roles. Give each person their own access to your studio workspace.', label: 'YOUR STUDIO · YOUR TEAM' },
-  { name: 'Your view', screen: 'overview', theme: 'dark', caption: 'Today’s schedule and studio priorities', icon: SlidersHorizontal, title: 'A view that feels like you.', copy: 'Arrange your overview, hide cards you don’t need and bring them back later. Move between daylight and dark modes with considered motion.', label: 'PERSONAL, BY DESIGN' },
-  { name: 'Your brand', screen: 'studio-brand', theme: 'light', caption: 'Document logo, accent color and typography', icon: Camera, title: 'Your name on the experience.', copy: 'Studio profile, logo, business details and document templates. Present quotes, invoices and client updates with your studio’s identity.', label: 'A CONSIDERED CLIENT EXPERIENCE' },
-  { name: 'Your studio', screen: 'settings', theme: 'dark', caption: 'Settings for the sample workspace', icon: ShieldCheck, title: 'Space for your own business.', copy: 'Separate studio workspaces keep business records together. Invite your team as you grow, with a plan based on the seats you need.', label: 'ROOM TO GROW' },
+  { name: 'People', screen: 'team', theme: 'light', caption: 'Team members and their workspace roles', phone: 'project', phoneCaption: 'Assigned crew in the project overview', title: 'People, in the right place.', copy: 'Contacts, team invitations and owner, administrator and staff roles. Give each person their own access to your studio workspace.' },
+  { name: 'Your view', screen: 'overview', theme: 'dark', caption: 'Today’s schedule and studio priorities', phone: 'overview', phoneCaption: 'Studio overview', title: 'A view that feels like you.', copy: 'Arrange your overview, hide cards you don’t need and bring them back later. Choose day or dark mode and set a comfortable text size.' },
+  { name: 'Your brand', screen: 'studio-brand', theme: 'light', caption: 'Document logo, accent color and typography', phone: 'settings', phoneCaption: 'Studio profile and brand settings', title: 'Your name on the experience.', copy: 'Studio profile, logo, business details and document templates. Present quotes, invoices and client updates with your studio’s identity.' },
+  { name: 'Your studio', screen: 'settings', theme: 'dark', caption: 'Settings for the sample workspace', phone: 'navigation', phoneCaption: 'Studio menu and workspace controls', title: 'Space for your own business.', copy: 'Separate studio workspaces keep business records together. Invite your team as you grow, with a plan based on the seats you need.' },
 ];
 const clamp = value => Math.max(0, Math.min(1, value));
 
 export function CapabilityArt({ index }) {
-  const { screen, theme, caption } = capabilities[index];
+  const { screen, theme, caption, phone, phoneCaption } = capabilities[index];
+  const capture = originalPhoneCapture(phone, theme);
   return (
-    <div className={'sos-feature-art sos-workbench-art art-' + index}>
-      <ProductWorkspaceCapture
-        view={screen}
-        theme={theme}
-        caption={caption}
-        className="sos-workbench-capture"
-      />
-    </div>
+    <figure className="sos-workbench-art">
+      {capture ? <ProductFullPhoneCapture capture={capture} /> : <ProductWorkspaceMockup view={screen} theme={theme} className="sos-chapter-preview" />}
+      <figcaption className="sos-workbench-caption">{capture ? phoneCaption : `${caption} · Sample preview`}</figcaption>
+    </figure>
   );
 }
 
-export default function ProductWorkbench() {
+export default function ProductWorkbench({ scrollDriven = true }) {
   const root = useRef(null), runway = useRef(null), pin = useRef(null), viewport = useRef(null), rail = useRef(null), panels = useRef([]);
-  const [compact, setCompact] = useState(() => typeof window === 'undefined' || window.matchMedia(mediaQuery).matches);
+  const [compactViewport, setCompactViewport] = useState(() => typeof window === 'undefined' || window.matchMedia(mediaQuery).matches);
+  const compact = hasOriginalPhoneCaptures || !scrollDriven || compactViewport;
   const [active, setActive] = useState(0);
   const activeRef = useRef(0), navigation = useRef(null);
   useEffect(() => {
+    if (!scrollDriven) return;
     const media = window.matchMedia(mediaQuery);
-    const update = () => setCompact(media.matches);
+    const update = () => setCompactViewport(media.matches);
     update(); media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
-  }, []);
+  }, [scrollDriven]);
   useEffect(() => {
     const element = root.current;
     navigation.current = null;
@@ -93,24 +94,27 @@ export default function ProductWorkbench() {
     choose(next);
     event.currentTarget.querySelectorAll('button')[next]?.focus({ preventScroll: true });
   };
-  return <section ref={root} className="sos-workbench sos-container" id="features" data-workbench={compact ? 'tabbed' : 'pinned'}>
-    <div className="sos-section-heading"><h2>Built for<br/>the whole picture.</h2><p>From a photographer’s first independent studio<br/>to a team with several projects in motion.</p></div>
+  return <section ref={root} className="sos-workbench sos-container" id="features" aria-labelledby="sos-workbench-heading" data-workbench={compact ? 'tabbed' : 'pinned'}>
+    <header className="sos-section-heading"><h2 id="sos-workbench-heading">Make the workspace<br /><span>your own.</span></h2><p>Explore team access, overview preferences, studio branding and separate workspaces.</p></header>
     <div className="sos-workbench-runway" ref={runway}>
       <div className="sos-workbench-pin" ref={pin}>
         <div className="sos-workbench-controls">
           <div className="sos-workbench-tabs" role="tablist" aria-label="Explore studio capabilities" onKeyDown={keys}>
-            {capabilities.map((item,index) => <button key={item.name} type="button" role="tab" id={'workbench-tab-'+index} aria-selected={active===index} aria-controls={'workbench-panel-'+index} tabIndex={active===index ? 0 : -1} onClick={()=>choose(index)}>{item.name}</button>)}
+            {capabilities.map((item,index) => <button key={item.name} type="button" role="tab" id={'workbench-tab-'+index} aria-selected={active === index} aria-controls={'workbench-panel-'+index} tabIndex={active === index ? 0 : -1} onClick={()=>choose(index)}>{item.name}</button>)}
           </div>
           <div className="sos-workbench-arrows"><button type="button" aria-label="Previous capability" disabled={active===0} onClick={()=>choose(active-1)}><ArrowLeft size={18}/></button><button type="button" aria-label="Next capability" disabled={active===3} onClick={()=>choose(active+1)}><ArrowRight size={18}/></button></div>
         </div>
         <div className="sos-workbench-viewport" ref={viewport}>
           <div className="sos-workbench-rail" ref={rail}>
-            {capabilities.map((item,index) => <div key={item.name} ref={node=>{panels.current[index]=node;}} className={'sos-workbench-plate plate-'+index} id={'workbench-panel-'+index} role="tabpanel" aria-labelledby={'workbench-tab-'+index} aria-hidden={active!==index ? true : undefined} hidden={compact && active!==index} inert={active!==index} tabIndex={active===index ? 0 : -1}>
-              <div className="sos-workbench-copy"><span className="sos-workbench-symbol">{createElement(item.icon,{size:27,strokeWidth:1.4})}</span><h3>{item.title}</h3><p>{item.copy}</p><span className="sos-workbench-label">{item.label}</span></div><CapabilityArt index={index}/>
+            {capabilities.map((item,index) => <div key={item.name} ref={node=>{panels.current[index]=node;}} className={'sos-workbench-plate plate-'+index} id={'workbench-panel-'+index} role="tabpanel" aria-labelledby={'workbench-tab-'+index} aria-hidden={active !== index || undefined} hidden={compact && active !== index} inert={active !== index} tabIndex={active === index ? 0 : -1}>
+              <div className="sos-workbench-copy">
+                <h3>{item.title}</h3>
+                <p>{item.copy}</p>
+              </div>
+              <CapabilityArt index={index} />
             </div>)}
           </div>
         </div>
-        <div className="sos-workbench-bottom"><span>One connected studio. A view of your own.</span><span>Product screen captures · Sample studio</span></div>
       </div>
     </div>
   </section>;

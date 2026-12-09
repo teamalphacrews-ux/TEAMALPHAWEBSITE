@@ -1,26 +1,165 @@
-.sos-product .sos-client-capture{min-width:0;width:100%;align-self:start;border:1px solid #ffffff30;border-radius:16px;background:#0c0c10;color:#f5f5f7;overflow:hidden;text-align:left}
-.sos-product .sos-client-capture-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #ffffff1f}
-.sos-product .sos-client-capture-heading>strong{font-size:15px;line-height:1.5;font-weight:500;color:#f5f5f7}
-.sos-product .sos-client-capture-heading>div{display:flex;gap:3px;border:1px solid #777780;border-radius:999px;padding:3px}
-.sos-product .sos-client-capture-heading button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;border:0;border-radius:999px;background:transparent;color:#c8c8d2;font-family:inherit;font-size:13px;font-weight:500;line-height:1.5;cursor:pointer}
-.sos-product .sos-client-capture-heading button[aria-pressed=true]{background:#ededf1;color:#17171c}
-.sos-product .sos-client-capture-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px;border-bottom:1px solid #ffffff1f}
-.sos-product .sos-client-capture-tabs button{flex:1 0 auto;min-height:44px;padding:10px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#bfbfc9;font-family:inherit;font-size:13px;font-weight:500;line-height:1.5;cursor:pointer}
-.sos-product .sos-client-capture-tabs button:hover{background:#232329;color:#fff}
-.sos-product .sos-client-capture-tabs button[aria-selected=true]{background:#2b2b33;border-color:#72727c;color:#fff}
-.sos-product .sos-client-capture-status{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:0;padding:10px 16px;min-height:40px;color:#b8b8c2;font-size:12px;line-height:1.6}
-.sos-product .sos-client-capture-status button{font-family:inherit;font-size:13px;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;border:1px solid #777780;border-radius:9px;background:transparent;color:#fff;cursor:pointer}
-.sos-product .sos-client-capture-panel{min-width:0;background:#111115;border:6px solid #0c0c10}
-.sos-product .sos-client-capture-panel picture{display:block}
-.sos-product .sos-client-capture-panel img{display:block;width:100%;height:auto;max-width:100%;margin:0;object-fit:contain}
-.sos-product .sos-client-capture-caption{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:16px}
-.sos-product .sos-client-capture-caption p{margin:0;max-width:54ch;color:#c8c8d2;font-size:13px;line-height:1.7}
-.sos-product .sos-client-capture-caption p span{display:block;margin-top:7px;color:#a6a6b2;font-size:12px}
-.sos-product .sos-client-capture-full{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;min-height:44px;margin-top:-5px;color:#eeeef5;font-size:12px;line-height:1.6}
-.sos-product .sos-client-capture-full.mobile{display:none}
-.sos-product .sos-client-capture-guide{display:flex;align-items:center;gap:10px;min-height:48px;padding:12px 16px;border-top:1px solid #ffffff1f;color:#dedee8;font-size:13px;line-height:1.6;text-decoration:none}
-.sos-product .sos-client-capture-guide>svg:last-child{margin-left:auto}
-.sos-product .sos-client-capture :is(a,button,[role=tabpanel]):focus-visible{outline:2px solid #fff;outline-offset:-4px}
-.sos-product .sos-client-capture-heading button[aria-pressed=true]:focus-visible{outline-color:#17171c}
-@media(max-width:600px){.sos-product .sos-client-capture-heading{padding:12px}.sos-product .sos-client-capture-tabs{padding:8px}.sos-product .sos-client-capture-tabs button{padding-inline:10px}.sos-product .sos-client-capture-panel{max-height:690px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#777780 #111115;scrollbar-width:thin}.sos-product .sos-client-capture-caption{flex-direction:column;gap:8px}.sos-product .sos-client-capture-full.desktop{display:none}.sos-product .sos-client-capture-full.mobile{display:inline-flex}.sos-product .sos-client-capture-heading>strong{font-size:14px}}
-@media(forced-colors:active){.sos-product .sos-client-capture :is(button,a){border:1px solid ButtonText}.sos-product .sos-client-capture button:is([aria-selected=true],[aria-pressed=true]){outline:2px solid Highlight;outline-offset:-4px}}
+.sos-smart-demo {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  text-align: start;
+  color: inherit;
+}
+
+.sos-smart-demo-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sos-smart-demo-tabs,
+.sos-smart-demo-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sos-smart-demo-controls :is(button, select) {
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 9px;
+  border: 1px solid #737988;
+  border-radius: 9px;
+  background: #1a1c22;
+  color: #f0eef1;
+  font-family: inherit;
+  font-size: max(13px, calc(1rem * var(--sx-screen-type-scale, 1)));
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.sos-smart-demo-controls button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.sos-smart-demo-fixed-theme {
+  color: inherit;
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+.sos-smart-demo-controls button:hover { background: #303643; }
+.sos-smart-demo-controls button:is([aria-selected="true"], [aria-pressed="true"]) {
+  border-color: #7f8cb3;
+  background: #e8edff;
+  color: #172036;
+}
+
+.sos-smart-demo-select { display: none; position: relative; min-width: 0; }
+.sos-smart-demo-select select {
+  width: 100%;
+  padding-inline-end: 28px;
+  appearance: none;
+  color-scheme: dark;
+}
+.sos-smart-demo-select svg {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  transform: translateY(-50%);
+  color: #fff;
+  pointer-events: none;
+}
+
+.sos-smart-demo-panel {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding: clamp(11px, 2vw, 22px);
+  border: 1px solid #838ca348;
+  border-radius: 16px;
+  background: linear-gradient(150deg, #b4bde245, #6f82b426);
+}
+
+.sos-smart-demo :is(button, select, a, [role="tabpanel"]):focus-visible {
+  outline: 2px solid #788bd2;
+  outline-offset: 2px;
+}
+
+.sos-smart-demo-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--mock-border);
+}
+
+.sos-smart-demo-brand img { flex: none; border-radius: 5px; }
+.sos-smart-demo-brand strong { display: block; line-height: 1.2; }
+.sos-smart-demo-brand small { margin-top: 2px; }
+
+.sos-smart-demo-cover {
+  min-height: 124px;
+  border-radius: 11px;
+  background: #67402b url('/assets/quote-wallpapers/thumbs/desert-dunes.webp') center / cover no-repeat;
+}
+
+.sos-smart-demo-destinations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.sos-smart-demo-destinations button,
+.sos-smart-demo-back {
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid var(--mock-border);
+  border-radius: 8px;
+  background: var(--mock-panel);
+  color: var(--mock-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.sos-smart-demo-destinations button { align-items: start; min-height: 59px; }
+.sos-smart-demo-destinations button svg,
+.sos-smart-demo-back svg { flex: none; color: var(--mock-accent); }
+.sos-smart-demo-destinations button:hover,
+.sos-smart-demo-back:hover { background: var(--mock-raised); }
+.sos-smart-demo-back { align-self: start; }
+.sos-smart-demo-destinations strong { display: block; font-size: max(13px, calc(14px * var(--sx-screen-type-scale, 1))); line-height: 1.2; }
+.sos-smart-demo-destinations small { margin-top: 3px; }
+
+.sos-smart-demo-caption { display: grid; gap: 4px; }
+.sos-smart-demo-caption p { margin: 0; max-width: 52ch; font-size: 1rem; line-height: 1.5; }
+.sos-smart-demo-caption > span { font-size: .8125rem; opacity: .85; }
+
+.sos-smart-demo-guide {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: inherit;
+  font-size: max(13px, calc(1rem * var(--sx-screen-type-scale, 1)));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+.sos-smart-demo-guide svg { flex: none; }
+
+@media (max-width: 600px) {
+  .sos-smart-demo-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .sos-smart-demo-tabs { display: none; }
+  .sos-smart-demo-select { display: block; }
+  .sos-smart-demo-controls select { font-size: max(16px, calc(1rem * var(--sx-screen-type-scale, 1))); }
+}
+
+@media (max-width: 350px) {
+  .sos-smart-demo-controls :is(button, select) { padding-inline-start: 6px; }
+  .sos-smart-demo-themes svg { display: none; }
+  .sos-smart-demo-panel { padding-inline: 5px; }
+  .sos-smart-demo-destinations button { flex-direction: column; gap: 4px; }
+}
+
+@media (forced-colors: active) {
+  .sos-smart-demo-controls button:is([aria-selected="true"], [aria-pressed="true"]) {
+    border-color: Highlight;
+    outline: 1px solid Highlight;
+    outline-offset: -3px;
+  }
+}

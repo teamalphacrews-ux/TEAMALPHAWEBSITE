@@ -110,6 +110,12 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const plan = plans.find(item => item.id === workspace?.planId);
   const daysLeft = trialDaysLeft(workspace?.trialEndsAt);
   const isTrial = ['trialing', 'trial'].includes(workspace?.subscriptionStatus);
+  const trialEnded = isTrial && daysLeft === 0;
+  const trialDate = safeDate(workspace?.trialEndsAt);
+  const subscriptionLabel = statusLabel(trialEnded ? 'expired' : workspace?.subscriptionStatus);
+  const subscriptionDetail = isTrial && !trialEnded
+    ? `${daysLeft ?? '—'} days left in your trial · Ends ${trialDate}`
+    : trialEnded ? `${subscriptionLabel} on ${trialDate}` : subscriptionLabel;
   const seatLimit = Number(data?.seats?.limit) || 0, seatsUsed = Number(data?.seats?.used) || 0;
   const teamView = IS_COMMERCIAL_DEPLOYMENT && currentTab === 'team';
   const inviteAction = <button type="button" className="studio-button primary" onClick={openInvite} disabled={previewMode || !owner || Boolean(busy) || seatsUsed >= seatLimit}><MailPlus size={16} />Invite a member</button>;
@@ -136,7 +142,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
           <section className="studio-card saas-workspace-hero">
             <span className="saas-workspace-emblem"><Building2 size={26} strokeWidth={1.5} aria-hidden="true" /></span>
             <div><h2>{workspace.name}</h2><p>{roleLabel(data.role)}<span aria-hidden="true"> · </span><span className="saas-workspace-slug">{workspace.slug}</span></p></div>
-            <span className={'saas-state ' + (isTrial ? 'is-trial' : '')}>{statusLabel(workspace.subscriptionStatus)}</span>
+            <span className={'saas-state ' + (isTrial && !trialEnded ? 'is-trial' : '')}>{subscriptionLabel}</span>
           </section>
           <div className="saas-summary-grid"><article className="studio-card saas-summary"><span>Your plan</span><strong>{plan?.name || workspace.planId || 'Not selected'}</strong><small>{statusLabel(workspace.subscriptionStatus)}</small></article><article className="studio-card saas-summary"><span>Studio seats</span><strong>{seatsUsed}<em> / {seatLimit || '—'}</em></strong><small>Seats in use</small></article><article className="studio-card saas-summary"><span>{isTrial ? 'Trial remaining' : 'Team members'}</span><strong>{isTrial && daysLeft !== null ? daysLeft : members.length}<em>{isTrial ? ' days' : ''}</em></strong><small>{isTrial ? 'Until ' + safeDate(workspace.trialEndsAt) : 'Working together in this studio'}</small></article></div>
           <div className="saas-overview-grid"><section className="studio-card saas-content-card"><span className="saas-section-icon"><UsersRound size={21} /></span><h3>Bring your people together.</h3><p>Invite the people behind your projects and give each person their own sign-in.</p><div className="saas-avatar-stack" aria-label={members.length + ' studio members'}>{members.slice(0, 5).map(member => <span key={workspaceId(member)} title={memberName(member)}>{(member.firstName?.[0] || member.email?.[0] || '?').toUpperCase()}</span>)}</div><button type="button" className="studio-button" onClick={() => selectTab('team')}>Manage studio team<ArrowRight size={15} /></button></section><section className="studio-card saas-content-card"><span className="saas-section-icon"><ShieldCheck size={21} /></span><h3>A workspace of your own.</h3><p>Your branding, clients, documents and connected tools belong to this studio. Switch studios from the sidebar to open a different workspace.</p><Link className="studio-button" to="/admin/settings">Open studio settings<ArrowRight size={15} /></Link></section></div>
@@ -158,7 +164,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
           <section className="studio-card saas-content-card"><div className="saas-section-heading"><div><h3>Pending invitations <span className="saas-count">{invitations.length}</span></h3><p>Invitations reserve access until they’re accepted, expire or are revoked.</p></div></div>{invitations.length ? <div className="saas-member-list">{invitations.map(invitation => <article className="saas-member saas-invitation" key={workspaceId(invitation)}><span className="saas-member-avatar" aria-hidden="true"><MailPlus size={17} /></span><div className="saas-member-identity"><strong>{invitation.email}</strong><span>Expires {safeDate(invitation.expiresAt)}</span></div><span className="saas-member-role-label">{roleLabel(invitation.role)}</span>{owner && <button type="button" className="studio-button small" disabled={previewMode || Boolean(busy)} onClick={() => { setFormError(''); setDialog({ type: 'revoke', invitation }); }}>Revoke</button>}</article>)}</div> : <div className="saas-empty"><MailPlus size={23} /><p>No invitations waiting.</p><small>Your team’s next chapter starts with an invitation.</small></div>}</section>
         </>}
         {currentTab === 'subscription' && <>
-          <section className="studio-card saas-subscription-summary"><div><span className="saas-kicker">YOUR CURRENT SUBSCRIPTION</span><h3>{plan?.name || workspace.planId || 'No plan selected'}</h3><p>{isTrial ? `${daysLeft ?? '—'} days left in your trial · Ends ${safeDate(workspace.trialEndsAt)}` : statusLabel(workspace.subscriptionStatus)}</p></div><div><strong>{seatsUsed}<span> / {seatLimit || '—'} seats</span></strong><small>Manage your team as your studio grows.</small></div></section>
+          <section className="studio-card saas-subscription-summary"><div><span className="saas-kicker">YOUR CURRENT SUBSCRIPTION</span><h3>{plan?.name || workspace.planId || 'No plan selected'}</h3><p>{subscriptionDetail}</p></div><div><strong>{seatsUsed}<span> / {seatLimit || '—'} seats</span></strong><small>Manage your team as your studio grows.</small></div></section>
           <div className="saas-plan-heading"><h3>Room for every stage.</h3><p>Choose the capacity that fits your studio.</p></div>
           <div className="saas-plan-grid">{plans.map(item => {
             const price = planPrice(item), current = item.id === workspace.planId, available = !previewMode && owner && data.billing?.configured && item.configured && price;

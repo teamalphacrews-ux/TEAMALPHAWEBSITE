@@ -1,6 +1,7 @@
 @media (max-width: 768px) {
   html:not([data-studio-keyboard]):has(#sx-workspace-shell.studio-native-phone:not(.studio-focus-mode)) {
-    --workspace-dock-height: calc(74px + env(safe-area-inset-bottom));
+    --workspace-dock-lift: 16px;
+    --workspace-dock-height: calc(74px + var(--workspace-dock-lift) + env(safe-area-inset-bottom));
     scroll-padding-block-end: var(--workspace-dock-height);
   }
   #sx-workspace-shell.studio-native-phone {
@@ -32,6 +33,28 @@
     --workspace-section-gap: var(--workspace-phone-stack-gap);
   }
   #sx-workspace-shell.studio-native-phone .studio-heading-actions { gap: 8px; }
+  :is(#sx-workspace-shell, .studio-app) main.studio-main .workspace-register-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+  }
+  :is(#sx-workspace-shell, .studio-app) .workspace-register-heading > .workspace-register-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    inline-size: 100%;
+    gap: 8px;
+  }
+  :is(#sx-workspace-shell, .studio-app) .workspace-register-heading > .workspace-register-actions:empty { display: none; }
+  :is(#sx-workspace-shell, .studio-app) main.studio-main .workspace-register-heading .studio-button {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
   #sx-workspace-shell.studio-native-phone :is(.studio-button, .studio-control-button, .reference-button, .workspace-action-trigger, .studio-select-trigger, .studio-select-native) {
     font-family: var(--studio-font);
   }
@@ -59,7 +82,7 @@
     place-items: center;
     box-sizing: border-box;
     min-block-size: var(--workspace-dock-height);
-    padding: 5px var(--workspace-phone-right) calc(6px + env(safe-area-inset-bottom)) var(--workspace-phone-left);
+    padding: 5px var(--workspace-phone-right) calc(6px + var(--workspace-dock-lift, 0px) + env(safe-area-inset-bottom)) var(--workspace-phone-left);
     border-block-start: 1px solid var(--studio-border);
     background: var(--studio-canvas);
   }

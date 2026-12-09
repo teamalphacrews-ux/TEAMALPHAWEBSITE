@@ -1,29 +1,45 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, CheckCheck, Clapperboard, FileText, MessageCircle, UsersRound, Wallet } from 'lucide-react';
+import { CheckCheck, Clapperboard, FileText, MessageCircle, UsersRound, Wallet } from 'lucide-react';
 import './productJourney.css';
 import './productProjectTable.css';
-import ProductWorkspaceCapture from './ProductWorkspaceCapture';
+import ProductFullPhoneCapture from './ProductFullPhoneCapture';
+import ProductWorkspaceMockup from './ProductWorkspaceMockup';
+import { hasOriginalPhoneCaptures, originalPhoneCapture } from './productPhoneCaptures';
 
 const chapters = [
-  { id:'enquiry', label:'Enquire', icon:MessageCircle, eyebrow:'START WITH THE PERSON', title:'Enquiries, managed.\nOpportunities, in view.', copy:'A name, a date, a story waiting to happen. Keep the brief and next follow-up with the enquiry, so a promising conversation does not disappear between messages.', outcome:'From first hello to a considered proposal.', detail:'Brief · Event details · Follow-up' },
-  { id:'quote', label:'Quote', icon:FileText, eyebrow:'MAKE THE YES FEEL SIMPLE', title:'A beautiful proposal.\nReady for a decision.', copy:'Build from your studio’s templates, refine the collection and set an expiry. Your client reviews and accepts through a private link — with the agreed scope kept with the project.', outcome:'The proposal becomes part of the project story.', detail:'Collection · Terms · Online acceptance' },
-  { id:'plan', label:'Plan', icon:UsersRound, eyebrow:'PUT THE RIGHT PEOPLE IN THE PICTURE', title:'One shared plan.\nEveryone in place.', copy:'Dates, venues, crew and responsibilities belong together. Give the people behind the photographs the project context they need before the shoot begins.', outcome:'Less repeating the brief. Clearer ownership.', detail:'Calendar · Crew · Responsibilities' },
-  { id:'collect', label:'Collect', icon:Wallet, eyebrow:'KEEP THE BUSINESS IN FOCUS', title:'Know what’s received.\nAnd what comes next.', copy:'An accepted quote can become a draft invoice for your studio to review and issue. Share the payment schedule and bank or UPI instructions; record and verify receipts as they arrive.', outcome:'A clear payment plan for you and your client.', detail:'Issued invoice · Milestones · Recorded payments' },
-  { id:'deliver', label:'Deliver', icon:Clapperboard, eyebrow:'THE EXPERIENCE CONTINUES AFTER THE SHOOT', title:'From the final edit.\nTo their forever keepsakes.', copy:'Track the photographs, films and album through post-production. Show the assigned people, progress and approved delivery links through the same client smart link.', outcome:'One link, from the first proposal to the final frame.', detail:'Editing · Review · Approved delivery links' },
+  { id:'enquiry', label:'Enquire', icon:MessageCircle, title:'Enquiries, managed.\nOpportunities, in view.', copy:'A name, a date, a story waiting to happen. Keep the brief and next follow-up with the enquiry, so a promising conversation does not disappear between messages.', outcome:'From first hello to a considered proposal.', detail:'Brief · Event details · Follow-up' },
+  { id:'quote', label:'Quote', icon:FileText, title:'A beautiful proposal.\nReady for a decision.', copy:'Build from your studio’s templates, refine the collection and set an expiry. Your client reviews and accepts through a private link — with the agreed scope kept with the project.', outcome:'The proposal becomes part of the project story.', detail:'Collection · Terms · Online acceptance' },
+  { id:'plan', label:'Plan', icon:UsersRound, title:'One shared plan.\nEveryone in place.', copy:'Dates, venues, crew and responsibilities belong together. Give the people behind the photographs the project context they need before the shoot begins.', outcome:'Less repeating the brief. Clearer ownership.', detail:'Calendar · Crew · Responsibilities' },
+  { id:'collect', label:'Collect', icon:Wallet, title:'Know what’s received.\nAnd what comes next.', copy:'An accepted quote can become a draft invoice for your studio to review and issue. Share the payment schedule and bank or UPI instructions; record and verify receipts as they arrive.', outcome:'A clear payment plan for you and your client.', detail:'Issued invoice · Milestones · Recorded payments' },
+  { id:'deliver', label:'Deliver', icon:Clapperboard, title:'From the final edit.\nTo their forever keepsakes.', copy:'Track the photographs, films and album through post-production. Show the assigned people, progress and approved delivery links through the same client smart link.', outcome:'One link, from the first proposal to the final frame.', detail:'Editing · Review · Approved delivery links' },
 ];
 
-const journeyScreens = ['enquiries', 'client-smart-link-quote', 'project-detail', 'client-smart-link-payments', 'project-delivery'];
+const journeyScreens = [
+  { view: 'enquiries', caption: 'Enquiry and follow-up', phone: 'overview', theme: 'light', phoneCaption: 'Enquiries in the studio overview' },
+  { view: 'client-quote', caption: 'Client quotation', phone: 'project-documents', theme: 'dark', phoneCaption: 'Quotation and invoice in project documents' },
+  { view: 'project', caption: 'Project details', phone: 'project', theme: 'light', phoneCaption: 'Project details, assigned crew and shoot schedule' },
+  { view: 'client-payments', caption: 'Client payment schedule', phone: 'finance', theme: 'light', phoneCaption: 'Booking payments and balances in Finance' },
+  { view: 'production', caption: 'Project delivery', phone: 'production', theme: 'dark', phoneCaption: 'Production task board and upcoming deadlines' },
+];
 
 export function JourneyCapture({ active }) {
-  return <ProductWorkspaceCapture view={journeyScreens[active]} className="sos-capture-journey" />;
+  const { view, caption, phone, theme, phoneCaption } = journeyScreens[active];
+  const capture = originalPhoneCapture(phone, theme);
+  return (
+    <figure className="sos-project-figure">
+      {capture ? <ProductFullPhoneCapture capture={capture} /> : <ProductWorkspaceMockup view={view} className="sos-chapter-preview" />}
+      <figcaption className="sos-project-plate-caption">{capture ? phoneCaption : `${caption} · Sample preview`}</figcaption>
+    </figure>
+  );
 }
 
 const compactQuery = '(max-width: 850px), (max-height: 760px), (prefers-reduced-motion: reduce)';
 const bounded = value => Math.max(0, Math.min(1, value));
 
-export default function ProductJourney() {
+export default function ProductJourney({ scrollDriven = true }) {
   const [active, setActive] = useState(0);
-  const [compact, setCompact] = useState(true);
+  const [compactViewport, setCompactViewport] = useState(true);
+  const compact = hasOriginalPhoneCaptures || !scrollDriven || compactViewport;
   const section = useRef(null), runway = useRef(null), pin = useRef(null), navigation = useRef(null);
   const plateRefs = useRef([]);
   const activeRef = useRef(0), manual = useRef(null);
@@ -37,12 +53,13 @@ export default function ProductJourney() {
   }, []);
 
   useEffect(() => {
+    if (!scrollDriven) return;
     const media = window.matchMedia(compactQuery);
-    const update = () => setCompact(media.matches || typeof IntersectionObserver !== 'function');
+    const update = () => setCompactViewport(media.matches || typeof IntersectionObserver !== 'function');
     update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
-  }, []);
+  }, [scrollDriven]);
 
   useEffect(() => {
     const track = runway.current, stage = pin.current, surface = section.current;
@@ -168,24 +185,56 @@ export default function ProductJourney() {
     event.currentTarget.querySelectorAll('button')[next]?.focus({ preventScroll: true });
   };
 
-  return <section ref={section} className="sos-journey sos-project-table" id="workflow" data-project-mode={compact ? 'compact' : 'pinned'}>
-    <div className="sos-container sos-journey-heading"><div><h2>A first hello.<br/><span>A lifetime of memories.</span></h2></div><p>Follow one wedding through the work behind it.<br/>Every stage keeps the context of the one before.</p></div>
-    <div ref={runway} className="sos-project-runway">
-      <div ref={pin} className="sos-project-pin">
-        <div className="sos-container sos-project-stage">
-          <header className="sos-project-identity"><span className="sos-project-avatar">AR</span><div><strong>Anika & Rohan</strong><span>Wedding · Bengaluru</span></div><div className="sos-project-sample"><span>Sample project</span><strong>0{active + 1}<em>/</em>05</strong></div></header>
-          <div ref={navigation} className="sos-journey-navigation" role="group" aria-label="Jump to a project workflow stage" onKeyDown={keyNavigation}>{chapters.map((chapter, index) => <button type="button" key={chapter.id} aria-pressed={active === index} aria-controls={'sos-chapter-' + chapter.id} onClick={() => choose(index)}><span>0{index + 1}</span>{createElement(chapter.icon, { size: 16 })}<strong>{chapter.label}</strong><ArrowRight size={14}/></button>)}</div>
-          <div className="sos-project-composition">
-            <div className="sos-project-copy">{chapters.map((chapter, index) => <article key={chapter.id} id={'sos-chapter-' + chapter.id} className={'sos-journey-chapter' + (active === index ? ' is-active' : '')} hidden={active !== index} aria-hidden={active !== index}>
-              <h3>{chapter.title.split('\n').map((line, lineIndex) => <span key={line}>{lineIndex > 0 && <br/>}{line}</span>)}</h3><p>{chapter.copy}</p><div className="sos-journey-outcome"><CheckCheck size={17}/><span>{chapter.outcome}</span></div><span className="sos-journey-chapter-detail">{chapter.detail}</span>
-            </article>)}<div className="sos-project-scroll-note"><ArrowDown size={14}/><span>{compact ? 'Choose a stage to follow the project.' : 'Scroll to follow the project. Or choose a stage above.'}</span></div></div>
-            <div className="sos-project-deck">{chapters.map((chapter, index) => <div key={chapter.id} ref={node => { plateRefs.current[index] = node; }} className="sos-project-plate" data-active={active === index} inert={active !== index} aria-hidden={active !== index}>
-              <JourneyCapture active={index}/>
-            </div>)}</div>
+  return (
+    <section ref={section} className="sos-journey sos-project-table" id="workflow" aria-labelledby="sos-journey-heading" data-project-mode={compact ? 'compact' : 'pinned'}>
+      <header className="sos-container sos-journey-heading">
+        <h2 id="sos-journey-heading">One wedding.<br /><span>From enquiry to delivery.</span></h2>
+        <p>{hasOriginalPhoneCaptures ? 'Explore five stages of the studio workflow.' : 'Follow Anika and Rohan’s wedding through the five stages below.'}</p>
+      </header>
+      <div ref={runway} className="sos-project-runway">
+        <div ref={pin} className="sos-project-pin">
+          <div className="sos-container sos-project-stage">
+            {!hasOriginalPhoneCaptures && (
+              <header className="sos-project-identity">
+                <span className="sos-project-avatar" aria-hidden="true">AR</span>
+                <div><strong>Anika &amp; Rohan</strong><span>Wedding · Bengaluru</span></div>
+                <div className="sos-project-sample">
+                  <span>Sample project</span>
+                  <strong>{active + 1} of {chapters.length}</strong>
+                </div>
+              </header>
+            )}
+            <div ref={navigation} className="sos-journey-navigation" role="group" aria-label="Jump to a project workflow stage" onKeyDown={keyNavigation}>
+              {chapters.map((chapter, index) => (
+                <button type="button" key={chapter.id} aria-pressed={active === index} aria-controls={'sos-chapter-' + chapter.id} onClick={() => choose(index)}>
+                  {createElement(chapter.icon, { size: 16, 'aria-hidden': true })}
+                  <strong>{chapter.label}</strong>
+                </button>
+              ))}
+            </div>
+            <div className="sos-project-composition">
+              <div className="sos-project-copy">
+                {chapters.map((chapter, index) => (
+                  <article key={chapter.id} id={'sos-chapter-' + chapter.id} className="sos-journey-chapter" hidden={active !== index}>
+                    <h3>{chapter.title.split('\n').map((line, lineIndex) => <span key={line}>{lineIndex > 0 && <br />}{line}</span>)}</h3>
+                    <p>{chapter.copy}</p>
+                    <div className="sos-journey-outcome"><CheckCheck size={17} aria-hidden="true" /><span>{chapter.outcome}</span></div>
+                    <span className="sos-journey-chapter-detail">{chapter.detail}</span>
+                  </article>
+                ))}
+              </div>
+              <div className="sos-project-deck">
+                {chapters.map((chapter, index) => (
+                  <div key={chapter.id} ref={node => { plateRefs.current[index] = node; }} className="sos-project-plate" data-active={active === index} inert={active !== index} aria-hidden={active !== index}>
+                    <JourneyCapture active={index} />
+                  </div>
+                ))}
+              </div>
+            </div>
+            {!compact && <div className="sos-project-timeline" aria-hidden="true"><i /></div>}
           </div>
-          <div className="sos-project-timeline" aria-hidden="true"><i/></div>
         </div>
       </div>
-    </div>
-  </section>;
+    </section>
+  );
 }

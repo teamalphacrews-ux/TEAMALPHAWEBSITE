@@ -269,5 +269,7 @@ html[data-studio-motion=reduced] .studio-app :is(.studio-button,.reference-butto
 }
 
 .studio-app .studio-session-warning { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 22px; background:var(--studio-surface); color:var(--studio-text); border-bottom:1px solid var(--studio-border); font-size:13px; line-height:1.5; }
+.studio-app .studio-subscription-notice { flex-wrap: wrap; gap: 8px 14px; }
+.studio-app .studio-subscription-notice > span { flex: 1 1 16rem; }
 @media(max-width:600px) { .studio-app .studio-session-warning { align-items:flex-start; padding:12px 16px; font-size:12px; } }
 

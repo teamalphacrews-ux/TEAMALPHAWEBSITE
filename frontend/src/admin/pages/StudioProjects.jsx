@@ -113,7 +113,7 @@ function ProjectRegister({ user, pinKey, viewKey }) {
   const Records = view === 'grid' ? ProjectSlate : view === 'timeline' ? ProjectTimeline : ProjectList;
 
   return <div className={'directory-register project-register reference-workspace project-contact-workspace project-contact-register' + (IS_COMMERCIAL_DEPLOYMENT ? ' record-desk' : '')}>
-    <div className="studio-page-heading directory-register-heading">
+    <div className="studio-page-heading directory-register-heading workspace-register-heading">
       <div>
         <WorkspaceMotionTitle>Projects</WorkspaceMotionTitle>
         <p className="directory-register-count" role="status">{!loading && !error && resultCount}</p>

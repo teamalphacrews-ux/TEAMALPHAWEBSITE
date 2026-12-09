@@ -75,3 +75,86 @@
 @media (prefers-reduced-motion:reduce) {
   .sos-prismatic .sos-workbench-rail { transform: none; }
 }
+
+.sos-product #features .sos-section-heading h2 > span {
+  color: var(--sos-heading-accent, #afc4fb);
+}
+.sos-product #features .sos-workbench-plate {
+  grid-template-columns: minmax(0, .76fr) minmax(0, 1.24fr);
+  border-color: var(--sx-public-edge, #34405a);
+  background: var(--sos-surface, #131b2b);
+}
+.sos-product #features .sos-workbench-plate::before {
+  display: none;
+}
+.sos-product #features .sos-workbench-copy {
+  min-width: 0;
+}
+.sos-product #features .sos-workbench-copy > p {
+  margin-block: 16px 0;
+}
+.sos-product #features .sos-workbench-art {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 10px;
+  border-bottom: 0;
+}
+.sos-product #sos-main #features .sos-workbench-caption {
+  display: block;
+  font-family: var(--sx-public-font, system-ui);
+  font-size: .8125rem;
+  font-weight: 450;
+  line-height: 1.45;
+  color: var(--sos-text-secondary, #adbcd7);
+  margin: 0;
+}
+@media (max-width: 850px) {
+  .sos-product #features .sos-workbench-plate:not([hidden]) {
+    min-height: 0;
+  }
+}
+@media (max-width: 600px) {
+  .sos-product #features .sos-workbench-plate:not([hidden]) {
+    flex-direction: column;
+  }
+  .sos-product #sos-main #features .sos-workbench-copy > p {
+    margin-block: 0;
+  }
+  .sos-product #sos-main #features .sos-workbench-art {
+    padding: 0 10px 12px;
+  }
+}
+
+.sos-product #sos-main #features .sos-workbench-tabs button,
+.sos-product #sos-main #features .sos-workbench-arrows button {
+  color: var(--sos-text-secondary, #b3b5ba);
+  background: var(--sos-surface, #222326);
+  border-color: var(--sx-public-edge, #42434a);
+}
+.sos-product #sos-main #features .sos-workbench-tabs button[aria-selected="true"] {
+  color: var(--sos-heading, #f0f0f1);
+  background: var(--sos-surface-raised, #303238);
+  border-color: var(--sos-heading-accent, #f6b95e);
+}
+
+.sos-product #features[data-workbench="tabbed"] .sos-workbench-rail {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.sos-product #features[data-workbench="tabbed"] .sos-workbench-plate[hidden] {
+  display: none;
+}
+.sos-product #features[data-workbench="tabbed"] .sos-workbench-plate:not([hidden]) {
+  display: grid;
+  align-items: stretch;
+}
+.sos-product #features[data-workbench="tabbed"] .sos-workbench-copy {
+  justify-content: center;
+}
+@media (max-width: 600px) {
+  .sos-product #features[data-workbench="tabbed"] .sos-workbench-plate:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

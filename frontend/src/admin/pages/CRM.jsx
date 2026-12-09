@@ -46,9 +46,9 @@ export function EnquiriesView({ leads = [], loading = false, error = "", query =
   const hasFilters = Boolean(search) || status !== 'All';
   const clearFilters = onClearFilters || (() => { onQuery(''); onStatus('All'); });
   return <div className={'studio-enquiries-page' + (IS_COMMERCIAL_DEPLOYMENT ? ' record-enquiries' : '')}>
-    <div className="studio-page-heading">
+    <div className="studio-page-heading workspace-register-heading">
       <WorkspaceMotionTitle>Enquiries</WorkspaceMotionTitle>
-      <div className="studio-heading-actions">
+      <div className="studio-heading-actions workspace-register-actions">
         {hasModuleAccess(user, 'projects') && <Link className="studio-button" to="/admin/studio-projects">View projects <ArrowUpRight size={15} /></Link>}
         {onCreate && <button type="button" className="studio-button primary" onClick={onCreate}><Plus size={17} />New enquiry</button>}
       </div>

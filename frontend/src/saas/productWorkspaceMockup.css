@@ -1,0 +1,338 @@
+.sx-workspace-mockup {
+  container: workspace-mockup / inline-size;
+  min-width: 0;
+  margin: 0;
+}
+
+.sx-workspace-mockup > figcaption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px auto 0;
+  color: inherit;
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+
+.sx-workspace-mockup > figcaption svg { flex: none; }
+.sx-mock-workspace { display: grid; grid-template-columns: minmax(100px, 21%) minmax(0, 1fr); }
+.sx-mock-rail {
+  padding: 14px 9px;
+  border-right: 1px solid var(--mock-border);
+  background: var(--mock-panel);
+}
+
+.sx-mock-rail div, .sx-mock-rail > span, .sx-mock-top > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sx-mock-rail div {
+  padding: 0 3px 12px;
+  font-size: .8125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.sx-mock-rail img, .sx-mock-top img {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  object-fit: contain;
+  background: #0a090b;
+  flex: none;
+}
+
+.sx-mock-rail > span {
+  padding: 7px 5px;
+  border-radius: 6px;
+  color: var(--mock-muted);
+  font-size: .75rem;
+  font-weight: 650;
+}
+
+.sx-mock-rail svg, .sx-mock-top svg, .sx-mock-dock svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.sx-mock-rail > span[data-active="true"], .sx-mock-dock > span[data-active="true"] {
+  background: var(--mock-accent-surface);
+  color: var(--mock-accent);
+}
+
+.sx-mock-body {
+  min-width: 0;
+  padding: 0 clamp(12px, 3cqi, 26px) clamp(16px, 3cqi, 30px);
+}
+
+.sx-mock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 41px;
+  border-bottom: 1px solid var(--mock-border);
+  color: var(--mock-muted);
+  font-size: .75rem;
+}
+
+.sx-mock-top i {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--mock-accent-surface);
+  color: var(--mock-accent);
+  font-size: .625rem;
+  font-style: normal;
+  font-weight: 750;
+}
+
+.sx-mock-top img { display: none; }
+
+.sos-product .sx-mock-heading { padding: 14px 0; }
+.sos-product .sx-mock-heading h3 {
+  font: 700 clamp(1.08rem, 4.3cqi, 1.85rem)/1.13 Urbanist, var(--sx-public-font, sans-serif);
+  color: var(--mock-ink);
+  letter-spacing: -.025em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sos-product .sx-mock-heading p {
+  margin: 4px 0 0;
+  color: var(--mock-muted);
+  font: 550 .8125rem/1.45 Urbanist, var(--sx-public-font, sans-serif);
+}
+
+.sx-mock-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.sx-mock-metrics > div {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--mock-border);
+  border-radius: 9px;
+  background: var(--mock-panel);
+}
+
+.sx-mock-metrics dt {
+  color: var(--mock-muted);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.sx-mock-metrics dd {
+  margin: 4px 0 0;
+  color: var(--mock-ink);
+  font-size: clamp(.8125rem, 2.7cqi, 1.25rem);
+  font-weight: 750;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sx-mock-content { display: grid; gap: 8px; min-width: 0; }
+@container workspace-mockup (min-width: 610px) {
+  .sx-mock-content:has(.sx-mock-note) { grid-template-columns: minmax(0, 1fr) minmax(115px, .44fr); }
+}
+
+.sx-mock-records {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--mock-border);
+  border-radius: 11px;
+  background: var(--mock-panel);
+}
+
+.sos-product .sx-mock-records h4 {
+  margin: 0 0 5px;
+  color: var(--mock-ink);
+  font: 750 .875rem/1.3 Urbanist, var(--sx-public-font, sans-serif);
+}
+
+.sx-mock-records ul { padding: 0; margin: 0; list-style: none; }
+.sx-mock-records li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mock-border);
+  min-width: 0;
+  line-height: 1.25;
+}
+.sx-mock-records li:last-child { padding-bottom: 3px; border-bottom: 0; }
+.sx-mock-records li > div { min-width: 0; }
+.sx-mock-records li strong, .sx-mock-records li small { display: block; overflow-wrap: anywhere; }
+.sx-mock-records li strong { font-size: .8125rem; font-weight: 750; color: var(--mock-ink); }
+.sx-mock-records li small { margin-top: 2px; font-size: .75rem; color: var(--mock-muted); }
+.sx-mock-record-value { text-align: end; font-variant-numeric: tabular-nums; }
+.sx-mock-record-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--mock-raised);
+  color: var(--mock-accent);
+}
+.sx-mock-record-icon svg { width: 12px; height: 12px; }
+.sx-mock-records li .sx-mock-status {
+  padding: 3px 5px;
+  color: var(--mock-accent);
+  background: var(--mock-accent-surface);
+  border-radius: 5px;
+  font-size: .6875rem;
+  font-weight: 700;
+}
+.sx-mock-records li .sx-mock-status[data-positive="true"] { color: var(--mock-ok); background: var(--mock-ok-surface); }
+
+.sx-mock-note {
+  min-width: 0;
+  align-self: start;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  color: var(--mock-accent);
+  background: var(--mock-accent-surface);
+  border-radius: 11px;
+  overflow-wrap: anywhere;
+}
+.sx-mock-note > span { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: .75rem; font-weight: 700; }
+.sx-mock-note svg { width: 12px; height: 12px; flex: none; }
+.sx-mock-note strong { margin-top: 7px; font-size: .9375rem; line-height: 1.28; }
+.sos-product .sx-mock-note p, .sx-mock-note small { margin: 0; color: inherit; font-size: .75rem; line-height: 1.35; }
+
+.sx-mock-dock {
+  display: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 4px 7px 0;
+  border-top: 1px solid var(--mock-border);
+  color: var(--mock-muted);
+}
+
+.sx-mock-dock > span {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 2px;
+  border-radius: 7px;
+  font-size: .6875rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.sx-workspace-mockup[data-layout="phone"] { width: min(100%, 310px); margin-inline: auto; }
+.sx-workspace-mockup [data-layout="phone"] { display: block; }
+.sx-workspace-mockup [data-layout="phone"] .sx-mock-dock { display: grid; }
+.sx-workspace-mockup [data-layout="phone"] .sx-mock-top img { display: block; }
+.sx-workspace-mockup .sx-device[data-device="auto"] :is(.sx-device-status, .sx-device-home) { display: none; }
+
+@container workspace-mockup (max-width: 520px) {
+  .sx-mock-note { display: none; }
+  .sx-mock-rail { padding-inline: 6px; }
+}
+@container workspace-mockup (max-width: 440px) {
+  .sx-mock-workspace { display: block; }
+  .sx-mock-rail { display: none; }
+  .sx-mock-top img { display: block; }
+  .sx-mock-dock { display: grid; }
+  .sx-workspace-mockup .sx-device[data-device="auto"] {
+    width: min(100%, 310px);
+    margin-inline: auto;
+    border: 6px solid #1e1d23;
+    border-radius: 32px;
+    outline: 1px solid #73717d;
+    outline-offset: -1px;
+  }
+  .sx-workspace-mockup .sx-device[data-device="auto"] :is(.sx-device-status, .sx-device-home) { display: flex; }
+  .sx-workspace-mockup .sx-device[data-device="auto"] .sx-device-chrome { display: none; }
+}
+
+.sx-mock-client {
+  background: var(--mock-canvas);
+  color: var(--mock-ink);
+}
+.sx-mock-client-header {
+  padding: 12px clamp(12px, 4cqi, 28px) 14px;
+  border-bottom: 1px solid var(--mock-border);
+  background: var(--mock-raised);
+}
+.sx-mock-client-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--mock-ink);
+  font-size: .8125rem;
+}
+.sx-mock-client-identity img {
+  border-radius: 5px;
+  background: #0a090b;
+}
+.sos-product .sx-mock-client-header .sx-mock-heading {
+  padding: 12px 0 0;
+}
+.sx-mock-client-details {
+  display: grid;
+  gap: 8px;
+  padding: clamp(12px, 3cqi, 20px);
+}
+.sx-mock-document-status {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  color: var(--mock-accent);
+  background: var(--mock-accent-surface);
+  font-size: .6875rem;
+  font-weight: 700;
+}
+.sx-mock-document-status[data-positive="true"] {
+  color: var(--mock-ok);
+  background: var(--mock-ok-surface);
+}
+.sx-mock-client-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--mock-accent-surface);
+  color: var(--mock-accent);
+  font-size: .8125rem;
+  font-weight: 750;
+}
+.sx-mock-client-total dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Embedded chapter scenes add less vertical chrome than the device tour. */
+@container workspace-mockup (max-width: 440px) {
+  .sos-chapter-preview .sx-device[data-device="auto"] {
+    width: 100%;
+    border: 1px solid var(--mock-border);
+    border-radius: 12px;
+    outline: 0;
+    box-shadow: none;
+  }
+  .sos-chapter-preview .sx-device[data-device="auto"] :is(.sx-device-status, .sx-device-home, .sx-mock-dock) {
+    display: none;
+  }
+}
