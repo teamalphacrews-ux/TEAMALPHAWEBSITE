@@ -11,6 +11,7 @@ import StudioSelect from '../components/common/StudioSelect';
 import InvoiceItemsEditor from "../components/invoices/InvoiceItemsEditor";
 import StudioButton from '../components/common/StudioButton';
 import DocumentSettingsPanel, { DocumentSettingsGroup } from '../components/common/DocumentSettingsPanel';
+import DocumentTextarea from '../components/common/DocumentTextarea';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useStudioDialog from '../components/studio/useStudioDialog';
@@ -1193,12 +1194,16 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                 )}
               </div>
             </div>
-            <Field
-              label="Invoice title"
-              value={draft.title}
-              onChange={(v) => change("title", v)}
-              maxLength={300}
-            />
+            <Field label="Invoice title">
+              <DocumentTextarea
+                aria-label="Invoice title"
+                rows={1}
+                singleLine
+                value={draft.title}
+                onChange={title => change("title", title)}
+                maxLength={300}
+              />
+            </Field>
           </section>
           <section className="invoice-editor-section document-editor-panel invoice-client-panel" aria-labelledby="invoice-client-title">
             <h2 id="invoice-client-title">Client & project</h2>

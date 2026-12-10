@@ -6,6 +6,7 @@ import StudioSelect from '../components/common/StudioSelect';
 import QuoteAlbumOptionsEditor from '../components/quotations/QuoteAlbumOptionsEditor';
 import QuoteDeliverablesEditor from '../components/quotations/QuoteDeliverablesEditor';
 import QuoteItemsEditor from '../components/quotations/QuoteItemsEditor';
+import DocumentTextarea from '../components/common/DocumentTextarea';
 import QuoteAlbumOptions from '../../components/QuoteAlbumOptions';
 import QuoteDeliverables from '../../components/QuoteDeliverables';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
@@ -1085,10 +1086,13 @@ export default function Quotations() {
                   {IS_COMMERCIAL_DEPLOYMENT && !needsDraftRecovery && guidance}
                   <section className="document-editor-panel document-title-panel" aria-label="Quote details">
                     <Field label="Quote title">
-                      <input
+                      <DocumentTextarea
                         className="qw-title"
+                        aria-label="Quote title"
+                        rows={1}
+                        singleLine
                         value={form.title}
-                        onChange={(e) => change("title", e.target.value)}
+                        onChange={title => change("title", title)}
                       />
                     </Field>
                     {(form.clientName || linkedProject) && (

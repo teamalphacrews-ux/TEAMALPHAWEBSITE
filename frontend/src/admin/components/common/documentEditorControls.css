@@ -345,10 +345,20 @@
     vertical-align: middle;
   }
   :is(#sx-workspace-shell, .studio-app) .document-title-panel > :is(.qw-field, .invoice-field) { margin: 0; }
-  :is(#sx-workspace-shell, .studio-app) .document-title-panel > :is(.qw-field, .invoice-field) > input {
+  .document-editor-shell .studio-document-textarea {
+    box-sizing: border-box;
+    field-sizing: content;
+    overflow-wrap: anywhere;
+  }
+  :is(#sx-workspace-shell, .studio-app) .document-title-panel > :is(.qw-field, .invoice-field) > :is(input, .studio-document-textarea) {
     font-size: var(--document-subheading-size);
     font-weight: 600;
     letter-spacing: -.02em;
+  }
+  :is(#sx-workspace-shell, .studio-app) .document-title-panel .studio-document-textarea {
+    min-height: 44px;
+    line-height: 1.5;
+    resize: none;
   }
   :is(#sx-workspace-shell, .studio-app) .document-title-panel .invoice-business-identity {
     margin: 0 0 16px;
@@ -456,6 +466,59 @@
       --document-editor-gutter: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
       --document-editor-gap: 12px;
       --document-panel-padding: 14px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor) {
+      --document-phone-scale: .8;
+      --sx-screen-type-scale: calc(var(--sx-default-type-scale, 1) * var(--sx-user-font-scale, 1) * var(--document-phone-scale));
+      /* The typography pass applies the scale to these tokens at use time. */
+      --document-heading-size: max(1rem, calc(13px / var(--sx-screen-type-scale, 1)));
+      --document-subheading-size: max(.9375rem, calc(12px / var(--sx-screen-type-scale, 1)));
+      --document-field-size: max(.875rem, calc(11px / var(--sx-screen-type-scale, 1)));
+      --document-copy-size: max(.8125rem, calc(11px / var(--sx-screen-type-scale, 1)));
+      --document-caption-size: max(.75rem, calc(10px / var(--sx-screen-type-scale, 1)));
+      --document-editor-gutter: max(calc(var(--sx-view-gutter, 12px) * var(--document-phone-scale)), env(safe-area-inset-left), env(safe-area-inset-right));
+      --document-editor-gap: calc(var(--sx-view-gap, 12px) * var(--document-phone-scale));
+      --document-panel-padding: calc(var(--sx-view-panel, 14px) * var(--document-phone-scale));
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor)
+      :is(.qw-field, .invoice-field, .invoice-installment-field, .quote-line-item, .invoice-line-item)
+      :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]), textarea) {
+      /* Editable text below 16px makes Safari zoom when a field is focused. */
+      font-size: max(16px, calc(16px * var(--sx-screen-type-scale, 1) * var(--document-phone-scale))) !important;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor)
+      :is(.qw-field, .invoice-field, .invoice-installment-field) > input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .document-editor-shell:is(.quote-builder, .invoice-polished-editor) input[type="date"]::-webkit-date-and-time-value {
+      min-width: 0;
+    }
+    .document-editor-shell:is(.quote-builder, .invoice-polished-editor) input[type="date"]::-webkit-datetime-edit {
+      min-width: 0;
+      padding: 0;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor)
+      :is(.document-editor-meta, .document-editor-heading > .document-status-chip) {
+      font-size: max(10px, calc(.75rem * var(--sx-screen-type-scale, 1)));
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor) .studio-document-settings-toggle {
+      font-size: var(--document-copy-size);
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor) .studio-document-settings-panel:not([hidden]) {
+      gap: 13px;
+    }
+    :where(.document-editor-shell:is(.quote-builder, .invoice-polished-editor)) .document-settings-group {
+      gap: 8px;
+      padding-block-start: 11px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor) .document-settings-group
+      :is(.qw-field, .invoice-field) {
+      grid-template-columns: minmax(0, 1fr);
     }
     :is(#sx-workspace-shell, .studio-app) .document-editor-header {
       gap: 8px;

@@ -213,10 +213,26 @@
 
 @media screen and (max-width: 600px) {
   .client-project.cp-dashboard.studio-client-glass.studio-client-radiance[data-theme] {
-    & .cp-feature-card .cp-feature-top { flex-wrap: nowrap; }
+    & button.cp-feature-card { min-height: 200px; padding: 14px; }
+    & .cp-feature-card .cp-feature-top {
+      align-items: center;
+      flex-wrap: nowrap;
+      font-size: max(12px, calc(15px * var(--sx-screen-type-scale, 1)));
+    }
     & .cp-feature-value { font-size: clamp(23px, 5.8vw, 31px); }
-    & .cp-feature-top { font-size: 15px; }
-    & .cp-feature-icon { width: 28px; height: 28px; }
+    & .cp-feature-icon { width: 26px; height: 26px; }
+    & .cp-feature-status { margin-block: 10px 4px; }
+    & .cp-feature-progress { margin-top: 8px; }
+    & .cp-feature-footer { padding-top: 12px; }
+    & :is(.cp-feature-status, .cp-feature-detail, .cp-feature-footer) {
+      font-size: max(11px, calc(14px * var(--sx-screen-type-scale, 1)));
+    }
+  }
+}
+
+@media screen and (max-width: 359px) {
+  .client-project.cp-dashboard.studio-client-glass.studio-client-radiance[data-theme] button.cp-feature-card {
+    min-height: 0;
   }
 }
 

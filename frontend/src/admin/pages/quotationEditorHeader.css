@@ -16,7 +16,8 @@
   }
   @media (max-width: 768px) {
     :is(#sx-workspace-shell, .studio-app) .quote-document-editor > .document-editor-header {
-      padding-block: 8px;
+      row-gap: 6px;
+      padding-block: 6px;
     }
     :is(#sx-workspace-shell, .studio-app) .quote-document-editor > .document-editor-header > .qw-quotation-toolbar {
       display: grid;

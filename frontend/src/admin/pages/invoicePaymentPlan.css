@@ -1,7 +1,7 @@
 @media screen {
   :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-editor .invoice-payment-plan {
-    --invoice-payment-gap: calc(12px * var(--sx-view-density, 1));
-    --invoice-payment-inset: calc(clamp(12px, 1.4vw, 20px) * var(--sx-view-density, 1));
+    --invoice-payment-gap: calc(12px * var(--sx-view-density, 1) * var(--document-phone-scale, 1));
+    --invoice-payment-inset: calc(clamp(12px, 1.4vw, 20px) * var(--sx-view-density, 1) * var(--document-phone-scale, 1));
     container-type: inline-size;
   }
   :is(#sx-workspace-shell, .studio-app.studio-app.studio-personal-workspace) .invoice-payment-plan > h2 {

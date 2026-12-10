@@ -5,6 +5,7 @@ import { WorkspaceActionMenu } from '../operations/WorkspaceActionMenu';
 import StudioButton from '../common/StudioButton';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import QuoteItemRequirements from './QuoteItemRequirements';
+import DocumentTextarea from '../common/DocumentTextarea';
 
 const itemLimit = 40;
 
@@ -37,9 +38,9 @@ export default function QuoteItemsEditor({ items, presets, descriptionLimit, del
           <div className="quote-line-copy">
             <input className="quote-line-title studio-input" aria-label={`Item title ${index + 1}`} placeholder="Item name"
               value={item.title} maxLength={300} onChange={event => onChange(index, { title: event.target.value })} />
-            <textarea className="quote-line-description studio-input" aria-label={`Item description ${index + 1}`} placeholder="Describe what’s included"
+            <DocumentTextarea className="quote-line-description studio-input" aria-label={`Item description ${index + 1}`} placeholder="Describe what’s included"
               value={item.description} rows={Math.max(2, Math.min(7, item.description?.split('\n').length || 1))}
-              maxLength={descriptionLimit} onChange={event => onChange(index, { description: event.target.value })} />
+              maxLength={descriptionLimit} onChange={description => onChange(index, { description })} />
           </div>
           <div className="quote-line-price">
             <label><span>Quantity</span><input className="studio-input" aria-label={`Quantity ${index + 1}`}

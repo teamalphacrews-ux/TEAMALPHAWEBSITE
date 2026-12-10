@@ -49,15 +49,15 @@
     line-height: 1.3;
     letter-spacing: -.025em;
   }
-  .quote-builder-summary h2:focus,
-  .quote-builder-settings:focus,
-  .quote-builder-settings .studio-document-settings-toggle:focus {
+  .quote-builder-summary h2:focus-visible,
+  .quote-builder-settings:focus-visible,
+  .quote-builder-settings .studio-document-settings-toggle:focus-visible {
     outline: 2px solid var(--studio-control-ring);
     outline-offset: 2px;
     border-radius: 4px;
   }
-  .quote-builder-settings:focus,
-  .quote-builder-settings .studio-document-settings-toggle:focus {
+  .quote-builder-settings:focus-visible,
+  .quote-builder-settings .studio-document-settings-toggle:focus-visible {
     outline-offset: -2px;
   }
   .quote-builder-settings {
@@ -272,16 +272,31 @@
   @media (max-width: 768px) {
     .quote-builder-settings { padding: 0; }
     .quote-builder-title-repeat { display: none; }
+    .quote-builder-context {
+      gap: 6px 16px;
+      margin-block-start: 13px;
+      padding-block-start: 11px;
+      font-size: var(--document-copy-size);
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total > button {
+      font-size: var(--document-copy-size) !important;
+    }
+    :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total > div > strong {
+      font-size: var(--document-copy-size);
+    }
+    .quote-builder-items-heading { margin-block-end: 10px; }
+    .quote-builder-summary { gap: 10px; }
     :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-builder-mobile-total {
       min-height: 0;
       gap: 6px;
-      padding-block: 6px max(6px, env(safe-area-inset-bottom));
+      padding-block: 6px calc(10px + max(6px, env(safe-area-inset-bottom)));
     }
     :is(#sx-workspace-shell, .studio-app) .quote-builder-mobile-total > div {
       min-width: 0;
       gap: 0;
     }
     :is(#sx-workspace-shell, .studio-app) .quote-builder-mobile-total > div > span {
+      font-size: var(--document-heading-size);
       overflow-wrap: anywhere;
     }
     html[data-studio-keyboard] :is(#sx-workspace-shell, .studio-app) .quote-builder.qw-fullscreen {

@@ -178,8 +178,16 @@
   }
 
   @media (max-width: 768px) {
+    .invoice-editor .invoice-line-item {
+      gap: 8px;
+      padding-block: 10px;
+    }
+    .invoice-editor .invoice-content-fields { gap: 10px 13px; }
     :is(#sx-workspace-shell, .studio-app) .invoice-editor .invoice-line-item .studio-input {
-      font-size: max(16px, var(--document-copy-size, 16px));
+      padding: 8px 10px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .invoice-editor .invoice-line-description {
+      resize: none;
     }
   }
 }

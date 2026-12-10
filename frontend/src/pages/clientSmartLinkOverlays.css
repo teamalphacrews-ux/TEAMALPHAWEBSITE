@@ -123,8 +123,8 @@
       box-shadow: var(--smart-overlay-shadow);
       background: var(--smart-overlay-panel);
     }
-    & .cmp-payment-header { background: var(--smart-overlay-cover); border-color: #3b3839; }
-    & .cmp-payment-header h2 { color: #fffaf5; font-weight: 600; letter-spacing: -.04em; }
+    & .cmp-payment-header { background: var(--smart-overlay-panel); border-color: var(--smart-overlay-line); }
+    & .cmp-payment-header h2 { color: var(--smart-overlay-ink); font-weight: 600; letter-spacing: -.04em; }
     & .cmp-payment-dialog .cmp-payment-close { background: #201e21e6; color: #fff; border-color: #a29992; }
     & .cmp-payment-dialog :is(.cmp-payment-summary,.cmp-payment-copy-row,.cmp-payment-manual,.cmp-payment-footer) { background: var(--smart-overlay-well); border-color: var(--smart-overlay-line); }
     & .cmp-payment-dialog .cmp-payment-method { background: var(--smart-overlay-field); border-color: var(--smart-overlay-line); }

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import StudioButton from '../common/StudioButton';
+import DocumentTextarea from '../common/DocumentTextarea';
 import { WorkspaceActionMenu } from '../operations/WorkspaceActionMenu';
 
 const itemLimit = 40;
@@ -30,9 +31,9 @@ export default function InvoiceItemsEditor({ items, onAdd, onItemChange, onItems
           <input className="studio-input invoice-line-title" id={IS_COMMERCIAL_DEPLOYMENT && index === 0 ? 'sx-invoice-items' : undefined}
             aria-label={`Item ${index + 1} title`} placeholder="Item name" maxLength={300} value={item.title ?? ''}
             onChange={event => onItemChange(index, 'title', event.target.value)} />
-          <textarea className="studio-input invoice-line-description" aria-label={`Item ${index + 1} description`}
+          <DocumentTextarea className="studio-input invoice-line-description" aria-label={`Item ${index + 1} description`}
             placeholder="Description, services and deliverables" rows={Math.max(2, Math.min(8, (item.description || '').split('\n').length))}
-            maxLength={8000} value={item.description ?? ''} onChange={event => onItemChange(index, 'description', event.target.value)} />
+            maxLength={8000} value={item.description ?? ''} onChange={description => onItemChange(index, 'description', description)} />
         </div>
         <div className="invoice-line-pricing">
           <label><span>Quantity</span><input className="studio-input" aria-label={`Item ${index + 1} quantity`}

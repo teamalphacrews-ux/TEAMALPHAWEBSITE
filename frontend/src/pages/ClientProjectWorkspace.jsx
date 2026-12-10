@@ -155,6 +155,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
     threadRef = useRef(null),
     loadedEarlier = useRef(false),
     workspaceRef = useRef(null),
+    initialSection = useRef(sectionFromHash()),
     chatRef = useRef(null),
     chatLauncherRef = useRef(null),
     chatCloseRef = useRef(null),
@@ -225,6 +226,16 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
       document.removeEventListener("visibilitychange", visibleLoad);
     };
   }, [endpoint, accepted, refreshKey]);
+  const projectReady = !accepted || Boolean(project || error);
+  useEffect(() => {
+    const id = initialSection.current;
+    if (!id || !projectReady) return;
+    initialSection.current = null;
+    if (activeSection !== id || sectionFromHash() !== id) return;
+
+    // The browser may handle the fragment before the async project is rendered.
+    workspaceRef.current?.querySelector('#project-' + id)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [activeSection, projectReady]);
   useEffect(() => {
     let restore = null;
     const beforePrint = () => {
@@ -279,11 +290,16 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
     if (chatOpen && stickToLatest.current && threadRef.current)
       threadRef.current.scrollTop = threadRef.current.scrollHeight;
   }, [chatOpen, messages]);
-  const toggleSection = (id) =>
-    setActiveSection((current) => (current === id ? null : id));
-  const openSection = id => {
+  const selectSection = (id) => {
     setActiveSection(id);
-    window.history.replaceState(window.history.state, '', '#project-' + id);
+    if (id || sectionFromHash()) {
+      const path = window.location.pathname + window.location.search;
+      window.history.replaceState(window.history.state, '', id ? path + '#project-' + id : path);
+    }
+  };
+  const toggleSection = (id) => selectSection(activeSection === id ? null : id);
+  const openSection = id => {
+    selectSection(id);
     requestAnimationFrame(() => {
       const section = document.getElementById('project-' + id);
       section?.querySelector('.cp-accordion-heading > button')?.focus({ preventScroll: true });

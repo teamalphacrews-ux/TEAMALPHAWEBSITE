@@ -100,8 +100,20 @@
   .invoice-mobile-total { display: none; }
 
   @media (max-width: 768px) {
-    :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor > .document-editor-header { padding-block: 8px; }
-    :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-editor-body { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+    :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor > .document-editor-header {
+      padding-block: 6px;
+      row-gap: 6px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-editor-body {
+      padding-block-end: var(--document-editor-gap);
+    }
+    :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-date-control > .invoice-field {
+      margin: 0;
+    }
+    :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor
+      :is(.invoice-field, .invoice-installment-field, .invoice-date-control) .studio-select-trigger {
+      font-size: var(--document-copy-size) !important;
+    }
     .invoice-polished-editor .sx-document-next {
       gap: 6px 12px;
       padding-block: 8px;
@@ -115,14 +127,19 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 5px var(--document-editor-gutter) max(5px, env(safe-area-inset-bottom));
+      padding: 5px var(--document-editor-gutter) calc(10px + max(5px, env(safe-area-inset-bottom)));
       border-top: 1px solid var(--studio-border);
       background: var(--studio-surface);
       color: var(--studio-text);
     }
+    :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-mobile-total > button {
+      min-height: 44px;
+      font-size: var(--document-copy-size) !important;
+    }
     .invoice-polished-editor .invoice-mobile-total > div { display: grid; min-width: 0; }
     .invoice-polished-editor .invoice-mobile-total > div > span { color: var(--studio-muted); font-size: var(--document-caption-size, .75rem); }
     .invoice-polished-editor .invoice-mobile-total strong {
+      font-size: var(--document-heading-size);
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
