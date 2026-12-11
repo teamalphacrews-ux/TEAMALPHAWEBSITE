@@ -83,11 +83,12 @@
   cursor: zoom-in;
 }
 
-.sos-mobile-gallery-shot img {
+.sos-mobile-gallery-shot > img.sx-full-phone-capture {
   display: block;
   width: 100%;
   height: auto;
   border-radius: inherit;
+  box-shadow: none;
 }
 
 .sos-mobile-gallery-dialog {
@@ -132,6 +133,11 @@ html:has(.sos-mobile-gallery-dialog[open]) { overflow: hidden; }
 }
 
 @media screen and (max-width: 600px) {
+  .sos-mobile-gallery-shot {
+    border: 0;
+    border-radius: 16% / 8%;
+    background: transparent;
+  }
   .sos-product #on-the-go.sos-mobile-gallery { padding-block: var(--sx-phone-section-space, 44px); }
   .sos-mobile-gallery-layout { row-gap: 14px; }
   .sos-mobile-gallery-toolbar {

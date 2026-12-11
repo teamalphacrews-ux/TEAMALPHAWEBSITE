@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import ProductFullPhoneCapture from './ProductFullPhoneCapture';
 import { phoneGalleryScreens as screens } from './productPhoneCaptures';
 import './productMobileGallery.css';
 
@@ -41,7 +42,7 @@ export default function ProductMobileGallery() {
         {screens.map((screen, index) => <li key={screen.src}>
           <button type="button" className="sos-mobile-gallery-shot" tabIndex={index === current ? 0 : -1}
             aria-label={`Enlarge ${screen.name} screenshot`} aria-haspopup="dialog" onClick={event => open(event, screen)}>
-            <img src={screen.src} alt={screen.alt} loading="lazy" decoding="async" width={screen.width} height={screen.height} />
+            <ProductFullPhoneCapture capture={screen} />
           </button>
         </li>)}
       </ul>

@@ -1,0 +1,43 @@
+@media screen and (max-width: 600px) {
+  .sos-product #sos-main > .sx-home-chapters-title {
+    margin: 0;
+    padding: 36px max(var(--sx-phone-gutter, 20px), env(safe-area-inset-right)) 14px
+      max(var(--sx-phone-gutter, 20px), env(safe-area-inset-left));
+    font: 650 max(22px, calc(1.5rem * var(--sx-screen-type-scale, 1)))/1.2 var(--sx-public-font);
+    letter-spacing: -.025em;
+    color: var(--sx-public-ink);
+  }
+
+  .sx-home-chapter > summary {
+    margin-inline: max(var(--sx-phone-gutter, 20px), env(safe-area-inset-left))
+      max(var(--sx-phone-gutter, 20px), env(safe-area-inset-right));
+    border-block-end: 1px solid var(--sx-public-edge);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 56px;
+    padding-block: 10px;
+    color: var(--sx-public-ink);
+    font: 600 max(16px, calc(1.0625rem * var(--sx-screen-type-scale, 1)))/1.35 var(--sx-public-font);
+    cursor: pointer;
+    list-style: none;
+  }
+  .sx-home-chapters-title + .sx-home-chapter > summary { border-block-start: 1px solid var(--sx-public-edge); }
+  .sx-home-chapter > summary::-webkit-details-marker { display: none; }
+  .sx-home-chapter > summary::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 4px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    color: var(--sx-public-muted);
+    transform: rotate(45deg);
+  }
+  .sx-home-chapter[open] > summary::after { transform: rotate(225deg); }
+  .sx-home-chapter > summary:focus-visible { outline: 2px solid var(--sx-public-accent); outline-offset: 2px; }
+  .sos-product.sos-reactor #sos-main .sx-home-chapter :is(#for-photographers, #workflow, #on-the-go, #smart-link, #features, #reminders, #integrations, #docs) {
+    padding-block: 16px 28px;
+  }
+}

@@ -1,0 +1,88 @@
+@media screen and (max-width: 600px) {
+  .sos-product.sos-prismatic #product-demo .sos-showcase-frame {
+    /* The desktop film clips this surface. On a phone the page is the scroller. */
+    overflow: visible;
+    perspective: none;
+  }
+
+  .sx-phone-tour { position: relative; overflow-anchor: none; }
+  .sx-phone-tour::after {
+    content: "";
+    display: block;
+    height: clamp(680px, 112svh, 1040px);
+  }
+  .sx-phone-tour-pin {
+    position: sticky;
+    top: var(--tour-pin-top, 64px);
+    background: var(--sx-public-night);
+  }
+  #product-demo .sx-phone-tour-pin .sx-tour-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  #product-demo .sx-phone-tour-pin .sx-tour-tabs > button {
+    min-width: 44px;
+    padding-inline: 3px;
+    font-size: max(13px, calc(.9375rem * var(--sx-screen-type-scale, 1)));
+  }
+  #sx-tour-panel > .sx-phone-tour-stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: clip;
+    background: #000;
+    padding-block: calc(clamp(18px, 5vw, 30px) + 6px);
+  }
+  .sx-phone-body-size {
+    width: min(71%, 246px, max(120px, calc((100svh - var(--tour-pin-top, 64px) - 206px) * .486)));
+    aspect-ratio: 389 / 800;
+    container-type: inline-size;
+    perspective: 1050px;
+  }
+  .sx-phone-rotor {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    --phone-depth: 12cqi;
+    --phone-half-depth: 6cqi;
+    --phone-rest-pose: translateZ(calc(-1 * var(--phone-half-depth)));
+    transform: var(--phone-rest-pose) rotateY(0deg);
+    transform-style: preserve-3d;
+  }
+  .sx-phone-turn-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    transform: translateZ(var(--phone-half-depth));
+  }
+  #sx-tour-panel .sx-phone-turn-face .sx-tour-screenshot { width: 100%; }
+  .sx-phone-tour-stage[data-turning] .sx-phone-rotor {
+    will-change: transform;
+  }
+  .sx-phone-tour-stage[data-turning] .sx-phone-turn-face {
+    pointer-events: none;
+  }
+  .sx-phone-tour-controls {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
+    pointer-events: none;
+  }
+  .sx-phone-tour-controls button { pointer-events: auto; }
+  .sx-phone-tour-controls:empty { display: none; }
+  .sx-phone-tour-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-top: 1px solid var(--sx-public-edge);
+    color: var(--sx-public-muted);
+    font-size: max(13px, calc(.9375rem * var(--sx-screen-type-scale, 1)));
+  }
+  .sx-phone-tour-navigation a { display: inline-flex; align-items: center; min-height: 44px; color: var(--sx-public-ink); }
+  #after-workspace-tour { scroll-margin-top: 72px; }
+}

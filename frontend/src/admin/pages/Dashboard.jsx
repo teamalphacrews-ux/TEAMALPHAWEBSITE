@@ -28,6 +28,7 @@ import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import { workspaceId } from '../../saas/workspaceValues';
 import { assignedOverviewAction } from '../../utils/overviewNextActions';
 import { canWriteWorkspaceModule } from '../../utils/workspaceActions';
+import StudioResetNotice from '../components/settings/StudioResetNotice';
 import './overviewDashboard.css';
 import './overviewReference.css';
 import './overviewPhone.css';
@@ -289,6 +290,7 @@ function FullDashboard() {
         context={overview && todayMode ? `${formatWorkspaceNumber(summary.pendingTasks, preferences)} ${summary.pendingTasks === 1 ? 'task' : 'tasks'} on your list, ${work.todayEvents} ${work.todayEvents === 1 ? 'session' : 'sessions'} remaining today.` : null}
         chooseView={chooseView} onCustomize={() => setCustomizing(true)} canCreateTask={canWriteWorkspaceModule(user, 'production')} />
         : <div className="ov-page-toolbar"><div><span className="ov-page-eyebrow">YOUR CREATIVE WORKSPACE</span><WorkspaceMotionTitle>Studio overview</WorkspaceMotionTitle><p className="ov-page-context">{overviewContext}</p></div></div>}
+      {IS_COMMERCIAL_DEPLOYMENT && <StudioResetNotice />}
       {error && <div className="studio-error" role="alert"><span>{error}</span><button className="studio-button small" onClick={() => setRefreshKey(value => value + 1)}><RefreshCw size={14} />Retry</button></div>}
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="ov-view-controls"><div role="group" aria-label="Overview view"><button type="button" aria-pressed={todayMode} onClick={()=>chooseView('today')}>Today</button><button type="button" aria-pressed={!todayMode} onClick={()=>chooseView('insights')}>Insights</button></div><div className="ov-view-tools">{!todayMode && visibleOrder.includes('actionQueue') && <a className="ov-phone-work-link" href="#overview-work">Jump to work<ArrowDown size={14} aria-hidden="true" /></a>}<Link className="studio-button ov-shoot-day-link" to="/admin/shoot-day" aria-label="Open Shoot day" title="Shoot day"><CalendarDays size={15}/><span>Shoot day</span></Link><button type="button" className="studio-button ov-customize-button" aria-label="Customize overview" title="Customize overview" onClick={() => setCustomizing(true)}><GripVertical size={17}/><span>Customize</span></button></div></div>}
       {workdesk ? <CommercialWorkdesk overview={overview} overviewError={error} refreshOverview={refreshOverview} preferences={preferences} timezone={timezone} now={today} date={dateFormat} refreshKey={refreshKey} cardContent={cardContent} remove={remove} nextActions={nextActions} welcome={welcome}/> : <Suspense fallback={<div className="studio-loading" role="status">Loading overview cards…</div>}>

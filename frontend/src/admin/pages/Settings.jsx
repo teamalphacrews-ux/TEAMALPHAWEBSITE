@@ -2,7 +2,7 @@ import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { hasFullModuleAccess } from '../../utils/moduleAccess';
 import { canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import StudioButton from '../components/common/StudioButton';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Save, Search, X, ArrowLeft, ChevronRight, RotateCcw, SlidersHorizontal, Building2, Palette, Wallet, Bell, Mail, Workflow, Eye, ShieldCheck, Database, Plug, Languages, Volume2, Smartphone, ListChecks } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -17,7 +17,7 @@ import StudioAppIcon from '../components/common/StudioAppIcon';
 import SettingsEditor from '../components/settings/SettingsEditor';
 import DocumentAutomationSummary from '../components/settings/DocumentAutomationSummary';
 import { saasRequest, workspaceId } from '../../saas/api';
-import { canReviewStudioSetup, STUDIO_SETUP_PATH, STUDIO_SETUP_REVIEW_PATH } from '../../saas/studioSetupAccess';
+import { canReviewStudioSetup, STUDIO_SETUP_REVIEW_PATH } from '../../saas/studioSetupAccess';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import { SettingsDisclosures } from '../components/settings/SettingsDisclosures';
 import WorkspacePreferences from '../components/settings/WorkspacePreferences';
@@ -29,6 +29,7 @@ import { formatWorkspaceTime } from '../../utils/workspaceLocale';
 import NativeDeviceSettings from '../../native/NativeDeviceSettings';
 import SecurityRecoveryPanel from '../components/settings/SecurityRecoveryPanel';
 import StudioStartFresh from '../components/settings/StudioStartFresh';
+import { canResetStudioData, resetCompletionNotice, studioResetNoticeKey } from '../../utils/studioDataReset';
 import { settingsWithDefaults, changedSettingsSections, settingsSectionKeys, restoreSettingsSection } from '../../utils/settingsEditorState';
 import { changedQuotePresetLists, quotePresetGroups, quotePresetListError } from '../../utils/quotePresets';
 import { createSettingsActionGate } from '../../utils/settingsActionGate';
@@ -53,7 +54,7 @@ const sections = [
   ['client', 'Client smart links', 'Choose what clients see in new shared documents.', Eye, 'rose', 'Workflow', 'visibility crew progress deliverables payment invoice schedule support chat expire link'],
   ['connections', 'Connections', 'Writing assistants, Google Drive and your connected studio services.', Plug, 'violet', 'Workspace management', `${IS_COMMERCIAL_DEPLOYMENT ? '' : 'OpenClaw '}ChatGPT OpenAI Claude Anthropic assistants drafts Google Drive backups Gmail Google Calendar integrations website enquiry webhook whatsapp team`],
   ['security', 'Security & access', 'Control access and manage signed-in devices.', ShieldCheck, 'slate', 'Workspace management', 'permissions password sessions devices sign out timeout owner policy'],
-  ['backups', IS_COMMERCIAL_DEPLOYMENT ? 'Studio data' : 'Backups & recovery',
+  ['backups', IS_COMMERCIAL_DEPLOYMENT ? 'Data management' : 'Backups & recovery',
     IS_COMMERCIAL_DEPLOYMENT ? 'Restore deleted records or reset your studio.' : 'Back up, restore or reset your studio data.',
     Database, 'blue', 'Workspace management', IS_COMMERCIAL_DEPLOYMENT ? 'reset start fresh delete remove all workspace data recovery bin restore' : 'master reset delete all data backup restore export download retention bin trash'],
 ].map(([id, title, description, icon, tone, group, keywords]) => ({ id, title, description, icon, tone, group, keywords }));
@@ -65,7 +66,7 @@ export default function Settings() {
   const canManageSettings = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'settings');
   const canManageQuotePresets = fullAccess && canManageSettings;
   const managedSections = sections.filter(section =>
-    (section.id !== 'backups' || !IS_COMMERCIAL_DEPLOYMENT || canReviewStudioSetup(user))
+    (section.id !== 'backups' || !IS_COMMERCIAL_DEPLOYMENT || canResetStudioData(user))
     && (section.id !== 'quote-presets' || canManageQuotePresets));
   const availableSections = fullAccess ? managedSections : managedSections.filter(section => personalSectionIds.includes(section.id) || ['profile', 'branding', 'connections', 'security'].includes(section.id));
   const { preferences, resolvedTheme } = useStudioPreferences();
@@ -215,11 +216,13 @@ export default function Settings() {
       setDraft(previous => previous?.saving ? { ...previous, saving: false } : previous);
     }
   };
-  const finishReset = () => {
+  const finishReset = useCallback(result => {
+    if (result?.success !== true || result.workspaceId !== workspaceId(user?.workspace) || result.phase !== 'complete' || result.setupRequired !== false) return;
+    try { sessionStorage.setItem(studioResetNoticeKey(result.workspaceId), JSON.stringify(resetCompletionNotice(result))); } catch { /* Reset is already confirmed; dashboard reload still proceeds. */ }
     resetConfirmed.current = true;
     // Re-verify the session and let the workspace epoch invalidate old browser drafts and preferences.
-    window.location.replace(STUDIO_SETUP_PATH);
-  };
+    window.location.replace('/admin');
+  }, [user?.workspace]);
   const restartSetup = async () => {
     const release = actionGate.current.begin('restart');
     if (!release) return;

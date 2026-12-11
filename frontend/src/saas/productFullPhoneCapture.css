@@ -8,3 +8,61 @@
   border-radius: 23px;
   box-shadow: 0 0 0 1px var(--sos-boundary-subtle, #47464e);
 }
+
+.sos-product .sx-full-phone-capture.sx-iphone-capture {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: min(100%, 346px);
+  aspect-ratio: 389 / 800;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.sx-iphone-capture::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: url('/assets/studio-x-os/devices/iphone-18-pro-2026.png') center / contain no-repeat;
+  pointer-events: none;
+  content: '';
+}
+
+/* The original 389 × 800 bezel has a 355 × 772 display starting at (17, 14). */
+.sx-iphone-capture .sx-iphone-display {
+  position: absolute;
+  inset: 1.75% 4.37%;
+  overflow: hidden;
+  border-radius: 14.93% / 6.87%;
+  background: #000;
+}
+
+.sx-iphone-capture[data-capture-theme="light"] .sx-iphone-display {
+  background: white;
+}
+
+/* Browser captures begin at the app header. Keep that row below the physical camera. */
+.sx-iphone-capture .sx-iphone-display > :is(img, video) {
+  position: absolute;
+  inset: 5.8% 0 1.8%;
+  display: block;
+  width: 100%;
+  height: 92.4%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+/* Device captures already contain their original top system area. */
+.sx-iphone-capture[data-system-bar] .sx-iphone-display {
+  z-index: 2;
+}
+
+.sx-iphone-capture[data-system-bar] .sx-iphone-display > :is(img, video) {
+  inset: 0;
+  height: 100%;
+}
+
+.sx-unframed-media { position: relative; overflow: hidden; }
+.sx-unframed-media > :is(img, video) { display: block; width: 100%; height: auto; }

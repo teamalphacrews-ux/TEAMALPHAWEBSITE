@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { useLayoutEffect } from 'react';
+import { fragmentTarget, installPinnedChapters, revealChapter } from './productPhoneChapters';
 import ProductAudience from './ProductAudience';
 import ProductClientCapture from './ProductClientCapture';
 import ProductDocsTeaser from './ProductDocsTeaser';
@@ -28,15 +29,24 @@ export function HomepageIsland({ Section, host }) {
   const View = Section;
   useLayoutEffect(() => {
     const anchor = host.dataset.homeAnchor;
-    if (!anchor) return;
-    host.removeAttribute('id');
-    const hash = '#' + anchor;
-    if (location.hash === hash) requestAnimationFrame(() => {
-      if (location.hash === hash) document.getElementById(anchor)?.scrollIntoView();
+    if (anchor) host.removeAttribute('id');
+    // Deep links may point to a control nested inside a freshly mounted island.
+    const hash = location.hash;
+    if (!hash) return;
+    const frame = requestAnimationFrame(() => {
+      if (location.hash !== hash) return;
+      const target = fragmentTarget(hash);
+      if (!target || !host.contains(target)) return;
+      revealChapter(hash);
+      target.scrollIntoView();
     });
+    return () => cancelAnimationFrame(frame);
   }, [host]);
   return <View scrollDriven={false} />;
 }
+
+const homepage = document.querySelector('.sos-scene-reference');
+if (homepage) installPinnedChapters(homepage);
 
 document.querySelectorAll('[data-home-island]').forEach(host => {
   const Section = sections[host.dataset.homeIsland];

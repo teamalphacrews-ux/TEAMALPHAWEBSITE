@@ -4,7 +4,7 @@ import './productJourney.css';
 import './productProjectTable.css';
 import ProductFullPhoneCapture from './ProductFullPhoneCapture';
 import ProductWorkspaceMockup from './ProductWorkspaceMockup';
-import { hasOriginalPhoneCaptures, originalPhoneCapture } from './productPhoneCaptures';
+import { hasOriginalPhoneCaptures, useChapterPhoneCapture } from './productPhoneCaptures';
 
 const chapters = [
   { id:'enquiry', label:'Enquire', icon:MessageCircle, title:'Enquiries, managed.\nOpportunities, in view.', copy:'A name, a date, a story waiting to happen. Keep the brief and next follow-up with the enquiry, so a promising conversation does not disappear between messages.', outcome:'From first hello to a considered proposal.', detail:'Brief · Event details · Follow-up' },
@@ -16,19 +16,19 @@ const chapters = [
 
 const journeyScreens = [
   { view: 'enquiries', caption: 'Enquiry and follow-up', phone: 'overview', theme: 'light', phoneCaption: 'Enquiries in the studio overview' },
-  { view: 'client-quote', caption: 'Client quotation', phone: 'project-documents', theme: 'dark', phoneCaption: 'Quotation and invoice in project documents' },
-  { view: 'project', caption: 'Project details', phone: 'project', theme: 'light', phoneCaption: 'Project details, assigned crew and shoot schedule' },
-  { view: 'client-payments', caption: 'Client payment schedule', phone: 'finance', theme: 'light', phoneCaption: 'Booking payments and balances in Finance' },
+  { view: 'client-quote', sample: 'client-smart-link-quote', caption: 'Client quotation', phone: 'project-documents', theme: 'dark', phoneCaption: 'Quotation and invoice in project documents' },
+  { view: 'project', sample: 'project-detail', caption: 'Project details', phone: 'project', theme: 'light', phoneCaption: 'Project details, assigned crew and shoot schedule' },
+  { view: 'client-payments', sample: 'client-smart-link-payments', caption: 'Client payment schedule', phone: 'finance', theme: 'light', phoneCaption: 'Booking payments and balances in Finance' },
   { view: 'production', caption: 'Project delivery', phone: 'production', theme: 'dark', phoneCaption: 'Production task board and upcoming deadlines' },
 ];
 
 export function JourneyCapture({ active }) {
-  const { view, caption, phone, theme, phoneCaption } = journeyScreens[active];
-  const capture = originalPhoneCapture(phone, theme);
+  const { view, sample = view, caption, phone, theme, phoneCaption } = journeyScreens[active];
+  const capture = useChapterPhoneCapture(phone, sample, theme, caption);
   return (
     <figure className="sos-project-figure">
       {capture ? <ProductFullPhoneCapture capture={capture} /> : <ProductWorkspaceMockup view={view} className="sos-chapter-preview" />}
-      <figcaption className="sos-project-plate-caption">{capture ? phoneCaption : `${caption} · Sample preview`}</figcaption>
+      <figcaption className="sos-project-plate-caption">{hasOriginalPhoneCaptures ? phoneCaption : `${caption} · Sample preview`}</figcaption>
     </figure>
   );
 }
@@ -188,7 +188,7 @@ export default function ProductJourney({ scrollDriven = true }) {
   return (
     <section ref={section} className="sos-journey sos-project-table" id="workflow" aria-labelledby="sos-journey-heading" data-project-mode={compact ? 'compact' : 'pinned'}>
       <header className="sos-container sos-journey-heading">
-        <h2 id="sos-journey-heading">One wedding.<br /><span>From enquiry to delivery.</span></h2>
+        <h2 id="sos-journey-heading">One wedding. <br /><span>From enquiry to delivery.</span></h2>
         <p>{hasOriginalPhoneCaptures ? 'Explore five stages of the studio workflow.' : 'Follow Anika and Rohan’s wedding through the five stages below.'}</p>
       </header>
       <div ref={runway} className="sos-project-runway">

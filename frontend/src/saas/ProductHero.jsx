@@ -293,10 +293,10 @@ export default function ProductHero({ children }) {
       <div className="sos-launch-intro">
         <div className="sos-launch-headline">
           {!usesPoster && <HeroLightning />}
-          <h1><span className="sos-headline-line line-first"><span className="sos-headline-word word-supercharge"><span>Supercharge</span></span>{' '}<span className="sos-headline-word word-your"><span>your</span></span></span>{' '}<span className="sos-headline-line line-second"><span className="sos-headline-word word-photography"><span>photography</span></span>{' '}<span className="sos-headline-word word-business"><span>business.</span></span></span><span className="sos-phone-headline">Your photography studio. <em>One workspace.</em></span></h1>
+          <h1><span className="sos-headline-line line-first"><span className="sos-headline-word word-supercharge"><span>Supercharge</span></span>{' '}<span className="sos-headline-word word-your"><span>your</span></span></span>{' '}<span className="sos-headline-line line-second"><span className="sos-headline-word word-photography"><span>photography</span></span>{' '}<span className="sos-headline-word word-business"><span>business.</span></span></span><span className="sos-phone-headline">Your studio. <em>One workspace.</em></span></h1>
         </div>
         <div className="sos-launch-pitch">
-          <p><span>One photographer. Or an entire studio.</span><br/>Bring your clients, crew, money and delivery into one connected workspace.</p>
+          <p><span>One photographer. Or an entire studio.</span><br/><span className="sos-pitch-wide">Bring your clients, crew, money and delivery into one connected workspace.</span><span className="sos-pitch-phone">Manage photography projects, payments and delivery from one place.</span></p>
           <div className="sos-launch-actions">
             <a href="#product-demo" className="sos-launch-tour"><Images size={17}/><span className="sos-hero-action-wide">Explore product screens</span><span className="sos-hero-action-short">Workspace tour</span></a>
             <a href="#plans" className="sos-button dark">Explore plans<ArrowUpRight size={17}/></a>

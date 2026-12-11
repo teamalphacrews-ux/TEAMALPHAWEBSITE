@@ -72,22 +72,63 @@ function studioRouteTitle(pathname) {
   return pageTitles[section] || 'Workspace';
 }
 
-function IPhoneNavigation() {
-  const [open, setOpen] = useState(false);
+function IPhoneNavigation({ routeKey }) {
+  const [navigation, setNavigation] = useState({ routeKey, menu: null, compact: false });
+  // Keep the dock mounted so the highlight can travel across route changes.
+  if (navigation.routeKey !== routeKey) setNavigation({ routeKey, menu: null, compact: false });
+  const { menu, compact } = navigation;
+  const open = menu === 'open';
   const opener = useRef(null);
   useEffect(() => {
-    if (open || !opener.current) return;
+    if (menu !== 'closed' || !opener.current) return;
     const frame = requestAnimationFrame(() => {
       if (opener.current?.isConnected && !document.querySelector('[aria-modal=true]')) {
         opener.current.focus({ preventScroll: true });
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [open]);
-  const { present, leaving } = useWorkspaceMotionPresence(open, 320);
-  return <div className={'studio-iphone-navigation' + (open ? ' is-more-open' : '')}>
-    <MobileNavigation appMenu menuOpen={open} onMenuClick={event => { opener.current = event.currentTarget; setOpen(true); }} controlsId="studio-iphone-more" />
-    {present && <IPhoneMoreMenu leaving={leaving} onClose={() => setOpen(false)} />}
+  }, [menu, routeKey]);
+  const { present, leaving } = useWorkspaceMotionPresence(open, 320, menu !== null);
+  const showMenu = present && menu !== null;
+  useEffect(() => {
+    const viewport = document.scrollingElement;
+    if (!IS_COMMERCIAL_DEPLOYMENT || showMenu || !viewport) return;
+    // Clamp rubber-band scrolling and wait for a sustained change of direction.
+    const scrollPosition = () => Math.max(0, Math.min(viewport.scrollTop, viewport.scrollHeight - viewport.clientHeight));
+    // Measure from the furthest scroll position in the current state so small
+    // reversals during a swipe do not keep resetting the threshold.
+    let scrollLimit = scrollPosition();
+    let collapsed = false;
+    const onScroll = () => {
+      const position = scrollPosition();
+      if (document.documentElement.hasAttribute('data-studio-keyboard')) {
+        scrollLimit = position;
+        return;
+      }
+      if (collapsed) {
+        scrollLimit = Math.max(scrollLimit, position);
+        if (position > 20 && scrollLimit - position < 26) return;
+      } else {
+        scrollLimit = Math.min(scrollLimit, position);
+        if (position <= 52 || position - scrollLimit < 44) return;
+      }
+      collapsed = !collapsed;
+      scrollLimit = position;
+      const nextCompact = collapsed;
+      setNavigation(current => current.routeKey === routeKey && current.menu !== 'open'
+        ? { ...current, compact: nextCompact }
+        : current);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [routeKey, showMenu]);
+
+  return <div className={'studio-iphone-navigation' + (open ? ' is-more-open' : '')} data-compact={compact || undefined}>
+    <MobileNavigation appMenu menuOpen={open} onMenuClick={event => {
+      opener.current = event.currentTarget;
+      setNavigation({ routeKey, menu: 'open', compact: false });
+    }} controlsId="studio-iphone-more" />
+    {showMenu && <IPhoneMoreMenu leaving={leaving} onClose={() => setNavigation({ routeKey, menu: 'closed', compact: false })} />}
   </div>;
 }
 
@@ -233,7 +274,7 @@ function StudioLayout() {
       </main>
       {!isFocusMode && <footer className="studio-footer"><span className="studio-product-footer-identity"><StudioProductBrand /><span>{user?.workspace?.name || 'Team Alpha'}</span></span>{IS_COMMERCIAL_DEPLOYMENT && user?.isPreview ? <span className="studio-preview-label">Sample workspace · Changes in this preview are temporary.</span> : <span>Made for the stories you create.</span>}</footer>}
     </div>
-    {!isFocusMode && (iPhoneNavigation ? <IPhoneNavigation key={location.key} /> : <MobileNavigation menuOpen={drawerOpen} onMenuClick={openSidebar} />)}
+    {!isFocusMode && (iPhoneNavigation ? <IPhoneNavigation key={IS_COMMERCIAL_DEPLOYMENT ? 'commercial' : location.key} routeKey={location.key} /> : <MobileNavigation menuOpen={drawerOpen} onMenuClick={openSidebar} />)}
   </div>;
 }
 export default function Layout() {

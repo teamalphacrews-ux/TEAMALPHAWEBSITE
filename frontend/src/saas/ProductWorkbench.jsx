@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import ProductFullPhoneCapture from './ProductFullPhoneCapture';
 import ProductWorkspaceMockup from './ProductWorkspaceMockup';
-import { hasOriginalPhoneCaptures, originalPhoneCapture } from './productPhoneCaptures';
+import { hasOriginalPhoneCaptures, useChapterPhoneCapture } from './productPhoneCaptures';
 import './productWorkbench.css';
 
 const mediaQuery = '(max-width: 850px), (max-height: 760px), (prefers-reduced-motion: reduce)';
@@ -16,11 +16,11 @@ const clamp = value => Math.max(0, Math.min(1, value));
 
 export function CapabilityArt({ index }) {
   const { screen, theme, caption, phone, phoneCaption } = capabilities[index];
-  const capture = originalPhoneCapture(phone, theme);
+  const capture = useChapterPhoneCapture(phone, screen, theme, caption);
   return (
     <figure className="sos-workbench-art">
       {capture ? <ProductFullPhoneCapture capture={capture} /> : <ProductWorkspaceMockup view={screen} theme={theme} className="sos-chapter-preview" />}
-      <figcaption className="sos-workbench-caption">{capture ? phoneCaption : `${caption} · Sample preview`}</figcaption>
+      <figcaption className="sos-workbench-caption">{hasOriginalPhoneCaptures ? phoneCaption : `${caption} · Sample preview`}</figcaption>
     </figure>
   );
 }

@@ -12,6 +12,7 @@ const unavailable = () => fail('Workspace safety checks are unavailable. Please 
 const excluded = name => !name || /^SaaS/.test(name) ||
   ['StudioArchiveState', 'StudioArchive', 'StudioArchiveChunk', 'StudioPushDevice'].includes(name);
 const recordDeletePath = /^\/api\/(?:contacts|leads|studio-projects|photographers)\/[^/]+$/;
+const resetNavigationPaths = new Set(['/api/auth/me', '/api/saas/setup', '/api/saas/workspace', '/api/studio/settings']);
 const installations = new WeakSet();
 
 function createArchiveGate({
@@ -121,24 +122,26 @@ function createArchiveGate({
     }, HEARTBEAT_MS);
     context.timer?.unref?.();
   }
-  async function acquireShared() {
+  async function acquireShared(signIn) {
     const key = scopeKey(), state = await getState(key);
     assertScopeGeneration(state);
     await prune(key);
     const id = randomId(), at = stamp();
     const row = await database(() => query(model().findOneAndUpdate(
       { _id: key, dataVersion: state.dataVersion, ...noMaintenance(at),
+        ...(!signIn && { resetCleanupPending: { $ne: true } }),
         ['readers.' + (MAX_READERS - 1)]: { $exists: false } },
       { $push: { readers: { id, dataVersion: state.dataVersion, expiresAt: new Date(now() + READER_LEASE_MS) } } },
       { new: true },
     )));
     if (!row) throw fail('Workspace maintenance is in progress. Please try again shortly.');
     const context = { mode: 'shared', key, id, dataVersion: row.dataVersion,
-      integrationsPaused: row.integrationsPaused === true, refs: 1, closed: false, invalid: false };
+      integrationsPaused: row.integrationsPaused === true, sessionOnly: row.resetCleanupPending === true,
+      refs: 1, closed: false, invalid: false };
     heartbeat(context);
     return context;
   }
-  async function withShared(work, { integrations = false, rejectPaused = false } = {}) {
+  async function withShared(work, { integrations = false, rejectPaused = false, signIn = false } = {}) {
     if (typeof work !== 'function') throw new TypeError('Workspace work must be a function.');
     if (!protectedScope()) return work();
     const existing = currentLease();
@@ -151,6 +154,7 @@ function createArchiveGate({
       retain(existing); try { return await work(existing); } finally { await release(existing); }
     }
     if (existing) {
+      if (existing.sessionOnly && !signIn) throw fail('Studio upload cleanup is still in progress.');
       // Retain synchronously: a fire-and-forget provider callback must keep its
       // reader alive even if the originating HTTP response finishes meanwhile.
       retain(existing);
@@ -163,7 +167,7 @@ function createArchiveGate({
         return await work(existing);
       } finally { await release(existing); }
     }
-    const context = await acquireShared();
+    const context = await acquireShared(signIn);
     return storage.run(context, async () => {
       try {
         if (integrations && context.integrationsPaused) {
@@ -174,7 +178,7 @@ function createArchiveGate({
       } finally { await release(context); }
     });
   }
-  async function withExclusive(work) {
+  async function withExclusive(work, { allowResetCleanup = false } = {}) {
     if (typeof work !== 'function') throw new TypeError('Workspace work must be a function.');
     if (!protectedScope()) throw fail('Workspace maintenance is unavailable.', 403, 'WORKSPACE_SCOPE_UNSUPPORTED');
     const existing = currentLease();
@@ -188,7 +192,8 @@ function createArchiveGate({
     await prune(key);
     const id = randomId(), at = stamp(), until = now() + EXCLUSIVE_LEASE_MS;
     const row = await database(() => query(model().findOneAndUpdate(
-      { _id: key, dataVersion: scopedState.dataVersion, ...noMaintenance(at), uncertainReaders: { $ne: true }, 'readers.0': { $exists: false } },
+      { _id: key, dataVersion: scopedState.dataVersion, ...noMaintenance(at), uncertainReaders: { $ne: true }, 'readers.0': { $exists: false },
+        ...(!allowResetCleanup && { resetCleanupPending: { $ne: true } }) },
       { $set: { maintenanceToken: id, maintenanceUntil: new Date(until) } },
       { new: true },
     )));
@@ -227,11 +232,12 @@ function createArchiveGate({
   function middleware() {
     return (req, res, next) => {
       const path = String(req.originalUrl || req.url || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
-      const reset = req.method === 'POST' && path === '/api/saas/workspace/reset';
+      const reset = ['GET', 'POST'].includes(req.method) && path === '/api/saas/workspace/reset';
+      const resetNavigation = workspace()?.resetCleanupPending === true && req.method === 'GET' && resetNavigationPaths.has(path);
       // These authenticated handlers acquire their own exclusive lease.
       const recordDelete = workspace() && req.method === 'DELETE' && recordDeletePath.test(path);
       const personalBypass = !workspace() && (/^\/api\/saas(?:\/|$)/.test(path) || /^\/api\/studio\/security\/workspace-[a-z-]+(?:\/|$)/.test(path));
-      if (!protectedScope() || reset || recordDelete || personalBypass) return next();
+      if (!protectedScope() || reset || resetNavigation || recordDelete || personalBypass) return next();
       withShared(context => new Promise((resolve, reject) => {
         if (context.integrationsPaused &&
             ['/api/auth/google/webhook', '/api/integrations/whatsapp/webhook', '/api/webhooks/enquiries'].includes(path)) {
@@ -255,6 +261,7 @@ function createArchiveGate({
     if (!protectedScope() || excluded(modelName(target))) return;
     const context = currentLease();
     if (!context) throw fail('This write has no active workspace safety lease.', 503, 'WORKSPACE_WRITE_UNFENCED');
+    if (context.sessionOnly && modelName(target) !== 'AdminSession') throw fail('Studio upload cleanup is still in progress.');
     retain(context);
     try {
       if (context.mode !== 'exclusive') await assertCurrent(context, sessionFor(target));
@@ -270,6 +277,7 @@ function createArchiveGate({
     if (!protectedScope() || excluded(modelName(target))) return;
     const context = currentLease();
     if (!context) throw fail('This write has no active workspace safety lease.', 503, 'WORKSPACE_WRITE_UNFENCED');
+    if (context.sessionOnly && modelName(target) !== 'AdminSession') throw fail('Studio upload cleanup is still in progress.');
     retain(context);
     try { if (context.mode !== 'exclusive') await assertCurrent(context, sessionFor(target)); }
     finally { await release(context); }

@@ -8,6 +8,7 @@ const schema = new mongoose.Schema({
   _id: { type: String, default: 'legacy' },
   dataVersion: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
   integrationsPaused: { type: Boolean, default: false },
+  resetCleanupPending: { type: Boolean, default: false },
   uncertainReaders: { type: Boolean, default: false },
   maintenanceToken: String,
   maintenanceUntil: Date,

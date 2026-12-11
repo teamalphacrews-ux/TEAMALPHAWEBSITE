@@ -1,4 +1,81 @@
 @media screen {
+  :is(#sx-workspace-shell, .studio-app) .document-editor-shell.quote-builder {
+    --quote-field-fill: var(--studio-surface);
+    --quote-section-gap: clamp(24px, 3vw, 36px);
+
+    & .qw-editor-scroll > .qw-paper {
+      gap: var(--quote-section-gap);
+      padding: 4px var(--document-panel-padding) 20px;
+      background: var(--studio-canvas);
+    }
+
+    & .qw-paper > .document-editor-panel {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    & .sx-document-next {
+      border: 0;
+      background: var(--studio-surface);
+    }
+
+    & .quote-builder-context {
+      padding-top: 0;
+      border: 0;
+    }
+
+    & .quote-builder-rail {
+      border: 0;
+    }
+
+    & .quote-builder-validity,
+    & .quote-builder-settings,
+    & .document-settings-group {
+      border: 0;
+    }
+
+    & .quote-builder-items-heading {
+      margin-block-end: 4px;
+    }
+
+    & .quote-builder-items-heading > button {
+      min-height: 44px;
+      color: var(--studio-accent-ink-text, var(--studio-focus));
+    }
+
+    /* A shared writing surface keeps each service name and its description together. */
+    & .quote-line-copy {
+      --quote-field-fill: transparent;
+      gap: 0;
+      background: var(--studio-surface);
+      border-radius: var(--studio-radius-control, 12px);
+    }
+
+    & :is(.qw-field > textarea, .qw-field > input[type="date"], .quote-line-item .studio-input, .quote-album-field :is(input, select, .studio-select-trigger)):not([aria-invalid="true"]) {
+      border: 0;
+      background: var(--quote-field-fill);
+      box-shadow: none;
+    }
+
+    & :is(.qw-field > textarea, .qw-field > input[type="date"], .quote-line-item .studio-input, .quote-album-field :is(input, select, .studio-select-trigger)):focus-visible {
+      outline: 2px solid var(--studio-control-ring, currentColor);
+      outline-offset: -2px;
+    }
+
+    @media (min-width: 769px) {
+      & .quote-builder-rail { --quote-field-fill: var(--studio-surface-2); }
+    }
+
+    @media (forced-colors: active) {
+      & :is(.qw-field > textarea, .qw-field > input[type="date"], .quote-line-item .studio-input, .quote-album-field :is(input, select, .studio-select-trigger)):not([aria-invalid="true"]) {
+        border: 1px solid ButtonText;
+      }
+    }
+  }
+
   .quote-builder .quote-items-editor {
     container: quote-items / inline-size;
   }
@@ -16,8 +93,13 @@
     row-gap: 4px;
     min-width: 0;
     padding-block: 14px 10px;
-    border-top: 1px solid var(--studio-border);
     scroll-margin-block: 12px;
+  }
+
+  .quote-builder .quote-line-item + .quote-line-item {
+    margin-top: 8px;
+    padding-top: 18px;
+    border-top: 1px solid var(--studio-border);
   }
 
   .quote-builder .quote-line-item:last-child {
@@ -82,7 +164,6 @@
     min-width: 0;
     padding-block: 8px 0;
     margin-top: 2px;
-    border-top: 1px solid var(--studio-border);
   }
 
   .quote-builder .quote-line-amount strong {
@@ -134,8 +215,7 @@
 
   .quote-builder .quote-deliverables-options > label {
     border: 0;
-    border-bottom: 1px solid var(--studio-border);
-    border-radius: 0;
+    border-radius: 6px;
     padding-inline: 4px;
   }
 
@@ -157,7 +237,60 @@
     }
   }
 
+  @container quote-items (min-width: 310px) and (max-width: 530px) {
+    .quote-builder .quote-line-price {
+      grid-template-columns: minmax(0, .7fr) minmax(0, 1.25fr) minmax(0, 1.15fr);
+    }
+
+    .quote-builder .quote-line-amount {
+      display: grid;
+      grid-column: auto;
+      justify-content: stretch;
+      gap: 4px;
+      margin: 0;
+      padding: 0;
+      text-align: end;
+    }
+
+    .quote-builder .quote-line-amount strong {
+      align-content: center;
+      min-height: 44px;
+    }
+  }
+
   @media (max-width: 768px) {
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell.quote-builder {
+      & > .qw-editor {
+        --document-heading-size: max(1.625rem, calc(13px / var(--sx-screen-type-scale, 1)));
+        --document-copy-size: max(1.25rem, calc(11px / var(--sx-screen-type-scale, 1)));
+        padding-inline: max(16px, var(--document-editor-gutter));
+        background: var(--studio-canvas);
+      }
+
+      & .qw-editor-scroll > .qw-paper {
+        padding-inline: 0;
+      }
+
+      & .qw-editor > .quote-builder-rail {
+        margin-block-start: var(--quote-section-gap);
+        background: transparent;
+        border-radius: 0;
+      }
+
+      & .quote-builder-context {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 16px;
+      }
+
+      & .quote-builder-context > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+
+      & .quote-line-amount strong {
+        font-size: var(--document-heading-size);
+      }
+    }
     .quote-builder .quote-line-item {
       padding-block: 11px 8px;
       scroll-margin-block: 10px;
@@ -168,6 +301,7 @@
     }
     :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-line-description {
       resize: none;
+      padding-top: 4px;
     }
     :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-line-actions .studio-button {
       padding-inline: 8px;

@@ -8,3 +8,7 @@
 - [MobileFIRST license](https://www.webmobilefirst.com/en/license-agreement/), section 9: permits website compositions with the customer's own screens/designs, including commercial use; no attribution required. Standalone redistribution, resale and mockup packs are prohibited.
 
 CSS preserves the original 389:800 frame ratio and displays it at up to 346 CSS pixels wide. The screen aperture follows the source alpha bounds (x17–371, y14–785). The frame supplies the island. The keyboard-focusable viewport scrolls, and the full-size link opens the selected capture in the visitor’s appearance.
+
+### Burgundy rear photograph
+
+The back, raised camera platform, three lens faces and rail of the rotating phone use [Sayan Majhi’s photograph of the iPhone 18 Pro in Burgundy](https://unsplash.com/photos/dark-red-smartphone-on-grid-surface-75OlZTNaKTQ), under the [Unsplash License](https://unsplash.com/license). The photograph was perspective-corrected, cropped and split into aligned WebP textures. Reflections on the lenses and the finish are from the original photograph.

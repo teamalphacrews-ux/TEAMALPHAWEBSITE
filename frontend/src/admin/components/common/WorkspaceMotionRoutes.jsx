@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import { Routes } from 'react-router-dom';
-import { leaveWorkspacePage, motionAllowed, routeDirection } from './workspaceRouteMotion';
+import { hasViewportOverlay, leaveWorkspacePage, motionAllowed, routeDirection } from './workspaceRouteMotion';
 
 // Hold just the outgoing workspace route during its short exit. The route subtree
 // receives its own location from Routes. Auth changes, editors and query updates are immediate.
@@ -17,8 +17,7 @@ export default function WorkspaceMotionRoutes({ location, owner, children }) {
     if (painted.location === location && painted.owner === owner) return;
     const commit = () => setPainted({location, owner});
     const main = document.getElementById('studio-main');
-    if (betweenPages && main?.firstElementChild && motionAllowed() && !main.closest('.studio-focus-mode') &&
-      !document.querySelector('[aria-modal="true"]:not([hidden])')) {
+    if (betweenPages && main?.firstElementChild && motionAllowed() && !hasViewportOverlay(main)) {
       return leaveWorkspacePage(main, routeDirection(previous, current), commit);
     }
     commit();

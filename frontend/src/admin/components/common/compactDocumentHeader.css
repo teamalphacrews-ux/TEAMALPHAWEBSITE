@@ -1,0 +1,91 @@
+/* Shared preparation chrome; document content and client previews stay independent. */
+@media screen {
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) > .document-editor-header {
+    border: 0;
+    box-shadow: none;
+    background: var(--studio-surface);
+  }
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-heading h1 {
+    font-size: max(16px, calc(1.55rem * var(--sx-screen-type-scale, 1)));
+  }
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) > .document-editor-header > .document-editor-actions {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    gap: 4px;
+    margin: 0;
+    font-size: max(12px, calc(1.125rem * var(--sx-screen-type-scale, 1)));
+  }
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions > .document-actions-menu {
+    grid-column: auto;
+    font-size: inherit;
+  }
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-header .document-editor-actions :is([data-document-action], .document-actions-menu > button) {
+    --studio-control-icon-size: 14px;
+    min-height: 36px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    font-size: 100% !important;
+  }
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) > .document-editor-header > .document-editor-back,
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions > :is([data-document-action="save"], [data-document-action="preview"]),
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions > .document-actions-menu > button {
+    --document-button-bg: transparent;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--studio-text);
+  }
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions > [data-document-action="email"] {
+    --document-button-fill: var(--studio-accent);
+    border: 0;
+    box-shadow: none;
+  }
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) > .document-editor-header > .document-editor-back:is(:hover, :focus-visible),
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions > :is([data-document-action="save"], [data-document-action="preview"]):enabled:is(:hover, :focus-visible),
+  :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions > .document-actions-menu > button:enabled:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: var(--studio-surface-2);
+  }
+  .document-action-short { display: none; }
+
+  @media (max-width: 768px), (pointer: coarse) {
+    :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-header .document-editor-actions :is([data-document-action], .document-actions-menu > button) {
+      min-height: 44px;
+    }
+  }
+  @media (max-width: 768px) {
+    :is(.quote-builder, .invoice-polished-editor) :is(.quote-action-detail, .document-action-detail, .document-action-full) { display: none; }
+    :is(.quote-builder, .invoice-polished-editor) .document-action-short { display: inline; }
+    :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) > .document-editor-header > .document-editor-actions {
+      container: document-toolbar / inline-size;
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 2px;
+    }
+    :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-header .document-editor-actions :is([data-document-action], .document-actions-menu > button) {
+      justify-self: center;
+      width: max-content;
+      min-width: 44px;
+      max-width: 100%;
+      min-height: 44px;
+      padding: 3px 6px;
+      overflow-wrap: anywhere;
+    }
+    :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-header .document-editor-actions .studio-button-content {
+      flex-wrap: nowrap;
+      gap: 3px;
+    }
+    :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions > :is([data-document-action="email"], [data-document-action="approve"]),
+    :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions:not(:has(> [data-document-action="approve"])) > [data-document-action="share"] {
+      /* Keep the tap area around the smaller painted primary control. */
+      border-block: 6px solid transparent !important;
+      background-clip: padding-box !important;
+    }
+    @container document-toolbar (max-width: 27em) {
+      :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions .studio-button-content > svg {
+        display: none;
+      }
+    }
+  }
+}

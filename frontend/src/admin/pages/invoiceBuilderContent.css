@@ -1,6 +1,40 @@
 @media screen {
   .invoice-editor .invoice-items-panel { container: invoice-items / inline-size; }
 
+  :is(#sx-workspace-shell, .studio-app) .document-editor-shell.invoice-editor {
+    & .invoice-items-heading { margin-block-end: 4px; }
+    & .invoice-items-heading > button {
+      min-height: 44px;
+      color: var(--studio-accent-ink-text, var(--studio-focus));
+    }
+
+    & .invoice-line-copy {
+      --invoice-item-field-fill: transparent;
+      gap: 0;
+      background: var(--studio-surface);
+      border-radius: var(--studio-radius-control, 12px);
+    }
+
+    & .invoice-line-item .studio-input:not([aria-invalid="true"]) {
+      border: 0;
+      background: var(--invoice-item-field-fill, var(--studio-surface));
+      box-shadow: none;
+    }
+
+    & .invoice-line-item .studio-input:focus-visible {
+      outline: 2px solid var(--studio-control-ring, currentColor);
+      outline-offset: -2px;
+    }
+
+    @media (forced-colors: active) {
+      & .invoice-line-item .studio-input:not([aria-invalid="true"]) {
+        border: 1px solid ButtonText;
+      }
+    }
+  }
+
+  .invoice-editor .invoice-line-items { display: grid; min-width: 0; }
+
   .invoice-editor .invoice-content-heading {
     display: flex;
     flex-wrap: wrap;
@@ -67,14 +101,22 @@
 
   .invoice-editor .invoice-line-item {
     display: grid;
-    grid-template-columns: minmax(0, 1.22fr) minmax(15rem, 1fr);
+    grid-template-columns: minmax(0, 1.2fr) minmax(15rem, 1fr);
+    grid-template-areas: "copy price" "actions actions";
     align-items: start;
-    gap: 10px clamp(12px, 2vw, 24px);
+    gap: 4px clamp(12px, 2vw, 24px);
     min-width: 0;
-    padding-block: 12px;
-    border-top: 1px solid var(--studio-border);
+    padding-block: 14px 10px;
     scroll-margin-block: 12px;
   }
+
+  .invoice-editor .invoice-line-item + .invoice-line-item {
+    margin-top: 8px;
+    padding-top: 18px;
+    border-top: 1px solid var(--studio-border);
+  }
+
+  .invoice-editor .invoice-line-item:last-child { padding-bottom: 0; }
 
   .invoice-editor .invoice-line-copy,
   .invoice-editor .invoice-line-pricing {
@@ -83,11 +125,12 @@
     min-width: 0;
   }
 
-  .invoice-editor .invoice-line-copy { gap: 6px; }
+  .invoice-editor .invoice-line-copy { grid-area: copy; gap: 6px; }
 
   .invoice-editor .invoice-line-pricing {
+    grid-area: price;
     grid-template-columns: minmax(3.5rem, .68fr) minmax(0, 1fr);
-    gap: 6px 10px;
+    gap: 7px 10px;
     font-variant-numeric: tabular-nums;
   }
 
@@ -120,23 +163,26 @@
     resize: vertical;
   }
 
-  .invoice-editor .invoice-line-summary {
-    grid-column: 1 / -1;
+  .invoice-editor .invoice-line-actions {
+    grid-area: actions;
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-end;
     gap: 0 8px;
     min-width: 0;
   }
 
   .invoice-editor .invoice-line-amount {
     display: flex;
-    flex: 1 1 auto;
     align-items: baseline;
-    gap: 2px 8px;
+    justify-content: space-between;
+    gap: 3px 10px;
     flex-wrap: wrap;
+    grid-column: 1 / -1;
     min-width: 0;
+    padding-block: 8px 0;
+    margin-top: 2px;
   }
 
   .invoice-editor .invoice-line-amount > strong {
@@ -150,7 +196,6 @@
   .invoice-editor .invoice-line-menu {
     position: relative;
     min-width: 0;
-    margin-inline-start: auto;
   }
 
   :is(#sx-workspace-shell, .studio-app) .invoice-editor .invoice-line-menu > button {
@@ -158,19 +203,29 @@
     padding-inline: 8px;
   }
 
-  :is(#sx-workspace-shell, .studio-app) .invoice-editor .invoice-summary-panel > .invoice-edit-totals {
-    margin: 0 0 0 auto;
-    width: min(100%, 22rem);
-  }
-
-  .invoice-editor .invoice-summary-panel dd {
-    overflow-wrap: anywhere;
-    text-align: end;
-  }
-
   @container invoice-items (max-width: 530px) {
-    .invoice-editor .invoice-line-item { grid-template-columns: minmax(0, 1fr); }
+    .invoice-editor .invoice-line-item {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "copy" "price" "actions";
+      gap: 7px;
+    }
     .invoice-editor .invoice-line-pricing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @container invoice-items (min-width: 310px) and (max-width: 530px) {
+    .invoice-editor .invoice-line-pricing {
+      grid-template-columns: minmax(0, .7fr) minmax(0, 1.25fr) minmax(0, 1.15fr);
+    }
+    .invoice-editor .invoice-line-amount {
+      display: grid;
+      grid-column: auto;
+      justify-content: stretch;
+      gap: 4px;
+      margin: 0;
+      padding: 0;
+      text-align: end;
+    }
+    .invoice-editor .invoice-line-amount > strong { align-content: center; min-height: 44px; }
   }
 
   @media (max-width: 680px) {
@@ -179,8 +234,8 @@
 
   @media (max-width: 768px) {
     .invoice-editor .invoice-line-item {
-      gap: 8px;
-      padding-block: 10px;
+      padding-block: 11px 8px;
+      scroll-margin-block: 10px;
     }
     .invoice-editor .invoice-content-fields { gap: 10px 13px; }
     :is(#sx-workspace-shell, .studio-app) .invoice-editor .invoice-line-item .studio-input {
@@ -188,6 +243,10 @@
     }
     :is(#sx-workspace-shell, .studio-app) .invoice-editor .invoice-line-description {
       resize: none;
+      padding-top: 4px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell.invoice-editor .invoice-line-amount > strong {
+      font-size: var(--document-heading-size);
     }
   }
 }

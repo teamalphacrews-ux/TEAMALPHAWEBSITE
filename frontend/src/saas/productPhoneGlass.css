@@ -1,0 +1,80 @@
+@media screen and (max-width: 600px) {
+  /* Match the 355 × 772 display opening in the original 389 × 800 bezel. */
+  .sx-phone-turn-face::after {
+    content: '';
+    position: absolute;
+    inset: 1.75% 4.37%;
+    border-radius: 14.93% / 6.87%;
+    background:
+      radial-gradient(ellipse at 94% 3%, rgb(218 233 247 / 8%), transparent 40%),
+      linear-gradient(113deg, transparent 64%, rgb(207 215 237 / 4%) 82%, transparent 92%);
+    box-shadow: inset .7px .7px 1px rgb(238 241 253 / 18%);
+    pointer-events: none;
+    backface-visibility: hidden;
+  }
+
+  /* The photographed ring stays exposed. These layers cover only the glass. */
+  .sx-lens-aperture {
+    position: absolute;
+    inset: 11.5% 12.5% 13% 11.5%;
+    overflow: hidden;
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse at 40% 29%, transparent 20%, rgb(var(--lens-coat) / 20%) 66%, rgb(13 20 32 / 46%)),
+      linear-gradient(143deg, rgb(26 29 43 / 17%), rgb(var(--lens-coat) / 37%) 57%, rgb(30 31 42 / 17%));
+  }
+  .sx-lens-upper { --lens-coat: 34 47 65; --glint-left: 34%; --glint-top: 27%; }
+  .sx-lens-central { --lens-coat: 24 54 57; --glint-left: 41%; --glint-top: 37%; }
+  .sx-lens-lower { --lens-coat: 49 41 67; --glint-left: 30%; --glint-top: 32%; }
+}
+
+@media screen and (max-width: 600px) and (prefers-reduced-motion: no-preference) {
+  .sx-phone-tour-stage[data-turning] .sx-phone-turn-face .sx-iphone-display::after {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    top: -26%;
+    left: 20%;
+    width: 46%;
+    height: 152%;
+    background: linear-gradient(90deg, transparent, rgb(221 231 248 / 7%) 28%,
+      rgb(242 246 253 / 24%) 65%, rgb(243 247 255 / 28%) 75%, rgb(223 231 247 / 4%) 83%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    animation: sx-display-softbox var(--phone-turn-duration, 1250ms) linear both;
+  }
+  .sx-phone-tour-stage[data-turning] .sx-lens-aperture::after {
+    content: '';
+    position: absolute;
+    left: var(--glint-left);
+    top: var(--glint-top);
+    width: 47%;
+    height: 26%;
+    border-radius: 28% 17% 45% 28%;
+    background: linear-gradient(155deg, rgb(253 253 255 / 85%), rgb(238 243 255 / 55%) 40%,
+      rgb(186 214 232 / 14%) 67%, transparent 80%);
+    opacity: 0;
+    animation: sx-lens-softbox var(--phone-turn-duration, 1250ms) linear both;
+  }
+  .sx-phone-tour-stage[data-turning][data-direction="backward"] .sx-lens-aperture::after,
+  .sx-phone-tour-stage[data-turning][data-direction="backward"] .sx-phone-turn-face .sx-iphone-display::after {
+    animation-direction: reverse;
+  }
+}
+
+@keyframes sx-display-softbox {
+  0%, 100% { transform: translateX(178%) rotate(18deg); opacity: 0; }
+  13% { transform: translateX(43%) rotate(17deg); opacity: .8; }
+  27% { transform: translateX(-175%) rotate(13deg); opacity: .35; }
+  32%, 69% { transform: translateX(-200%) rotate(13deg); opacity: 0; }
+  83% { transform: translateX(-72%) rotate(14deg); opacity: .8; }
+  93% { transform: translateX(96%) rotate(17deg); opacity: .35; }
+}
+
+@keyframes sx-lens-softbox {
+  0%, 26% { transform: translate(-150%, 50%) rotate(-27deg); opacity: 0; }
+  41% { transform: translate(-52%, 15%) rotate(-21deg); opacity: .58; }
+  52% { transform: translate(16%, -14%) rotate(-17deg); opacity: .83; }
+  64% { transform: translate(108%, -38%) rotate(-13deg); opacity: .4; }
+  74%, 100% { transform: translate(176%, -56%) rotate(-11deg); opacity: 0; }
+}

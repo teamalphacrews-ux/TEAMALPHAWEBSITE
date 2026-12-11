@@ -1,0 +1,26 @@
+.sx-tour-overview {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.sx-tour-overview .sx-unframed-media > .sx-overview-still {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: contain;
+}
+.sx-tour-overview .sx-overview-still { pointer-events: none; }
+
+.sx-tour :is(.sx-tour-overview, .sx-phone-tour-controls) > .sx-overview-play {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffffff38;
+  border-radius: 50%;
+  background: #252525;
+  color: #fff;
+}
+.sx-tour .sx-overview-play:focus-visible { outline-color: var(--sx-public-accent); }

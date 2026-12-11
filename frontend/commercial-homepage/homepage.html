@@ -66,9 +66,9 @@
       <img src="/assets/studio-x-os/symbol-color-768-20261108.webp" width="72" height="72" alt="" fetchpriority="high" decoding="async">
     </div>
     <h1 id="sos-reference-heading" class="sos-reference-headline" data-reference-reveal=""><span class="sos-wide-headline">Supercharge your<br>
-photography <em class="sos-reference-serif">business.</em></span><span class="sos-phone-headline">Your photography studio. <em>One workspace.</em></span></h1>
+photography <em class="sos-reference-serif">business.</em></span><span class="sos-phone-headline">Your studio. <em>One workspace.</em></span></h1>
     <div class="sos-reference-pitch" data-reference-reveal="">
-      <p><span>One photographer. Or an entire studio.</span><br>Bring your clients, crew, money and delivery into one connected workspace.</p>
+      <p><span>One photographer. Or an entire studio.</span><br><span class="sos-pitch-wide">Bring your clients, crew, money and delivery into one connected workspace.</span><span class="sos-pitch-phone">Manage photography projects, payments and delivery from one place.</span></p>
     </div>
     <div class="sos-reference-actions" data-reference-reveal="">
       <a id="sos-reference-product-screens" class="sos-reference-primary" href="#product-demo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="14" height="14" rx="2"></rect><path d="m22 11-4-4-7 7M4 8H3a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1"></path><circle cx="13" cy="7" r="1"></circle></svg><span class="sos-hero-action-wide">Explore the workspace</span><span class="sos-hero-action-short">Workspace tour</span></a><a id="sos-reference-explore-plans" class="sos-reference-secondary" href="#plans">Explore plans<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"></path></svg></a>
@@ -178,6 +178,7 @@ photography <em class="sos-reference-serif">business.</em></span><span class="so
   addEventListener('resize',()=>{if(!compactNav.matches)closeMenu();},{passive:true});
   closeMenu();
 
+  const phoneCover = matchMedia('(max-width: 600px)');
   const videos=[...root.querySelectorAll('video.sos-reference-video')];
   const visible = new WeakMap(videos.map(video => [video,video.dataset.mediaEager === 'true']));
   const loadVideo = video => {
@@ -188,7 +189,7 @@ photography <em class="sos-reference-serif">business.</em></span><span class="so
   };
   const syncVideo = video => {
     if (visible.get(video) && video.dataset.poster && !video.getAttribute('poster')) video.poster=video.dataset.poster;
-    const paused = reduced.matches || savingData() || document.hidden || root.dataset.motionPaused==='true' || !visible.get(video);
+    const paused = (phoneCover.matches && video.closest('#sos-reference-hero')) || reduced.matches || savingData() || document.hidden || root.dataset.motionPaused==='true' || !visible.get(video);
     if (paused) video.pause();
     else {loadVideo(video);video.muted=true;video.play().catch(()=>{});}
   };
@@ -214,6 +215,7 @@ photography <em class="sos-reference-serif">business.</em></span><span class="so
   new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-motion-paused']});
   reduced.addEventListener('change',syncMotion);
   reducedData.addEventListener('change',syncMotion);
+  phoneCover.addEventListener('change',sync);
   connection?.addEventListener?.('change',syncMotion);
   syncMotion();
 

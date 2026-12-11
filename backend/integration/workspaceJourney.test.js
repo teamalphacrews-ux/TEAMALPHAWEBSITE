@@ -2,7 +2,7 @@
 // Creates its own loopback replica set and two synthetic studios. No existing DB URI is accepted.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtemp, rm } = require('node:fs/promises');
+const { mkdtemp, realpath, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
@@ -30,6 +30,8 @@ async function stop(child, signal) {
 test('commercial enquiry, project, task, quote, payment and recovery survive application and database restarts', {
   skip: process.env.STUDIO_AUDIT_MONGOD ? false : 'requires a local mongod executable', timeout: 90000,
 }, async t => {
+  for (const name of ['MONGO_URI', 'MONGODB_URI', 'MONGO_URL', 'DATABASE_URL'])
+    assert.ok(!process.env[name], 'Refusing a supplied database environment: ' + name);
   const dir = await mkdtemp(path.join(tmpdir(), 'studio-journey-'));
   const port = await unusedPort();
   const credentials = { JWT_SECRET: randomBytes(32).toString('hex'), BACKUP_SECRET: randomBytes(32).toString('hex'), VAULT_SECRET: randomBytes(32).toString('base64') };
@@ -47,6 +49,11 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
     await once(mongo, 'spawn');
     await db.connect();
     const admin = db.db('admin');
+    const options = await admin.command({ getCmdLineOpts: 1 });
+    assert.equal(await realpath(options.parsed.storage.dbPath), await realpath(dir));
+    assert.equal(options.parsed.net.bindIp, '127.0.0.1');
+    assert.equal(options.parsed.net.port, port);
+    assert.equal((await admin.command({ serverStatus: 1 })).pid, mongo.pid);
     if (first) await admin.command({ replSetInitiate: { _id: 'studioAudit', members: [{ _id: 0, host: '127.0.0.1:' + port }] } });
     for (let n = 0; n < 120; n++) {
       if ((await admin.command({ hello: 1 })).isWritablePrimary) return;
@@ -394,7 +401,7 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
     await request('DELETE', '/leads/' + project.leadId, token);
     await request('DELETE', contactPath, token);
   });
-  await t.test('Start fresh deletes only the active studio and requires the owner to complete setup again', async () => {
+  await t.test('Reset data clears only the active studio and retains studio access, setup and subscription', async () => {
     const resetPath = '/saas/workspace/reset';
     const registry = db.db('audit_registry');
     const ownerAccount = { email: a.user.email, password: a.password };
@@ -409,13 +416,17 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
     await request('GET', resetPath, editor.token, null, 403);
     const readiness = await request('GET', resetPath, token);
     assert.equal(readiness.eligible, true);
-    assert.equal(readiness.requiresPassword, true);
-    const confirmation = { revision: readiness.revision, confirmation: 'DELETE WORKSPACE DATA', password: a.password };
+    assert.equal(readiness.phase, 'idle');
+    assert.equal(Object.hasOwn(readiness, 'requiresPassword'), false);
+    const confirmation = { revision: readiness.revision, confirmation: 'RESET' };
 
     await request('POST', resetPath, editor.token, confirmation, 403);
     await request('POST', resetPath, token, { ...confirmation, confirmation: 'DELETE' }, 400);
-    const invalidPassword = await request('POST', resetPath, token, { ...confirmation, password: 'incorrect-local-password' }, 401);
-    assert.equal(invalidPassword.code, 'WORKSPACE_RESET_PASSWORD_INVALID');
+    const extraPassword = await request('POST', resetPath, token, { ...confirmation, password: 'not-an-accepted-field' }, 400);
+    assert.equal(extraPassword.code, 'WORKSPACE_RESET_CONFIRMATION');
+    const businessBackup = await request('GET', resetPath + '/backup', token);
+    assert.equal(businessBackup.workspace.id, a.user.workspace.id);
+    assert.equal(businessBackup.includesFileContents, false);
     assert.equal((await request('GET', '/leads', token)).length, 1);
     assert.equal((await request('GET', publicPath)).status, 'Accepted');
 
@@ -433,10 +444,11 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
       await tenantDB.command({ collMod: 'studioconfigs', validator: {} });
     }
     const result = await request('POST', resetPath, token, confirmation);
-    assert.equal(result.setupRequired, true);
+    assert.equal(result.setupRequired, false);
+    assert.equal(result.phase, 'complete');
     const setup = await request('GET', '/saas/setup', token);
-    assert.equal(setup.step, 1);
-    assert.equal(setup.workspace.setupRequired, true);
+    assert.equal(setup.step, 3);
+    assert.equal(setup.workspace.setupRequired, false);
     assert.equal(setup.details.email, a.user.email);
     assert.equal(setup.workspace.id, a.user.workspace.id);
     assert.equal(setup.workspace.planId, before.workspace.planId);
@@ -446,26 +458,25 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
       assert.equal(await tenantDB.collection(name).countDocuments(), 0, name);
     }
     assert.ok(await registry.collection('saasaccounts').findOne({ _id: backupTeamAccount._id }));
-    await request('GET', '/leads', token, null, 409);
-    await request('GET', '/saas/setup', otherOwnerSession.token, null, 401);
-    await request('GET', '/leads', editor.token, null, 401);
-    await request('GET', '/saas/invitations/' + pendingCode, null, null, 404);
+    assert.deepEqual(await request('GET', '/leads', token), []);
+    await request('GET', '/saas/setup', otherOwnerSession.token);
+    assert.deepEqual(await request('GET', '/leads', editor.token), []);
+    await request('GET', '/saas/invitations/' + pendingCode);
     await request('GET', publicPath, null, null, 404);
     assert.equal((await request('GET', '/calendar', b.token)).length, 1);
     const secondAssistant = (await request('GET', '/integrations/assistants/status', b.token)).providers;
     assert.equal(secondAssistant.find(provider => provider.id === 'openai').model, 'south-model');
 
-    for (const step of [1, 2]) await request('PATCH', '/saas/setup', token, { step, details: {}, revision: setup.revision });
-    await request('POST', '/saas/setup/complete', token, { details: {}, revision: setup.revision });
     assert.deepEqual(await request('GET', '/leads', token), []);
     assert.deepEqual(await request('GET', '/calendar', token), []);
     assert.equal((await request('GET', preferencesPath, token)).preferences.colorTheme, 'default');
     const after = await request('GET', '/saas/workspace', token);
-    assert.equal(after.seats.used, 1);
-    assert.equal(after.seats.reserved, 0);
+    assert.equal(after.seats.used, before.seats.used);
+    assert.equal(after.seats.reserved, before.seats.reserved);
     const newLead = await request('POST', '/leads', token, { name: 'New Sample Client', email: 'new@example.test', eventType: 'Wedding' });
-    const staleReset = await request('POST', resetPath, token, confirmation, 409);
-    assert.equal(staleReset.code, 'WORKSPACE_RESET_STALE');
+    const repeatedReset = await request('POST', resetPath, token, confirmation);
+    assert.equal(repeatedReset.revision, result.revision);
+    assert.equal(repeatedReset.phase, 'complete');
     assert.deepEqual((await request('GET', '/leads', token)).map(lead => lead._id), [newLead._id]);
     const login = await request('POST', '/saas/login', null, ownerAccount);
     assert.equal(login.user.id, a.user.id);

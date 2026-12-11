@@ -13,6 +13,12 @@ const powerIn = 'cubic-bezier(.55,.055,.675,.19)';
 
 export const motionAllowed = () => !document.hidden && workspaceMotionAllowed();
 
+// Translating a route would anchor its fixed editor or dialog to the page.
+export function hasViewportOverlay(main) {
+  return Boolean(main.closest('.studio-focus-mode') || main.querySelector('.quote-builder') ||
+    document.querySelector('[aria-modal="true"]:not([hidden])'));
+}
+
 export function routeDirection(from, to) {
   const nav = document.querySelector('#studio-navigation-drawer') || document.querySelector('.studio-mobile-navigation');
   const paths = [...(nav?.querySelectorAll('a[href]') || [])].map(link => link.pathname.replace(/\/$/, ''));
@@ -102,7 +108,10 @@ export function enterWorkspacePage(main, direction) {
   }
   function reveal() {
     // Menus and modal editors keep their viewport positioning and focus ownership.
-    if (document.querySelector('[aria-modal="true"]:not([hidden])') || main.closest('.studio-focus-mode')) { stop(); return; }
+    if (hasViewportOverlay(main)) {
+      stop();
+      return;
+    }
     const next = [...main.children].find(node => !node.matches('.studio-loading, [hidden]') && node.getClientRects().length);
     if (!next) return;
     try {

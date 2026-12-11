@@ -1,9 +1,159 @@
-@media (max-width: 768px) {
-  html:not([data-studio-keyboard]):has(#sx-workspace-shell.studio-native-phone:not(.studio-focus-mode)) {
-    --workspace-dock-lift: 16px;
-    --workspace-dock-height: calc(74px + var(--workspace-dock-lift) + env(safe-area-inset-bottom));
-    scroll-padding-block-end: var(--workspace-dock-height);
+/* Reserve the expanded height so compacting the dock never shifts the page. */
+html:not([data-studio-keyboard]):has(#sx-workspace-shell.studio-native-phone:not(.studio-focus-mode)) {
+  --workspace-dock-lift: 16px;
+  --workspace-dock-height: calc(70px + var(--workspace-dock-lift) + env(safe-area-inset-bottom));
+  scroll-padding-block-end: var(--workspace-dock-height);
+}
+:where(#sx-workspace-shell.studio-native-phone, .studio-commercial-glass.studio-iphone-more-overlay) {
+  --workspace-dock-width: min(100%, 372px);
+}
+#sx-workspace-shell.studio-native-phone:not(.studio-focus-mode) .studio-workspace {
+  padding-block-end: var(--workspace-dock-height, 0px);
+}
+#sx-workspace-shell.studio-native-phone .studio-iphone-navigation,
+.studio-commercial-glass #studio-iphone-more {
+  inset-inline-start: max(16px, env(safe-area-inset-left));
+  inset-inline-end: max(16px, env(safe-area-inset-right));
+  inset-block-end: calc(var(--workspace-dock-lift, 16px) + env(safe-area-inset-bottom));
+}
+#sx-workspace-shell.studio-native-phone .studio-iphone-navigation {
+  position: fixed;
+  z-index: 65;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+html[data-studio-keyboard] #sx-workspace-shell.studio-native-phone .studio-iphone-navigation,
+#sx-workspace-shell.studio-native-phone .studio-iphone-navigation.is-more-open {
+  visibility: hidden;
+}
+.studio-commercial-glass.studio-iphone-more-overlay #studio-iphone-more {
+  max-width: none;
+  gap: 10px;
+  animation: none;
+  max-height: calc(100% - max(12px, env(safe-area-inset-top)) - var(--workspace-dock-lift, 16px) - env(safe-area-inset-bottom));
+}
+.studio-commercial-glass #studio-iphone-more .studio-more-panel {
+  width: min(100%, 540px);
+  margin-inline: auto;
+}
+:is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-mobile-navigation.studio-phone-dock {
+  --dock-padding: 4px;
+  --dock-gap: 2px;
+  position: relative;
+  isolation: isolate;
+  inset: auto;
+  box-sizing: border-box;
+  width: var(--dock-width, var(--workspace-dock-width));
+  max-width: none;
+  min-height: var(--dock-height, 62px);
+  gap: var(--dock-gap);
+  margin: 0 auto;
+  padding: var(--dock-padding);
+  border: 1px solid var(--desk-line);
+  border-radius: 32px;
+  background: var(--desk-panel);
+  box-shadow: 0 3px 7px rgb(0 0 0 / 8%), 0 10px 24px rgb(0 0 0 / 12%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: auto;
+  transition: width 220ms var(--desk-ease), min-height 220ms var(--desk-ease);
+}
+.studio-phone-dock-track {
+  position: absolute;
+  inset: var(--dock-padding);
+  border-radius: 26px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.studio-phone-dock-highlight {
+  --dock-slide-tab: var(--dock-active-tab);
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc((100% - (var(--dock-tab-count) - 1) * var(--dock-gap)) / var(--dock-tab-count));
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 28% 0%, rgb(255 255 255 / 62%), transparent 68%),
+    linear-gradient(155deg, #ffda8e, #f8c062 60%, #efad48);
+  background-size: 140% 100%, 100% 100%;
+  background-position: calc(var(--dock-slide-tab) * 14%) 0, center;
+  box-shadow: inset 0 0 0 1px rgb(116 68 12 / 20%), inset 0 1px 2px rgb(255 255 255 / 68%), inset 0 -2px 4px rgb(124 61 9 / 14%);
+  transform: translateX(calc(var(--dock-direction, 1) * var(--dock-slide-tab) * (100% + var(--dock-gap))));
+  transition: transform 310ms cubic-bezier(.18, .86, .27, 1.05), background-position 340ms var(--desk-ease);
+}
+.studio-phone-dock:dir(rtl) { --dock-direction: -1; }
+@starting-style {
+  #studio-iphone-more .studio-phone-dock-highlight { --dock-slide-tab: var(--dock-start-tab); }
+}
+:is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock > :is(a, button) {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: var(--dock-target-height, 52px);
+  padding: 5px 2px;
+  border: 0;
+  border-radius: 26px;
+  background: transparent;
+  color: var(--desk-muted);
+  transition: min-height 220ms var(--desk-ease), background-color 150ms ease, color 140ms ease;
+}
+:is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock > .is-active {
+  color: #1c1304;
+  transition-delay: 0s, 0s, 70ms;
+}
+:is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock > :is(a, button):not(.is-active):active {
+  background: var(--desk-control);
+}
+#sx-workspace-shell .studio-iphone-navigation[data-compact]:not(:has(:focus-visible)) > .studio-phone-dock {
+  --dock-width: min(100%, clamp(252px, 78vw, 304px));
+  --dock-height: 54px;
+  --dock-target-height: 44px;
+}
+.studio-phone-dock .studio-phone-dock-icon { flex: none; }
+.studio-phone-dock > .is-active .studio-phone-dock-icon {
+  color: currentColor;
+  stroke-width: 2.15;
+}
+@media (max-width: 480px) {
+  .studio-commercial-glass #studio-iphone-more .studio-more-panel { width: var(--workspace-dock-width); }
+}
+.studio-phone-dock > :is(a, button):focus-visible {
+  outline: 2px solid var(--studio-control-accent);
+  outline-offset: -3px;
+}
+.studio-phone-dock > .is-active:focus-visible { outline-color: currentColor; }
+html[data-studio-motion=reduced] :is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock,
+html[data-studio-motion=reduced] :is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock :is(a, button, .studio-phone-dock-highlight) {
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-studio-motion=reduced]) .studio-commercial-glass #studio-iphone-more .studio-more-panel {
+    animation: studio-more-arrive 240ms var(--desk-ease) both;
   }
+  html:not([data-studio-motion=reduced]) .studio-commercial-glass[data-leaving] #studio-iphone-more .studio-more-panel {
+    animation: studio-more-arrive 220ms ease-in reverse both;
+  }
+  .studio-commercial-glass[data-leaving] #studio-iphone-more > .studio-phone-dock { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock,
+  :is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock :is(a, button, .studio-phone-dock-highlight) {
+    transition: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .studio-phone-dock-highlight { background: #f8c062; box-shadow: none; }
+}
+@media (forced-colors: active) {
+  .studio-phone-dock-highlight { background: Highlight; box-shadow: none; forced-color-adjust: none; }
+  :is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock > .is-active {
+    color: HighlightText;
+    outline: 1px solid Highlight;
+    outline-offset: -5px;
+  }
+}
+
+@media (max-width: 768px) {
   #sx-workspace-shell.studio-native-phone {
     --workspace-phone-gutter: 12px;
     --workspace-phone-card-pad: 16px;
@@ -20,9 +170,6 @@
   }
   #sx-workspace-shell.studio-native-phone:not(.studio-focus-mode) .studio-main {
     padding: 14px var(--workspace-phone-right) 16px var(--workspace-phone-left);
-  }
-  #sx-workspace-shell.studio-native-phone:not(.studio-focus-mode) .studio-workspace {
-    padding-block-end: var(--workspace-dock-height, 0px);
   }
   #sx-workspace-shell.studio-native-phone .studio-main :is(.studio-page-heading, .reference-heading, .settings-page-title) {
     row-gap: var(--workspace-phone-stack-gap);
@@ -74,35 +221,6 @@
   #sx-workspace-shell .sx-desk-appearance[data-theme-choice=light] span:first-child { display: none; }
   #sx-workspace-shell .studio-topbar .sx-desk-appearance::before { content: none; }
   #sx-workspace-shell .sx-desk-appearance span { width: 100%; color: var(--desk-ink); }
-  #sx-workspace-shell.studio-native-phone .studio-iphone-navigation {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 65;
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    min-block-size: var(--workspace-dock-height);
-    padding: 5px var(--workspace-phone-right) calc(6px + var(--workspace-dock-lift, 0px) + env(safe-area-inset-bottom)) var(--workspace-phone-left);
-    border-block-start: 1px solid var(--studio-border);
-    background: var(--studio-canvas);
-  }
-  #sx-workspace-shell.studio-native-phone .studio-iphone-navigation > .studio-mobile-navigation {
-    position: static;
-    inset: auto;
-    inline-size: 100%;
-    min-height: 58px;
-    margin: 0;
-    padding: 4px;
-    border-radius: 18px;
-    box-shadow: none;
-  }
-  #sx-workspace-shell.studio-native-phone .studio-iphone-navigation > .studio-mobile-navigation > :is(a, button) {
-    min-height: 48px;
-    border-radius: 13px;
-    font: 600 11px/1.2 var(--studio-font);
-  }
-  html[data-studio-keyboard] #sx-workspace-shell.studio-native-phone .studio-iphone-navigation,
-  #sx-workspace-shell.studio-native-phone .studio-iphone-navigation.is-more-open { visibility: hidden; }
 }
 
 /* Keep every action reachable in one row on ordinary phones. A second row

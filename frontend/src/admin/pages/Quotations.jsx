@@ -7,6 +7,7 @@ import QuoteAlbumOptionsEditor from '../components/quotations/QuoteAlbumOptionsE
 import QuoteDeliverablesEditor from '../components/quotations/QuoteDeliverablesEditor';
 import QuoteItemsEditor from '../components/quotations/QuoteItemsEditor';
 import DocumentTextarea from '../components/common/DocumentTextarea';
+import DocumentRunningTotal from '../components/common/DocumentRunningTotal';
 import QuoteAlbumOptions from '../../components/QuoteAlbumOptions';
 import QuoteDeliverables from '../../components/QuoteDeliverables';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
@@ -1035,12 +1036,12 @@ export default function Quotations() {
             <div className="qw-header-actions qw-quotation-toolbar document-editor-actions" data-layout={mode === "detail" && invoiceId && nextStep?.action !== "invoice" ? "with-invoice" : mode}>
               {mode === "editor" ? (
                 <>
-                  <StudioButton type="button" data-document-action="save" icon={Save} disabled={busy}
-                    onClick={() => saveDraft().catch(() => {})}>Save to studio</StudioButton>
-                  <StudioButton type="button" data-document-action="preview" icon={Eye} disabled={busy}
+                  <StudioButton type="button" data-document-action="save" variant="ghost" icon={Save} aria-label="Save to studio" disabled={busy}
+                    onClick={() => saveDraft().catch(() => {})}><span>Save<span className="quote-action-detail"> to studio</span></span></StudioButton>
+                  <StudioButton type="button" data-document-action="preview" variant="ghost" icon={Eye} disabled={busy}
                     onClick={preview} loadingLabel="Preparing preview">Preview</StudioButton>
-                  {fullAccess && <StudioButton type="button" data-document-action="email" icon={Mail} disabled={busy}
-                    onClick={prepareSend} loadingLabel="Preparing email">Email quote</StudioButton>}
+                  {fullAccess && <StudioButton type="button" data-document-action="email" variant="primary" icon={Mail} aria-label="Email quote" disabled={busy}
+                    onClick={prepareSend} loadingLabel="Preparing email"><span>Email<span className="quote-action-detail"> quote</span></span></StudioButton>}
                   {quoteActionsMenu}
                 </>
               ) : (
@@ -1150,9 +1151,9 @@ export default function Quotations() {
                 </div>
               </section>
               <aside className="qw-settings document-editor-sidebar quote-builder-rail" aria-label="Quote summary and settings">
-                <section className="quote-builder-summary" aria-labelledby="quote-summary-heading">
+                <section className="document-builder-summary" aria-labelledby="quote-summary-heading">
                   <h2 id="quote-summary-heading" ref={summaryHeading} tabIndex={-1}>Quote summary</h2>
-                  <dl className="quote-builder-totals">
+                  <dl className="document-builder-totals">
                     <dt>Subtotal</dt>
                     <dd>{rupees(subtotal / 100)}</dd>
                     <dt>
@@ -1187,7 +1188,7 @@ export default function Quotations() {
                     </dt>
                     <dd>{tax ? rupees(tax / 100) : "—"}</dd>
                   </dl>
-                  <div className="quote-builder-total">
+                  <div className="document-builder-total">
                     <span>Total{tax > 0 && <small>Includes tax</small>}</span>
                     <output aria-label="Quote total">{rupees(total / 100)}</output>
                   </div>
@@ -1202,7 +1203,7 @@ export default function Quotations() {
                       onClick={openClientLink} loadingLabel="Preparing client link">Share link</StudioButton>
                   </div>}
                 </section>
-                <div className="quote-builder-settings" id="quote-builder-settings" ref={settingsSection} tabIndex={-1}>
+                <div className="quote-builder-settings document-builder-settings" id="quote-builder-settings" ref={settingsSection} tabIndex={-1}>
                   <DocumentSettingsPanel title="Quote settings" description={form.clientName || 'Client, dates and reminders'} toggleRef={settingsToggle}>
                     <DocumentSettingsGroup title="Client">
                       <div className="qw-client">
@@ -1356,13 +1357,13 @@ export default function Quotations() {
               </div>
             </section>
           )}
-          {mode === 'editor' && <aside className="qw-running-total quote-builder-mobile-total" aria-label="Running quotation total">
-            <div><strong>Quote total</strong><span>{rupees(total / 100)}</span></div>
-            <StudioButton type="button" variant="outline" aria-controls="quote-summary-heading" onClick={() => {
+          {mode === 'editor' && <DocumentRunningTotal label="Quote total" amount={rupees(total / 100)}
+            summaryId="quote-summary-heading" settingsId="quote-builder-settings"
+            onSummary={() => {
               summaryHeading.current?.focus({ preventScroll: true });
               summaryHeading.current?.scrollIntoView({ block: 'start' });
-            }}>Summary</StudioButton>
-            <StudioButton type="button" variant="outline" aria-controls="quote-builder-settings" onClick={() => {
+            }}
+            onSettings={() => {
               const toggle = settingsToggle.current;
               const target = toggle?.getClientRects().length ? toggle : settingsSection.current;
               if (!target) return;
@@ -1371,8 +1372,8 @@ export default function Quotations() {
               requestAnimationFrame(() => {
                 if (target.isConnected) target.scrollIntoView({ block: 'start' });
               });
-            }}>Settings</StudioButton>
-          </aside>}
+            }}
+          />}
           {designOpen && (
             <OperationsModal title="Quotation design" description="Choose how this document appears to your client." onClose={() => setDesignOpen(false)} footer={<StudioButton type="button" variant="primary" onClick={() => setDesignOpen(false)}>Done</StudioButton>}>
             <div className="document-design-content">

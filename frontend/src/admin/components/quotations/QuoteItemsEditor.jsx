@@ -23,7 +23,7 @@ export default function QuoteItemsEditor({ items, presets, descriptionLimit, del
     <section ref={root} className="document-editor-panel quote-items-editor" aria-labelledby="quote-items-heading">
       <header className="quote-builder-items-heading">
         <h2 id="quote-items-heading">Items <span className="qw-item-count">{items.length}</span></h2>
-        <StudioButton type="button" variant="outline" icon={Plus} id={IS_COMMERCIAL_DEPLOYMENT ? 'sx-quote-add-item' : undefined}
+        <StudioButton type="button" variant="ghost" icon={Plus} id={IS_COMMERCIAL_DEPLOYMENT ? 'sx-quote-add-item' : undefined}
           disabled={items.length >= itemLimit} onClick={() => { revealIndex.current = items.length; onAdd(); }}>
           Add item
         </StudioButton>

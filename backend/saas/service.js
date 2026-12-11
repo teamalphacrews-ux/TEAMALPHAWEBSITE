@@ -120,7 +120,7 @@ async function issueSession(account, workspace, membership, req, { accountAuthen
     return { token, user: { id: String(user._id), accountId, firstName: user.firstName, lastName: user.lastName,
       email: account.email, role: 'admin', workspaceDataVersion: user.workspaceDataVersion || 0,
       ...require('../utils/moduleAccess').accessPayload(user), workspaceRole: membership.role, workspace: workspaceView(workspace, membership) } };
-  }));
+  }, { signIn: true }));
 }
 async function releaseSeat(workspaceId, session) {
   const result = await models.Workspace.updateOne({ _id: workspaceId, seatsReserved: { $gt: 1 } }, { $inc: { seatsReserved: -1 } }, { session });

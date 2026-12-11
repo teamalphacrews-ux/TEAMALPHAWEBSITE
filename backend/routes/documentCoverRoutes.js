@@ -1,8 +1,12 @@
 const express = require("express");
 const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
+const { randomUUID } = require('node:crypto');
 const auth = require("../middleware/auth");
 const requireAdmin = require("../middleware/requireAdmin");
+const { currentWorkspace } = require('../saas/tenantContext');
+const { resetAssetPrefix, recordResetAssetStore } = require('../saas/workspaceResetAssets');
+const gate = require('../services/studioArchiveGate');
 const MAX_BYTES = 8 * 1024 * 1024;
 const mimeTypes = ["image/jpeg", "image/png", "image/webp"];
 const fail = (message, status = 400) =>
@@ -58,11 +62,17 @@ async function uploadCover(file, options = {}) {
   validateCover(file);
   const env = options.env || process.env;
   const client = options.client || cloudinary;
+  const workspace = currentWorkspace();
+  const folder = workspace ? resetAssetPrefix(workspace._id) + 'document-covers' : 'teamalpha/document-covers';
   if (!cloudinaryReady(env))
     throw fail(
       "Image uploads are not configured. Configure Cloudinary before adding a cover photo.",
       503,
     );
+  if (workspace) {
+    const database = options.database || require('mongoose').connection.getClient().db(workspace.databaseName);
+    await recordResetAssetStore({ database, workspaceId: workspace._id, cloudName: env.CLOUDINARY_CLOUD_NAME });
+  }
   client.config({
     cloud_name: env.CLOUDINARY_CLOUD_NAME,
     api_key: env.CLOUDINARY_API_KEY,
@@ -72,7 +82,8 @@ async function uploadCover(file, options = {}) {
   return new Promise((resolve, reject) => {
     const stream = client.uploader.upload_stream(
       {
-        folder: "teamalpha/document-covers",
+        ...(workspace ? { public_id: folder + '/' + randomUUID() } : { folder }),
+        ...(workspace && { context: { studio_workspace_id: String(workspace._id) } }),
         resource_type: "image",
         allowed_formats: ["jpg", "jpeg", "png", "webp"],
         overwrite: false,
@@ -89,6 +100,13 @@ async function uploadCover(file, options = {}) {
           const url = new URL(result.secure_url);
           if (url.protocol !== "https:" || url.username || url.password)
             throw Error("Invalid image URL");
+          if (workspace && (typeof result.public_id !== 'string' || !result.public_id.startsWith(folder + '/') ||
+              result.public_id.split('/').some(part => !part || part === '.' || part === '..' || !/^[A-Za-z0-9_.-]+$/.test(part)) ||
+              typeof result.asset_id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(result.asset_id) ||
+              result.resource_type && result.resource_type !== 'image' || result.type && result.type !== 'upload' ||
+              result.context?.custom?.studio_workspace_id != null && result.context.custom.studio_workspace_id !== String(workspace._id))) {
+            throw Error('The uploaded image ownership could not be confirmed');
+          }
           resolve({
             url: url.href,
             publicId: result.public_id,
@@ -130,30 +148,26 @@ router.post("/document-covers", auth, requireAdmin, (req, res) => {
         error:
           "Image uploads are not configured. Configure Cloudinary before adding a cover photo.",
       });
-  upload(req, res, async (error) => {
-    if (error)
-      return res
-        .status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400)
-        .json({
-          error:
-            error.code === "LIMIT_FILE_SIZE"
-              ? "Cover images must be no larger than 8 MB."
-              : error.status
-                ? error.message
-                : "Upload one image using the image field.",
-        });
+  const respond = (status, body) => {
+    if (!res.headersSent && !res.destroyed && !req.aborted) res.status(status).json(body);
+  };
+  const work = () => new Promise(resolve => upload(req, res, async error => {
     try {
-      res.status(201).json(await uploadCover(req.file));
+      if (error) {
+        respond(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400, { error: error.code === 'LIMIT_FILE_SIZE'
+          ? 'Cover images must be no larger than 8 MB.' : error.status ? error.message : 'Upload one image using the image field.' });
+        return;
+      }
+      const result = await uploadCover(req.file);
+      respond(201, result);
     } catch (failure) {
-      res
-        .status(failure.status || 502)
-        .json({
-          error: failure.status
-            ? failure.message
-            : "The cover image could not be uploaded. Please retry.",
-        });
-    }
-  });
+      respond(failure.status || 502, { error: failure.status ? failure.message : 'The cover image could not be uploaded. Please retry.' });
+    } finally { resolve(); }
+  }));
+  // Retain the reader until Cloudinary finishes even if the HTTP socket closes.
+  // Reset must inventory the resulting orphan before erasing the studio records.
+  const pending = currentWorkspace() ? gate.withShared(work) : work();
+  pending.catch(error => respond(error.status || 503, { error: error.status ? error.message : 'The upload safety checks are unavailable. Please retry.' }));
 });
 module.exports = router;
 module.exports.validateCover = validateCover;

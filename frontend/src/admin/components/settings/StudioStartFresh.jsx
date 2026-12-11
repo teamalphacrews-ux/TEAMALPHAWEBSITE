@@ -1,117 +1,174 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Download, RefreshCw, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { saasRequest, workspaceId } from '../../../saas/api';
-import { RESET_CONFIRMATION } from '../../../utils/workspaceReset';
+import API from '../../../utils/apiConfig';
+import { assertStudioResetSession, canConfirmStudioReset, canResetStudioData, readStudioResetStatus, resetRevisionCompleted, STUDIO_RESET_CONFIRMATION, verifyStudioResetResult } from '../../../utils/studioDataReset';
+import { captureWorkspaceContext, saveNativeWorkspaceFile } from '../../../native/nativeCapabilities';
 import StudioButton from '../common/StudioButton';
 import { OperationsError, OperationsLoading, OperationsModal } from '../operations/OperationsUI';
 import './studioStartFresh.css';
 
 const resetPath = '/workspace/reset';
+const deleted = [
+  'Clients, contacts, enquiries, bookings, projects and contracts',
+  'Quotes, invoices, payments, expenses and financial records',
+  'Calendar events, crew schedules and production tasks',
+  'Messages, activity, recovery history and queued deliveries',
+  'Branding, document templates and everyone’s personal preferences',
+  'Galleries, client links and uploads managed for this studio',
+];
+const kept = [
+  'Owner and staff accounts, permissions, memberships and invitations',
+  'Active sign-in sessions, studio identity and current plan',
+  'Original files in external services and transactions in your bank or payment provider',
+];
 
 function resetRequest(options, controller, timeout) {
   const timer = window.setTimeout(() => controller.abort(), timeout);
   return saasRequest(resetPath, { ...options, signal: controller.signal }).finally(() => window.clearTimeout(timer));
 }
 
-function StudioResetReview({ token, studioId, studioName, onClose, onComplete }) {
+export function StudioResetReview({ token, studioId, studioName, onClose, onComplete }) {
   const formId = useId();
   const [attempt, setAttempt] = useState(0);
   const [review, setReview] = useState(null);
-  const [submissionError, setSubmissionError] = useState('');
+  const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pendingReset = useRef(null);
+  const [operation, setOperation] = useState('');
+  const [downloaded, setDownloaded] = useState(false);
+  const [needsCheck, setNeedsCheck] = useState(false);
+  const pending = useRef(null), attemptedReset = useRef(null);
+  const context = { token, studioId };
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    resetRequest({ expectedToken: token }, controller, 15000).then(status => {
+    resetRequest({ expectedToken: token }, controller, 15000).then(value => {
       if (!active) return;
-      if (status.workspaceId !== studioId || !Number.isSafeInteger(status.revision) || status.revision < 0 ||
-        typeof status.requiresPassword !== 'boolean' || typeof status.eligible !== 'boolean') {
-        throw new Error('The studio could not confirm reset readiness. Close this review and check your active studio.');
+      assertStudioResetSession({ token, studioId }, localStorage);
+      const status = readStudioResetStatus(value, studioId);
+      if (attemptedReset.current && resetRevisionCompleted(status, attemptedReset.current)) {
+        onComplete({ ...status, success: true, setupRequired: false });
+        return;
       }
       setReview({ status });
+      setNeedsCheck(false);
     }).catch(failure => {
-      if (active) setReview({ error: controller.signal.aborted ? 'The studio took too long to respond. Try checking again.' : failure.message });
+      if (active) setReview({ error: controller.signal.aborted ? 'The studio took too long to respond. Check reset status again.' : failure.message });
     });
     return () => { active = false; controller.abort(); };
-  }, [attempt, studioId, token]);
+  }, [attempt, studioId, token, onComplete]);
 
-  useEffect(() => () => {
-    pendingReset.current?.abort();
-    pendingReset.current = null;
-  }, []);
+  useEffect(() => () => { pending.current?.abort(); pending.current = null; }, []);
 
   const status = review?.status;
-  const canSubmit = status?.eligible === true && confirmation === RESET_CONFIRMATION &&
-    (!status.requiresPassword || Boolean(password)) && !busy;
-
+  const busy = Boolean(operation);
+  const canSubmit = canConfirmStudioReset({ status, confirmation, busy }) && !needsCheck;
+  const interrupted = status?.phase === 'cleanup';
   const checkAgain = () => {
-    setReview(null);
-    setSubmissionError('');
+    if (pending.current) return;
+    setReview(null); setError(''); setConfirmation('');
     setAttempt(previous => previous + 1);
+  };
+
+  const download = async () => {
+    if (pending.current || !status?.eligible || interrupted || needsCheck) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setOperation('download'); setError('');
+    const timer = window.setTimeout(() => controller.abort(), 60000);
+    try {
+      assertStudioResetSession(context, localStorage);
+      const nativeContext = captureWorkspaceContext();
+      const response = await fetch(API + '/api/saas' + resetPath + '/backup', { signal: controller.signal, headers: { Authorization: 'Bearer ' + token } });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.msg || result.error || 'The data copy could not be prepared. Try again, or continue without a download.');
+      }
+      if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('The server did not return a valid data file. Try the download again.');
+      const blob = await response.blob();
+      if (pending.current !== controller || controller.signal.aborted) return;
+      assertStudioResetSession(context, localStorage);
+      const filename = 'studio-x-os-data-' + studioId + '-' + new Date().toISOString().slice(0, 10) + '.json';
+      if (!await saveNativeWorkspaceFile(blob, filename, nativeContext)) {
+        assertStudioResetSession(context, localStorage);
+        const url = URL.createObjectURL(blob), anchor = document.createElement('a');
+        anchor.href = url; anchor.download = filename; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      if (pending.current === controller) setDownloaded(true);
+    } catch (failure) {
+      if (pending.current === controller) setError(controller.signal.aborted ? 'The download took too long. Try it again; no reset was started.' : failure.message);
+    } finally {
+      window.clearTimeout(timer);
+      if (pending.current === controller) { pending.current = null; setOperation(''); }
+    }
   };
 
   const submit = async event => {
     event.preventDefault();
-    if (!canSubmit || pendingReset.current) return;
+    if (!canSubmit || pending.current) return;
     const controller = new AbortController();
-    pendingReset.current = controller;
-    setBusy(true);
-    setSubmissionError('');
-    const body = { revision: status.revision, confirmation, ...(status.requiresPassword ? { password } : {}) };
-    setPassword('');
+    pending.current = controller;
+    attemptedReset.current = status;
+    setOperation('reset'); setError('');
     try {
-      const result = await resetRequest({ method: 'POST', expectedToken: token, body }, controller, 60000);
-      if (pendingReset.current !== controller || localStorage.getItem('token') !== token) return;
-      if (result.success !== true || result.setupRequired !== true) throw new Error('The server did not confirm the reset.');
-      onComplete();
+      assertStudioResetSession(context, localStorage);
+      const result = await resetRequest({ method: 'POST', expectedToken: token,
+        body: { revision: status.revision, confirmation: STUDIO_RESET_CONFIRMATION } }, controller, 60000);
+      if (pending.current !== controller || controller.signal.aborted) return;
+      assertStudioResetSession(context, localStorage);
+      verifyStudioResetResult(result, status);
+      onComplete(result);
     } catch (failure) {
-      if (pendingReset.current !== controller) return;
-      const uncertain = !failure.status || failure.status >= 500;
-      if (uncertain || failure.code === 'WORKSPACE_RESET_STALE' || failure.code === 'WORKSPACE_RESET_REAUTH_REQUIRED') {
-        setConfirmation('');
-        setReview({ error: uncertain ? 'The reset could not be confirmed. Reload this page to check your studio before trying again.' : failure.message, reload: uncertain });
+      if (pending.current !== controller) return;
+      setConfirmation('');
+      if (failure.code === 'WORKSPACE_RESET_CONTEXT_CHANGED') {
+        setReview({ error: failure.message });
       } else {
-        setSubmissionError(failure.message);
+        setNeedsCheck(true);
+        setError(failure.code === 'WORKSPACE_RESET_CLEANUP_PENDING'
+          ? 'Studio data was cleared, but some cleanup is still pending. Check reset status, then finish the reset.'
+          : failure.status && failure.status < 500 ? failure.message
+            : 'The reset was interrupted or its result could not be verified. Check reset status before trying again.');
       }
     } finally {
-      if (pendingReset.current === controller) {
-        pendingReset.current = null;
-        setBusy(false);
-      }
+      if (pending.current === controller) { pending.current = null; setOperation(''); }
     }
   };
 
   const name = status?.workspaceName || studioName || 'this studio';
-  return <OperationsModal title="Reset studio data" description={`Permanently delete the data for ${name} and return to studio setup.`}
-    onClose={onClose} busy={busy} footer={<>
+  return <OperationsModal title="Reset studio data" description={`Permanently clear the business data in ${name}. Your sign-in and studio plan stay active.`}
+    className="studio-data-reset-modal" onClose={onClose} busy={busy} footer={<>
       <StudioButton type="button" disabled={busy} onClick={onClose}>Cancel</StudioButton>
-      <StudioButton type="submit" form={formId} variant="destructive" disabled={!canSubmit} loading={busy} loadingLabel="Deleting studio data">Delete studio data</StudioButton>
+      <StudioButton type="submit" form={formId} variant="destructive" disabled={!canSubmit} loading={operation === 'reset'} loadingLabel="Resetting studio data">{interrupted ? 'Finish reset' : 'Reset studio data'}</StudioButton>
     </>}>
     <form id={formId} className="studio-start-fresh-form" onSubmit={submit}>
-      <div className="studio-start-fresh-summary">
-        <p>This clears studio settings, contacts, enquiries, projects, quotes, invoices, payment records, schedules, tasks, messages and recovery history. It also removes team access and disconnects integrations for this studio.</p>
-        <p>Set up the studio again with your owner account and current plan. Manage external photos and copies in the service where they’re stored.</p>
+      <div className="studio-reset-impact">
+        <section aria-labelledby={formId + '-deleted'}><h3 id={formId + '-deleted'}>What will be deleted</h3><ul>{deleted.map(item => <li key={item}>{item}</li>)}</ul></section>
+        <section aria-labelledby={formId + '-kept'}><h3 id={formId + '-kept'}>What stays</h3><ul>{kept.map(item => <li key={item}>{item}</li>)}</ul></section>
       </div>
-      {!review && <OperationsLoading label="Checking reset access…" />}
-      {review?.error && <OperationsError onRetry={review.reload ? undefined : checkAgain}>{review.error}</OperationsError>}
-      {review?.reload && <StudioButton type="button" onClick={() => window.location.reload()}>Reload studio</StudioButton>}
-      {status?.eligible === false && <OperationsError onRetry={checkAgain}>{status.msg || 'Reset access is currently unavailable. Check your sign-in and try again.'}</OperationsError>}
+      <p className="studio-reset-file-note">Studio integrations are disconnected. Older shared hosted uploads may remain if their studio ownership cannot be verified. Review those files in their original service.</p>
+      {!review && <OperationsLoading label="Checking owner access and reset status…" />}
+      {review?.error && <OperationsError onRetry={checkAgain}>{review.error}</OperationsError>}
+      {status?.eligible === false && <OperationsError onRetry={checkAgain}>{status.msg || 'Reset is currently unavailable. Check your sign-in and try again.'}</OperationsError>}
+      {interrupted && <div className="studio-reset-progress" role="status"><RefreshCw size={18} aria-hidden="true" /><p><strong>A previous reset needs to finish.</strong> Review the details below, type RESET, then finish cleanup. Your accounts and plan are kept.</p></div>}
       {status?.eligible && <>
-        <label className="studio-field">Type <strong>{RESET_CONFIRMATION}</strong> to confirm
-          <input className="studio-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={RESET_CONFIRMATION.length} required disabled={busy}
+        {!interrupted && <section className="studio-reset-download" aria-labelledby={formId + '-download'}>
+          <div><h3 id={formId + '-download'}>Download a data copy <span>(optional)</span></h3><p>A JSON copy of business records. Passwords, keys and uploaded file bytes are excluded. Keep originals separately.</p></div>
+          <StudioButton type="button" icon={Download} disabled={busy || needsCheck} loading={operation === 'download'} loadingLabel="Preparing backup" onClick={download}>{downloaded ? 'Download again' : 'Download backup'}</StudioButton>
+          {downloaded && <p role="status">The file download or device save started. Check that your copy is saved before continuing.</p>}
+        </section>}
+        <label className="studio-field">Type <strong>{STUDIO_RESET_CONFIRMATION}</strong> to confirm
+          <input className="studio-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} required disabled={busy || needsCheck}
             value={confirmation} onChange={event => setConfirmation(event.target.value)} />
         </label>
-        {status.requiresPassword && <label className="studio-field">Current owner password
-          <input className="studio-input" type="password" autoComplete="current-password" required disabled={busy}
-            value={password} onChange={event => { setPassword(event.target.value); setSubmissionError(''); }} />
-        </label>}
+        <p className="studio-reset-confirmation-note">This cannot be undone from the recovery bin. Resetting does not cancel your subscription.</p>
       </>}
-      {submissionError && <OperationsError>{submissionError}</OperationsError>}
+      {busy && <OperationsLoading label={operation === 'download' ? 'Preparing your data copy…' : 'Resetting studio data and checking managed uploads. Keep this page open…'} />}
+      {error && <OperationsError>{error}</OperationsError>}
+      {needsCheck && <StudioButton type="button" icon={RefreshCw} disabled={busy} onClick={checkAgain}>Check reset status</StudioButton>}
     </form>
   </OperationsModal>;
 }
@@ -119,10 +176,11 @@ function StudioResetReview({ token, studioId, studioName, onClose, onComplete })
 export default function StudioStartFresh({ disabled, onComplete }) {
   const { token, user } = useAuth();
   const [open, setOpen] = useState(false);
+  if (!canResetStudioData(user)) return null;
   const studioId = workspaceId(user.workspace);
   return <section className="studio-start-fresh" aria-labelledby="studio-start-fresh-title">
-    <div><h3 id="studio-start-fresh-title">Start fresh</h3><p>Review permanent deletion of studio records, settings and team access before starting setup again.</p></div>
+    <div><h3 id="studio-start-fresh-title">Reset studio data</h3><p>Start with an empty studio while keeping your accounts and plan.</p></div>
     <StudioButton type="button" variant="outline" icon={Trash2} disabled={disabled || !token || !studioId} onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>Reset studio data</StudioButton>
-    {open && <StudioResetReview key={studioId} token={token} studioId={studioId} studioName={user.workspace.name} onClose={() => setOpen(false)} onComplete={onComplete} />}
+    {open && <StudioResetReview key={studioId + ':' + token} token={token} studioId={studioId} studioName={user.workspace.name} onClose={() => setOpen(false)} onComplete={onComplete} />}
   </section>;
 }

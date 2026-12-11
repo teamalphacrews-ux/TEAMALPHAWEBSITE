@@ -91,6 +91,26 @@ test('an active request blocks exclusive maintenance and releases cleanly', asyn
   assert.equal(f.state.maintenanceToken, undefined);
 });
 
+test('a pending studio reset admits only reset cleanup after its lease is released', async () => {
+  const f = fixture({ workspace: currentWorkspace, enableTenants: () => true });
+  const workspace = { _id: '650000000000000000000001', databaseName: 'studio_650000000000000000000001' };
+  await runInWorkspace(workspace, async () => {
+    await f.gate.getState();
+    await f.State.updateOne({ _id: workspace.databaseName }, { $set: { resetCleanupPending: true } });
+    await assert.rejects(f.gate.withShared(() => assert.fail('ordinary studio work was admitted')), { status: 409 });
+    await assert.rejects(f.gate.withExclusive(() => assert.fail('unrelated maintenance was admitted')), { status: 409 });
+    await f.gate.withShared(async () => {
+      await f.gate.assertWrite({ modelName: 'AdminSession' });
+      await assert.rejects(f.gate.assertWrite({ modelName: 'Lead' }), { status: 409 });
+    }, { signIn: true });
+    await f.gate.withExclusive(async () => {
+      await f.gate.assertExclusive();
+      await f.State.updateOne({ _id: workspace.databaseName }, { $set: { resetCleanupPending: false } });
+    }, { allowResetCleanup: true });
+    assert.equal(await f.gate.withShared(() => 'ready'), 'ready');
+  });
+});
+
 test('nested fire-and-forget work retains its reader after the originating request ends', async () => {
   const f = fixture(), entered = deferred(), finish = deferred(); let background;
   await f.gate.withShared(() => {

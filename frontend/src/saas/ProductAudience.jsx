@@ -3,7 +3,7 @@ import { Camera, ChevronDown, UserRound, UsersRound } from 'lucide-react';
 import './productAudience.css';
 import ProductFullPhoneCapture from './ProductFullPhoneCapture';
 import ProductWorkspaceMockup from './ProductWorkspaceMockup';
-import { originalPhoneCapture } from './productPhoneCaptures';
+import { hasOriginalPhoneCaptures, useChapterPhoneCapture } from './productPhoneCaptures';
 
 const audiences = [
   {
@@ -39,10 +39,10 @@ const audiences = [
 ];
 
 const audienceScreens = {
-  enquiries: { view: 'enquiries', phone: 'overview', theme: 'light', caption: 'Enquiries in the studio overview' },
+  enquiries: { view: 'enquiries', phone: 'overview', theme: 'light', caption: 'Enquiries in the studio overview', sampleCaption: 'Enquiries and upcoming follow-ups' },
   money: { view: 'finance', phone: 'finance', theme: 'light', caption: 'Booking payments and balances in Finance' },
-  delivery: { view: 'client-smart-link', phone: 'client-link', theme: 'dark', caption: 'Quotation, invoice and updates in Client Smart Link' },
-  crew: { view: 'crew', phone: 'project', theme: 'light', caption: 'Assigned crew in the project overview' },
+  delivery: { view: 'client-smart-link', phone: 'client-link', theme: 'dark', caption: 'Quotation, invoice and updates in Client Smart Link', sampleCaption: 'Client Smart Link project overview' },
+  crew: { view: 'crew', phone: 'project', theme: 'light', caption: 'Assigned crew in the project overview', sampleCaption: 'Crew assignments for upcoming shoots' },
   pipeline: { view: 'production', phone: 'production', theme: 'dark', caption: 'Production task board and upcoming deadlines' },
 };
 
@@ -57,7 +57,7 @@ export default function ProductAudience() {
   const audience = audiences[active];
   const useCase = audience.cases[selectedCase];
   const screen = audienceScreens[useCase.type];
-  const capture = originalPhoneCapture(screen.phone, screen.theme);
+  const capture = useChapterPhoneCapture(screen.phone, screen.view, screen.theme, screen.sampleCaption || screen.caption);
   const selectAudience = index => {
     if (index === active) return;
     setActive(index);
@@ -76,7 +76,7 @@ export default function ProductAudience() {
   return (
     <section className="sos-audience sos-container" id="for-photographers" aria-labelledby="sos-audience-heading">
       <header className="sos-audience-heading">
-        <h2 id="sos-audience-heading">Built around<br /><span>your team.</span></h2>
+        <h2 id="sos-audience-heading">Built around <br /><span>your team.</span></h2>
         <p>For photographers working solo or across several crews. Keep the business organised from the first enquiry to final delivery.</p>
       </header>
       <div className="sos-audience-tabs" role="tablist" aria-label="Find your photography workflow" onKeyDown={onTabKey}>
@@ -140,7 +140,7 @@ export default function ProductAudience() {
             <AudienceCapture type={useCase.type} capture={capture} />
           </div>
           <figcaption className="sos-audience-preview-caption">
-            {capture ? <p>{screen.caption}</p> : <><span>Sample preview</span><p>{useCase.outcome}</p></>}
+            {capture ? <p>{hasOriginalPhoneCaptures ? screen.caption : capture.alt}</p> : <><span>Sample preview</span><p>{useCase.outcome}</p></>}
           </figcaption>
         </figure>
       </div>

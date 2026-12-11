@@ -225,3 +225,49 @@ html:has(.sx-tour-dialog[open]) { overflow: hidden; }
   .sx-tour-tabs svg, .sx-tour-devices svg { display: none; }
   .sx-tour-dialog .sx-tour-options { gap: 5px; }
 }
+
+@media screen and (max-width: 600px) {
+  #product-demo .sx-tour-tools { padding-block-end: 14px; }
+  #product-demo .sx-tour-tabs {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--sx-public-edge);
+    border-radius: 0;
+    background: transparent;
+  }
+  #product-demo .sx-tour-tabs > button {
+    padding-inline: 6px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--sx-public-muted);
+    font-size: max(14px, calc(1rem * var(--sx-screen-type-scale, 1)));
+  }
+  #product-demo .sx-tour-tabs > button[aria-selected="true"] {
+    border-bottom-color: var(--sx-public-accent);
+    color: var(--sx-public-ink);
+  }
+  #product-demo .sx-tour-tabs svg { display: none; }
+  #sx-tour-panel > .sx-tour-photo-stage {
+    background: #e5dfd5;
+    border-radius: 14px;
+    padding: clamp(18px, 5vw, 30px);
+  }
+  #sx-tour-panel .sx-tour-screenshot { width: min(71%, 246px); }
+  #sx-tour-panel > .sx-tour-caption {
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0 0;
+  }
+  #sx-tour-panel .sx-tour-caption p {
+    color: var(--sx-public-muted);
+    font-size: max(14px, calc(1rem * var(--sx-screen-type-scale, 1)));
+  }
+  #sx-tour-panel .sx-tour-expand {
+    background: transparent;
+    border: 0;
+    padding-inline: 6px;
+  }
+}

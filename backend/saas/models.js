@@ -26,6 +26,9 @@ const workspace = new Schema({
   // Reviewing an established studio never changes its operational access.
   setupReviewStep: { type: Number, enum: [1, 2, 3, 4] }, setupRevision: { type: Number, min: 0 },
   resetRevision: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+  resetCleanupPending: { type: Boolean, default: false },
+  lastResetAt: Date,
+  untrackedHostedAssets: { type: Number, default: 0, min: 0 },
   subscriptionStatus: { type: String, enum: ['trialing', 'pending', 'active', 'past_due', 'cancelled', 'expired'], default: 'trialing' },
   trialEndsAt: { type: Date, required: true }, seatLimit: { type: Number, default: 5 },
   seatsReserved: { type: Number, default: 1, min: 0 },
@@ -57,6 +60,12 @@ invitation.index({ workspaceId: 1, email: 1 }, { unique: true, partialFilterExpr
 // index makes cross-workspace claims exclusive, including first-time races.
 const calendarBinding = new Schema({ _id: String, workspaceId: { type: Schema.Types.ObjectId, required: true } });
 const billingEvent = new Schema({ _id: String, subscriptionId: String, createdAt: { type: Date, default: Date.now } });
+const resetAsset = new Schema({
+  workspaceId: { type: Schema.Types.ObjectId, required: true },
+  revision: { type: Number, required: true },
+  descriptor: { type: Schema.Types.Mixed, required: true },
+}, { versionKey: false });
+resetAsset.index({ workspaceId: 1, revision: 1 });
 const oauthFlow = new Schema({
   provider: { type: String, enum: ['google', 'apple'], required: true },
   purpose: { type: String, enum: ['signup', 'login'], required: true },
@@ -74,5 +83,6 @@ module.exports = {
   Membership: globalModel('SaaSMembership', membership), Invitation: globalModel('SaaSInvitation', invitation),
   BillingEvent: globalModel('SaaSBillingEvent', billingEvent),
   CalendarBinding: globalModel('SaaSCalendarBinding', calendarBinding),
+  ResetAsset: globalModel('SaaSResetAsset', resetAsset),
   OAuthFlow: globalModel('SaaSOAuthFlow', oauthFlow),
 };

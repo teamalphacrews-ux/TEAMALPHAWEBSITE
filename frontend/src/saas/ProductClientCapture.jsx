@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, BookOpen, Check, ChevronDown, Clapperboard, CreditCard, FileText, Moon, ReceiptText, Sun } from 'lucide-react';
 import ProductPhonePreview from './ProductPhonePreview';
 import ProductFullPhoneCapture from './ProductFullPhoneCapture';
-import { hasOriginalPhoneCaptures, originalPhoneCapture } from './productPhoneCaptures';
+import { hasOriginalPhoneCaptures, originalPhoneCapture, samplePhoneCapture } from './productPhoneCaptures';
+import useProductPhoneWidth from './useProductPhoneWidth';
 import { PRODUCT_BRAND } from './productBrandAssets';
 import './productClientCapture.css';
 
@@ -144,6 +145,7 @@ function OriginalClientCapture() {
 }
 
 function InteractiveClientCapture() {
+  const phone = useProductPhoneWidth();
   const [view, setView] = useState('overview');
   const [theme, setTheme] = useState('dark');
   const panelRef = useRef(null);
@@ -182,14 +184,17 @@ function InteractiveClientCapture() {
       </div>
     </div>
     <div ref={panelRef} id="client-capture-panel" className="sos-smart-demo-panel" role="tabpanel" tabIndex={0} aria-labelledby={'client-demo-tab-' + view}>
-      <ProductPhonePreview title="Client Smart Link" theme={theme}>
+      {phone ? <ProductFullPhoneCapture capture={samplePhoneCapture(
+        view === 'overview' ? 'client-smart-link' : `client-smart-link-${view}`,
+        theme, `Client Smart Link · ${currentView.label}`,
+      )} /> : <ProductPhonePreview title="Client Smart Link" theme={theme}>
         <div className="sos-smart-demo-brand">
           <img src={PRODUCT_BRAND.symbol} width="24" height="24" alt="" loading="lazy" decoding="async" />
           <span><strong>Luma Studio</strong><small>Client Smart Link</small></span>
         </div>
         {view !== 'overview' && <button className="sos-smart-demo-back" type="button" onClick={() => chooseInsidePhone('overview')}><ArrowLeft size={15} aria-hidden="true" />Overview</button>}
         <Screen onChoose={chooseInsidePhone} />
-      </ProductPhonePreview>
+      </ProductPhonePreview>}
     </div>
     <div className="sos-smart-demo-caption">
       <p aria-live="polite">{currentView.caption}</p>

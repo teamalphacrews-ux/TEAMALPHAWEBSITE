@@ -24,6 +24,52 @@
 .studio-start-fresh-form .studio-input { display: block; width: 100%; min-height: 44px; margin-block-start: 6px; font-size: max(16px, 1em); }
 .studio-start-fresh-form :is(.ops-loading, .ops-error) { margin-block: 0; }
 
+.studio-data-reset-modal .ops-modal { width: min(100%, 680px); }
+.studio-start-fresh-form :is(p, ul) { margin: 0; }
+.studio-start-fresh-form h3 {
+  margin: 0 0 8px;
+  color: var(--studio-text);
+  font-size: max(15px, calc(1rem * var(--sx-screen-type-scale, 1)));
+  font-weight: 650;
+  line-height: 1.4;
+}
+.studio-reset-impact { display: grid; gap: 20px; }
+.studio-reset-impact ul { display: grid; gap: 7px; padding-inline-start: 20px; }
+.studio-reset-impact li {
+  padding-inline-start: 2px;
+  color: var(--studio-text);
+  font-size: max(14px, calc(1rem * var(--sx-screen-type-scale, 1)));
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.studio-reset-file-note,
+.studio-reset-confirmation-note,
+.studio-reset-download p {
+  color: var(--studio-muted);
+  font-size: max(13px, calc(.9375rem * var(--sx-screen-type-scale, 1)));
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.studio-reset-download {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  padding-block: 16px;
+  border-block: 1px solid var(--studio-border);
+}
+.studio-reset-download h3 span { color: var(--studio-muted); font-weight: 450; }
+.studio-reset-download > p { grid-column: 1 / -1; }
+.studio-reset-progress { display: flex; gap: 10px; align-items: flex-start; color: var(--studio-text); line-height: 1.55; }
+.studio-reset-progress > svg { flex: 0 0 auto; margin-block-start: 3px; }
+.studio-reset-progress strong { display: block; }
+.studio-reset-completion { display: flex; gap: 12px; align-items: flex-start; padding-block: 12px; color: var(--studio-text); }
+.studio-reset-completion > div { min-width: 0; flex: 1; }
+.studio-reset-completion p { color: var(--studio-muted); margin-block: 4px 0; overflow-wrap: anywhere; }
+.studio-reset-completion > button { min-height: 44px; flex: 0 0 auto; }
+
 @media (max-width: 480px) {
   .studio-start-fresh .studio-button { width: 100%; }
+  .studio-reset-download { grid-template-columns: minmax(0, 1fr); }
+  .studio-reset-download .studio-button { width: 100%; min-height: 44px; }
 }

@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
+import { transformSync } from 'esbuild';
+import * as reset from '../src/utils/studioDataReset.js';
+import { workspaceId } from '../src/saas/workspaceValues.js';
+const require = createRequire(import.meta.url);
+const compiled = transformSync(readFileSync(new URL('../src/admin/components/settings/StudioStartFresh.jsx', import.meta.url), 'utf8'), { loader: 'jsx', jsx: 'automatic', format: 'cjs' }).code;
+const component = name => Object.defineProperty(() => null, 'name', { value: name });
+const owner = { role: 'admin', workspaceRole: 'owner', workspace: { id: 'studio-one', name: 'North Studio', setupRequired: false } };
+const ready = { workspaceId: 'studio-one', revision: 0, eligible: true, phase: 'idle' };
+const complete = { success: true, workspaceId: 'studio-one', revision: 1, phase: 'complete', setupRequired: false };
+const tick = () => new Promise(resolve => setImmediate(resolve));
+function find(node, predicate) {
+  if (!node || typeof node !== 'object') return undefined;
+  if (predicate(node)) return node;
+  for (const child of [node.props?.children, node.props?.footer].flat(Infinity)) { const result = find(child, predicate); if (result) return result; }
+}
+function harness({ user = owner, request = async (_path, options) => options.method === 'POST' ? complete : ready, download = async () => { throw new Error('Download unavailable'); } } = {}) {
+  const slots = [], effects = [], requests = [], completions = [], fetches = [], downloads = [];
+  let cursor = 0, tree;
+  const storage = new Map([['token', 'owner-token'], ['user', JSON.stringify(user)]]);
+  const hooks = {
+    useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; },
+    useRef(initial) { const i = cursor++; if (!(i in slots)) slots[i] = { current: initial }; return slots[i]; }, useId: () => 'reset-form',
+    useEffect(callback, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((value, index) => value !== old.deps[index])) { slots[i] = { deps, cleanup: old?.cleanup }; effects.push(() => { old?.cleanup?.(); slots[i].cleanup = callback(); }); } },
+  };
+  const Button = component('StudioButton');
+  const mocks = {
+    react: hooks, 'react/jsx-runtime': require('react/jsx-runtime'), 'lucide-react': Object.fromEntries(['Download', 'RefreshCw', 'Trash2'].map(name => [name, component(name)])),
+    '../../../context/AuthContext': { useAuth: () => ({ user, token: 'owner-token' }) },
+    '../../../saas/api': { workspaceId, saasRequest: (path, options) => { requests.push({ path, ...options }); return Promise.resolve().then(() => request(path, options)); } },
+    '../../../utils/apiConfig': 'https://studio.test', '../../../utils/studioDataReset': reset,
+    '../../../native/nativeCapabilities': { captureWorkspaceContext: () => 0, saveNativeWorkspaceFile: async () => false }, '../common/StudioButton': Button,
+    '../operations/OperationsUI': Object.fromEntries(['OperationsError', 'OperationsLoading', 'OperationsModal'].map(name => [name, component(name)])), './studioStartFresh.css': {},
+  };
+  const module = { exports: {} };
+  runInNewContext(compiled, { module, exports: module.exports, require: name => { assert.ok(name in mocks, name); return mocks[name]; }, window: { setTimeout: () => 1, clearTimeout() {} }, AbortController,
+    localStorage: { getItem: key => storage.get(key) ?? null }, fetch: (...args) => { fetches.push(args); return download(...args); }, Blob,
+    URL: { createObjectURL: () => 'blob:download', revokeObjectURL() {} }, document: { createElement: () => ({ click() { downloads.push(this.download); }, remove() {} }), body: { appendChild() {} } },
+  });
+  const props = { token: 'owner-token', studioId: 'studio-one', studioName: 'North Studio', onClose() {}, onComplete: value => completions.push(value) };
+  const render = (entry = false) => { cursor = 0; tree = entry ? module.exports.default({ onComplete: props.onComplete }) : module.exports.StudioResetReview(props); while (effects.length) effects.shift()(); return tree; };
+  const button = label => find(tree, node => node.type === Button && node.props.children === label), form = () => find(tree, node => node.type === 'form'), input = () => find(tree, node => node.type === 'input');
+  return { render, button, input, requests, completions, fetches, downloads, storage,
+    type: phrase => { input().props.onChange({ target: { value: phrase } }); render(); }, submit: () => form().props.onSubmit({ preventDefault() {} }), cleanup: () => slots.forEach(slot => slot?.cleanup?.()) };
+}
+
+test('opening review checks status only; the entry is absent for non-owners', async () => {
+  const h = harness(); h.render(); await tick(); h.render(); assert.equal(h.requests.length, 1); assert.equal(h.requests[0].method, undefined); assert.equal(h.button('Reset studio data').props.disabled, true); assert.equal(h.fetches.length, 0); assert.equal(h.input().props.maxLength, undefined); h.cleanup();
+  for (const user of [{ ...owner, workspaceRole: 'admin' }, { ...owner, workspaceRole: 'staff' }, { ...owner, isPreview: true }]) { const restricted = harness({ user }); assert.equal(restricted.render(true), null); restricted.cleanup(); }
+});
+test('pasting extra text stays invalid rather than truncating into confirmation', async () => {
+  const h = harness(); h.render(); await tick(); h.render(); h.type('RESET EXTRA'); assert.equal(h.button('Reset studio data').props.disabled, true); await h.submit(); assert.equal(h.requests.length, 1); h.cleanup();
+});
+test('reset needs no download and synchronous repeated submits cannot race', async () => {
+  let resolvePost;
+  const h = harness({ request: async (_path, options) => options.method === 'POST' ? new Promise(resolve => { resolvePost = resolve; }) : ready });
+  h.render(); await tick(); h.render(); h.type('RESET'); const first = h.submit(); await h.submit(); await tick();
+  assert.equal(h.requests.filter(row => row.method === 'POST').length, 1); assert.deepEqual(JSON.parse(JSON.stringify(h.requests.at(-1).body)), { revision: 0, confirmation: 'RESET' }); assert.equal(h.fetches.length, 0);
+  resolvePost(complete); await first; assert.equal(h.completions.length, 1); h.cleanup();
+});
+test('cleanup interruption requires a status check and fresh confirmation before retry', async () => {
+  let posts = 0;
+  const h = harness({ request: async (_path, options) => { if (options.method === 'POST') { posts++; if (posts === 1) throw Object.assign(new Error('pending'), { status: 503, code: 'WORKSPACE_RESET_CLEANUP_PENDING' }); return complete; } return posts ? { ...ready, revision: 1, phase: 'cleanup' } : ready; } });
+  h.render(); await tick(); h.render(); h.type('RESET'); await h.submit(); h.render(); assert.equal(h.completions.length, 0); assert.equal(h.input().props.disabled, true);
+  h.button('Check reset status').props.onClick(); h.render(); await tick(); h.render(); assert.equal(h.button('Finish reset').props.disabled, true); assert.equal(h.button('Download backup'), undefined);
+  h.type('RESET'); await h.submit(); assert.equal(h.requests.at(-1).body.revision, 1); assert.equal(h.completions.length, 1); h.cleanup();
+});
+test('lost success response is recovered by GET without another deletion', async () => {
+  let submitted = false;
+  const h = harness({ request: async (_path, options) => { if (options.method === 'POST') { submitted = true; throw new Error('connection lost'); } return submitted ? { ...complete, eligible: true } : ready; } });
+  h.render(); await tick(); h.render(); h.type('RESET'); await h.submit(); h.render(); h.button('Check reset status').props.onClick(); h.render(); await tick(); h.render();
+  assert.equal(h.completions.length, 1); assert.equal(h.requests.filter(row => row.method === 'POST').length, 1); h.cleanup();
+});
+test('wrong-studio responses and changed sessions never trigger completion', async () => {
+  let resolvePost;
+  const h = harness({ request: async (_path, options) => options.method === 'POST' ? new Promise(resolve => { resolvePost = resolve; }) : ready });
+  h.render(); await tick(); h.render(); h.type('RESET'); const post = h.submit(); await tick(); h.storage.set('token', 'other-token'); resolvePost(complete); await post; assert.equal(h.completions.length, 0); h.cleanup();
+  const wrong = harness({ request: async () => ({ ...ready, workspaceId: 'another-studio' }) }); wrong.render(); await tick(); wrong.render(); assert.equal(wrong.input(), undefined); assert.equal(wrong.button('Reset studio data').props.disabled, true); wrong.cleanup();
+});
+test('failed optional backup leaves reset available and never submits reset', async () => {
+  const h = harness(); h.render(); await tick(); h.render(); await h.button('Download backup').props.onClick(); h.render(); h.type('RESET'); assert.equal(h.fetches.length, 1); assert.equal(h.requests.length, 1); assert.equal(h.button('Reset studio data').props.disabled, false); h.cleanup();
+});
+test('successful backup starts a file save with no implicit deletion', async () => {
+  const h = harness({ download: async () => ({ ok: true, headers: new Map([['content-type', 'application/json']]), blob: async () => new Blob(['{}'], { type: 'application/json' }) }) });
+  h.render(); await tick(); h.render(); await h.button('Download backup').props.onClick(); h.render(); assert.equal(h.downloads.length, 1); assert.match(h.downloads[0], /^studio-x-os-data-studio-one-.*\.json$/); assert.equal(h.requests.length, 1); assert.equal(h.completions.length, 0); h.cleanup();
+});
+test('unmount aborts pending reset and ignores an eventual response', async () => {
+  let resolvePost;
+  const h = harness({ request: async (_path, options) => options.method === 'POST' ? new Promise(resolve => { resolvePost = resolve; }) : ready });
+  h.render(); await tick(); h.render(); h.type('RESET'); const post = h.submit(); await tick(); const signal = h.requests.at(-1).signal; h.cleanup(); assert.equal(signal.aborted, true); resolvePost(complete); await post; assert.equal(h.completions.length, 0);
+});

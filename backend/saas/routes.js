@@ -124,13 +124,22 @@ router.use('/workspace/reset', (_req, res, next) => { res.set('Cache-Control', '
 router.get('/workspace/reset', guarded(async (req, res) => {
   res.json(require('./workspaceReset').getStatus(req.saas, req.user.id, req.sessionId));
 }));
+router.get('/workspace/reset/backup', guarded(async (req, res) => {
+  require('./workspaceReset').getStatus(req.saas, req.user.id, req.sessionId);
+  const backup = await require('./workspaceResetBackup').createResetBackup();
+  const date = new Date().toISOString().slice(0, 10);
+  res.set('Content-Disposition', `attachment; filename="studio-data-${date}.json"`);
+  res.type('json').send(backup);
+}));
 router.post('/workspace/reset', (req, res, next) => authLimit(req, res, next, req.saas.account.email), async (req, res) => {
   try {
     const result = await require('./workspaceReset').resetWorkspace(req.saas, req.user.id, req.sessionId, req.body);
     try {
       const io = req.app.get('io');
-      io?.to('admin').emit('workspace_data_changed', { dataVersion: (req.saas.workspace.resetRevision || 0) + 1 });
-      for (const socket of io?.sockets?.sockets?.values?.() || []) socket.disconnect(true);
+      if (result.revision > (req.saas.workspace.resetRevision || 0) || req.saas.workspace.resetCleanupPending) {
+        io?.to('admin').emit('workspace_data_changed', { dataVersion: result.revision });
+        for (const socket of io?.sockets?.sockets?.values?.() || []) socket.disconnect(true);
+      }
     } catch {
       // The reset is already committed. Clients also revalidate their sessions.
       console.warn('Workspace reset completed without realtime refresh.');

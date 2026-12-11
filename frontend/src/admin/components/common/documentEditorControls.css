@@ -1,4 +1,6 @@
 /* Shared quotation and invoice chrome. Keep the styles out of rendered documents. */
+@import './documentBuilderSummary.css';
+
 @media screen {
   :is(#sx-workspace-shell, .studio-app) .document-editor-actions {
     display: grid;
@@ -420,7 +422,7 @@
 
   /* Keep the editing scale on the form and its controls, including the settings rail. */
   :is(#sx-workspace-shell, .studio-app) .document-editor-shell {
-    & :is(.quote-builder-items-heading, .quote-builder-summary, .invoice-business-identity) h2 {
+    & :is(.quote-builder-items-heading, .invoice-items-heading, .document-builder-summary, .invoice-business-identity) h2 {
       font-size: var(--document-heading-size);
     }
 
@@ -432,13 +434,10 @@
     & :is(.qw-setting, .invoice-option) > :is(strong, label, p, small),
     & :is(.qw-client, .qw-reminder-summary) :is(strong, small, p),
     & :is(.quote-album-field > label, .quote-deliverables-options label, .quote-deliverables-editor legend),
-    & :is(.invoice-business-identity p, .sx-document-next p, .quote-builder-totals) {
+    & :is(.invoice-business-identity p, .sx-document-next p) {
       font-size: var(--document-copy-size);
     }
 
-    & .quote-builder-total output {
-      font-size: var(--document-title-size);
-    }
 
     & :is(.document-editor-header, .document-editor-panel, .document-editor-sidebar, .sx-document-next)
       :is(.studio-button, .workspace-action-trigger, [data-document-action], .invoice-text-action) {

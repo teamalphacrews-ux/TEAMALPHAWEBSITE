@@ -1,0 +1,56 @@
+@media screen {
+  .document-running-total {
+    display: none;
+  }
+
+  @media (max-width: 960px) {
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell > .document-running-total {
+      display: grid;
+      flex: 0 0 auto;
+      grid-template-columns: minmax(0, 1fr) repeat(2, minmax(max-content, clamp(70px, 19vw, 120px)));
+      align-items: center;
+      gap: 6px;
+      padding: 6px var(--document-editor-gutter) calc(10px + max(6px, env(safe-area-inset-bottom)));
+      background: var(--studio-surface);
+      color: var(--studio-text);
+    }
+
+    .document-running-total > div {
+      display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .document-running-total > div > span {
+      color: var(--studio-muted);
+      font-size: max(12px, calc(1.125rem * var(--sx-screen-type-scale, 1)));
+      font-weight: 500;
+    }
+
+    .document-running-total > div > strong {
+      font-size: max(16px, calc(1.45rem * var(--sx-screen-type-scale, 1)));
+      font-weight: 680;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell > .document-running-total > button {
+      min-width: 0;
+      min-height: 44px;
+      padding: 6px;
+      border: 0;
+      color: var(--studio-text);
+      font-size: max(12px, calc(1.25rem * var(--sx-screen-type-scale, 1))) !important;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    html[data-studio-keyboard] :is(#sx-workspace-shell, .studio-app) .document-editor-shell > .document-running-total {
+      display: none;
+    }
+  }
+}
+
+@media print {
+  .document-running-total { display: none; }
+}

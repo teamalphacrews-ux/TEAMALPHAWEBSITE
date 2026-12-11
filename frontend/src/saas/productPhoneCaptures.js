@@ -1,12 +1,15 @@
+import { PRODUCT_POLISH_SCREEN_ROOT } from './productScreenExplorer';
+import useProductPhoneWidth from './useProductPhoneWidth';
+
 const assetRoot = '/assets/studio-x-os/mobile-tour/';
 
 const publicCaptures = [
   ['overview', 'Overview', 'Daily studio overview with work status and upcoming payments', 'overview'],
-  ['projects', 'Projects', 'Wedding project with its documents, crew and delivery checklist'],
+  ['projects', 'Projects', 'Wedding project with its documents, crew and delivery checklist', 'projects'],
   ['tasks', 'Tasks', 'Production tasks grouped by client and stage', 'production'],
   ['calendar', 'Calendar', 'Monthly calendar and the selected day’s schedule'],
   ['finance', 'Finance', 'Studio account summary and booking payments', 'finance'],
-  ['client-link', 'Client Smart Link', 'Client project with quotation, invoice, payments and production updates'],
+  ['client-link', 'Client Smart Link', 'Client project with quotation, invoice, payments and production updates', 'client-link'],
   ['settings', 'Settings', 'Personal preferences and studio settings'],
   ['navigation', 'Studio menu', 'More menu with shortcuts grouped by area'],
 ].map(([id, name, alt, tour]) => ({
@@ -31,6 +34,19 @@ export const phoneGalleryScreens = originals || publicCaptures;
 export function originalPhoneCapture(screen, theme) {
   const available = originals?.filter(capture => capture.tour === screen) || [];
   return available.find(capture => capture.theme === theme) || available[0];
+}
+
+// The versioned captures were rendered from the fictional sample workspace at 390 × 844.
+export function samplePhoneCapture(screen, theme, alt) {
+  return {
+    src: `${PRODUCT_POLISH_SCREEN_ROOT}${screen}-${theme}-mobile@2x.webp`,
+    alt, width: 780, height: 1688, theme,
+  };
+}
+
+export function useChapterPhoneCapture(original, sample, theme, alt) {
+  const phone = useProductPhoneWidth();
+  return originalPhoneCapture(original, theme) || (phone ? samplePhoneCapture(sample, theme, alt) : null);
 }
 
 export function workspacePhoneCaptures(screen) {
