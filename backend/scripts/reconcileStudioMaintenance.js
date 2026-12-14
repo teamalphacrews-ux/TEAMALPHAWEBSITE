@@ -23,9 +23,10 @@ async function reconcileStudioMaintenance(registry, { workspace, revision, apply
   const maintenance = Boolean(state.maintenanceToken) || state.maintenanceUntil != null;
   const summary = { workspace, revision: state.dataVersion, blocked, maintenance,
     readers: state.readers.length, expired: expired.length, applied: false };
-  if (!apply || !blocked) return summary;
+  if (!apply) return summary;
   if (state.dataVersion !== revision || maintenance || expired.length !== state.readers.length)
     throw Error('Active maintenance, active readers or a revision change prevent repair.');
+  if (!blocked) return summary;
   // Match the complete observed lease list. A new or renewed reader cancels
   // the repair. No business records, maintenance tokens or versions change.
   const result = await states.updateOne({
@@ -38,13 +39,22 @@ async function reconcileStudioMaintenance(registry, { workspace, revision, apply
   return { ...summary, applied: true, blocked: false, readers: 0, expired: 0 };
 }
 
-async function main() {
-  const { values } = parseArgs({ options: {
+function maintenanceOptions(args) {
+  const { values, tokens } = parseArgs({ args, tokens: true, options: {
     workspace: { type: 'string' }, revision: { type: 'string' }, apply: { type: 'boolean' },
     'all-processes-stopped': { type: 'boolean' }, 'backup-verified': { type: 'boolean' },
   } });
-  if (process.env.SAAS_ENABLED !== 'true' || !process.env.MONGO_URI ||
-      !/^[a-f0-9]{24}$/.test(values.workspace || '') || (values.apply && !/^\d+$/.test(values.revision || '')))
+  const names = tokens.filter(token => token.kind === 'option').map(token => token.name);
+  if (new Set(names).size !== names.length || !/^[a-f0-9]{24}$/.test(values.workspace || '') ||
+      (values.apply && (!/^\d+$/.test(values.revision || '') || !Number.isSafeInteger(Number(values.revision)) ||
+        !values['all-processes-stopped'] || !values['backup-verified'])))
+    throw Error('Specify one workspace and verify all repair prerequisites.');
+  return values;
+}
+
+async function main() {
+  const values = maintenanceOptions(process.argv.slice(2));
+  if (process.env.SAAS_ENABLED !== 'true' || !process.env.MONGO_URI)
     throw Error('Commercial registry and one explicit studio are required.');
   const client = new MongoClient(process.env.MONGO_URI, { serverSelectionTimeoutMS: 5000 });
   try {
@@ -60,4 +70,4 @@ if (require.main === module) main().catch(() => {
   console.error('Studio maintenance could not be verified. Check the registry, exact studio ID, revision and offline prerequisites.');
   process.exitCode = 1;
 });
-module.exports = { reconcileStudioMaintenance };
+module.exports = { reconcileStudioMaintenance, maintenanceOptions };
