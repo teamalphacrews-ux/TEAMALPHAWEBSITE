@@ -74,25 +74,42 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
     try { await navigator.clipboard.writeText(invitationLink); toast.success('Invitation link copied'); }
     catch { toast.error('Copy is unavailable. Select the link and copy it manually.'); }
   };
+  const billingMode = data?.billing?.mode;
+  const testBilling = billingMode === 'test';
+  const checkoutEnabled = !previewMode && data?.role === 'owner' && data.billing?.configured && (testBilling || billingMode === 'live');
   const subscribe = async plan => {
-    if (previewMode || actionLock.current || data?.role !== 'owner' || !data.billing?.configured || !plan.configured || !planPrice(plan)) return;
+    if (!checkoutEnabled || actionLock.current || !plan.configured || !planPrice(plan)) return;
     actionLock.current = true; setBusy('checkout:' + plan.id); setError('');
     const finish = () => { actionLock.current = false; if (mounted.current) setBusy(''); };
     try {
       const Razorpay = await loadRazorpayCheckout();
-      const subscription = await saasRequest('/billing/checkout', { method: 'POST', body: { planId: plan.id } });
-      if (!subscription.keyId || !subscription.subscriptionId) throw new Error('Payment checkout could not be confirmed. Please retry.');
+      if (!mounted.current) { finish(); return; }
+      const subscription = await saasRequest('/billing/checkout', { method: 'POST', body: {
+        planId: plan.id, mode: billingMode, monthlyAmount: plan.monthlyAmount,
+      } });
+      if (subscription.mode !== billingMode || typeof subscription.keyId !== 'string' ||
+          /^rzp_(test|live)_[A-Za-z0-9]+$/.exec(subscription.keyId)?.[1] !== billingMode ||
+          typeof subscription.subscriptionId !== 'string' || !/^sub_[A-Za-z0-9]+$/.test(subscription.subscriptionId) ||
+          subscription.currency !== 'INR' ||
+          subscription.monthlyAmount !== plan.monthlyAmount) {
+        throw new Error('The checkout details changed. Refresh your plan before continuing.');
+      }
       if (!mounted.current) { finish(); return; }
       let verifying = false;
       const payment = new Razorpay({
-        key: subscription.keyId, subscription_id: subscription.subscriptionId, name: subscription.studioName || 'Studio X OS', description: plan.name + ' subscription',
+        key: subscription.keyId, subscription_id: subscription.subscriptionId, name: 'Studio X OS',
+        description: (testBilling ? 'Test mode · ' : '') + plan.name + ' subscription',
         prefill: { name: memberName(user), email: user.email || '' }, theme: { color: '#272e23' },
         handler: async response => {
           verifying = true;
           try {
             const result = await saasRequest('/billing/verify', { method: 'POST', body: { razorpay_subscription_id: response.razorpay_subscription_id, razorpay_payment_id: response.razorpay_payment_id, razorpay_signature: response.razorpay_signature } });
             if (result.status !== 'verified') throw new Error('The payment has not been confirmed yet. Refresh your subscription status shortly.');
-            if (mounted.current) { toast.success('Payment verified; subscription status refreshed'); await load(); }
+            if (mounted.current) {
+              if (result.subscriptionStatus === 'active') toast.success(testBilling ? 'Test subscription active' : 'Subscription active');
+              else toast('Checkout verified. Refresh your plan to check activation.');
+              await load();
+            }
           } catch (failure) { if (mounted.current) setError(failure.message); }
           finally { checkout.current = null; finish(); }
         },
@@ -164,11 +181,12 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
           <section className="studio-card saas-content-card"><div className="saas-section-heading"><div><h3>Pending invitations <span className="saas-count">{invitations.length}</span></h3><p>Invitations reserve access until they’re accepted, expire or are revoked.</p></div></div>{invitations.length ? <div className="saas-member-list">{invitations.map(invitation => <article className="saas-member saas-invitation" key={workspaceId(invitation)}><span className="saas-member-avatar" aria-hidden="true"><MailPlus size={17} /></span><div className="saas-member-identity"><strong>{invitation.email}</strong><span>Expires {safeDate(invitation.expiresAt)}</span></div><span className="saas-member-role-label">{roleLabel(invitation.role)}</span>{owner && <button type="button" className="studio-button small" disabled={previewMode || Boolean(busy)} onClick={() => { setFormError(''); setDialog({ type: 'revoke', invitation }); }}>Revoke</button>}</article>)}</div> : <div className="saas-empty"><MailPlus size={23} /><p>No invitations waiting.</p><small>Your team’s next chapter starts with an invitation.</small></div>}</section>
         </>}
         {currentTab === 'subscription' && <>
+          {testBilling && <aside className="saas-preview-notice" role="note"><ShieldCheck size={20} aria-hidden="true" /><div><strong>Razorpay test mode</strong><p>Use test payment details only. No money will be charged.</p></div></aside>}
           <section className="studio-card saas-subscription-summary"><div><span className="saas-kicker">YOUR CURRENT SUBSCRIPTION</span><h3>{plan?.name || workspace.planId || 'No plan selected'}</h3><p>{subscriptionDetail}</p></div><div><strong>{seatsUsed}<span> / {seatLimit || '—'} seats</span></strong><small>Manage your team as your studio grows.</small></div></section>
           <div className="saas-plan-heading"><h3>Room for every stage.</h3><p>Choose the capacity that fits your studio.</p></div>
           <div className="saas-plan-grid">{plans.map(item => {
-            const price = planPrice(item), current = item.id === workspace.planId, available = !previewMode && owner && data.billing?.configured && item.configured && price;
-            return <article className={'studio-card saas-plan' + (current ? ' is-current' : '')} key={item.id}><header><span className="saas-kicker">{item.name}</span>{current && <span className="saas-plan-current">Current plan</span>}</header><div className="saas-plan-price">{price ? <><strong>{price}</strong><span> / month</span></> : <strong className="saas-price-pending">Pricing coming soon</strong>}</div><p>Up to {item.seatLimit} studio seats</p><ul>{(Array.isArray(item.features) ? item.features : []).map(feature => <li key={feature}><Check size={15} />{feature}</li>)}</ul><button type="button" className={'studio-button' + (current ? ' primary' : '')} disabled={!available || Boolean(busy) || current && workspace.subscriptionStatus === 'active'} onClick={() => subscribe(item)}>{busy === 'checkout:' + item.id ? 'Opening checkout…' : current && workspace.subscriptionStatus === 'active' ? 'Your current plan' : !price ? 'Pricing coming soon' : current && isTrial ? 'Activate this plan' : 'Choose ' + item.name}<ArrowRight size={14} /></button></article>;
+            const price = planPrice(item), current = item.id === workspace.planId, available = checkoutEnabled && item.configured && price;
+            return <article className={'studio-card saas-plan' + (current ? ' is-current' : '')} key={item.id}><header><span className="saas-kicker">{item.name}</span>{current && <span className="saas-plan-current">Current plan</span>}</header><div className="saas-plan-price">{price ? <><strong>{price}</strong><span> / month</span></> : <strong className="saas-price-pending">Pricing coming soon</strong>}</div><p>Up to {item.seatLimit} studio seats</p><ul>{(Array.isArray(item.features) ? item.features : []).map(feature => <li key={feature}><Check size={15} />{feature}</li>)}</ul><button type="button" className={'studio-button' + (current ? ' primary' : '')} disabled={!available || Boolean(busy) || current && workspace.subscriptionStatus === 'active'} onClick={() => subscribe(item)}>{busy === 'checkout:' + item.id ? 'Opening checkout…' : current && workspace.subscriptionStatus === 'active' ? 'Your current plan' : !price ? 'Pricing coming soon' : testBilling ? 'Test ' + item.name : current && isTrial ? 'Activate this plan' : 'Choose ' + item.name}<ArrowRight size={14} /></button></article>;
           })}</div>
           {!data.billing?.configured && <p className="saas-help"><CreditCard size={16} />Paid subscriptions are not enabled yet. Your current status is shown above; no payment has been requested.</p>}{!owner && <p className="saas-help">The studio owner manages the subscription.</p>}<p className="saas-billing-note">Client invoices and payment schedules are managed separately in Finance and Settings → Billing & payments.</p>
         </>}

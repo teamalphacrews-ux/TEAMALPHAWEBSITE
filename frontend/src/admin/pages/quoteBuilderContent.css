@@ -261,8 +261,6 @@
   @media (max-width: 768px) {
     :is(#sx-workspace-shell, .studio-app) .document-editor-shell.quote-builder {
       & > .qw-editor {
-        --document-heading-size: max(1.625rem, calc(13px / var(--sx-screen-type-scale, 1)));
-        --document-copy-size: max(1.25rem, calc(11px / var(--sx-screen-type-scale, 1)));
         padding-inline: max(16px, var(--document-editor-gutter));
         background: var(--studio-canvas);
       }
@@ -280,11 +278,28 @@
       & .quote-builder-context {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px 16px;
+        align-items: start;
+        gap: 8px 12px;
+        font-size: var(--document-party-detail);
       }
+
+      & .quote-builder-context dt { line-height: 1.4; }
+      & .quote-builder-context dt svg { display: none; }
 
       & .quote-builder-context > :last-child:nth-child(odd) {
         grid-column: 1 / -1;
+      }
+
+      & .quote-builder-context dd,
+      & .quote-builder-settings .qw-client strong {
+        font-size: var(--document-party-name);
+        line-height: 1.35;
+      }
+
+      & .quote-builder-settings :is(.qw-client small, .studio-document-settings-toggle small) {
+        font-size: var(--document-party-detail);
+        line-height: 1.35;
+        overflow-wrap: anywhere;
       }
 
       & .quote-line-amount strong {

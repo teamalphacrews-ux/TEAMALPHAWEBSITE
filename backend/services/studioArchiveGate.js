@@ -6,9 +6,11 @@ const READER_LEASE_MS = 60_000;
 const HEARTBEAT_MS = 15_000;
 const EXCLUSIVE_LEASE_MS = 10 * 60_000;
 const MAX_READERS = 256;
+const RESET_READER_WAITS_MS = [100, 200, 400, 800, 1500];
 const fail = (message, status = 409, code = 'WORKSPACE_BUSY') =>
   Object.assign(new Error(message), { status, code });
 const unavailable = () => fail('Workspace safety checks are unavailable. Please try again.', 503, 'WORKSPACE_GATE_UNAVAILABLE');
+const shuttingDown = () => fail('The studio service is restarting. Please retry shortly.', 503, 'WORKSPACE_DRAINING');
 const excluded = name => !name || /^SaaS/.test(name) ||
   ['StudioArchiveState', 'StudioArchive', 'StudioArchiveChunk', 'StudioPushDevice'].includes(name);
 const recordDeletePath = /^\/api\/(?:contacts|leads|studio-projects|photographers)\/[^/]+$/;
@@ -18,6 +20,7 @@ const installations = new WeakSet();
 function createArchiveGate({
   State, now = Date.now, randomId = () => crypto.randomUUID(),
   workspace = currentWorkspace, enableTenants = () => false, setTimer = setInterval, clearTimer = clearInterval,
+  wait = require('node:timers/promises').setTimeout,
 } = {}) {
   const storage = new AsyncLocalStorage();
   const pins = new WeakMap();
@@ -29,6 +32,25 @@ function createArchiveGate({
     const context = storage.getStore();
     return context?.key === scopeKey() ? context : null;
   };
+  // Count a root before its first DB call. A response can finish before its
+  // retained work, so only the final release can retire an acquired lease.
+  let draining = false, roots = 0, resolveDrain;
+  const drained = new Promise(resolve => { resolveDrain = resolve; });
+  function startDrain() {
+    draining = true;
+    if (!roots) resolveDrain();
+    return drained;
+  }
+  function finishRoot() {
+    roots--;
+    if (draining && !roots) resolveDrain();
+  }
+  async function admit(acquire) {
+    if (draining) throw shuttingDown();
+    roots++;
+    try { return await acquire(); }
+    catch (error) { finishRoot(); throw error; }
+  }
   function assertScopeGeneration(context) {
     if (workspace() && (workspace().resetRevision || 0) !== context.dataVersion) {
       throw fail('Your studio data changed. Reload the workspace before trying again.', 409, 'WORKSPACE_GENERATION_CHANGED');
@@ -66,6 +88,12 @@ function createArchiveGate({
       return row;
     });
   }
+  // The owner review must not create a state document or prune a reader.
+  async function hasUncertainReaders() {
+    return Boolean(await database(() => query(model().findOne({
+      _id: scopeKey(), $or: [{ uncertainReaders: true }, { 'readers.expiresAt': { $lte: stamp() } }],
+    }, { _id: 1 }))));
+  }
   async function prune(key) {
     await database(() => model().updateOne(
       { _id: key, 'readers.expiresAt': { $lte: stamp() } },
@@ -95,6 +123,7 @@ function createArchiveGate({
         { $pull: { readers: { id: context.id } } },
       );
     } catch { /* A failed cleanup expires safely; never undo a committed operation. */ }
+    finally { finishRoot(); }
   }
   async function assertCurrent(context, session) {
     if (context.closed || context.invalid) throw fail('Workspace data changed. Reload before trying again.', 409, 'WORKSPACE_GENERATION_CHANGED');
@@ -143,7 +172,10 @@ function createArchiveGate({
   }
   async function withShared(work, { integrations = false, rejectPaused = false, signIn = false } = {}) {
     if (typeof work !== 'function') throw new TypeError('Workspace work must be a function.');
-    if (!protectedScope()) return work();
+    if (!protectedScope()) {
+      if (draining) throw shuttingDown();
+      return work();
+    }
     const existing = currentLease();
     if (existing) assertScopeGeneration(existing);
     if (existing?.mode === 'exclusive') {
@@ -167,7 +199,7 @@ function createArchiveGate({
         return await work(existing);
       } finally { await release(existing); }
     }
-    const context = await acquireShared(signIn);
+    const context = await admit(() => acquireShared(signIn));
     return storage.run(context, async () => {
       try {
         if (integrations && context.integrationsPaused) {
@@ -178,7 +210,44 @@ function createArchiveGate({
       } finally { await release(context); }
     });
   }
-  async function withExclusive(work, { allowResetCleanup = false } = {}) {
+  async function acquireExclusive({ allowResetCleanup = false, waitForReaders = false }) {
+    const key = scopeKey(), scopedState = await getState(key);
+    assertScopeGeneration(scopedState);
+    await prune(key);
+    // A background refresh or the optional backup may still be releasing a
+    // reader. Retry only the atomic admission, never the reset itself.
+    const id = randomId(), deadline = now() + 3000;
+    let sawReader = scopedState.readers.length > 0;
+    for (let attempt = 0; ; attempt++) {
+      if (draining) throw shuttingDown();
+      const at = stamp(), until = now() + EXCLUSIVE_LEASE_MS;
+      const row = await database(() => query(model().findOneAndUpdate(
+        { _id: key, dataVersion: scopedState.dataVersion, ...noMaintenance(at), uncertainReaders: { $ne: true }, 'readers.0': { $exists: false },
+          ...(!allowResetCleanup && { resetCleanupPending: { $ne: true } }) },
+        { $set: { maintenanceToken: id, maintenanceUntil: new Date(until) } },
+        { new: true },
+      )));
+      if (row) return { mode: 'exclusive', key, id, token: id, until,
+        dataVersion: row.dataVersion, refs: 1, closed: false, invalid: false };
+      const state = await getState(key);
+      assertScopeGeneration(state);
+      const checkedAt = stamp();
+      if (state.uncertainReaders === true || state.readers.some(reader => reader.expiresAt <= checkedAt)) throw fail(
+        'A previous studio operation expired. An operator must stop all old backend processes and clear the safety block before maintenance.',
+        409, 'WORKSPACE_UNCERTAIN_READERS',
+      );
+      const delay = Math.min(RESET_READER_WAITS_MS[attempt] || 0, deadline - now());
+      // A reader may have released between the failed admission and this read.
+      if (waitForReaders && workspace() && delay > 0 && (sawReader || state.readers.length) &&
+          !(state.maintenanceUntil > checkedAt) && (allowResetCleanup || !state.resetCleanupPending)) {
+        sawReader = state.readers.length > 0;
+        if (sawReader) await wait(delay);
+        continue;
+      }
+      throw fail('Studio work is still running. Wait for it to finish, then retry maintenance.');
+    }
+  }
+  async function withExclusive(work, options = {}) {
     if (typeof work !== 'function') throw new TypeError('Workspace work must be a function.');
     if (!protectedScope()) throw fail('Workspace maintenance is unavailable.', 403, 'WORKSPACE_SCOPE_UNSUPPORTED');
     const existing = currentLease();
@@ -187,26 +256,7 @@ function createArchiveGate({
       if (existing.mode !== 'exclusive') throw fail('Finish current studio work before starting maintenance.');
       retain(existing); try { return await work(existing); } finally { await release(existing); }
     }
-    const key = scopeKey(), scopedState = await getState(key);
-    assertScopeGeneration(scopedState);
-    await prune(key);
-    const id = randomId(), at = stamp(), until = now() + EXCLUSIVE_LEASE_MS;
-    const row = await database(() => query(model().findOneAndUpdate(
-      { _id: key, dataVersion: scopedState.dataVersion, ...noMaintenance(at), uncertainReaders: { $ne: true }, 'readers.0': { $exists: false },
-        ...(!allowResetCleanup && { resetCleanupPending: { $ne: true } }) },
-      { $set: { maintenanceToken: id, maintenanceUntil: new Date(until) } },
-      { new: true },
-    )));
-    if (!row) {
-      const state = await getState(key);
-      if (state.uncertainReaders === true) throw fail(
-        'A previous studio operation expired. An operator must stop all old backend processes and clear the safety block before maintenance.',
-        409, 'WORKSPACE_UNCERTAIN_READERS',
-      );
-      throw fail('Studio work is still running. Wait for it to finish, then retry maintenance.');
-    }
-    const context = { mode: 'exclusive', key, id, token: id, until,
-      dataVersion: row.dataVersion, refs: 1, closed: false, invalid: false };
+    const context = await admit(() => acquireExclusive(options));
     // A fixed bounded lease avoids heartbeat writes to the same State document
     // while the reset transaction updates dataVersion (which would conflict).
     return storage.run(context, async () => {
@@ -239,6 +289,9 @@ function createArchiveGate({
       const personalBypass = !workspace() && (/^\/api\/saas(?:\/|$)/.test(path) || /^\/api\/studio\/security\/workspace-[a-z-]+(?:\/|$)/.test(path));
       if (!protectedScope() || reset || resetNavigation || recordDelete || personalBypass) return next();
       withShared(context => new Promise((resolve, reject) => {
+        // Admission takes several DB calls. If the client left during that time
+        // the close event has already fired and cannot release this lease.
+        if (res.destroyed || res.closed || res.writableEnded || req.aborted) return resolve();
         if (context.integrationsPaused &&
             ['/api/auth/google/webhook', '/api/integrations/whatsapp/webhook', '/api/webhooks/enquiries'].includes(path)) {
           res.status(503).json({ error: 'Studio integrations are paused. The owner can resume them from recovery settings.', code: 'WORKSPACE_INTEGRATIONS_PAUSED' });
@@ -317,7 +370,7 @@ function createArchiveGate({
       schema.post('aggregate', function (error, _result, next) { unpinWrite(this).then(() => next(error), () => next(error)); });
     });
   }
-  return { getState, withShared, withExclusive, withRecordDeletion, middleware, installWriteFence, assertExclusive,
+  return { getState, hasUncertainReaders, startDrain, withShared, withExclusive, withRecordDeletion, middleware, installWriteFence, assertExclusive,
     // Exposed for focused safety tests and adapters, not a public HTTP capability.
     assertWrite };
 }

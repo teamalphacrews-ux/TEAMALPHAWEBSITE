@@ -68,7 +68,10 @@
 .cmp-payment-dialog .cmp-payment-secondary { background: #fff; border-color: #d8e1eb; color: #3f5269; }
 .cmp-payment-bank-details { color: #3f4d5f; font: 11px/1.85 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 17px; }
 .cmp-payment-method > .cmp-payment-action { margin-top: auto; }
+.cmp-payment-apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 8px; margin-top: auto; }
+.cmp-payment-apps .cmp-payment-action { gap: 5px; padding-inline: 8px; }
 .cmp-payment-help { color: #6b7787; font-size: 10px; line-height: 1.8; margin: 13px 0 0; overflow-wrap: anywhere; }
+.cmp-payment-instructions { white-space: pre-wrap; }
 .cmp-payment-note { display: flex; align-items: flex-start; gap: 10px; padding: 17px 4px 0; }
 .cmp-payment-note > svg { flex-shrink: 0; margin-top: 3px; color: #63768c; }
 .cmp-payment-note p { margin: 0; color: #657487; font-size: 11px; line-height: 1.85; }
@@ -86,7 +89,45 @@
 .cmp-payment-done { min-height: 41px; padding: 9px 22px; border: 1px solid #dce3ec; border-radius: 999px; background: #fff; color: #3d5068; font-size: 12px; font-weight: 550; }
 .cmp-payment-dialog :is(button, a, textarea):focus-visible { outline: 3px solid #4c6c92; outline-offset: 3px; }
 .cmp-payment-dialog button:disabled { opacity: 1; color: #748091; background: #eef1f5; cursor: not-allowed; }
+.cmp-payment-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  margin-bottom: 12px;
+  background: #eef1f5;
+}
+.cmp-payment-choice button {
+  border: 0;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: max(13px, calc(15px * var(--sx-screen-type-scale, 1)));
+  font-weight: 550;
+}
+.cmp-payment-choice button[aria-pressed="true"] { background: #fff; }
+/* Keep controls legible across the separate invoice and Smart Link theme rules. */
+.cmp-payment-dialog :is(.cmp-payment-action, .cmp-payment-done) {
+  font-size: max(13px, calc(16px * var(--sx-screen-type-scale, 1))) !important;
+}
+.cmp-payment-overlay[data-theme] .cmp-payment-dialog :is(.cmp-payment-description, .cmp-payment-method-heading p, .cmp-payment-summary span, .cmp-payment-help, .cmp-payment-note p, .cmp-payment-feedback, .cmp-payment-footer > span) {
+  font-size: max(12px, calc(14px * var(--sx-screen-type-scale, 1)));
+  line-height: 1.5;
+}
+.cmp-payment-direct { margin: 23px 0 13px; }
+.cmp-payment-direct h3 { color: inherit; font-family: inherit; font-size: max(14px, calc(16px * var(--sx-screen-type-scale, 1))); font-weight: 600; line-height: 1.45; margin: 0; }
+.cmp-payment-direct p { color: inherit; font-size: max(13px, calc(15px * var(--sx-screen-type-scale, 1))); margin: 4px 0 0; }
+.cmp-payment-overlay .cmp-payment-dialog .cmp-payment-checkout .cmp-payment-action:not(:disabled) {
+  background: #ffb348;
+  border-color: transparent;
+  color: #261800;
+}
 .cmp-payment-overlay[data-theme="dark"] { background: #08090b99; color: #f3f4f6; }
+.cmp-payment-overlay[data-theme="dark"] .cmp-payment-choice { background: #141518; }
+.cmp-payment-overlay[data-theme="dark"] .cmp-payment-choice button[aria-pressed="true"] { background: #373a42; }
 .cmp-payment-overlay[data-theme="dark"] .cmp-payment-dialog { background: #202124; border-color: #42444a; color-scheme: dark; }
 .cmp-payment-overlay[data-theme="dark"] :is(.cmp-payment-header,.cmp-payment-footer) { border-color: #3c3e44; }
 .cmp-payment-overlay[data-theme="dark"] .cmp-payment-footer { background: #1d1e21; }

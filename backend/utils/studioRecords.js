@@ -303,6 +303,17 @@ function asset(body, now = new Date()) {
     verifiedAt: backupStatus === "Verified" ? now : null,
   };
 }
+// Retain older studios' free-form instructions. Check the four labelled
+// lines produced by the bank editor before exposing them on a Smart Link.
+function transferDetails(value) {
+  const details = text(value, "bank details", 4000);
+  const fields = /^Account holder: *(.*)\r?\nBank name: *(.*)\r?\nAccount number: *(.*)\r?\nIFSC code: *(.*)$/.exec(details);
+  if (!fields) return details;
+  const [, holder, bank, account, ifsc] = fields;
+  if (!holder.trim() || !bank.trim() || !/^\d{1,34}$/.test(account) || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc))
+    bad("Check the account holder, bank name, account number and IFSC code");
+  return details;
+}
 function settings(body) {
   object(body);
   const branding = quoteMetadata({
@@ -313,7 +324,8 @@ function settings(body) {
     },
   }).design;
   const upiId = text(body.upiId, "UPI ID", 100);
-  if (upiId && !/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/.test(upiId))
+  if (upiId && (upiId.includes('..') ||
+      !/^[A-Za-z0-9][A-Za-z0-9._-]{0,62}[A-Za-z0-9]@[A-Za-z0-9][A-Za-z0-9.-]{0,30}[A-Za-z0-9]$/.test(upiId)))
     bad("Use a valid UPI ID");
   return {
     ...require('./studioSettings').parseAdvancedSettings(body),
@@ -325,7 +337,7 @@ function settings(body) {
       : {}),
     ...(body.fontTheme !== undefined ? { fontTheme: branding.fontTheme } : {}),
     ...(body.bankDetails !== undefined
-      ? { bankDetails: text(body.bankDetails, "bank details", 4000) }
+      ? { bankDetails: transferDetails(body.bankDetails) }
       : {}),
     ...(body.upiId !== undefined ? { upiId } : {}),
     studioName: text(body.studioName, "studio name", 120, true),
@@ -341,11 +353,9 @@ function settings(body) {
       true,
     ),
     quotationTerms: text(body.quotationTerms, "quotation terms", 8000),
-    paymentInstructions: text(
-      body.paymentInstructions,
-      "payment instructions",
-      4000,
-    ),
+    ...(body.paymentInstructions !== undefined
+      ? { paymentInstructions: text(body.paymentInstructions, "payment instructions", 4000) }
+      : {}),
     defaultDeliverables: text(body.defaultDeliverables, "deliverables", 4000),
     currency: "INR",
     timezone: "Asia/Kolkata",

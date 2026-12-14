@@ -36,18 +36,18 @@ export default function QuoteItemsEditor({ items, presets, descriptionLimit, del
       <div className="quote-line-items">
         {items.map((item, index) => <article className="quote-line-item" key={index} aria-label={'Item ' + (index + 1)}>
           <div className="quote-line-copy">
-            <input className="quote-line-title studio-input" aria-label={`Item title ${index + 1}`} placeholder="Item name"
-              value={item.title} maxLength={300} onChange={event => onChange(index, { title: event.target.value })} />
+            <DocumentTextarea singleLine rows={1} className="quote-line-title studio-input" aria-label={`Item title ${index + 1}`} placeholder="Item name"
+              value={item.title} maxLength={300} onChange={title => onChange(index, { title })} />
             <DocumentTextarea className="quote-line-description studio-input" aria-label={`Item description ${index + 1}`} placeholder="Describe what’s included"
               value={item.description} rows={Math.max(2, Math.min(7, item.description?.split('\n').length || 1))}
               maxLength={descriptionLimit} onChange={description => onChange(index, { description })} />
           </div>
           <div className="quote-line-price">
             <label><span>Quantity</span><input className="studio-input" aria-label={`Quantity ${index + 1}`}
-              type="number" min="1" max="1000" step="1" value={item.quantity}
+              type="number" inputMode="numeric" min="1" max="1000" step="1" value={item.quantity}
               onChange={event => onChange(index, { quantity: Number(event.target.value) })} /></label>
             <label><span>Unit price (₹)</span><input className="studio-input" id={IS_COMMERCIAL_DEPLOYMENT && index === 0 ? 'sx-quote-price' : undefined}
-              aria-label={`Price ${index + 1}`} type="number" min="0" step="0.01" value={item.unitPricePaise / 100}
+              aria-label={`Price ${index + 1}`} type="number" inputMode="decimal" min="0" step="0.01" value={item.unitPricePaise / 100}
               onChange={event => onChange(index, { unitPricePaise: Math.round(Number(event.target.value) * 100) })} /></label>
             <div className="quote-line-amount">
               <span>Amount</span><strong>{rupees(item.quantity * item.unitPricePaise / 100)}</strong>

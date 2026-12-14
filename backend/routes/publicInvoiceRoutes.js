@@ -33,11 +33,12 @@ function publicInvoice(i, studio) {
     status: i.status,
     notes: i.notes,
     terms: i.terms,
-    currency: "INR",
+    currency: i.currency || "INR",
     design: i.design,
     paymentScheduleEnabled: i.paymentScheduleEnabled,
     paymentSchedule: i.paymentSchedule,
     acceptedPaymentMethods: i.acceptedPaymentMethods,
+    ...(require('../services/invoicePayments').available(i) ? { razorpayTest: true } : {}),
     allowTip: i.allowTip,
     studio: invoiceIssuer(studio || {}, i.issuer?.toObject?.() || i.issuer || {}),
   };
@@ -47,6 +48,7 @@ router.use((req, res, next) => {
   res.set("Referrer-Policy", "no-referrer");
   next();
 });
+require('./invoicePayments').register(router);
 router.get("/:token", async (req, res) => {
   try {
     if (!require("../saas/publicTokens").isShareToken(req.params.token))

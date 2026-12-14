@@ -13,6 +13,24 @@ test.beforeEach((t) => {
   }));
 });
 const records = require("../utils/studioRecords");
+test('settings distinguish omitted and cleared payment fields and reject unusable UPI addresses', () => {
+  const settings = { studioName: 'Sample', invoicePrefix: 'INV', quotationValidityDays: 14 };
+  const empty = { upiId: '', bankDetails: '', paymentInstructions: '' };
+  const omitted = records.settings(settings), cleared = records.settings({ ...settings, ...empty });
+  for (const key of Object.keys(empty)) {
+    assert.equal(Object.hasOwn(omitted, key), false);
+    assert.equal(cleared[key], '');
+  }
+  assert.equal(records.settings({ ...settings, upiId: ' studio@fixture ' }).upiId, 'studio@fixture');
+  for (const upiId of ['s..x@fixture', '-sx@fixture', 'sx@@fixture', 'sx@fixture?am=1']) {
+    assert.throws(() => records.settings({ ...settings, upiId }), /UPI/);
+  }
+  const bankDetails = 'Account holder: Luma\nBank name: Sample\nAccount number: 00012\nIFSC code: DEMO0000123';
+  assert.equal(records.settings({ ...settings, bankDetails }).bankDetails, bankDetails);
+  for (const invalid of [bankDetails.replace('00012\n', 'abc\n'), bankDetails.replace('DEMO0000123', ''), bankDetails.replace('Luma', '')]) {
+    assert.throws(() => records.settings({ ...settings, bankDetails: invalid }), /IFSC/);
+  }
+});
 const { eventFields, crewOverlap } = require("../utils/studioCalendar");
 const quote = {
   clientName: "Maya",

@@ -142,7 +142,9 @@ router.put(
       const allowed = new Set(['studioName','legalName','gstin','profilePhotoUrl','logoUrl','whatsappNumber','whatsappMessage','instagramUrl','facebookUrl','email','phone','website','address','coverImage','colorTheme','fontTheme']);
       if (!req.body || Object.keys(req.body).some(key => !allowed.has(key))) return res.status(403).json({ error: 'Scoped settings access can change studio profile and branding only.' });
       const existing = await StudioConfig.findOne({ key: 'studio' }) || new StudioConfig();
-      const parsed = validate.settings({ ...(existing.toObject?.() || existing), ...req.body });
+      // Scoped profile updates cannot change payment details. Skip validating
+      // legacy values that these users cannot see or correct.
+      const parsed = validate.settings({ ...(existing.toObject?.() || existing), ...req.body, upiId: undefined, bankDetails: undefined });
       values = Object.fromEntries(Object.entries(parsed).filter(([key]) => Object.hasOwn(req.body, key)));
     } else {
       const { quotePresets, ...settings } = validate.settings(req.body);

@@ -17,6 +17,7 @@ router.use((req, res, next) => {
   res.set("Referrer-Policy", "no-referrer");
   next();
 });
+require('./invoicePayments').register(router, { fromProject: true });
 const wrap = (fn) => async (req, res) => {
   try {
     await fn(req, res);

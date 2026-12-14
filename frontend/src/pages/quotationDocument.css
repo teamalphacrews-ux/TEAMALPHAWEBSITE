@@ -174,6 +174,33 @@
     align-items: end;
     text-align: end;
   }
+  .shared-quotation.sq-document .sq-summary .sq-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px 16px;
+    text-align: start;
+    letter-spacing: 0;
+  }
+  .shared-quotation.sq-document .sq-meta > div {
+    min-inline-size: 0;
+  }
+  .shared-quotation.sq-document .sq-meta > div:nth-child(-n+2) > strong {
+    margin-block-start: 3px;
+    max-inline-size: 100%;
+    font-size: max(10.5px, calc(.8125rem * var(--sx-screen-type-scale, 1)));
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .shared-quotation.sq-document .sq-meta > div:first-child > small {
+    margin-block-start: 3px;
+    max-inline-size: 100%;
+    font-size: max(10px, calc(.75rem * var(--sx-screen-type-scale, 1)));
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .cp-quote-document .shared-quotation.sq-document .sq-paper { padding-inline: 12px; }
   .shared-quotation.sq-document .sq-paper > dl {
     max-width: none;

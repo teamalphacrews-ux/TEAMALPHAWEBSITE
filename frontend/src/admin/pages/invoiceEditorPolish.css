@@ -160,14 +160,12 @@
       & > .document-running-total {
         position: sticky;
         z-index: 5;
-        bottom: 0;
+        bottom: var(--document-total-inset, 0px);
       }
     }
 
     @media (max-width: 768px) {
       & > .invoice-editor-body {
-        --document-heading-size: max(1.625rem, calc(13px / var(--sx-screen-type-scale, 1)));
-        --document-copy-size: max(1.25rem, calc(11px / var(--sx-screen-type-scale, 1)));
         padding-inline: max(16px, var(--document-editor-gutter));
       }
 
@@ -177,11 +175,84 @@
         padding-inline: 0;
       }
 
-      & .invoice-builder-settings .studio-document-settings-toggle {
-        padding-inline: 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
+      & .invoice-title-context:has(.invoice-title-client) {
+        font-size: var(--document-party-detail);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+        gap: 12px;
+      }
+      & .invoice-title-context:has(.invoice-title-client):has(.invoice-business-identity img) {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em + 40px), 1fr));
+      }
+
+      & .invoice-issuer-label {
+        display: block;
+        color: var(--studio-muted);
+        font-size: var(--document-party-detail);
+        line-height: 1.4;
+        margin-bottom: 2px;
+      }
+
+      & .invoice-issuer-panel .invoice-business-identity {
+        grid-template-columns: 32px minmax(0, 1fr);
+        gap: 8px;
+      }
+
+      & .invoice-issuer-panel .invoice-business-identity img {
+        flex-basis: 32px;
+        width: 32px;
+        height: 32px;
+      }
+
+      & .invoice-issuer-panel .invoice-business-identity h2 {
+        margin: 0;
+        font-size: var(--document-party-name);
+        line-height: 1.35;
+      }
+
+      & .invoice-issuer-panel .invoice-business-identity p {
+        margin-block: 2px 0;
+        font-size: var(--document-party-detail);
+        line-height: 1.4;
+      }
+
+      & .invoice-title-client {
+        font-size: var(--document-party-detail);
+        line-height: 1.4;
+      }
+
+      & .invoice-title-client > dd {
+        margin: 2px 0 0;
+        font-size: var(--document-party-name);
+        line-height: 1.35;
+      }
+
+      & :is(.invoice-content-fields, .invoice-payment-record .invoice-fields) {
+        gap: 14px;
+      }
+      & :is(.invoice-content-fields, .invoice-payment-record .invoice-fields) > .invoice-field {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+        margin: 0;
+      }
+      & :is(.invoice-content-fields, .invoice-payment-record .invoice-fields) > .invoice-field > * {
+        margin: 0;
+      }
+      & .invoice-content-fields .studio-select-value {
+        white-space: normal;
+        text-align: start;
+        overflow-wrap: anywhere;
+      }
+      & .invoice-content-fields textarea { resize: none; }
+      & .invoice-installment-title strong { font-size: var(--document-subheading-size); }
+      & :is(.invoice-installment-title small, .invoice-installment-facts small, .invoice-installment-facts dt) {
+        font-size: var(--document-party-detail);
+      }
+      & .invoice-installment-facts strong { font-size: var(--document-copy-size); }
+      & .invoice-builder-settings .invoice-payment-methods > .invoice-checkboxes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 18px;
       }
     }
   }
@@ -192,26 +263,23 @@
   .invoice-polished-editor .document-editor-heading h1 { min-width: 0; overflow-wrap: anywhere; }
   .invoice-polished-editor .document-editor-back { text-decoration: none; }
   :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .document-editor-actions > * { min-width: 0; }
-  .invoice-polished-editor .studio-document-settings-toggle {
-    scroll-margin-block-start: calc(var(--invoice-toolbar-height, 130px) + 8px);
-  }
   .invoice-polished-editor .invoice-rail-currency { margin: 0; }
   .invoice-polished-editor .invoice-rail-currency dt {
     color: var(--studio-muted);
     font-size: var(--document-caption-size, .8125rem);
   }
   .invoice-polished-editor .invoice-rail-currency dd { margin: 4px 0 0; font-weight: 600; }
-  :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-editor-settings .invoice-date-control {
+  :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-builder-settings .invoice-date-control {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     min-inline-size: 0;
   }
-  :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-editor-settings .invoice-date-control > .studio-select {
+  :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-builder-settings .invoice-date-control > .studio-select {
     margin: 0;
     inline-size: 100%;
   }
-  :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-editor-settings input[type=date] {
+  :is(#sx-workspace-shell, .studio-app) .invoice-polished-editor .invoice-builder-settings input[type=date] {
     display: block;
     box-sizing: border-box;
     min-inline-size: 0;
@@ -219,7 +287,7 @@
     max-inline-size: 100%;
     min-height: 44px;
   }
-  .invoice-polished-editor .invoice-editor-settings input[type=date]::-webkit-date-and-time-value {
+  .invoice-polished-editor .invoice-builder-settings input[type=date]::-webkit-date-and-time-value {
     min-inline-size: 0;
     text-align: start;
   }
@@ -245,7 +313,7 @@
     gap: 4px 8px;
     padding-block: 4px 10px;
   }
-  .invoice-polished-editor .invoice-editor-settings .invoice-checkboxes label {
+  .invoice-polished-editor .invoice-builder-settings .invoice-checkboxes label {
     min-height: 44px;
     min-width: 0;
     overflow-wrap: anywhere;
@@ -284,14 +352,14 @@
       :is(.invoice-field, .invoice-installment-field, .invoice-date-control) .studio-select-trigger {
       font-size: var(--document-copy-size) !important;
     }
-    .invoice-polished-editor .sx-document-next {
-      gap: 6px 12px;
-      padding-block: 8px;
-    }
-    .invoice-polished-editor .sx-document-next p { margin-block: 2px 0; }
   }
 
-  @media (min-width: 360px) and (max-width: 768px) {
+  @media (max-width: 479px) {
+    .invoice-polished-editor .invoice-client-panel .invoice-content-fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 480px) and (max-width: 768px) {
     .invoice-polished-editor .invoice-client-panel .invoice-content-fields {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

@@ -163,6 +163,42 @@ test('commercial reset preserves two-studio access, removes scoped business data
     assert.ok(!JSON.stringify(otherBackup).includes('NORTH-' + nonce));
     assert.equal(await aDB.collection('leads').countDocuments(), 1);
   });
+  await t.test('expired work blocks only the affected studio until verified offline repair', async () => {
+    const { reconcileStudioMaintenance } = require('../scripts/reconcileStudioMaintenance');
+    const states = registry.collection('studioarchivestates');
+    const scope = { _id: aDB.databaseName };
+    const repair = { workspace: String(aId), revision: readiness.revision, apply: true, stopped: true, backedUp: true };
+    const expired = { id: 'stopped-worker', dataVersion: readiness.revision, expiresAt: new Date(Date.now() - 90000) };
+    await states.updateOne(scope, { $push: { readers: expired } });
+    const before = await states.findOne(scope);
+    const status = (await call('GET', resetPath, a.token)).data;
+    assert.equal(status.eligible, false);
+    assert.equal(status.code, 'WORKSPACE_UNCERTAIN_READERS');
+    assert.deepEqual(await states.findOne(scope), before, 'status must be read only');
+    assert.equal((await call('GET', resetPath, b.token)).data.eligible, true);
+    const blocked = await call('POST', resetPath, a.token, confirmation, 409);
+    assert.equal(blocked.data.code, 'WORKSPACE_UNCERTAIN_READERS');
+    assert.equal((await states.findOne(scope)).uncertainReaders, true);
+    await call('GET', resetPath + '/backup', a.token);
+    assert.equal((await call('GET', resetPath, a.token)).data.eligible, false);
+    const other = await states.findOne({ _id: bDB.databaseName });
+    const inspect = await reconcileStudioMaintenance(registry, { workspace: String(aId) });
+    assert.equal(inspect.blocked, true);
+    assert.equal(inspect.applied, false);
+    for (const override of [{ stopped: false }, { backedUp: false }, { revision: repair.revision + 1 }, { workspace: 'legacy' }])
+      await assert.rejects(reconcileStudioMaintenance(registry, { ...repair, ...override }));
+    await states.updateOne(scope, { $push: { readers: { ...expired, id: 'working', expiresAt: new Date(Date.now() + 60000) } } });
+    await assert.rejects(reconcileStudioMaintenance(registry, repair));
+    await states.updateOne(scope, { $pull: { readers: { id: 'working' } }, $set: { maintenanceToken: 'other-work' } });
+    await assert.rejects(reconcileStudioMaintenance(registry, repair));
+    await states.updateOne(scope, { $unset: { maintenanceToken: 1 } });
+    assert.equal((await reconcileStudioMaintenance(registry, repair)).applied, true);
+    assert.equal((await reconcileStudioMaintenance(registry, repair)).applied, false);
+    assert.deepEqual((await call('GET', resetPath, a.token)).data, readiness);
+    assert.deepEqual(await states.findOne({ _id: bDB.databaseName }), other);
+    assert.deepEqual(await registry.collection('saasworkspaces').findOne({ _id: aId }), workspaceBefore);
+    assert.equal(await aDB.collection('leads').countDocuments(), 1);
+  });
   await t.test('a transaction failure rolls back business deletions, credentials and access', async () => {
     await aDB.command({ collMod: 'studioconfigs', validator: { studioName: { $ne: workspaceBefore.name } } });
     try {

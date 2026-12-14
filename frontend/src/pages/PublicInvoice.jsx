@@ -24,7 +24,7 @@ import {
   downloadInvoice,
 } from "../utils/invoiceDocument";
 
-export function InvoiceDocument({ invoice, preview = false }) {
+export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onPaymentVerified, onMakePayment }) {
   const [payment, setPayment] = useState(false),
     [pdfError, setPdfError] = useState("");
   const closePayment = useCallback(() => setPayment(false), []);
@@ -148,7 +148,7 @@ export function InvoiceDocument({ invoice, preview = false }) {
           {!cancelled && outstanding > 0 && (
             <div className="invoice-payment-callout">
               <div><span>Amount due</span><strong>{money(outstanding)}</strong></div>
-              <button type="button" className="invoice-pay-now" onClick={() => setPayment(true)}>
+              <button type="button" className="invoice-pay-now" onClick={onMakePayment || (() => setPayment(true))}>
                 {preview ? "Payment instructions" : "Make payment"}
               </button>
             </div>
@@ -275,13 +275,16 @@ export function InvoiceDocument({ invoice, preview = false }) {
           )}
         </footer>
       </main>
-      {payment && <ClientPaymentDialog invoice={invoice} onClose={closePayment} preview={preview} />}
+      {payment && <ClientPaymentDialog invoice={invoice} onClose={closePayment} preview={preview} endpoint={paymentEndpoint} onVerified={onPaymentVerified} />}
     </div>
   );
 }
 export default function PublicInvoice() {
   const { token } = useParams();
   const [state, setState] = useState({});
+  const [refreshKey, setRefreshKey] = useState(0);
+  const refreshInvoice = useCallback(() => setRefreshKey(key => key + 1), []);
+  const endpoint = `${API_BASE_URL}/api/public-invoices/${token}`;
   usePhoneDocumentTheme(true, 'light', '#f3f3f5');
   useEffect(() => {
     if (!IS_COMMERCIAL_DEPLOYMENT) return;
@@ -292,7 +295,7 @@ export default function PublicInvoice() {
   useEffect(() => {
     let active = true;
     axios
-      .get(`${API_BASE_URL}/api/public-invoices/${token}`)
+      .get(endpoint)
       .then((r) => {
         if (active) setState({ invoice: r.data, token });
       })
@@ -308,9 +311,9 @@ export default function PublicInvoice() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, endpoint, refreshKey]);
   return state.token === token && state.invoice ? (
-    <InvoiceDocument invoice={state.invoice} />
+    <InvoiceDocument key={token} invoice={state.invoice} paymentEndpoint={endpoint} onPaymentVerified={refreshInvoice} />
   ) : (
     <div className={`invoice-public-loading${IS_COMMERCIAL_DEPLOYMENT ? " studio-client-glass" : ""}`}>
       <h1>Your invoice</h1>

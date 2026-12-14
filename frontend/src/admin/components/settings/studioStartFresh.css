@@ -23,6 +23,12 @@
 .studio-start-fresh-form .studio-field { display: block; margin: 0; }
 .studio-start-fresh-form .studio-input { display: block; width: 100%; min-height: 44px; margin-block-start: 6px; font-size: max(16px, 1em); }
 .studio-start-fresh-form :is(.ops-loading, .ops-error) { margin-block: 0; }
+.studio-reset-status { min-width: 0; scroll-margin-block: 12px; }
+.studio-data-reset-modal .studio-reset-status .ops-error {
+  align-items: flex-start;
+  font-size: max(14px, calc(1rem * var(--sx-screen-type-scale, 1)));
+  overflow-wrap: anywhere;
+}
 
 .studio-data-reset-modal .ops-modal { width: min(100%, 680px); }
 .studio-start-fresh-form :is(p, ul) { margin: 0; }
@@ -59,7 +65,7 @@
   border-block: 1px solid var(--studio-border);
 }
 .studio-reset-download h3 span { color: var(--studio-muted); font-weight: 450; }
-.studio-reset-download > p { grid-column: 1 / -1; }
+.studio-reset-download > :is(p, .ops-error) { grid-column: 1 / -1; }
 .studio-reset-progress { display: flex; gap: 10px; align-items: flex-start; color: var(--studio-text); line-height: 1.55; }
 .studio-reset-progress > svg { flex: 0 0 auto; margin-block-start: 3px; }
 .studio-reset-progress strong { display: block; }
@@ -69,6 +75,9 @@
 .studio-reset-completion > button { min-height: 44px; flex: 0 0 auto; }
 
 @media (max-width: 480px) {
+  .studio-data-reset-modal .ops-modal .studio-modal-footer > button:first-child { flex: 1 1 0; }
+  .studio-data-reset-modal .ops-modal .studio-modal-footer > button:last-child { flex: 2 1 0; }
+  .studio-data-reset-modal .ops-modal .studio-modal-footer .studio-button-content { white-space: normal; }
   .studio-start-fresh .studio-button { width: 100%; }
   .studio-reset-download { grid-template-columns: minmax(0, 1fr); }
   .studio-reset-download .studio-button { width: 100%; min-height: 44px; }

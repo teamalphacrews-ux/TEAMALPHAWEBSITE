@@ -12,6 +12,7 @@ import { OperationsModal } from '../components/operations/OperationsUI';
 import { useWorkspaceData, recordError } from '../components/operations/workspaceData';
 import { operationAuth } from '../components/operations/operationsUtils';
 import API from '../../utils/apiConfig';
+import { paymentChanges } from '../../utils/studioPaymentSettings';
 import { useAuth } from '../../context/AuthContext';
 import StudioAppIcon from '../components/common/StudioAppIcon';
 import SettingsEditor from '../components/settings/SettingsEditor';
@@ -46,7 +47,7 @@ const sections = [
   ['device', 'App & device', 'Privacy lock, push alerts and offline drafts.', Smartphone, 'blue', 'Personal', 'Face ID Touch ID passcode offline drafts push iPhone app privacy'],
   ['profile', 'Studio profile', 'Your business identity and contact details.', Building2, 'blue', 'Studio', 'name legal GSTIN tax photo address phone email website whatsapp instagram facebook social'],
   ['branding', 'Brand & documents', 'Make every client document feel like your studio.', Palette, 'violet', 'Studio', 'logo cover image colour color typography font preview'],
-  ['billing', 'Billing & payments', 'Document references, amounts and payment plans.', Wallet, 'green', 'Studio', 'invoice quotation numbering prefix discount tax GST bank UPI installments milestones financial year due date'],
+  ['billing', 'Billing & payments', 'UPI ID, bank details, invoice defaults and payment plans.', Wallet, 'green', 'Studio', 'client smart link account holder number IFSC banking transfer PhonePe Google Pay GPay instructions quotation numbering prefix discount tax GST installments milestones financial year due date'],
   ['automation', 'Reminders & alerts', 'Shared rules for client reminders and team alerts.', Bell, 'amber', 'Workflow', 'auto create invoice approval quotation validity expiry notifications briefing daily digest payment reminder'],
   ['communication', 'Email & messages', 'Shared sender details and client message defaults.', Mail, 'cyan', 'Workflow', 'sender reply subject support hours terms deliverables mail test SMTP'],
   ['quote-presets', 'Quote presets', 'Manage item requirements, soft copies, and album choices.', ListChecks, 'indigo', 'Workflow', 'quotation presets photography video photos album sizes covers requirements deliverables digital copies binding paper finishes presentation boxes'],
@@ -181,6 +182,11 @@ export default function Settings() {
     event?.preventDefault();
     if (!canManageSettings || busy || saveLock.current || actionGate.current.pending() || !values) return false;
     if (!dirty) return values;
+    const payment = paymentChanges(values, original);
+    if (payment.error) {
+      setSaveError(payment.error);
+      return false;
+    }
     const presetChanges = changed.includes('quote-presets') ? changedQuotePresetLists(values.quotePresets, original.quotePresets) : {};
     for (const { key, label } of quotePresetGroups.flatMap(group => group.lists)) {
       if (!presetChanges[key]) continue;
@@ -196,6 +202,8 @@ export default function Settings() {
     setDraft(previous => ({ ...previous, saving: true, error: '' }));
     try {
       const payload = { ...values, quotationValidityDays: Number(values.quotationValidityDays) };
+      for (const key of ['upiId', 'bankDetails', 'paymentInstructions']) delete payload[key];
+      Object.assign(payload, payment.changes);
       if (Object.keys(presetChanges).length) payload.quotePresets = presetChanges;
       else delete payload.quotePresets;
       if (!fullAccess) { const allowed = [...settingsSectionKeys.profile, ...settingsSectionKeys.branding]; Object.keys(payload).forEach(key => { if (!allowed.includes(key)) delete payload[key]; }); }

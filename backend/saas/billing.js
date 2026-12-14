@@ -1,24 +1,19 @@
 const crypto = require('node:crypto');
 const { failure } = require('./access');
-const { plans } = require('./plans');
-function validSignature(value, expected) {
-  return typeof value === 'string' && /^[a-f\d]{64}$/i.test(value) && crypto.timingSafeEqual(Buffer.from(value, 'hex'), Buffer.from(expected, 'hex'));
-}
+const { plans, subscriptionBilling } = require('./plans');
+const { validSignature, requestRazorpay } = require('../utils/razorpay');
 function paymentSignature(paymentId, subscriptionId, secret) {
   return crypto.createHmac('sha256', secret).update(paymentId + '|' + subscriptionId).digest('hex');
 }
 async function razorpay(path, { method = 'GET', body, env = process.env, fetchImpl = fetch } = {}) {
-  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) throw failure(503, 'Razorpay subscriptions have not been configured.');
-  const response = await fetchImpl('https://api.razorpay.com/v1/' + path, { method, headers: {
-    Authorization: 'Basic ' + Buffer.from(env.RAZORPAY_KEY_ID + ':' + env.RAZORPAY_KEY_SECRET).toString('base64'), 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000) });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw failure(502, 'The payment provider could not complete this request. Please retry.');
-  return data;
+  const config = subscriptionBilling(env);
+  if (!(method === 'GET' ? config.apiReady : config.checkoutReady)) throw failure(503, 'Razorpay subscriptions have not been configured.');
+  return requestRazorpay(path, { method, body, fetchImpl, keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET });
 }
 async function approvedPlan(planId, env = process.env, recorded = {}) {
   const plan = plans(env).find(item => item.id === planId);
-  if (!plan || (!recorded.providerId && !plan.configured)) throw failure(503, 'Monthly pricing is awaiting configuration and approval.');
+  // Existing subscriptions can still reconcile during webhook secret rotation.
+  if (!plan || (!recorded.providerId && !plan.monthlyAmount)) throw failure(503, 'Monthly pricing is awaiting configuration and approval.');
   const providerId = recorded.providerId || env[`RAZORPAY_${plan.id.toUpperCase()}_PLAN_ID`];
   if (!/^plan_[A-Za-z0-9]+$/.test(providerId || '')) throw failure(503, 'The saved Razorpay plan requires review.');
   const expectedPaise = recorded.providerId ? recorded.amountPaise : plan.monthlyAmount * 100;

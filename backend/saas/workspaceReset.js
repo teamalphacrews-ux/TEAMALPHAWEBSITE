@@ -41,6 +41,15 @@ function getStatus(identity, actorId, sessionId) {
   };
 }
 
+async function getReviewStatus(identity, actorId, sessionId) {
+  const status = getStatus(identity, actorId, sessionId);
+  if (status.eligible && await gate.hasUncertainReaders()) {
+    return { ...status, eligible: false, code: 'WORKSPACE_UNCERTAIN_READERS',
+      msg: 'A previous studio operation did not finish safely. Contact support before resetting studio data.' };
+  }
+  return status;
+}
+
 function verifyConfirmation(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
       Object.keys(body).some(key => !['revision', 'confirmation'].includes(key)) ||
@@ -197,7 +206,7 @@ async function resetWorkspace(identity, actorId, sessionId, body) {
     });
     if (hasAssets) await finishAssetCleanup(identity, nextRevision);
     return completed(workspace._id, nextRevision, untrackedHostedAssets);
-  }, { allowResetCleanup: phase === 'cleanup' });
+  }, { allowResetCleanup: phase === 'cleanup', waitForReaders: true });
 }
 
-module.exports = { getStatus, resetWorkspace };
+module.exports = { getStatus, getReviewStatus, resetWorkspace };

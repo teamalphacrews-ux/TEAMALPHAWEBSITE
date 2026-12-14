@@ -4,6 +4,7 @@ import { workspaceId } from '../saas/workspaceValues.js';
 export const STUDIO_RESET_CONFIRMATION = 'RESET';
 const phases = new Set(['idle', 'cleanup', 'complete']);
 const validRevision = value => Number.isSafeInteger(value) && value >= 0;
+const uncertainReaders = 'WORKSPACE_UNCERTAIN_READERS';
 
 export function canResetStudioData(user) {
   return Boolean(workspaceId(user?.workspace)) && user.workspaceRole === 'owner' &&
@@ -15,7 +16,37 @@ export function readStudioResetStatus(value, studioId) {
     typeof value.eligible !== 'boolean' || !phases.has(value.phase)) {
     throw new Error('Reset status could not be verified for this studio. Check again before continuing.');
   }
+  if (value.code === uncertainReaders) return { ...value, eligible: false };
   return value;
+}
+
+export function canDownloadStudioBackup(status) {
+  return (status?.phase === 'idle' || status?.phase === 'complete') &&
+    (status.eligible === true || status.code === uncertainReaders);
+}
+
+// Use client-safe explanations for known server failures. A delayed response
+// alone cannot establish whether the studio data has already been cleared.
+export function studioResetIssue(issue, phase) {
+  switch (issue?.code) {
+    case uncertainReaders:
+      return (phase === 'cleanup' ? 'Reset cleanup is blocked.' : 'Studio reset is blocked.') +
+        ' An earlier operation may still be running. Contact Studio X OS support to check the server and clear the safety block. Then check reset status.';
+    case 'WORKSPACE_RESET_CLEANUP_PENDING':
+      return 'Studio records were cleared. Check reset status to finish removing managed uploads.';
+    case 'WORKSPACE_RESET_ASSET_CONFIGURATION_REQUIRED':
+      return 'Contact Studio X OS support to reconnect the original upload storage before resetting this studio.';
+    case 'WORKSPACE_RESET_ASSET_UNAVAILABLE':
+      return 'The studio could not verify its hosted uploads. Check reset status before trying again.';
+    case 'WORKSPACE_GATE_UNAVAILABLE':
+      return 'Studio safety checks are temporarily unavailable. Check reset status again shortly.';
+    case 'WORKSPACE_BUSY':
+      return 'Another studio operation is in progress. Wait for it to finish, then check reset status.';
+    default:
+      if (issue?.eligible === false) return issue.msg || 'Studio reset is unavailable. Check your sign-in and try again.';
+      if (issue?.status < 500 && issue.message) return issue.message;
+      return 'The reset result could not be verified. Check reset status before trying again.';
+  }
 }
 
 export function canConfirmStudioReset({ status, confirmation, busy }) {

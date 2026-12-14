@@ -12,6 +12,7 @@ import InvoiceItemsEditor from "../components/invoices/InvoiceItemsEditor";
 import StudioButton from '../components/common/StudioButton';
 import DocumentSettingsPanel, { DocumentSettingsGroup } from '../components/common/DocumentSettingsPanel';
 import DocumentTextarea from '../components/common/DocumentTextarea';
+import useDocumentPhone from '../components/common/useDocumentPhone';
 import DocumentRunningTotal from '../components/common/DocumentRunningTotal';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -29,7 +30,7 @@ import {
   useOutletContext,
 } from "react-router-dom";
 import {
-  Save, Send, ShieldCheck, CalendarClock, ChevronDown,
+  Save, Send, ShieldCheck, CalendarClock, ChevronDown, Ellipsis, Share,
   ArrowLeft,
   Trash2,
   Plus,
@@ -38,6 +39,7 @@ import {
   ExternalLink,
   Link2,
   Eye,
+  Palette,
   Pencil,
 } from "lucide-react";
 import {
@@ -285,6 +287,7 @@ export default function InvoiceWorkspace() {
 }
 
 function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages, financeSearch, onPromote }) {
+  const phoneEditor = useDocumentPhone();
   const canReadContacts = hasModuleAccess(user, 'contacts');
   const canReadProjects = hasModuleAccess(user, 'projects');
   const canReadEnquiries = hasModuleAccess(user, 'enquiries');
@@ -349,7 +352,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
   const previewOrigin = useRef(null);
   const shareFromEmail = useRef(false);
   const toolbarRef = useRef(null);
-  const settingsToggle = useRef(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const summaryHeading = useRef(null);
   const settingsSection = useRef(null);
   useLayoutEffect(() => {
@@ -931,7 +934,234 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
     if (returnToComposer) setError("");
     setModal(returnToComposer ? "send" : "");
   };
+  const openShare = async () => {
+    const invoice = await save();
+    if (invoice) setModal("confirm-link");
+  };
+  const shareButton = ({ phone = false } = {}) => (
+    <StudioButton type="button" className={phone ? "document-action-phone" : "document-action-desktop"}
+      variant={phone ? "primary" : "secondary"} data-document-action="share" icon={phone ? Share : Link2}
+      aria-label="Share invoice link" aria-haspopup="dialog" disabled={busy || draft.documentStatus === "Cancelled"} onClick={openShare}>
+      {phone ? "Share" : "Share link"}
+    </StudioButton>
+  );
+  const isDraft = draft.documentStatus === "Draft";
 
+  const editorActions = (
+    <div className="invoice-toolbar-actions document-editor-actions">
+      {shareButton({ phone: true })}
+      <StudioButton type="button" data-document-action="preview" icon={Eye} onClick={event => {
+        const scrollsPage = IS_COMMERCIAL_DEPLOYMENT && window.matchMedia('(max-width: 680px)').matches;
+        previewOrigin.current = { trigger: event.currentTarget, scrollTop: scrollsPage ? window.scrollY : null };
+        setModal("preview");
+      }}>Preview</StudioButton>
+      {shareButton()}
+      {isDraft && <StudioButton type="button" className="document-action-desktop" data-document-action="approve" icon={ShieldCheck} disabled={busy}
+        aria-label="Approve and issue invoice" onClick={() => setModal("approve")}>Approve &amp; issue</StudioButton>}
+      <WorkspaceActionMenu label="Actions" triggerVariant="secondary" phoneIcon={Ellipsis} phoneMenuClassName="document-phone-menu" className="invoice-menu document-actions-menu"
+        menuClassName="invoice-action-dropdown" open={actions} onOpenChange={setActions} disabled={busy}
+        phoneItems={isDraft && <button aria-haspopup="dialog" onClick={() => setModal("approve")}><ShieldCheck size={15} aria-hidden="true" />Approve &amp; issue</button>}>
+        <>
+            <button disabled={busy} onClick={() => { setActions(false); return save(); }}><Save size={15}/>Save invoice</button>
+            <button disabled={busy || draft.documentStatus === "Cancelled"} onClick={() => { setActions(false); return openSend(); }}><Send size={15}/>Email invoice</button>
+            <button onClick={() => action("duplicate")}>Duplicate</button>
+            <button
+              onClick={() => {
+                setActions(false);
+                downloadInvoice(current).catch(() =>
+                  setError(
+                    "PDF download failed. Open Preview and use Print to save a PDF.",
+                  ),
+                );
+              }}
+            >
+              Download PDF
+            </button>
+            <button onClick={() => action("history")} disabled={!id}>
+              Delivery history
+            </button>
+            <button className="studio-document-destructive" onClick={() => action("revoke")} disabled={!id || !draft.sharedAt || Boolean(draft.linkRevokedAt)}>
+              Revoke share link
+            </button>
+            <button onClick={() => action('regenerate')} disabled={draft.documentStatus !== 'Sent'}>Regenerate share link</button>
+            <button className="studio-document-destructive" onClick={() => action("cancel")} disabled={!id}>
+              Cancel invoice
+            </button>
+            <button
+              className="studio-document-destructive"
+              onClick={() => action("delete")}
+              disabled={
+                !id ||
+                draft.documentStatus !== "Draft" ||
+                !!draft.sourceQuotation ||
+                !!draft.sharedAt ||
+                draft.status === "Paid"
+              }
+              title="Unsent drafts can be deleted. Cancel issued or quotation-linked invoices to retain their history."
+            >
+              Delete invoice
+            </button>
+        </>
+      </WorkspaceActionMenu>
+      <StudioButton type="button" className="document-action-phone" data-document-action="design" icon={Palette}
+        aria-haspopup="dialog" disabled={busy} onClick={() => setModal("design")}>Edit design</StudioButton>
+    </div>
+  );
+  const editorSettings = (
+    <div className={"invoice-builder-settings document-builder-settings" + (phoneEditor ? " document-editor-sidebar" : "")}
+      hidden={phoneEditor && !settingsOpen} id="invoice-builder-settings" ref={settingsSection} tabIndex={-1}>
+      <DocumentSettingsPanel title="Invoice settings" onReveal={() => setSettingsOpen(true)}>
+        <DocumentSettingsGroup title="Dates & payments">
+          <Field
+            label="Issue date"
+            type="date"
+            value={draft.invoiceDate}
+            onChange={(v) => change("invoiceDate", v)}
+          />
+          <div className="invoice-date-control">
+            <Field
+              label={
+                draft.paymentScheduleEnabled
+                  ? "Final payment due"
+                  : "Payment due"
+              }
+              type="date"
+              value={draft.dueDate}
+              min={draft.invoiceDate}
+              onChange={(v) => change("dueDate", v)}
+            />
+            <StudioSelect
+              aria-label="Payment due preset"
+              value=""
+              onChange={(e) =>
+                change(
+                  "dueDate",
+                  plusDays(draft.invoiceDate, Number(e.target.value)),
+                )
+              }
+            >
+              <option value="" disabled>
+                Due date presets
+              </option>
+              {[
+                [0, "On receipt"],
+                [7, "Within 7 days"],
+                [14, "Within 14 days"],
+                [21, "Within 21 days"],
+                [30, "Within 30 days"],
+                [90, "Within 90 days"],
+              ].map(([n, label]) => (
+                <option key={n} value={n}>
+                  {label}
+                </option>
+              ))}
+            </StudioSelect>
+          </div>
+          <Toggle
+            label="Use installments"
+            checked={draft.paymentScheduleEnabled}
+            onChange={(v) => change("paymentScheduleEnabled", v)}
+            description="Collect a deposit and schedule the remaining payments."
+          />
+          {draft.paymentScheduleEnabled && (
+            <StudioButton type="button" variant="outline" fullWidth onClick={() => document.getElementById('invoice-payment-plan-title')?.focus()}>
+              Edit payment schedule
+            </StudioButton>
+          )}
+        </DocumentSettingsGroup>
+        <DocumentSettingsGroup title="Reminders">
+          <Toggle
+            label="Payment reminders"
+            checked={draft.paymentReminders}
+            onChange={(v) => change("paymentReminders", v)}
+            description={
+              context.emailConfigured
+                ? "Automatically email reminders for each unpaid scheduled payment."
+                : "Configure studio email to send automatic reminders."
+            }
+          />
+          {draft.paymentReminders && (
+            <details className="invoice-reminder-schedule">
+              <summary>{draft.reminderOffsets.length} {draft.reminderOffsets.length === 1 ? "reminder" : "reminders"} selected<span>Edit schedule</span></summary>
+              <InvoiceCheckboxChoices selected={draft.reminderOffsets}
+                options={[...new Set([-7, 0, 3, 7, 14, ...draft.reminderOffsets])].sort((a, b) => a - b)
+                  .map(n => [n, n === 0 ? 'On due date' : `${Math.abs(n)} days ${n < 0 ? 'before' : 'after'}`])}
+                onToggle={(value, checked) => changeChoice('reminderOffsets', value, checked)} />
+            </details>
+          )}
+        </DocumentSettingsGroup>
+        <DocumentSettingsGroup title="Payment options">
+          <fieldset className="invoice-payment-methods">
+            <legend>Accepted payment methods</legend>
+            <InvoiceCheckboxChoices selected={draft.acceptedPaymentMethods}
+              options={[['BANKING', 'Bank transfer'], ['G-pay', 'Google Pay'], ['UPI', 'UPI']]}
+              onToggle={(value, checked) => changeChoice('acceptedPaymentMethods', value, checked)} />
+          </fieldset>
+          <Toggle
+            label="Allow tips"
+            checked={draft.allowTip}
+            onChange={(v) => change("allowTip", v)}
+            description="Let clients know optional tips can be included when arranging payment with the studio."
+          />
+        </DocumentSettingsGroup>
+        <DocumentSettingsGroup title="Document">
+          <Field
+            label="Invoice number"
+            value={draft.documentNumber}
+            onChange={(v) => change("documentNumber", v)}
+            placeholder="Generated on save"
+            maxLength={60}
+          />
+          <dl className="invoice-rail-currency"><dt>Currency</dt><dd>INR · Indian Rupee</dd></dl>
+          <StudioButton type="button" variant="outline" icon={Pencil} fullWidth onClick={() => setModal("business")}>
+            Edit business details
+          </StudioButton>
+          <StudioButton type="button" className="document-action-desktop" variant="outline" fullWidth onClick={() => setModal("design")}>
+            Edit document design
+          </StudioButton>
+        </DocumentSettingsGroup>
+        {(draft.scheduledDelivery?.state === "scheduled" || draft.scheduledDelivery?.error) && (
+          <DocumentSettingsGroup title="Scheduled email">
+            {draft.scheduledDelivery?.state === "scheduled" && (
+              <div className="invoice-editor-notice">
+                Email scheduled for{" "}
+                {new Date(draft.scheduledDelivery.at).toLocaleString()}
+                <button
+                  onClick={async () => {
+                    try {
+                      await workspaceRequest(
+                        "delete",
+                        `/api/invoices/${id}/scheduled-delivery`,
+                      );
+                      setDraft((d) => ({
+                        ...d,
+                        scheduledDelivery: { state: "cancelled" },
+                      }));
+                    } catch (e) {
+                      setError(recordError(e));
+                    }
+                  }}
+                >
+                  Cancel scheduled delivery
+                </button>
+              </div>
+            )}
+            {draft.scheduledDelivery?.error && (
+              <p role="alert">{draft.scheduledDelivery.error}</p>
+            )}
+          </DocumentSettingsGroup>
+        )}
+        {!IS_COMMERCIAL_DEPLOYMENT && <p className="invoice-issue-guidance">{draft.documentStatus === "Draft" ? "Review and issue this invoice before its payment schedule becomes visible to the client." : draft.documentStatus === "Sent" ? "This invoice is issued. Share its link so your client can review the payment details." : "This invoice is cancelled and client access is closed."}</p>}
+      </DocumentSettingsPanel>
+    </div>
+  );
+  const editorTools = (
+    <DocumentRunningTotal
+      documentName="Invoice" amount={money(totalPaise / 100)}
+      summaryRef={summaryHeading} settingsRef={settingsSection}
+      phone={phoneEditor} settingsOpen={settingsOpen} setSettingsOpen={setSettingsOpen}
+    />
+  );
   return (
     <div className="invoice-editor invoice-workspace-refined document-editor-shell invoice-polished-editor">
       <header ref={toolbarRef} className="invoice-editor-toolbar document-editor-header">
@@ -952,58 +1182,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             <small className="invoice-save-feedback" role="status" aria-live="polite" data-saving={saveState === "Saving to studio…"}>{saveState}</small>
           </div>
         </div>
-        <div className="invoice-toolbar-actions document-editor-actions">
-          <StudioButton type="button" data-document-action="preview" icon={Eye} onClick={event => {
-            const scrollsPage = IS_COMMERCIAL_DEPLOYMENT && window.matchMedia('(max-width: 680px)').matches;
-            previewOrigin.current = { trigger: event.currentTarget, scrollTop: scrollsPage ? window.scrollY : null };
-            setModal("preview");
-          }}>Preview</StudioButton>
-          <StudioButton type="button" data-document-action="share" icon={Link2} aria-label="Share invoice link" disabled={busy || draft.documentStatus === "Cancelled"} onClick={async () => { const invoice = await save(); if (invoice) setModal("confirm-link"); }}><span>Share<span className="document-action-detail"> link</span></span></StudioButton>
-          {draft.documentStatus === "Draft" && <StudioButton type="button" data-document-action="approve" icon={ShieldCheck} aria-label="Approve and issue invoice" disabled={busy} onClick={() => setModal("approve")}><span className="document-action-full">Approve & issue</span><span className="document-action-short">Issue</span></StudioButton>}
-          <WorkspaceActionMenu label="Actions" triggerVariant="secondary" className="invoice-menu document-actions-menu" menuClassName="invoice-action-dropdown" open={actions} onOpenChange={setActions} disabled={busy}>
-            <>
-                <button disabled={busy} onClick={() => { setActions(false); return save(); }}><Save size={15}/>Save invoice</button>
-                <button disabled={busy || draft.documentStatus === "Cancelled"} onClick={() => { setActions(false); return openSend(); }}><Send size={15}/>Email invoice</button>
-                <button onClick={() => action("duplicate")}>Duplicate</button>
-                <button
-                  onClick={() => {
-                    setActions(false);
-                    downloadInvoice(current).catch(() =>
-                      setError(
-                        "PDF download failed. Open Preview and use Print to save a PDF.",
-                      ),
-                    );
-                  }}
-                >
-                  Download PDF
-                </button>
-                <button onClick={() => action("history")} disabled={!id}>
-                  Delivery history
-                </button>
-                <button className="studio-document-destructive" onClick={() => action("revoke")} disabled={!id || !draft.sharedAt || Boolean(draft.linkRevokedAt)}>
-                  Revoke share link
-                </button>
-                <button onClick={() => action('regenerate')} disabled={draft.documentStatus !== 'Sent'}>Regenerate share link</button>
-                <button className="studio-document-destructive" onClick={() => action("cancel")} disabled={!id}>
-                  Cancel invoice
-                </button>
-                <button
-                  className="studio-document-destructive"
-                  onClick={() => action("delete")}
-                  disabled={
-                    !id ||
-                    draft.documentStatus !== "Draft" ||
-                    !!draft.sourceQuotation ||
-                    !!draft.sharedAt ||
-                    draft.status === "Paid"
-                  }
-                  title="Unsent drafts can be deleted. Cancel issued or quotation-linked invoices to retain their history."
-                >
-                  Delete invoice
-                </button>
-            </>
-          </WorkspaceActionMenu>
-        </div>
+        {phoneEditor ? editorTools : editorActions}
       </header>
       {error && (
         <div className={conflict ? "invoice-editor-alert invoice-editor-conflict" : "invoice-editor-alert"} role="alert">
@@ -1024,8 +1203,9 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
         </div>
       )}
       <div className="invoice-editor-body">
+        {phoneEditor && editorSettings}
         <div className="invoice-editor-content">
-          {nextStep && <DocumentNextStep step={nextStep} focusTarget={nextStep.action && 'sx-invoice-' + nextStep.action} />}
+          {nextStep && <DocumentNextStep step={nextStep} compact={phoneEditor} focusTarget={nextStep.action && 'sx-invoice-' + nextStep.action} />}
           <section className="invoice-editor-section invoice-business invoice-issuer-panel document-editor-panel document-title-panel" aria-label="Invoice details">
             <Field label="Invoice title">
               <DocumentTextarea
@@ -1046,6 +1226,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                   />
                 )}
                 <div>
+                  {phoneEditor && <span className="invoice-issuer-label">Studio</span>}
                   <h2>{draft.issuer?.name || "Team Alpha"}</h2>
                   <p>{draft.issuer?.address || "Add your studio address"}</p>
                   {(draft.issuer?.email || draft.issuer?.phone) && <p>
@@ -1277,7 +1458,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             </div>
           </section>
         </div>
-        <aside className="invoice-editor-settings document-editor-sidebar" aria-label="Invoice summary and settings">
+        <aside className="invoice-editor-settings document-editor-sidebar" aria-label={phoneEditor ? "Invoice summary" : "Invoice summary and settings"}>
           <section className="document-builder-summary" aria-labelledby="invoice-summary-heading">
             <h2 id="invoice-summary-heading" ref={summaryHeading} tabIndex={-1}>Invoice summary</h2>
             <dl className="document-builder-totals">
@@ -1307,170 +1488,10 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
               <strong>{draft.documentStatus === 'Cancelled' ? '—' : money(balanceDue)}</strong>
             </div>
           </section>
-          <div className="invoice-builder-settings document-builder-settings" id="invoice-builder-settings" ref={settingsSection} tabIndex={-1}>
-            <DocumentSettingsPanel title="Invoice settings" description="Dates, reminders and payment options" toggleRef={settingsToggle}>
-              <DocumentSettingsGroup title="Dates & payments">
-                <Field
-                  label="Issue date"
-                  type="date"
-                  value={draft.invoiceDate}
-                  onChange={(v) => change("invoiceDate", v)}
-                />
-                <div className="invoice-date-control">
-                  <Field
-                    label={
-                      draft.paymentScheduleEnabled
-                        ? "Final payment due"
-                        : "Payment due"
-                    }
-                    type="date"
-                    value={draft.dueDate}
-                    min={draft.invoiceDate}
-                    onChange={(v) => change("dueDate", v)}
-                  />
-                  <StudioSelect
-                    aria-label="Payment due preset"
-                    value=""
-                    onChange={(e) =>
-                      change(
-                        "dueDate",
-                        plusDays(draft.invoiceDate, Number(e.target.value)),
-                      )
-                    }
-                  >
-                    <option value="" disabled>
-                      Due date presets
-                    </option>
-                    {[
-                      [0, "On receipt"],
-                      [7, "Within 7 days"],
-                      [14, "Within 14 days"],
-                      [21, "Within 21 days"],
-                      [30, "Within 30 days"],
-                      [90, "Within 90 days"],
-                    ].map(([n, label]) => (
-                      <option key={n} value={n}>
-                        {label}
-                      </option>
-                    ))}
-                  </StudioSelect>
-                </div>
-                <Toggle
-                  label="Use installments"
-                  checked={draft.paymentScheduleEnabled}
-                  onChange={(v) => change("paymentScheduleEnabled", v)}
-                  description="Collect a deposit and schedule the remaining payments."
-                />
-                {draft.paymentScheduleEnabled && (
-                  <StudioButton type="button" variant="outline" fullWidth onClick={() => document.getElementById('invoice-payment-plan-title')?.focus()}>
-                    Edit payment schedule
-                  </StudioButton>
-                )}
-              </DocumentSettingsGroup>
-              <DocumentSettingsGroup title="Reminders">
-                <Toggle
-                  label="Payment reminders"
-                  checked={draft.paymentReminders}
-                  onChange={(v) => change("paymentReminders", v)}
-                  description={
-                    context.emailConfigured
-                      ? "Automatically email reminders for each unpaid scheduled payment."
-                      : "Configure studio email to send automatic reminders."
-                  }
-                />
-                {draft.paymentReminders && (
-                  <details className="invoice-reminder-schedule">
-                    <summary>{draft.reminderOffsets.length} {draft.reminderOffsets.length === 1 ? "reminder" : "reminders"} selected<span>Edit schedule</span></summary>
-                    <InvoiceCheckboxChoices selected={draft.reminderOffsets}
-                      options={[...new Set([-7, 0, 3, 7, 14, ...draft.reminderOffsets])].sort((a, b) => a - b)
-                        .map(n => [n, n === 0 ? 'On due date' : `${Math.abs(n)} days ${n < 0 ? 'before' : 'after'}`])}
-                      onToggle={(value, checked) => changeChoice('reminderOffsets', value, checked)} />
-                  </details>
-                )}
-              </DocumentSettingsGroup>
-              <DocumentSettingsGroup title="Payment options">
-                <fieldset className="invoice-payment-methods">
-                  <legend>Accepted payment methods</legend>
-                  <InvoiceCheckboxChoices selected={draft.acceptedPaymentMethods}
-                    options={[['BANKING', 'Bank transfer'], ['G-pay', 'Google Pay'], ['UPI', 'UPI']]}
-                    onToggle={(value, checked) => changeChoice('acceptedPaymentMethods', value, checked)} />
-                </fieldset>
-                <Toggle
-                  label="Allow tips"
-                  checked={draft.allowTip}
-                  onChange={(v) => change("allowTip", v)}
-                  description="Let clients know optional tips can be included when arranging payment with the studio."
-                />
-              </DocumentSettingsGroup>
-              <DocumentSettingsGroup title="Document">
-                <Field
-                  label="Invoice number"
-                  value={draft.documentNumber}
-                  onChange={(v) => change("documentNumber", v)}
-                  placeholder="Generated on save"
-                  maxLength={60}
-                />
-                <dl className="invoice-rail-currency"><dt>Currency</dt><dd>INR · Indian Rupee</dd></dl>
-                <StudioButton type="button" variant="outline" icon={Pencil} fullWidth onClick={() => setModal("business")}>
-                  Edit business details
-                </StudioButton>
-                <StudioButton type="button" variant="outline" fullWidth onClick={() => setModal("design")}>
-                  Edit document design
-                </StudioButton>
-              </DocumentSettingsGroup>
-              {(draft.scheduledDelivery?.state === "scheduled" || draft.scheduledDelivery?.error) && (
-                <DocumentSettingsGroup title="Scheduled email">
-                  {draft.scheduledDelivery?.state === "scheduled" && (
-                    <div className="invoice-editor-notice">
-                      Email scheduled for{" "}
-                      {new Date(draft.scheduledDelivery.at).toLocaleString()}
-                      <button
-                        onClick={async () => {
-                          try {
-                            await workspaceRequest(
-                              "delete",
-                              `/api/invoices/${id}/scheduled-delivery`,
-                            );
-                            setDraft((d) => ({
-                              ...d,
-                              scheduledDelivery: { state: "cancelled" },
-                            }));
-                          } catch (e) {
-                            setError(recordError(e));
-                          }
-                        }}
-                      >
-                        Cancel scheduled delivery
-                      </button>
-                    </div>
-                  )}
-                  {draft.scheduledDelivery?.error && (
-                    <p role="alert">{draft.scheduledDelivery.error}</p>
-                  )}
-                </DocumentSettingsGroup>
-              )}
-              {!IS_COMMERCIAL_DEPLOYMENT && <p className="invoice-issue-guidance">{draft.documentStatus === "Draft" ? "Review and issue this invoice before its payment schedule becomes visible to the client." : draft.documentStatus === "Sent" ? "This invoice is issued. Share its link so your client can review the payment details." : "This invoice is cancelled and client access is closed."}</p>}
-            </DocumentSettingsPanel>
-          </div>
+          {!phoneEditor && editorSettings}
         </aside>
       </div>
-      <DocumentRunningTotal label="Invoice total" amount={money(totalPaise / 100)}
-        summaryId="invoice-summary-heading" settingsId="invoice-builder-settings"
-        onSummary={() => {
-          summaryHeading.current?.focus({ preventScroll: true });
-          summaryHeading.current?.scrollIntoView({ block: 'start' });
-        }}
-        onSettings={() => {
-          const toggle = settingsToggle.current;
-          const target = toggle?.getClientRects().length ? toggle : settingsSection.current;
-          if (!target) return;
-          if (target === toggle && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
-          target.focus({ preventScroll: true });
-          requestAnimationFrame(() => {
-            if (target.isConnected) target.scrollIntoView({ block: 'start' });
-          });
-        }}
-      />
+      {phoneEditor ? <footer className="document-editor-dock" aria-label="Invoice actions">{editorActions}</footer> : editorTools}
       {modal === "preview" && (
         <InvoicePreview invoice={current} onClose={() => {
           const origin = previewOrigin.current;

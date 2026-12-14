@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertStudioResetSession, canConfirmStudioReset, canResetStudioData, readStudioResetStatus, resetCompletionNotice, resetRevisionCompleted, STUDIO_RESET_CONFIRMATION, studioResetNoticeKey, verifyStudioResetResult } from '../src/utils/studioDataReset.js';
+import { assertStudioResetSession, canConfirmStudioReset, canDownloadStudioBackup, canResetStudioData, readStudioResetStatus, resetCompletionNotice, resetRevisionCompleted, STUDIO_RESET_CONFIRMATION, studioResetIssue, studioResetNoticeKey, verifyStudioResetResult } from '../src/utils/studioDataReset.js';
 const owner = { role: 'admin', workspaceRole: 'owner', workspace: { id: 'studio-one', setupRequired: false } };
 const ready = { workspaceId: 'studio-one', revision: 4, eligible: true, phase: 'idle' };
 const result = { success: true, workspaceId: 'studio-one', revision: 5, phase: 'complete', setupRequired: false };
@@ -12,6 +12,21 @@ test('only the real commercial owner of an established studio can open reset', (
 test('status fails closed for another studio, unknown phase, or incomplete readiness', () => {
   assert.equal(readStudioResetStatus(ready, 'studio-one'), ready);
   for (const value of [null, {}, { ...ready, workspaceId: 'other' }, { ...ready, revision: -1 }, { ...ready, revision: 1.5 }, { ...ready, eligible: undefined }, { ...ready, phase: 'working' }]) assert.throws(() => readStudioResetStatus(value, 'studio-one'), /could not be verified/);
+});
+test('an uncertain reader blocks reset even if a conflicting eligibility flag is received', () => {
+  const status = readStudioResetStatus({ ...ready, code: 'WORKSPACE_UNCERTAIN_READERS' }, ready.workspaceId);
+  assert.equal(canConfirmStudioReset({ status, confirmation: 'RESET', busy: false }), false);
+  assert.equal(canDownloadStudioBackup(status), true);
+  assert.equal(canDownloadStudioBackup({ ...status, phase: 'cleanup' }), false);
+  assert.equal(canDownloadStudioBackup({ ...ready, eligible: false }), false);
+});
+test('only known server failure codes get specific recovery advice', () => {
+  const failure = { status: 503, message: 'private error' };
+  assert.match(studioResetIssue({ ...failure, code: 'WORKSPACE_RESET_ASSET_CONFIGURATION_REQUIRED' }), /original upload storage/);
+  assert.match(studioResetIssue({ ...failure, code: 'WORKSPACE_RESET_ASSET_UNAVAILABLE' }), /hosted uploads/);
+  assert.match(studioResetIssue({ ...failure, code: 'WORKSPACE_RESET_CLEANUP_PENDING' }), /cleared/);
+  assert.match(studioResetIssue({ ...failure, code: 'WORKSPACE_GATE_UNAVAILABLE' }), /safety checks/);
+  assert.doesNotMatch(studioResetIssue(failure), /private error/);
 });
 test('confirmation is exact RESET and optional backup is not a requirement', () => {
   assert.equal(STUDIO_RESET_CONFIRMATION, 'RESET');

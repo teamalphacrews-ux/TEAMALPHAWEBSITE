@@ -36,6 +36,7 @@ const chatRoutes = require('./routes/chatRoutes');
 const app = express();
 if (/^[12]$/.test(process.env.SAAS_TRUST_PROXY_HOPS || '')) app.set('trust proxy', Number(process.env.SAAS_TRUST_PROXY_HOPS));
 const readiness = createRuntimeReadiness({
+    release: process.env.SAAS_ENABLED === 'true' ? process.env.RENDER_GIT_COMMIT : undefined,
     connect: async () => {
         await mongoose.connect(process.env.MONGO_URI, { family: 4 });
         await require('./utils/manualCreation').prepareManualCreation();
@@ -64,9 +65,10 @@ app.set('io', scopedIO);
 
 app.use(express.json({
     verify: (req, _res, buffer) => {
-        // Meta signs the exact bytes. Keep them only for the WhatsApp webhook.
+        // Verify provider signatures against the original bytes on webhook routes only.
         const pathname = req.originalUrl.split('?')[0].replace(/\/$/, '');
-        if (req.method === 'POST' && ['/api/integrations/whatsapp/webhook', '/api/saas/billing/webhook'].includes(pathname))
+        if (req.method === 'POST' && (['/api/integrations/whatsapp/webhook', '/api/saas/billing/webhook'].includes(pathname) ||
+            /^\/api\/invoice-payments\/razorpay\/test\/(?:legacy|[a-f0-9]{24})\/webhook$/.test(pathname)))
             req.rawBody = Buffer.from(buffer);
     }
 }));
@@ -109,6 +111,8 @@ app.use((req, res, next) => {
 // Health remains reachable while the database/indexes initialize; other APIs fail closed.
 app.get('/api/health', readiness.health);
 app.use('/api', readiness.requireReady);
+// The signed webhook selects its own studio and acquires that studio's maintenance lease.
+app.post('/api/invoice-payments/razorpay/test/:workspaceId/webhook', require('./routes/invoicePayments').webhook);
 app.use('/api', require('./saas/access').createWorkspaceMiddleware({ onWorkspace: workspaceRealtime.ensureWorkspace }));
 app.use('/api', require('./saas/publicTokens').createPublicWorkspaceMiddleware({ Workspace: require('./saas/models').Workspace }));
 // Sign-in, Calendar and Gmail can share the commercial OAuth client's return
@@ -350,6 +354,22 @@ app.get('/', (req, res) => {
 });
 
 const PORT = process.env.PORT || 5000;
+// Stop admitting new work before disconnecting the database. Otherwise even
+// a routine rolling deploy can leave unexpired readers behind.
+if (process.env.SAAS_ENABLED === 'true') process.once('SIGTERM', async () => {
+    const timeout = setTimeout(() => process.exit(1), 25000);
+    timeout.unref();
+    try {
+        const drained = archiveGate.startDrain();
+        const closed = new Promise(resolve => io.close(resolve));
+        await Promise.all([drained, closed]);
+        await mongoose.disconnect();
+        process.exit(0);
+    } catch {
+        console.error('Studio server shutdown did not complete.');
+        process.exit(1);
+    }
+});
 server.listen(PORT, '0.0.0.0', () => {
     console.log('-------------------------------------------');
     console.log(`🚀 API Server running on port ${PORT}`);

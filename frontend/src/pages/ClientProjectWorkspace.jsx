@@ -135,6 +135,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
       () => typeof window !== 'undefined' && window.location.hash === "#project-support",
     );
   const [refreshKey, setRefreshKey] = useState(0);
+  const refreshProject = useCallback(() => setRefreshKey(key => key + 1), []);
   const [paymentRequest, setPaymentRequest] = useState(null);
   const closePayment = useCallback(() => setPaymentRequest(null), []);
   const [appearance, setAppearance] = useState(() => { try { return localStorage.getItem('teamalpha-client-appearance') === 'dark' ? 'dark' : 'daylight'; } catch { return 'daylight'; } });
@@ -414,7 +415,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
             onClickCapture={() => selectPrintDocument("invoice")}
           >
             <summary>View full invoice <ChevronDown size={17} /></summary>
-            <div className="cp-embedded-invoice"><InvoiceDocument invoice={invoice} /></div>
+            <div className="cp-embedded-invoice"><InvoiceDocument invoice={invoice} onMakePayment={() => setPaymentRequest({})} /></div>
           </details>
         </>
       ) : (
@@ -428,7 +429,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
   const paymentsSummary = (
     <ProjectSection id="project-payments" title="Payments & schedule" subtitle="Confirmed payments and your next instalment." icon={Wallet} badge={paymentStatus} good={summary.payments.available && summary.payments.balance === 0} open={activeSection === 'payments'} onToggle={() => toggleSection('payments')}>
       {summary.payments.available ? (<>
-          {summary.payments.balance > 0 && <div className="cp-payment-action"><div><h3>Ready for your next payment?</h3><p>Use your studio’s UPI or bank transfer details.</p></div><button type="button" className="cp-button" onClick={() => setPaymentRequest({})}><Wallet size={16} /> Make payment</button></div>}
+          {summary.payments.balance > 0 && <div className="cp-payment-action"><div><h3>Ready for your next payment?</h3><p>{invoice?.razorpayTest === true ? 'Review your options, including Razorpay in test mode.' : 'Use your studio’s UPI or bank transfer details.'}</p></div><button type="button" className="cp-button" onClick={() => setPaymentRequest({})}><Wallet size={16} /> Make payment</button></div>}
           <div className="cp-money-grid">
             <div><small>Received</small><strong>{money(summary.invoice.paid)}</strong></div>
             <div><small>Balance</small><strong>{money(summary.payments.balance)}</strong></div>
@@ -469,7 +470,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
                     <dd>{money(row.remaining / 100)}</dd>
                   </div>
                 </dl>
-                {row.remaining > 0 && <button type="button" className="cp-button secondary" onClick={() => setPaymentRequest({ amountPaise: row.remaining })}>Make payment · {money(row.remaining / 100)}<ArrowUpRight size={15} /></button>}
+                {row.remaining > 0 && <button type="button" className="cp-button secondary" onClick={() => setPaymentRequest({ amountPaise: row.remaining, rowNumber: row.number })}>Make payment · {money(row.remaining / 100)}<ArrowUpRight size={15} /></button>}
               </ProjectSection>
             ))}
           </div>
@@ -801,7 +802,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
           )}
         </ProjectSection>}
       </main>
-      {paymentRequest && invoice && <ClientPaymentDialog invoice={invoice} theme={appearance} amountPaise={paymentRequest.amountPaise} onClose={closePayment} />}
+      {paymentRequest && invoice && <ClientPaymentDialog invoice={invoice} theme={appearance} amountPaise={paymentRequest.amountPaise} rowNumber={paymentRequest.rowNumber} onClose={closePayment} endpoint={endpoint} onVerified={refreshProject} />}
       {chatEnabled && <>
       <button
         type="button"

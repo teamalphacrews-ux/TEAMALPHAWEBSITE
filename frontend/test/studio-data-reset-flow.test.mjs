@@ -55,6 +55,73 @@ test('opening review checks status only; the entry is absent for non-owners', as
 test('pasting extra text stays invalid rather than truncating into confirmation', async () => {
   const h = harness(); h.render(); await tick(); h.render(); h.type('RESET EXTRA'); assert.equal(h.button('Reset studio data').props.disabled, true); await h.submit(); assert.equal(h.requests.length, 1); h.cleanup();
 });
+test('blocked owners can download a copy and recheck from the fixed footer without submitting a reset', async () => {
+  let blocked = true;
+  const h = harness({
+    request: async () => blocked ? { ...ready, eligible: false, code: 'WORKSPACE_UNCERTAIN_READERS', msg: 'Internal detail' } : ready,
+    download: async () => ({ ok: true, headers: new Map([['content-type', 'application/json']]), blob: async () => new Blob(['{}']) }),
+  });
+  h.render(); await tick();
+  const dialog = h.render();
+  const problem = find(dialog, node => node.type?.name === 'OperationsError').props.children;
+  assert.match(problem, /blocked.*Studio X OS support/);
+  assert.doesNotMatch(problem, /Internal detail/);
+  assert.equal(h.input(), undefined);
+  assert.equal(h.button('Reset studio data'), undefined);
+  const retry = h.button('Check reset status');
+  assert.equal(retry.props.type, 'button');
+  assert.ok(find(dialog.props.footer, node => node === retry));
+  await h.submit();
+  await h.button('Download backup').props.onClick();
+  assert.equal(h.downloads.length, 1);
+  blocked = false;
+  retry.props.onClick(); h.render(); await tick(); h.render();
+  assert.equal(h.button('Reset studio data').props.disabled, true);
+  assert.equal(h.input().props.value, '');
+  assert.deepEqual(h.requests.map(row => row.method), [undefined, undefined]);
+  h.cleanup();
+});
+test('a safety block during cleanup keeps backup and confirmation unavailable', async () => {
+  const h = harness({ request: async () => ({ ...ready, phase: 'cleanup', eligible: false, code: 'WORKSPACE_UNCERTAIN_READERS' }) });
+  h.render(); await tick();
+  const problem = find(h.render(), node => node.type?.name === 'OperationsError').props.children;
+  assert.match(problem, /cleanup is blocked.*support/);
+  assert.doesNotMatch(problem, /unchanged|nothing was deleted/i);
+  assert.equal(h.button('Download backup'), undefined);
+  assert.equal(h.input(), undefined);
+  assert.ok(h.button('Check reset status'));
+  await h.submit();
+  assert.equal(h.requests.length, 1);
+  h.cleanup();
+});
+test('a new block on submit explains support and rechecks by GET only', async () => {
+  const h = harness({ request: async (_path, options) => {
+    if (options.method === 'POST') throw Object.assign(new Error('Internal detail'), { status: 409, code: 'WORKSPACE_UNCERTAIN_READERS' });
+    return ready;
+  } });
+  h.render(); await tick(); h.render(); h.type('RESET'); await h.submit();
+  const dialog = h.render();
+  assert.match(find(dialog, node => node.type?.name === 'OperationsError').props.children, /Studio X OS support/);
+  const retry = h.button('Check reset status');
+  assert.ok(find(dialog.props.footer, node => node === retry));
+  retry.props.onClick(); h.render(); await tick(); h.render();
+  assert.equal(h.input().props.value, '');
+  assert.equal(h.button('Reset studio data').props.disabled, true);
+  assert.deepEqual(h.requests.map(row => row.method), [undefined, 'POST', undefined]);
+  h.cleanup();
+});
+test('failed status requests offer an explicit read-only retry in the footer', async () => {
+  const h = harness({ request: async () => { throw new Error('Unable to check status'); } });
+  h.render(); await tick();
+  const dialog = h.render();
+  const retry = h.button('Check reset status');
+  assert.ok(find(dialog.props.footer, node => node === retry));
+  assert.equal(h.input(), undefined);
+  assert.equal(h.button('Download backup'), undefined);
+  retry.props.onClick(); h.render(); await tick(); h.render();
+  assert.deepEqual(h.requests.map(row => row.method), [undefined, undefined]);
+  h.cleanup();
+});
 test('reset needs no download and synchronous repeated submits cannot race', async () => {
   let resolvePost;
   const h = harness({ request: async (_path, options) => options.method === 'POST' ? new Promise(resolve => { resolvePost = resolve; }) : ready });
@@ -79,7 +146,14 @@ test('wrong-studio responses and changed sessions never trigger completion', asy
   let resolvePost;
   const h = harness({ request: async (_path, options) => options.method === 'POST' ? new Promise(resolve => { resolvePost = resolve; }) : ready });
   h.render(); await tick(); h.render(); h.type('RESET'); const post = h.submit(); await tick(); h.storage.set('token', 'other-token'); resolvePost(complete); await post; assert.equal(h.completions.length, 0); h.cleanup();
-  const wrong = harness({ request: async () => ({ ...ready, workspaceId: 'another-studio' }) }); wrong.render(); await tick(); wrong.render(); assert.equal(wrong.input(), undefined); assert.equal(wrong.button('Reset studio data').props.disabled, true); wrong.cleanup();
+  const wrong = harness({ request: async () => ({ ...ready, workspaceId: 'another-studio' }) });
+  wrong.render(); await tick(); wrong.render();
+  assert.equal(wrong.input(), undefined);
+  assert.equal(wrong.button('Reset studio data'), undefined);
+  assert.equal(wrong.button('Check reset status').props.type, 'button');
+  await wrong.submit();
+  assert.equal(wrong.requests.length, 1);
+  wrong.cleanup();
 });
 test('failed optional backup leaves reset available and never submits reset', async () => {
   const h = harness(); h.render(); await tick(); h.render(); await h.button('Download backup').props.onClick(); h.render(); h.type('RESET'); assert.equal(h.fetches.length, 1); assert.equal(h.requests.length, 1); assert.equal(h.button('Reset studio data').props.disabled, false); h.cleanup();

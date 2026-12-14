@@ -29,9 +29,9 @@ export default function InvoiceItemsEditor({ items, onAdd, onItemChange, onItems
       {items.map((item, index) => <article className="invoice-line-item" key={index} aria-label={'Item ' + (index + 1)}
         ref={index === items.length - 1 ? lastRow : null}>
         <div className="invoice-line-copy">
-          <input className="studio-input invoice-line-title" id={IS_COMMERCIAL_DEPLOYMENT && index === 0 ? 'sx-invoice-items' : undefined}
+          <DocumentTextarea singleLine rows={1} className="studio-input invoice-line-title" id={IS_COMMERCIAL_DEPLOYMENT && index === 0 ? 'sx-invoice-items' : undefined}
             aria-label={`Item ${index + 1} title`} placeholder="Item name" maxLength={300} value={item.title ?? ''}
-            onChange={event => onItemChange(index, 'title', event.target.value)} />
+            onChange={title => onItemChange(index, 'title', title)} />
           <DocumentTextarea className="studio-input invoice-line-description" aria-label={`Item ${index + 1} description`}
             placeholder="Describe what’s included" rows={Math.max(2, Math.min(8, (item.description || '').split('\n').length))}
             maxLength={8000} value={item.description ?? ''} onChange={description => onItemChange(index, 'description', description)} />

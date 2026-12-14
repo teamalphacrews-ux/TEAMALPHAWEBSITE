@@ -19,3 +19,34 @@ test('chat disabled on a project is rejected on the server', async () => {
   await assert.rejects(() => assertClientChat({ clientLinkOptions: { allowChat: false } }), { status: 403 });
   await assertClientChat({ clientLinkOptions: { allowChat: true } });
 });
+
+test('Smart Links disclose only enabled transfer methods while payment is outstanding', async t => {
+  const invoice = { _id: 'i1', documentStatus: 'Sent', status: 'Pending', total: 500, advancePaid: 0,
+    issuer: { name: 'Original name', upiId: 'old@fixture', bankDetails: 'Old bank', paymentInstructions: 'Old instructions' } };
+  const studio = { studioName: 'New name', upiId: 'new@fixture', bankDetails: 'New bank', paymentInstructions: 'Use reference' };
+  t.mock.method(Invoice, 'findOne', async () => invoice);
+  t.mock.method(StudioConfig, 'findOne', async () => studio);
+  const project = async () => (await projectView({ _id: 'q1', invoiceId: 'i1' })).invoice;
+  for (const [methods, upi, bank] of [[['UPI'], true, false], [['G-pay'], true, false], [['BANKING'], false, true], [[], false, false]]) {
+    invoice.acceptedPaymentMethods = methods;
+    const { document } = await project();
+    assert.equal(document.studio.name, invoice.issuer.name);
+    assert.equal(document.studio.upiId, upi ? studio.upiId : '');
+    assert.equal(document.studio.bankDetails, bank ? studio.bankDetails : '');
+    assert.equal(document.studio.paymentInstructions, upi || bank ? studio.paymentInstructions : '');
+  }
+  invoice.acceptedPaymentMethods = ['BANKING', 'UPI'];
+  for (const patch of [{ status: 'Paid' }, { advancePaid: 500 }, { currency: 'USD' }]) {
+    const before = { ...invoice };
+    Object.assign(invoice, patch);
+    const { document } = await project();
+    for (const key of ['upiId', 'bankDetails', 'paymentInstructions']) assert.equal(document.studio[key], '');
+    Object.assign(invoice, before);
+  }
+  for (const patch of [{ clientLinkOptions: { showPayments: false } }, { linkRevokedAt: new Date() }, { linkExpiresAt: new Date(0) }]) {
+    Object.assign(invoice, patch);
+    assert.deepEqual(await project(), { state: 'hidden' });
+    delete invoice[Object.keys(patch)[0]];
+  }
+  assert.equal(invoice.issuer.upiId, 'old@fixture');
+});

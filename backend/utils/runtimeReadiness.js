@@ -3,6 +3,7 @@ function createRuntimeReadiness({
     getConnectionState,
     models,
     logger = console,
+    release,
     environment = process.env.NODE_ENV || 'production',
 }) {
     let initialized = false;
@@ -35,6 +36,7 @@ function createRuntimeReadiness({
     function health(_req, res) {
         const ready = isReady();
         res.set('Cache-Control', 'no-store');
+        if (/^[0-9a-f]{40}$/.test(release)) res.set('X-Studio-Release', release.slice(0, 12));
         return res.status(ready ? 200 : 503).json({
             status: ready ? 'Online' : 'Unavailable',
             ready,

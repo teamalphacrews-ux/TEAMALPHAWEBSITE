@@ -52,6 +52,22 @@ function publicTask(task, visibility = clientLinkOptions()) {
       : null,
   };
 }
+// The invoice's business identity is a snapshot. Smart Link transfer details
+// come from this studio on each refresh, including any explicitly cleared values.
+function smartLinkInvoice(invoice, studio) {
+  const document = publicInvoice(invoice, studio);
+  const methods = document.acceptedPaymentMethods || [];
+  const outstanding = document.status === 'Pending' && document.currency === 'INR' &&
+    document.total > (document.advancePaid ?? 0);
+  const upi = outstanding && (methods.includes('UPI') || methods.includes('G-pay'));
+  const bank = outstanding && methods.includes('BANKING');
+  const details = document.studio;
+  details.upiId = upi ? studio.upiId ?? details.upiId : '';
+  details.bankDetails = bank ? studio.bankDetails ?? details.bankDetails : '';
+  details.paymentInstructions = details.upiId || details.bankDetails
+    ? studio.paymentInstructions ?? details.paymentInstructions : '';
+  return document;
+}
 async function projectView(quote) {
   const visibility = clientLinkOptions({}, quote.clientLinkOptions);
   const invoice = quote.invoiceId
@@ -62,6 +78,9 @@ async function projectView(quote) {
     : null;
   const approved =
     invoice?.documentStatus === "Sent" && invoice.status !== "Cancelled";
+  if (invoice && (invoice.clientLinkOptions?.showPayments === false || !linkIsActive(invoice))) {
+    visibility.showPayments = false;
+  }
   const studio = approved ? await StudioConfig.findOne({ key: 'studio' }) || {} : {};
   const invoiceView = !visibility.showPayments ? { state: 'hidden' } : !invoice
     ? { state: "preparing" }
@@ -70,10 +89,7 @@ async function projectView(quote) {
       : approved
         ? {
             state: "issued",
-            document: publicInvoice(
-              invoice,
-              studio,
-            ),
+            document: smartLinkInvoice(invoice, studio),
           }
         : {
             state: "awaiting_approval",

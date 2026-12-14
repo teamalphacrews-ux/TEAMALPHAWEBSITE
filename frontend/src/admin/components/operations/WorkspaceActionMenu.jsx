@@ -15,7 +15,7 @@ const menuItems = (children, sequential = false) => Children.map(children, child
 });
 
 // One keyboard and dismissal pattern for document and client action menus.
-export function WorkspaceActionMenu({ label = "Actions", ariaLabel, children, className = "reference-more", menuClassName = "reference-dropdown", primary = false, triggerVariant = "ghost", hideChevron = false, disabled = false, open: controlledOpen, onOpenChange }) {
+export function WorkspaceActionMenu({ label = "Actions", ariaLabel, children, phoneItems, phoneIcon, phoneMenuClassName = "", className = "reference-more", menuClassName = "reference-dropdown", primary = false, triggerVariant = "ghost", hideChevron = false, disabled = false, open: controlledOpen, onOpenChange }) {
   const [localOpen, setLocalOpen] = useState(false);
   const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 768px)").matches);
   useEffect(() => {const media=window.matchMedia("(max-width: 768px)");const update=()=>setPhone(media.matches);media.addEventListener("change",update);return()=>media.removeEventListener("change",update);}, []);
@@ -111,13 +111,13 @@ export function WorkspaceActionMenu({ label = "Actions", ariaLabel, children, cl
   }}>{menuItems(children)}</div>;
 
   return <div className={className} ref={wrapper}>
-    <StudioButton ref={trigger} type="button" variant={primary ? "primary" : triggerVariant} trailingIcon={hideChevron ? undefined : ChevronDown} className={primary ? "reference-button" : undefined} aria-label={ariaLabel || (typeof label==="string"?label:"Add new record")} aria-expanded={open} aria-controls={open ? (phone ? id+"-sheet" : id) : undefined} aria-haspopup={phone ? "dialog" : "menu"} disabled={disabled} onClick={() => { lastItem.current = false; setOpen(!open); }} onKeyDown={event => {
+    <StudioButton ref={trigger} type="button" variant={primary ? "primary" : triggerVariant} icon={phone ? phoneIcon : undefined} trailingIcon={hideChevron || (phone && phoneIcon) ? undefined : ChevronDown} className={primary ? "reference-button" : undefined} aria-label={ariaLabel || (typeof label==="string"?label:"Add new record")} aria-expanded={open} aria-controls={open ? (phone ? id+"-sheet" : id) : undefined} aria-haspopup={phone ? "dialog" : "menu"} disabled={disabled} onClick={() => { lastItem.current = false; setOpen(!open); }} onKeyDown={event => {
       if (["ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); lastItem.current = event.key === "ArrowUp"; setOpen(true); }
     }}>{label}</StudioButton>
     {present && (phone ? createPortal(<StudioPortalSurface className="studio-action-sheet-overlay" data-leaving={leaving || undefined} inert={leaving} aria-hidden={leaving || undefined} onClick={event=>{if(event.target===event.currentTarget)close(true);}}>
       <section ref={dialog} id={id+'-sheet'} role="dialog" aria-modal={leaving ? undefined : true} aria-labelledby={id+'-title'} className="studio-action-sheet">
         <header><h2 id={id+'-title'}>{ariaLabel || (typeof label==="string"?label:"Create a record")}</h2><StudioButton type="button" variant="icon" label="Close actions" icon={X} onClick={()=>close(true)} /></header>
-        <div id={id} role="menu" aria-label={ariaLabel || (typeof label==="string"?label:"Create a record")} className="studio-action-sheet-items" ref={menu} onKeyDown={navigate} onClick={event=>{const item=event.target.closest("button,a");if(item&&!item.disabled)close();}}>{menuItems(children, IS_COMMERCIAL_DEPLOYMENT)}</div>
+        <div id={id} role="menu" aria-label={ariaLabel || (typeof label==="string"?label:"Create a record")} className={("studio-action-sheet-items " + phoneMenuClassName).trim()} ref={menu} onKeyDown={navigate} onClick={event=>{const item=event.target.closest("button,a");if(item&&!item.disabled)close();}}>{menuItems(<>{phoneItems}{children}</>, IS_COMMERCIAL_DEPLOYMENT)}</div>
       </section>
     </StudioPortalSurface>,document.body) : IS_COMMERCIAL_DEPLOYMENT ? createPortal(<StudioPortalSurface className="studio-action-popover" data-leaving={leaving || undefined} inert={leaving} aria-hidden={leaving || undefined} style={{ top: position.top, left: position.left, width: position.width, maxHeight: position.maxHeight }} data-placement={position.side}>{desktopMenu}</StudioPortalSurface>, document.body) : desktopMenu)}
   </div>;

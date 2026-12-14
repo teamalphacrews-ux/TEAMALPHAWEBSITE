@@ -49,6 +49,66 @@
       display: none;
     }
   }
+
+  @media (max-width: 768px) {
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor) .document-editor-header > .document-running-total {
+      display: flex;
+      grid-column: 1 / -1;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+
+      & > button {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        min-width: 0;
+        width: auto;
+        padding: 4px 0;
+        border: 0;
+        border-radius: var(--studio-radius-control, 12px);
+        background: transparent;
+        color: var(--studio-text);
+        box-shadow: none;
+        font-size: max(13px, calc(1.125rem * var(--sx-screen-type-scale, 1)));
+        font-weight: 600;
+        line-height: 1.35;
+        text-align: left;
+        cursor: pointer;
+      }
+      & > button svg { flex: none; }
+      & > button:focus-visible { outline: 2px solid var(--studio-control-ring, currentColor); }
+      & > button:is(:hover, :active, [aria-expanded="true"]) { color: var(--studio-accent-ink-text, var(--studio-text)); }
+      & .studio-document-settings-toggle[aria-expanded="true"] > svg:last-child { rotate: 180deg; }
+      & > .document-summary-link {
+        display: grid;
+        flex: none;
+        max-width: 60%;
+        grid-template-columns: minmax(0, auto) auto;
+        gap: 0 6px;
+        text-align: end;
+      }
+      & .document-summary-link span {
+        color: var(--studio-muted);
+        font-size: max(11px, calc(1rem * var(--sx-screen-type-scale, 1)));
+        font-weight: 500;
+      }
+      & .document-summary-link strong {
+        grid-row: 2;
+        font-size: max(15px, calc(1.375rem * var(--sx-screen-type-scale, 1)));
+        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+      }
+      & .document-summary-link svg { grid-area: 1 / 2 / 3; }
+      @media (max-width: 359px) {
+        & .studio-document-settings-toggle > svg:first-child,
+        & .document-summary-link svg { display: none; }
+        & > .document-summary-link { grid-template-columns: minmax(0, auto); }
+      }
+    }
+  }
 }
 
 @media print {

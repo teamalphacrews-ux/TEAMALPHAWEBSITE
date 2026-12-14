@@ -1,4 +1,13 @@
 const mongoose = require("mongoose");
+const testOrder = new mongoose.Schema({
+  reservation: String, startedAt: Date, keyId: String, orderId: String,
+  amountPaise: Number, totalPaise: Number, paidPaise: Number, editVersion: Number,
+}, { _id: false });
+const testCheckout = new mongoose.Schema({
+  installment: testOrder,
+  balance: testOrder,
+  receipts: [{ _id: false, orderId: String, paymentId: String, keyId: String, amountPaise: Number, receivedAt: Date }],
+}, { _id: false });
 const invoiceSchema = new mongoose.Schema(
   {
     sourceQuotation: {
@@ -66,6 +75,7 @@ const invoiceSchema = new mongoose.Schema(
     taxAmount: { type: Number, default: 0 },
     extraCharges: { type: Number, default: 0 },
     advancePaid: { type: Number, default: 0 },
+    testCheckout: { type: testCheckout, select: false, default: undefined },
     notes: String,
     terms: String,
     currency: { type: String, default: "INR" },

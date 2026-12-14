@@ -46,7 +46,7 @@ export function invoiceNextStep(invoice, totalPaise, readOnly = false) {
   if (readOnly) return { title: 'Awaiting payment', detail: 'Your studio can record the receipt when the payment arrives.' };
   if (invoice.linkRevokedAt) return { title: 'Invoice link revoked', detail: 'To share this invoice again, regenerate its link from Actions.' };
   if (invoice.sourceQuotation || invoice.sharedAt || invoice.scheduledDelivery?.state === 'scheduled') {
-    return { title: 'Track the outstanding balance', detail: 'Check the amount received when the client makes a payment.', action: 'balance', label: 'Review payments' };
+    return { title: 'Track the outstanding balance', compactTitle: 'Balance due', detail: 'Check the amount received when the client makes a payment.', action: 'balance', label: 'Review payments' };
   }
   return { title: 'Share the issued invoice', detail: 'Use Share link or email the invoice from Actions.' };
 }

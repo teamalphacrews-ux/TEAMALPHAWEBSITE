@@ -14,6 +14,24 @@
 
 .settings-editor-fields > .workspace-wide { grid-column: 1 / -1; }
 
+.settings-editor .settings-payment-details .studio-input {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-editor .settings-payment-details textarea.studio-input {
+  min-height: 76px;
+  resize: vertical;
+}
+
+@container settings-fields (max-width: 480px) {
+  .settings-editor .settings-payment-details .settings-editor-fields { grid-template-columns: minmax(0, 1fr); }
+  .settings-grouped .settings-editor .settings-payment-details .settings-editor-fields .studio-field > span {
+    font-size: max(12px, calc(1rem * var(--sx-screen-type-scale, 1)));
+    line-height: 1.4;
+  }
+}
+
 .settings-editor .settings-editor-fields + .settings-editor-fields { margin-top: 14px; }
 
 .settings-editor :is(.settings-editor-fields, .settings-milestone) > .studio-field {

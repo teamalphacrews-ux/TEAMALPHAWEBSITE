@@ -5,7 +5,7 @@ const { AsyncResource } = require('node:async_hooks');
 const { createArchiveGate, EXCLUSIVE_LEASE_MS } = require('../services/studioArchiveGate');
 const { currentWorkspace, runInWorkspace } = require('../saas/tenantContext');
 
-function fixture({ paused = false, workspace = () => null, enableTenants = () => false } = {}) {
+function fixture({ paused = false, workspace = () => null, enableTenants = () => false, wait } = {}) {
   let time = 1_000_000, sequence = 0;
   const states = new Map();
   const timers = [], calls = [];
@@ -71,10 +71,134 @@ function fixture({ paused = false, workspace = () => null, enableTenants = () =>
     },
   };
   const gate = createArchiveGate({ State, now: () => time, randomId: () => 'lease-' + (++sequence),
-    workspace, enableTenants, setTimer: callback => { timers.push(callback); return { unref() {} }; }, clearTimer() {} });
+    workspace, enableTenants, wait, setTimer: callback => { timers.push(callback); return { unref() {} }; }, clearTimer() {} });
   return { gate, State, calls, timers, get state() { return states.get('legacy'); }, advance(ms) { time += ms; } };
 }
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
+
+test('owner review reports expired or uncertain readers in this studio without creating or modifying leases', async () => {
+  const f = fixture({ workspace: currentWorkspace, enableTenants: () => true });
+  const studio = { _id: 'a'.repeat(24), databaseName: 'studio_' + 'a'.repeat(24) };
+  const other = { _id: 'b'.repeat(24), databaseName: 'studio_' + 'b'.repeat(24) };
+  await runInWorkspace(studio, async () => {
+    assert.equal(await f.gate.hasUncertainReaders(), false);
+    assert.equal(f.calls.length, 0);
+    await f.gate.withShared(async () => {
+      assert.equal(await f.gate.hasUncertainReaders(), false);
+      f.advance(60_001);
+      const before = await f.gate.getState();
+      assert.equal(await f.gate.hasUncertainReaders(), true);
+      assert.deepEqual(await f.gate.getState(), before);
+      await runInWorkspace(other, async () => assert.equal(await f.gate.hasUncertainReaders(), false));
+    });
+    await f.State.updateOne({ _id: studio.databaseName }, { $set: { uncertainReaders: true } });
+    assert.equal(await f.gate.hasUncertainReaders(), true);
+    assert.equal((await f.gate.getState()).uncertainReaders, true);
+  });
+});
+
+test('commercial reset waits only for active readers and never retries started work', async () => {
+  const entered = deferred(), finish = deferred();
+  let reader, waits = 0, runs = 0;
+  const f = fixture({ workspace: currentWorkspace, enableTenants: () => true,
+    wait: async () => { waits++; finish.resolve(); await reader; } });
+  const studio = { _id: 'a'.repeat(24), databaseName: 'studio_' + 'a'.repeat(24) };
+  await runInWorkspace(studio, async () => {
+    reader = f.gate.withShared(async () => { entered.resolve(); await finish.promise; });
+    await entered.promise;
+    await assert.rejects(f.gate.withExclusive(() => assert.fail('must wait')), { code: 'WORKSPACE_BUSY' });
+    assert.equal(waits, 0);
+    await assert.rejects(f.gate.withExclusive(async () => {
+      runs++;
+      await f.gate.assertExclusive();
+      throw Object.assign(new Error('synthetic error after admission'), { code: 'WORKSPACE_BUSY' });
+    }, { waitForReaders: true }), /synthetic error after admission/);
+    assert.equal(waits, 1);
+    assert.equal(runs, 1);
+    assert.equal((await f.gate.getState()).maintenanceToken, undefined);
+  });
+});
+
+test('commercial reset bounds contention and never waits around a safety block or active maintenance', async () => {
+  let elapsed = 0;
+  const f = fixture({ workspace: currentWorkspace, enableTenants: () => true,
+    wait: async delay => { elapsed += delay; f.advance(delay); } });
+  const studio = { _id: 'a'.repeat(24), databaseName: 'studio_' + 'a'.repeat(24) };
+  await runInWorkspace(studio, async () => {
+    const entered = deferred(), finish = deferred();
+    const reader = f.gate.withShared(async () => { entered.resolve(); await finish.promise; });
+    await entered.promise;
+    const reset = () => f.gate.withExclusive(() => assert.fail('reset should be blocked'), { waitForReaders: true });
+    await assert.rejects(reset(), { code: 'WORKSPACE_BUSY' });
+    assert.equal(elapsed, 3000);
+    const set = values => f.State.updateOne({ _id: studio.databaseName }, { $set: values });
+    await set({ maintenanceUntil: new Date(2_000_000) });
+    await assert.rejects(reset(), { code: 'WORKSPACE_BUSY' });
+    await set({ maintenanceUntil: null, resetCleanupPending: true });
+    await assert.rejects(reset(), { code: 'WORKSPACE_BUSY' });
+    await set({ resetCleanupPending: false, uncertainReaders: true });
+    await assert.rejects(reset(), { code: 'WORKSPACE_UNCERTAIN_READERS' });
+    assert.equal(elapsed, 3000);
+    finish.resolve(); await reader;
+  });
+});
+
+test('drain blocks new roots, permits retained work and awaits the final database release', async () => {
+  const f = fixture(), entered = deferred(), startNested = deferred(), nestedReady = deferred();
+  const finishNested = deferred(), releasing = deferred(), releaseAllowed = deferred();
+  const update = f.State.updateOne;
+  f.State.updateOne = async (...args) => {
+    if (args[1].$pull?.readers?.id) { releasing.resolve(); await releaseAllowed.promise; }
+    return update(...args);
+  };
+  let nested, drained = false;
+  const root = f.gate.withShared(async () => {
+    entered.resolve();
+    await startNested.promise;
+    nested = f.gate.withShared(async () => { nestedReady.resolve(); await finishNested.promise; });
+    await nestedReady.promise;
+  });
+  await entered.promise;
+  const pending = f.gate.startDrain();
+  pending.then(() => { drained = true; });
+  assert.equal(f.gate.startDrain(), pending);
+  await assert.rejects(f.gate.withShared(() => {}), { code: 'WORKSPACE_DRAINING' });
+  await assert.rejects(f.gate.withExclusive(() => {}), { code: 'WORKSPACE_DRAINING' });
+  startNested.resolve(); await root;
+  assert.equal(drained, false);
+  finishNested.resolve(); await releasing.promise;
+  assert.equal(drained, false);
+  releaseAllowed.resolve(); await nested; await pending;
+  assert.equal(drained, true);
+  assert.equal(f.state.readers.length, 0);
+  await assert.rejects(f.gate.withShared(() => {}), { code: 'WORKSPACE_DRAINING' });
+});
+
+test('drain includes unfinished admissions, failed acquisitions and throwing exclusive work', async () => {
+  const f = fixture(), waiting = deferred(), release = deferred();
+  let drained = false;
+  f.State.findOneAndUpdate = async () => {
+    waiting.resolve(); await release.promise;
+    throw Error('synthetic acquisition failure');
+  };
+  const admission = f.gate.withShared(() => assert.fail('not admitted'));
+  await waiting.promise;
+  const pending = f.gate.startDrain().then(() => { drained = true; });
+  await Promise.resolve();
+  assert.equal(drained, false);
+  release.resolve();
+  await assert.rejects(admission, { code: 'WORKSPACE_GATE_UNAVAILABLE' });
+  await pending;
+  assert.equal(drained, true);
+  const other = fixture();
+  await assert.rejects(other.gate.withExclusive(async () => {
+    other.gate.startDrain();
+    await other.gate.withShared(() => other.gate.assertExclusive());
+    throw new Error('synthetic error');
+  }), /synthetic error/);
+  await other.gate.startDrain();
+  assert.equal(other.state.maintenanceToken, undefined);
+});
 
 test('an active request blocks exclusive maintenance and releases cleanly', async () => {
   const f = fixture(), entered = deferred(), finish = deferred();
@@ -209,6 +333,24 @@ test('paused integrations skip provider workers without running their callbacks'
   assert.deepEqual(await f.gate.withShared(() => { called = true; }, { integrations: true }), { skipped: true, paused: true });
   assert.equal(called, false); assert.equal(f.state.readers.length, 0);
   assert.equal(await f.gate.withShared(() => 'local archive'), 'local archive');
+});
+
+test('HTTP client closing during database admission cannot strand a reader or run a handler', async () => {
+  const f = fixture({ workspace: currentWorkspace, enableTenants: () => true });
+  const studio = { _id: 'a'.repeat(24), databaseName: 'studio_' + 'a'.repeat(24) };
+  await runInWorkspace(studio, async () => {
+    const res = new EventEmitter();
+    let ran = false;
+    f.gate.middleware()({ method: 'GET', originalUrl: '/api/studio/settings' }, res, () => { ran = true; });
+    // A tab closes before the asynchronous lease acquisition has completed.
+    res.destroyed = true;
+    res.emit('close');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal((await f.gate.getState()).readers.length, 0);
+    assert.equal(ran, false);
+    await f.gate.withExclusive(() => f.gate.assertExclusive());
+    await f.gate.startDrain();
+  });
 });
 
 test('HTTP middleware releases a closed response but retains independent provider work', async () => {

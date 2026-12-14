@@ -91,7 +91,7 @@ test('SaaS onboarding, seat changes and subscription webhooks preserve committed
 
   const subscriptionId = 'sub_Fixture', planId = 'plan_Fixture';
   Object.assign(process.env, { SAAS_STUDIO_MONTHLY_INR: '2500', RAZORPAY_STUDIO_PLAN_ID: planId,
-    RAZORPAY_KEY_ID: 'fixture', RAZORPAY_KEY_SECRET: 'fixture-only', RAZORPAY_WEBHOOK_SECRET: 'fixture-webhook' });
+    SAAS_RAZORPAY_MODE: 'test', RAZORPAY_KEY_ID: 'rzp_test_fixture', RAZORPAY_KEY_SECRET: 'fixture-only', RAZORPAY_WEBHOOK_SECRET: 'fixture-webhook' });
   const originalFetch = global.fetch;
   let providerStatus = 'created', providerReads = 0, providerCreations = 0;
   t.mock.method(global, 'fetch', (url, options) => {

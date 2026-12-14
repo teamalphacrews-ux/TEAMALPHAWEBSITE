@@ -286,8 +286,40 @@
   .invoice-public.invoice-review .invoice-client-hero { min-height: 212px; }
   .invoice-review .invoice-hero-brand { font-size: .8125rem; }
   .invoice-review .invoice-hero-brand img { inline-size: 38px; block-size: 38px; }
-  .invoice-public.invoice-review .invoice-document-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .invoice-public.invoice-review .invoice-document-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    text-align: start;
+  }
   .invoice-public.invoice-review .invoice-document-meta > div:first-child { grid-column: 1 / -1; }
+  .invoice-public.invoice-review .invoice-document-brand > div {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    text-align: start;
+  }
+  .invoice-public.invoice-review .invoice-document-brand > div > strong {
+    font-size: max(10.5px, calc(.875rem * var(--sx-screen-type-scale, 1)));
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .invoice-public.invoice-review .invoice-document-meta > div:first-child > strong {
+    font-size: max(10.5px, calc(.8125rem * var(--sx-screen-type-scale, 1)));
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .invoice-public.invoice-review :is(.invoice-issuer-address, .invoice-billing-address, .invoice-issuer-contact > span) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    font-size: max(10px, calc(.75rem * var(--sx-screen-type-scale, 1)));
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .invoice-public.invoice-review .invoice-document-totals { width: 100%; }
   .invoice-review .invoice-payment-callout .invoice-pay-now { flex: 1 1 145px; }
 }

@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const router = express.Router();
 const models = require('./models');
 const service = require('./service');
-const { plans, TRIAL_DAYS, accessStatus } = require('./plans');
+const { plans, TRIAL_DAYS, accessStatus, subscriptionBilling } = require('./plans');
 const { failure, validId } = require('./access');
 const { runInWorkspace } = require('./tenantContext');
 const billing = require('./billing');
@@ -89,7 +89,7 @@ router.post('/invitations/:token/accept', enabled, authLimit, guarded(async (req
 
 router.post('/billing/webhook', enabled, guarded(async (req, res) => {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret || !Buffer.isBuffer(req.rawBody)) throw failure(503, 'Billing webhooks are not configured.');
+  if (!subscriptionBilling().checkoutReady || !Buffer.isBuffer(req.rawBody)) throw failure(503, 'Billing webhooks are not configured.');
   const expected = crypto.createHmac('sha256', secret).update(req.rawBody).digest('hex');
   if (!billing.validSignature(req.headers['x-razorpay-signature'], expected)) throw failure(401, 'Invalid webhook signature.');
   const eventId = req.headers['x-razorpay-event-id'], subscription = req.body.payload?.subscription?.entity;
@@ -122,9 +122,10 @@ router.patch('/setup', guarded(async (req, res) => res.json(await require('./wor
 router.post('/setup/complete', guarded(async (req, res) => res.json(await require('./workspaceSetup').saveSetup(req.saas, req.body || {}, true))));
 router.use('/workspace/reset', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 router.get('/workspace/reset', guarded(async (req, res) => {
-  res.json(require('./workspaceReset').getStatus(req.saas, req.user.id, req.sessionId));
+  res.json(await require('./workspaceReset').getReviewStatus(req.saas, req.user.id, req.sessionId));
 }));
 router.get('/workspace/reset/backup', guarded(async (req, res) => {
+  // Owner verification still applies while destructive maintenance is blocked.
   require('./workspaceReset').getStatus(req.saas, req.user.id, req.sessionId);
   const backup = await require('./workspaceResetBackup').createResetBackup();
   const date = new Date().toISOString().slice(0, 10);
@@ -174,11 +175,12 @@ router.get('/workspace', guarded(async (req, res) => {
   const members = await models.Membership.find({ workspaceId: workspace._id, state: 'active' });
   const accounts = await models.Account.find({ _id: { $in: members.map(item => item.accountId) } });
   const invitations = membership.role === 'owner' ? await models.Invitation.find({ workspaceId: workspace._id, state: 'pending', expiresAt: { $gt: new Date() } }) : [];
+  const catalog = plans();
   res.json({ workspace: service.workspaceView(workspace, membership), role: membership.role,
     members: members.map(member => { const account = accounts.find(item => String(item._id) === String(member.accountId)); return { id: String(member._id), email: account?.email, firstName: account?.firstName, lastName: account?.lastName, role: member.role }; }),
     invitations: invitations.map(item => ({ id: String(item._id), email: item.email, role: item.role, expiresAt: item.expiresAt })),
-    seats: { used: members.length, reserved: invitations.length, limit: workspace.seatLimit }, plans: plans(),
-    billing: { provider: 'razorpay', configured: plans().some(item => item.configured) } });
+    seats: { used: members.length, reserved: invitations.length, limit: workspace.seatLimit }, plans: catalog,
+    billing: { provider: 'razorpay', mode: subscriptionBilling().mode, configured: catalog.some(item => item.configured) } });
 }));
 router.post('/invitations', owner, guarded(async (req, res) => {
   const { workspace, account } = req.saas, email = service.emailOf(req.body.email), role = req.body.role;
@@ -227,10 +229,15 @@ router.patch('/members/:id', owner, guarded(async (req, res) => {
 }));
 router.post('/billing/checkout', owner, guarded(async (req, res) => {
   const workspace = req.saas.workspace;
-  if (workspace.pendingSubscriptionId && workspace.pendingPlanId !== req.body.planId) {
+  const { mode, checkoutReady } = subscriptionBilling();
+  if (!checkoutReady) throw failure(503, 'Razorpay subscription checkout is not configured.');
+  const { planId, mode: expectedMode, monthlyAmount } = req.body || {};
+  if (expectedMode !== undefined && expectedMode !== mode) throw failure(409, 'The checkout mode changed. Refresh your plan before continuing.');
+  if (workspace.pendingSubscriptionId && workspace.pendingPlanId !== planId) {
     throw failure(409, 'Complete or cancel your existing pending subscription before choosing another plan.');
   }
-  const plan = await billing.approvedPlan(req.body.planId, process.env, billing.pendingPlanApproval(workspace));
+  const plan = await billing.approvedPlan(planId, process.env, billing.pendingPlanApproval(workspace));
+  if (monthlyAmount !== undefined && monthlyAmount !== plan.monthlyAmount) throw failure(409, 'The checkout price differs from the displayed plan. Refresh your plan or contact support.');
   if (workspace.razorpaySubscriptionId) {
     const previous = await billing.razorpay('subscriptions/' + workspace.razorpaySubscriptionId);
     if (!['cancelled', 'completed', 'expired'].includes(previous.status)) throw failure(409, 'An existing recurring subscription must be cancelled or reconciled before starting another. Contact support to change plans.');
@@ -257,24 +264,33 @@ router.post('/billing/checkout', owner, guarded(async (req, res) => {
           !billing.matchesSubscription(subscription, subscription.id, plan.providerId, workspace._id)) {
         throw failure(502, 'The payment provider returned an unexpected subscription. Contact support before retrying.');
       }
-      await models.Workspace.updateOne({ _id: workspace._id }, { $set: {
+      const saved = await models.Workspace.updateOne({ _id: workspace._id, checkoutState: 'creating' }, { $set: {
         pendingSubscriptionId: subscription.id, pendingPlanId: plan.id,
         pendingRazorpayPlanId: plan.providerId, pendingRazorpayPlanAmountPaise: plan.monthlyAmount * 100,
         checkoutState: 'pending',
       } });
+      if (!saved.matchedCount) throw failure(409, 'The subscription could not be saved. Refresh your plan before continuing.');
     } catch (error) {
       // An ambiguous provider timeout must be reconciled before another mandate is created.
-      await models.Workspace.updateOne({ _id: workspace._id }, { $set: { checkoutState: 'reconcile' } }).catch(() => {});
+      await models.Workspace.updateOne({ _id: workspace._id, checkoutState: 'creating' }, { $set: { checkoutState: 'reconcile' } }).catch(() => {});
       throw error;
     }
   }
-  res.json({ subscriptionId: subscription.id, keyId: process.env.RAZORPAY_KEY_ID, studioName: workspace.name, email: req.saas.account.email,
+  res.json({ subscriptionId: subscription.id, mode, keyId: process.env.RAZORPAY_KEY_ID, studioName: workspace.name, email: req.saas.account.email,
     monthlyAmount: plan.monthlyAmount, currency: 'INR', billingCycles: 120 });
 }));
 router.post('/billing/verify', owner, guarded(async (req, res) => {
-  const { razorpay_subscription_id: subscriptionId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body;
-  if (!/^pay_[A-Za-z0-9]+$/.test(paymentId || '') || !/^sub_[A-Za-z0-9]+$/.test(subscriptionId || '') || !process.env.RAZORPAY_KEY_SECRET || !billing.validSignature(signature, billing.paymentSignature(paymentId, subscriptionId, process.env.RAZORPAY_KEY_SECRET))) throw failure(400, 'Payment verification failed. Refresh your plan before attempting another payment.');
-  res.json(await billing.refreshSubscription(req.saas.workspace, subscriptionId));
+  if (!subscriptionBilling().apiReady) throw failure(503, 'Razorpay subscription verification is not configured.');
+  const { razorpay_subscription_id: reportedId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
+  const { workspace } = req.saas;
+  // Sign only a reference recorded for this workspace, including when the
+  // activation webhook has already promoted the pending subscription.
+  const subscriptionId = [workspace.pendingSubscriptionId, workspace.razorpaySubscriptionId].find(id => id === reportedId);
+  if (typeof paymentId !== 'string' || !/^pay_[A-Za-z0-9]+$/.test(paymentId) || !/^sub_[A-Za-z0-9]+$/.test(subscriptionId || '') ||
+      !billing.validSignature(signature, billing.paymentSignature(paymentId, subscriptionId, process.env.RAZORPAY_KEY_SECRET))) {
+    throw failure(400, 'Payment verification failed. Refresh your plan before attempting another payment.');
+  }
+  res.json(await billing.refreshSubscription(workspace, subscriptionId));
 }));
 module.exports = router;
 module.exports.legacyLogin = guarded((req, res, next) => login(req, res, next, { legacyFallback: true }));

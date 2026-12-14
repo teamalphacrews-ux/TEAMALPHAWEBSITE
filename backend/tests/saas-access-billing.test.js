@@ -80,7 +80,9 @@ test('workspace integration access admits only tenant-scoped routes with the exi
 test('plans never invent prices or enable checkout without a complete configuration', () => {
   assert.equal(plans({})[0].monthlyAmount, null); assert.equal(plans({})[0].configured, false);
   assert.equal(plans({ SAAS_STARTER_MONTHLY_INR: 'bad' })[0].configured, false);
-  const configured = plans({ SAAS_STARTER_MONTHLY_INR: '1500', RAZORPAY_STARTER_PLAN_ID: 'plan_TEST', RAZORPAY_KEY_ID: 'rzp_test_example', RAZORPAY_KEY_SECRET: 'test-only' })[0];
+  const credentials = { SAAS_STARTER_MONTHLY_INR: '1500', RAZORPAY_STARTER_PLAN_ID: 'plan_TEST', RAZORPAY_KEY_ID: 'rzp_test_example', RAZORPAY_KEY_SECRET: 'test-only' };
+  assert.equal(plans(credentials)[0].configured, false);
+  const configured = plans({ ...credentials, RAZORPAY_WEBHOOK_SECRET: 'test-hook' })[0];
   assert.equal(configured.monthlyAmount, 1500); assert.equal(configured.configured, true);
 });
 test('Razorpay signatures require the exact payment/subscription and reject malformed values', () => {

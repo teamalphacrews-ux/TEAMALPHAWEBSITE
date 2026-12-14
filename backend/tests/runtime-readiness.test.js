@@ -34,6 +34,14 @@ function dispatch(router, url, method = 'GET') {
     });
 }
 
+test('health only identifies a release for valid commit IDs', async () => {
+    for (const release of [undefined, 'invalid', 'f'.repeat(40)]) {
+        const app = appFor(createRuntimeReadiness({ release, getConnectionState: () => 0 }));
+        const response = await dispatch(app, '/api/health');
+        assert.equal(response.headers['x-studio-release'], release?.length === 40 ? 'f'.repeat(12) : undefined);
+    }
+});
+
 test('pending database and index initialization block API requests and workers until every index succeeds', async () => {
     let state = 0;
     const connection = deferred();

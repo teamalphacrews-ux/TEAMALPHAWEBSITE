@@ -7,6 +7,7 @@ import QuoteAlbumOptionsEditor from '../components/quotations/QuoteAlbumOptionsE
 import QuoteDeliverablesEditor from '../components/quotations/QuoteDeliverablesEditor';
 import QuoteItemsEditor from '../components/quotations/QuoteItemsEditor';
 import DocumentTextarea from '../components/common/DocumentTextarea';
+import useDocumentPhone from '../components/common/useDocumentPhone';
 import DocumentRunningTotal from '../components/common/DocumentRunningTotal';
 import QuoteAlbumOptions from '../../components/QuoteAlbumOptions';
 import QuoteDeliverables from '../../components/QuoteDeliverables';
@@ -31,7 +32,7 @@ import { formatStudioDate } from '../../utils/studioTime';
 import {useOfflineDraft,OfflineDraftStatus} from '../../offline/OfflineDrafts';
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Save, Send, Mail, Link2, UserRound, CalendarDays, MapPin,
+  Save, Send, Mail, Link2, Palette, UserRound, CalendarDays, MapPin, Ellipsis, Share,
   Plus,
   ArrowLeft,
   X,
@@ -228,6 +229,7 @@ function QuoteCoverPicker({ value, onChange, onAddPhoto }) {
   );
 }
 export default function Quotations() {
+  const phone = useDocumentPhone();
   const { user } = useAuth();
   const canManageDeliveryTasks = hasModuleAccess(user, 'production');
   const canWriteQuotes = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'quotations');
@@ -297,7 +299,7 @@ export default function Quotations() {
     [history, setHistory] = useState([]),
     [clock, setClock] = useState(() => Date.now());
   const summaryHeading = useRef(null);
-  const settingsToggle = useRef(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsSection = useRef(null);
   const usesTopbarSearch = useWorkspaceModuleSearch({
     label: 'Search quotes',
@@ -326,6 +328,7 @@ export default function Quotations() {
     };
   }, []);
   const loadQuote = (q) => {
+    setSettingsOpen(false);
     versionRef.current++;
     lastSavedVersion.current = versionRef.current;
     generationRef.current++;
@@ -439,6 +442,7 @@ export default function Quotations() {
       }, 1100);
   };
   const setDraft = (value) => {
+    setSettingsOpen(false);
     if (!hasModuleAccess(user, 'invoices')) value = { ...value, autoCreateInvoice: false };
     setBusy(false);
     versionRef.current++;
@@ -484,6 +488,7 @@ export default function Quotations() {
     }
     generationRef.current++;
     clearTimeout(timerRef.current);
+    setSettingsOpen(false);
     setMode("list");
     setCurrent(null);
     currentRef.current = null;
@@ -524,7 +529,9 @@ export default function Quotations() {
     status: status(current || form), totalPaise: total, hasInvoice: Boolean(invoiceId), linkRevoked: Boolean(current?.linkRevokedAt),
     canSeeInvoices, invoicePending, canShare: fullAccess && canWriteQuotes, editing: canWriteQuotes && mode === 'editor', readOnly: !canWriteQuotes,
   }) : null;
-  const guidance = <DocumentNextStep step={nextStep}
+  const phoneEditor = phone && mode === 'editor';
+  const quoteReference = current ? `Quote #${quoteNumber(current)}` : 'New quote';
+  const guidance = <DocumentNextStep step={nextStep} compact={phoneEditor}
     href={nextStep?.action === 'invoice' ? '/admin/invoices/' + invoiceId : nextStep?.action === 'register' ? '/admin/invoices' : undefined}
     focusTarget={nextStep?.action === 'price' ? (form.items?.length ? 'sx-quote-price' : 'sx-quote-add-item') : undefined} />;
   const needsDraftRecovery = !offline.online || !!offline.candidate || ['uncertain', 'unavailable'].includes(offline.status);
@@ -885,9 +892,179 @@ export default function Quotations() {
     [searchParams.has('project'), projectLookup, 'The project for this quote could not be loaded.'],
   ].find(([needed, lookup]) => needed && lookup.error) : undefined;
   const quoteActionsMenu = canWriteQuotes && fullAccess && (
-    <WorkspaceActionMenu label="Actions" triggerVariant="secondary" className="qw-menu document-actions-menu" menuClassName="qw-dropdown qw-editor-action-menu" open={actionMenu} onOpenChange={setActionMenu} disabled={busy}>
+    <WorkspaceActionMenu label="Actions" triggerVariant="secondary" phoneIcon={mode === "editor" ? Ellipsis : undefined}
+      phoneMenuClassName={mode === "editor" ? "document-phone-menu" : undefined} className="qw-menu document-actions-menu"
+      menuClassName="qw-dropdown qw-editor-action-menu" open={actionMenu} onOpenChange={setActionMenu} disabled={busy}
+      phoneItems={mode === 'editor' && <>
+        <button onClick={() => saveDraft().catch(() => {})}><Save size={15} aria-hidden="true" />Save to studio</button>
+        <button aria-haspopup="dialog" onClick={prepareSend}><Mail size={15} aria-hidden="true" />Email quote</button>
+      </>}>
       {actionItems()}
     </WorkspaceActionMenu>
+  );
+  const editorActions = (mode === 'editor' || mode === 'detail') && (
+    <div className="qw-header-actions qw-quotation-toolbar document-editor-actions" data-layout={mode === "detail" && invoiceId && nextStep?.action !== "invoice" ? "with-invoice" : mode}>
+      {mode === "editor" ? (
+        <>
+          <StudioButton type="button" className={fullAccess ? "document-action-desktop" : undefined} data-document-action="save" variant="ghost" icon={Save} aria-label="Save to studio" disabled={busy}
+            onClick={() => saveDraft().catch(() => {})}>Save to studio</StudioButton>
+          {fullAccess && <StudioButton type="button" className="document-action-phone" data-document-action="share" variant="primary" icon={Share}
+            aria-label="Share quote link" aria-haspopup="dialog" disabled={busy} onClick={openClientLink} loadingLabel="Preparing client link">Share</StudioButton>}
+          <StudioButton type="button" data-document-action="preview" icon={Eye} disabled={busy}
+            onClick={preview} loadingLabel="Preparing preview">Preview</StudioButton>
+          {fullAccess && <StudioButton type="button" className="document-action-desktop" data-document-action="email" variant="primary" icon={Mail} aria-label="Email quote" disabled={busy}
+            onClick={prepareSend} loadingLabel="Preparing email">Email quote</StudioButton>}
+          {quoteActionsMenu}
+          <StudioButton type="button" className="document-action-phone" data-document-action="design" icon={Palette}
+            aria-haspopup="dialog" disabled={busy} onClick={() => setDesignOpen(true)}>Edit design</StudioButton>
+        </>
+      ) : (
+        <>
+          {canWriteQuotes && !current?.acceptedAt && current?.status !== "Accepted" && (
+            <button type="button" data-document-action="edit"
+              onClick={() => {
+                if (["Cancelled", "Declined"].includes(form.status))
+                  change("status", "Draft");
+                setMode("editor");
+              }}
+            >
+              Edit quote
+            </button>
+          )}
+          <StudioButton type="button" icon={Eye} data-document-action="preview" disabled={busy} onClick={preview} loadingLabel="Preparing preview">View quote</StudioButton>
+          {canSeeInvoices && invoiceId && !invoicePending && nextStep?.action !== 'invoice' && (
+            <Link
+              data-document-action="linked-invoice"
+              to={`/admin/invoices/${invoiceId}`}
+            >
+              View invoice
+            </Link>
+          )}
+          {fullAccess && (canWriteQuotes || current?.status === 'Accepted') && <button type="button" data-document-action="share" disabled={busy} onClick={openClientLink}>
+            Smart client link
+          </button>}
+          {quoteActionsMenu}
+        </>
+      )}
+    </div>
+  );
+  const editorSettings = mode === 'editor' && (
+    <div className={"quote-builder-settings document-builder-settings" + (phoneEditor ? " document-editor-sidebar" : "")}
+      hidden={phoneEditor && !settingsOpen} id="quote-builder-settings" ref={settingsSection} tabIndex={-1}>
+      <DocumentSettingsPanel title="Quote settings" onReveal={() => setSettingsOpen(true)}>
+        <DocumentSettingsGroup title="Client">
+          <div className="qw-client">
+            <span aria-hidden="true">{form.clientName?.trim()?.[0]?.toLocaleUpperCase()}</span>
+            <div>
+              <strong>{form.clientName || 'No client selected'}</strong>
+              {form.email && <small>{form.email}</small>}
+            </div>
+            <StudioButton type="button" variant="ghost"
+              aria-label="Change client"
+              onClick={() => {
+                setMode("wizard");
+                setStep(1);
+              }}
+            >
+              Change
+            </StudioButton>
+          </div>
+        </DocumentSettingsGroup>
+        <DocumentSettingsGroup title="Dates & expiry">
+          <Field label="Quote date">
+            <input type="date" value={form.issueDate || ''} onChange={(e) => change("issueDate", e.target.value)} />
+          </Field>
+          <Toggle
+            label="Acceptance deadline"
+            checked={form.expiryEnabled}
+            onChange={(v) => change("expiryEnabled", v)}
+          />
+          {form.expiryEnabled && (
+            <Field label="Accept by">
+              <input
+                aria-label="Quote expiry date"
+                aria-describedby="quote-expiry-help"
+                type="date"
+                value={form.validUntil || ''}
+                onChange={(e) => change("validUntil", e.target.value)}
+              />
+              <small id="quote-expiry-help">Clients can accept until 11:59 pm IST on this date.</small>
+            </Field>
+          )}
+        </DocumentSettingsGroup>
+        <DocumentSettingsGroup title="Reminders">
+          <div className="qw-reminder-summary">
+            <div><strong>Email reminders</strong><p>{reminderSummary}</p></div>
+            <StudioButton type="button" variant="ghost" aria-label={remindersOpen ? 'Close reminder settings' : 'Edit email reminders'} aria-expanded={remindersOpen} aria-controls="quote-reminder-options"
+              onClick={() => setRemindersOpen(open => !open)}>{remindersOpen ? 'Done' : 'Edit'}</StudioButton>
+          </div>
+          <div id="quote-reminder-options" className="qw-reminder-options" hidden={!remindersOpen}><Toggle
+            label="Enable email reminders"
+            checked={form.remindersEnabled}
+            onChange={(v) => change("remindersEnabled", v)}
+          />
+          {form.remindersEnabled && (
+            <fieldset className="qw-check-list">
+              <legend>Send on</legend>
+              {[...new Set([3, 7, 14, 21, 30, ...(form.reminderDays || [])])].sort((a, b) => a - b).map((day) => (
+                <label key={day}>
+                  <input
+                    type="checkbox"
+                    checked={form.reminderDays.includes(day)}
+                    onChange={(e) =>
+                      change(
+                        "reminderDays",
+                        e.target.checked
+                          ? [...form.reminderDays, day]
+                          : form.reminderDays.filter((d) => d !== day),
+                      )
+                    }
+                  />
+                  Day {day}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {form.remindersEnabled && <p>Days after the client link is prepared. Reminders require studio email and stop after acceptance or expiry.</p>}
+          </div>
+        </DocumentSettingsGroup>
+        {(hasModuleAccess(user, 'invoices') || canManageDeliveryTasks) && <DocumentSettingsGroup title="Follow-up">
+          {hasModuleAccess(user, 'invoices') && <Toggle
+            label="Create draft invoice"
+            checked={form.autoCreateInvoice}
+            onChange={(v) => change("autoCreateInvoice", v)}
+            help="Created when the client accepts. Your team reviews and issues it before the client sees it."
+          />}
+          {canManageDeliveryTasks && <Toggle
+            label="Create delivery tasks"
+            checked={!!form.autoCreateDeliveryTasks}
+            disabled={!hasDeliveryProject && !form.autoCreateDeliveryTasks}
+            onChange={value => change("autoCreateDeliveryTasks", value)}
+            help={hasDeliveryProject
+              ? "Create a studio task for each selected soft copy after the client accepts and production is complete."
+              : "Link a project or enquiry to create delivery tasks."}
+          />}
+        </DocumentSettingsGroup>}
+        <DocumentSettingsGroup title="Document">
+          <div className="qw-currency-info"><span>Currency</span><strong>INR · Indian Rupee</strong></div>
+          <StudioButton type="button" variant="outline" icon={Pencil} fullWidth
+            disabled={!!current?.acceptedAt || current?.status === "Accepted"}
+            onClick={() => { setModalValue(form.documentNumber || ""); setModal("number"); }}>
+            Edit quote number
+          </StudioButton>
+          <StudioButton type="button" className="document-action-desktop" variant="outline" fullWidth onClick={() => setDesignOpen(true)}>
+            Edit document design
+          </StudioButton>
+        </DocumentSettingsGroup>
+      </DocumentSettingsPanel>
+    </div>
+  );
+  const editorTools = mode === 'editor' && (
+    <DocumentRunningTotal
+      documentName="Quote" amount={rupees(total / 100)}
+      summaryRef={summaryHeading} settingsRef={settingsSection}
+      phone={phoneEditor} settingsOpen={settingsOpen} setSettingsOpen={setSettingsOpen}
+    />
   );
   return (
     <div className={'qw-page' + (mode === 'list' ? ' qw-list-workspace document-register-page' : '')}>
@@ -1022,57 +1199,18 @@ export default function Quotations() {
             </button>
             <div className="qw-quote-identity document-editor-identity">
               <div className="document-editor-heading">
-                <h1>{mode === "editor" ? form.title?.trim() || "New quote" : `Quote #${quoteNumber(current || {})}`}</h1>
+                <h1>{mode === "editor" && !phone ? form.title?.trim() || "New quote" : quoteReference}</h1>
                 <span className="qw-badge document-status-chip">{status(current || { status: "Draft" })}</span>
               </div>
               <div className="document-editor-meta">
-                {mode === "editor" && current && <span>Quote #{quoteNumber(current)}</span>}
+                {mode === "editor" && !phone && current && <span>{quoteReference}</span>}
                 {form.studioProjectId ? (
                   <Link to={`/admin/studio-projects/${form.studioProjectId}`}>{linkedProjectName}</Link>
                 ) : form.title && <span className={mode === "editor" ? "quote-builder-title-repeat" : undefined}>{form.title}</span>}
                 <small className="qw-save-state" role="status" aria-live="polite">{saveState}</small>
               </div>
             </div>
-            <div className="qw-header-actions qw-quotation-toolbar document-editor-actions" data-layout={mode === "detail" && invoiceId && nextStep?.action !== "invoice" ? "with-invoice" : mode}>
-              {mode === "editor" ? (
-                <>
-                  <StudioButton type="button" data-document-action="save" variant="ghost" icon={Save} aria-label="Save to studio" disabled={busy}
-                    onClick={() => saveDraft().catch(() => {})}><span>Save<span className="quote-action-detail"> to studio</span></span></StudioButton>
-                  <StudioButton type="button" data-document-action="preview" variant="ghost" icon={Eye} disabled={busy}
-                    onClick={preview} loadingLabel="Preparing preview">Preview</StudioButton>
-                  {fullAccess && <StudioButton type="button" data-document-action="email" variant="primary" icon={Mail} aria-label="Email quote" disabled={busy}
-                    onClick={prepareSend} loadingLabel="Preparing email"><span>Email<span className="quote-action-detail"> quote</span></span></StudioButton>}
-                  {quoteActionsMenu}
-                </>
-              ) : (
-                <>
-                  {canWriteQuotes && !current?.acceptedAt && current?.status !== "Accepted" && (
-                    <button type="button" data-document-action="edit"
-                      onClick={() => {
-                        if (["Cancelled", "Declined"].includes(form.status))
-                          change("status", "Draft");
-                        setMode("editor");
-                      }}
-                    >
-                      Edit quote
-                    </button>
-                  )}
-                  <StudioButton type="button" icon={Eye} data-document-action="preview" disabled={busy} onClick={preview} loadingLabel="Preparing preview">View quote</StudioButton>
-                  {canSeeInvoices && invoiceId && !invoicePending && nextStep?.action !== 'invoice' && (
-                    <Link
-                      data-document-action="linked-invoice"
-                      to={`/admin/invoices/${invoiceId}`}
-                    >
-                      View invoice
-                    </Link>
-                  )}
-                  {fullAccess && (canWriteQuotes || current?.status === 'Accepted') && <button type="button" data-document-action="share" disabled={busy} onClick={openClientLink}>
-                    Smart client link
-                  </button>}
-                  {quoteActionsMenu}
-                </>
-              )}
-            </div>
+            {phoneEditor ? editorTools : editorActions}
           </header>
           {saveError && (
             <p className="qw-error" role="alert">
@@ -1081,6 +1219,7 @@ export default function Quotations() {
           )}
           {mode === "editor" ? (
             <div className="qw-editor">
+              {phoneEditor && editorSettings}
               <section className="qw-editor-scroll" aria-label="Quote content">
                 {needsDraftRecovery && <OfflineDraftStatus draft={offline} compact/>}
                 <div className="qw-paper">
@@ -1150,7 +1289,7 @@ export default function Quotations() {
                   {!needsDraftRecovery && <OfflineDraftStatus draft={offline} compact/>}
                 </div>
               </section>
-              <aside className="qw-settings document-editor-sidebar quote-builder-rail" aria-label="Quote summary and settings">
+              <aside className="qw-settings document-editor-sidebar quote-builder-rail" aria-label={phoneEditor ? "Quote summary" : "Quote summary and settings"}>
                 <section className="document-builder-summary" aria-labelledby="quote-summary-heading">
                   <h2 id="quote-summary-heading" ref={summaryHeading} tabIndex={-1}>Quote summary</h2>
                   <dl className="document-builder-totals">
@@ -1197,120 +1336,13 @@ export default function Quotations() {
                     <span>Acceptance deadline</span>
                     <strong>{form.expiryEnabled && form.validUntil ? formatStudioDate(form.validUntil, {}, 'UTC') : "No deadline"}</strong>
                   </div>
-                  {fullAccess && <div className="quote-builder-sharing">
+                  {fullAccess && <div className="quote-builder-sharing document-action-desktop">
                     <h3>Client Smart Link</h3>
                     <StudioButton type="button" variant="outline" icon={Link2} disabled={busy}
                       onClick={openClientLink} loadingLabel="Preparing client link">Share link</StudioButton>
                   </div>}
                 </section>
-                <div className="quote-builder-settings document-builder-settings" id="quote-builder-settings" ref={settingsSection} tabIndex={-1}>
-                  <DocumentSettingsPanel title="Quote settings" description={form.clientName || 'Client, dates and reminders'} toggleRef={settingsToggle}>
-                    <DocumentSettingsGroup title="Client">
-                      <div className="qw-client">
-                        <span aria-hidden="true">{form.clientName?.trim()?.[0]?.toLocaleUpperCase()}</span>
-                        <div>
-                          <strong>{form.clientName || 'No client selected'}</strong>
-                          {form.email && <small>{form.email}</small>}
-                        </div>
-                        <StudioButton type="button" variant="ghost"
-                          aria-label="Change client"
-                          onClick={() => {
-                            setMode("wizard");
-                            setStep(1);
-                          }}
-                        >
-                          Change
-                        </StudioButton>
-                      </div>
-                    </DocumentSettingsGroup>
-                    <DocumentSettingsGroup title="Dates & expiry">
-                      <Field label="Quote date">
-                        <input type="date" value={form.issueDate || ''} onChange={(e) => change("issueDate", e.target.value)} />
-                      </Field>
-                      <Toggle
-                        label="Acceptance deadline"
-                        checked={form.expiryEnabled}
-                        onChange={(v) => change("expiryEnabled", v)}
-                      />
-                      {form.expiryEnabled && (
-                        <Field label="Accept by">
-                          <input
-                            aria-label="Quote expiry date"
-                            aria-describedby="quote-expiry-help"
-                            type="date"
-                            value={form.validUntil || ''}
-                            onChange={(e) => change("validUntil", e.target.value)}
-                          />
-                          <small id="quote-expiry-help">Clients can accept until 11:59 pm IST on this date.</small>
-                        </Field>
-                      )}
-                    </DocumentSettingsGroup>
-                    <DocumentSettingsGroup title="Reminders">
-                      <div className="qw-reminder-summary">
-                        <div><strong>Email reminders</strong><p>{reminderSummary}</p></div>
-                        <StudioButton type="button" variant="ghost" aria-label={remindersOpen ? 'Close reminder settings' : 'Edit email reminders'} aria-expanded={remindersOpen} aria-controls="quote-reminder-options"
-                          onClick={() => setRemindersOpen(open => !open)}>{remindersOpen ? 'Done' : 'Edit'}</StudioButton>
-                      </div>
-                      <div id="quote-reminder-options" className="qw-reminder-options" hidden={!remindersOpen}><Toggle
-                        label="Enable email reminders"
-                        checked={form.remindersEnabled}
-                        onChange={(v) => change("remindersEnabled", v)}
-                      />
-                      {form.remindersEnabled && (
-                        <fieldset className="qw-check-list">
-                          <legend>Send on</legend>
-                          {[...new Set([3, 7, 14, 21, 30, ...(form.reminderDays || [])])].sort((a, b) => a - b).map((day) => (
-                            <label key={day}>
-                              <input
-                                type="checkbox"
-                                checked={form.reminderDays.includes(day)}
-                                onChange={(e) =>
-                                  change(
-                                    "reminderDays",
-                                    e.target.checked
-                                      ? [...form.reminderDays, day]
-                                      : form.reminderDays.filter((d) => d !== day),
-                                  )
-                                }
-                              />
-                              Day {day}
-                            </label>
-                          ))}
-                        </fieldset>
-                      )}
-                      {form.remindersEnabled && <p>Days after the client link is prepared. Reminders require studio email and stop after acceptance or expiry.</p>}
-                      </div>
-                    </DocumentSettingsGroup>
-                    {(hasModuleAccess(user, 'invoices') || canManageDeliveryTasks) && <DocumentSettingsGroup title="Follow-up">
-                      {hasModuleAccess(user, 'invoices') && <Toggle
-                        label="Create draft invoice"
-                        checked={form.autoCreateInvoice}
-                        onChange={(v) => change("autoCreateInvoice", v)}
-                        help="Created when the client accepts. Your team reviews and issues it before the client sees it."
-                      />}
-                      {canManageDeliveryTasks && <Toggle
-                        label="Create delivery tasks"
-                        checked={!!form.autoCreateDeliveryTasks}
-                        disabled={!hasDeliveryProject && !form.autoCreateDeliveryTasks}
-                        onChange={value => change("autoCreateDeliveryTasks", value)}
-                        help={hasDeliveryProject
-                          ? "Create a studio task for each selected soft copy after the client accepts and production is complete."
-                          : "Link a project or enquiry to create delivery tasks."}
-                      />}
-                    </DocumentSettingsGroup>}
-                    <DocumentSettingsGroup title="Document">
-                      <div className="qw-currency-info"><span>Currency</span><strong>INR · Indian Rupee</strong></div>
-                      <StudioButton type="button" variant="outline" icon={Pencil} fullWidth
-                        disabled={!!current?.acceptedAt || current?.status === "Accepted"}
-                        onClick={() => { setModalValue(form.documentNumber || ""); setModal("number"); }}>
-                        Edit quote number
-                      </StudioButton>
-                      <StudioButton type="button" variant="outline" fullWidth onClick={() => setDesignOpen(true)}>
-                        Edit document design
-                      </StudioButton>
-                    </DocumentSettingsGroup>
-                  </DocumentSettingsPanel>
-                </div>
+                {!phoneEditor && editorSettings}
               </aside>
             </div>
           ) : (
@@ -1357,23 +1389,7 @@ export default function Quotations() {
               </div>
             </section>
           )}
-          {mode === 'editor' && <DocumentRunningTotal label="Quote total" amount={rupees(total / 100)}
-            summaryId="quote-summary-heading" settingsId="quote-builder-settings"
-            onSummary={() => {
-              summaryHeading.current?.focus({ preventScroll: true });
-              summaryHeading.current?.scrollIntoView({ block: 'start' });
-            }}
-            onSettings={() => {
-              const toggle = settingsToggle.current;
-              const target = toggle?.getClientRects().length ? toggle : settingsSection.current;
-              if (!target) return;
-              if (target === toggle && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
-              target.focus({ preventScroll: true });
-              requestAnimationFrame(() => {
-                if (target.isConnected) target.scrollIntoView({ block: 'start' });
-              });
-            }}
-          />}
+          {mode === 'editor' && (phoneEditor ? <footer className="document-editor-dock" aria-label="Quote actions">{editorActions}</footer> : editorTools)}
           {designOpen && (
             <OperationsModal title="Quotation design" description="Choose how this document appears to your client." onClose={() => setDesignOpen(false)} footer={<StudioButton type="button" variant="primary" onClick={() => setDesignOpen(false)}>Done</StudioButton>}>
             <div className="document-design-content">

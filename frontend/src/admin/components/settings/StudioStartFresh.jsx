@@ -3,7 +3,10 @@ import { Download, RefreshCw, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { saasRequest, workspaceId } from '../../../saas/api';
 import API from '../../../utils/apiConfig';
-import { assertStudioResetSession, canConfirmStudioReset, canResetStudioData, readStudioResetStatus, resetRevisionCompleted, STUDIO_RESET_CONFIRMATION, verifyStudioResetResult } from '../../../utils/studioDataReset';
+import {
+  assertStudioResetSession, canConfirmStudioReset, canDownloadStudioBackup, canResetStudioData,
+  readStudioResetStatus, resetRevisionCompleted, STUDIO_RESET_CONFIRMATION, studioResetIssue, verifyStudioResetResult,
+} from '../../../utils/studioDataReset';
 import { captureWorkspaceContext, saveNativeWorkspaceFile } from '../../../native/nativeCapabilities';
 import StudioButton from '../common/StudioButton';
 import { OperationsError, OperationsLoading, OperationsModal } from '../operations/OperationsUI';
@@ -38,24 +41,28 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
   const [operation, setOperation] = useState('');
   const [downloaded, setDownloaded] = useState(false);
   const [needsCheck, setNeedsCheck] = useState(false);
-  const pending = useRef(null), attemptedReset = useRef(null);
+  const pending = useRef(null), attemptedReset = useRef(null), notice = useRef(null);
   const context = { token, studioId };
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    resetRequest({ expectedToken: token }, controller, 15000).then(value => {
+    resetRequest({ expectedToken: token }, controller, 60000).then(value => {
       if (!active) return;
       assertStudioResetSession({ token, studioId }, localStorage);
       const status = readStudioResetStatus(value, studioId);
-      if (attemptedReset.current && resetRevisionCompleted(status, attemptedReset.current)) {
+      if (status.eligible && attemptedReset.current && resetRevisionCompleted(status, attemptedReset.current)) {
         onComplete({ ...status, success: true, setupRequired: false });
         return;
       }
       setReview({ status });
       setNeedsCheck(false);
     }).catch(failure => {
-      if (active) setReview({ error: controller.signal.aborted ? 'The studio took too long to respond. Check reset status again.' : failure.message });
+      if (!active) return;
+      const message = controller.signal.aborted ? 'The studio took too long to respond. Check reset status again.'
+        : failure.code === 'WORKSPACE_UNCERTAIN_READERS' ? studioResetIssue(failure, attemptedReset.current?.phase)
+          : failure.message || 'Reset status is unavailable. Check your connection and try again.';
+      setReview({ error: message });
     });
     return () => { active = false; controller.abort(); };
   }, [attempt, studioId, token, onComplete]);
@@ -66,14 +73,26 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
   const busy = Boolean(operation);
   const canSubmit = canConfirmStudioReset({ status, confirmation, busy }) && !needsCheck;
   const interrupted = status?.phase === 'cleanup';
+  const blocked = status?.eligible === false;
+  const showCheck = blocked || Boolean(review?.error) || needsCheck;
+  const showBackup = canDownloadStudioBackup(status) && !needsCheck;
+  const problem = review?.error || (blocked ? studioResetIssue(status, status.phase) : '');
+  // On phones the submit button remains fixed while the contents scroll.
+  // Reveal the outcome even if the owner was at the bottom of the form.
+  useEffect(() => {
+    if (problem || needsCheck || operation === 'reset' || interrupted) {
+      notice.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [problem, needsCheck, operation, interrupted, error]);
+
   const checkAgain = () => {
     if (pending.current) return;
-    setReview(null); setError(''); setConfirmation('');
+    setReview(null); setError(''); setConfirmation(''); setNeedsCheck(false);
     setAttempt(previous => previous + 1);
   };
 
   const download = async () => {
-    if (pending.current || !status?.eligible || interrupted || needsCheck) return;
+    if (pending.current || !showBackup) return;
     const controller = new AbortController();
     pending.current = controller;
     setOperation('download'); setError('');
@@ -99,7 +118,7 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
       }
       if (pending.current === controller) setDownloaded(true);
     } catch (failure) {
-      if (pending.current === controller) setError(controller.signal.aborted ? 'The download took too long. Try it again; no reset was started.' : failure.message);
+      if (pending.current === controller) setError(controller.signal.aborted ? 'The download took too long. Try the backup again.' : failure.message);
     } finally {
       window.clearTimeout(timer);
       if (pending.current === controller) { pending.current = null; setOperation(''); }
@@ -128,10 +147,7 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
         setReview({ error: failure.message });
       } else {
         setNeedsCheck(true);
-        setError(failure.code === 'WORKSPACE_RESET_CLEANUP_PENDING'
-          ? 'Studio data was cleared, but some cleanup is still pending. Check reset status, then finish the reset.'
-          : failure.status && failure.status < 500 ? failure.message
-            : 'The reset was interrupted or its result could not be verified. Check reset status before trying again.');
+        setError(studioResetIssue(failure, status.phase));
       }
     } finally {
       if (pending.current === controller) { pending.current = null; setOperation(''); }
@@ -139,36 +155,42 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
   };
 
   const name = status?.workspaceName || studioName || 'this studio';
+  const backup = showBackup && <section className="studio-reset-download" aria-labelledby={formId + '-download'}>
+    <div><h3 id={formId + '-download'}>Download a data copy <span>(optional)</span></h3><p>A JSON copy of business records. Passwords, keys and uploaded file bytes are excluded. Keep originals separately.</p></div>
+    <StudioButton type="button" icon={Download} disabled={busy} loading={operation === 'download'} loadingLabel="Preparing backup" onClick={download}>{downloaded ? 'Download again' : 'Download backup'}</StudioButton>
+    {downloaded && <p role="status">The file download or device save started. Check that your copy is saved before continuing.</p>}
+    {error && <OperationsError>{error}</OperationsError>}
+  </section>;
   return <OperationsModal title="Reset studio data" description={`Permanently clear the business data in ${name}. Your sign-in and studio plan stay active.`}
     className="studio-data-reset-modal" onClose={onClose} busy={busy} footer={<>
       <StudioButton type="button" disabled={busy} onClick={onClose}>Cancel</StudioButton>
-      <StudioButton type="submit" form={formId} variant="destructive" disabled={!canSubmit} loading={operation === 'reset'} loadingLabel="Resetting studio data">{interrupted ? 'Finish reset' : 'Reset studio data'}</StudioButton>
+      {showCheck
+        ? <StudioButton type="button" disabled={busy} onClick={checkAgain}>Check reset status</StudioButton>
+        : <StudioButton type="submit" form={formId} variant="destructive" disabled={!canSubmit} loading={operation === 'reset'} loadingLabel="Resetting studio data">{interrupted ? 'Finish reset' : 'Reset studio data'}</StudioButton>}
     </>}>
     <form id={formId} className="studio-start-fresh-form" onSubmit={submit}>
+      {(!review || problem || needsCheck || interrupted || operation === 'reset') &&
+        <div ref={notice} className="studio-reset-status">
+          {!review && <OperationsLoading label="Checking owner access and reset status…" />}
+          {problem && <OperationsError>{problem}</OperationsError>}
+          {needsCheck && <OperationsError>{error}</OperationsError>}
+          {operation === 'reset' && <OperationsLoading label="Resetting studio data and checking managed uploads. Keep this page open…" />}
+          {interrupted && !blocked && !needsCheck && !busy && <div className="studio-reset-progress" role="status"><RefreshCw size={18} aria-hidden="true" /><p><strong>A previous reset needs to finish.</strong> Review the details below, type RESET, then finish cleanup. Your accounts and plan are kept.</p></div>}
+        </div>}
+      {blocked && backup}
       <div className="studio-reset-impact">
         <section aria-labelledby={formId + '-deleted'}><h3 id={formId + '-deleted'}>What will be deleted</h3><ul>{deleted.map(item => <li key={item}>{item}</li>)}</ul></section>
         <section aria-labelledby={formId + '-kept'}><h3 id={formId + '-kept'}>What stays</h3><ul>{kept.map(item => <li key={item}>{item}</li>)}</ul></section>
       </div>
       <p className="studio-reset-file-note">Studio integrations are disconnected. Older shared hosted uploads may remain if their studio ownership cannot be verified. Review those files in their original service.</p>
-      {!review && <OperationsLoading label="Checking owner access and reset status…" />}
-      {review?.error && <OperationsError onRetry={checkAgain}>{review.error}</OperationsError>}
-      {status?.eligible === false && <OperationsError onRetry={checkAgain}>{status.msg || 'Reset is currently unavailable. Check your sign-in and try again.'}</OperationsError>}
-      {interrupted && <div className="studio-reset-progress" role="status"><RefreshCw size={18} aria-hidden="true" /><p><strong>A previous reset needs to finish.</strong> Review the details below, type RESET, then finish cleanup. Your accounts and plan are kept.</p></div>}
       {status?.eligible && <>
-        {!interrupted && <section className="studio-reset-download" aria-labelledby={formId + '-download'}>
-          <div><h3 id={formId + '-download'}>Download a data copy <span>(optional)</span></h3><p>A JSON copy of business records. Passwords, keys and uploaded file bytes are excluded. Keep originals separately.</p></div>
-          <StudioButton type="button" icon={Download} disabled={busy || needsCheck} loading={operation === 'download'} loadingLabel="Preparing backup" onClick={download}>{downloaded ? 'Download again' : 'Download backup'}</StudioButton>
-          {downloaded && <p role="status">The file download or device save started. Check that your copy is saved before continuing.</p>}
-        </section>}
+        {backup}
         <label className="studio-field">Type <strong>{STUDIO_RESET_CONFIRMATION}</strong> to confirm
-          <input className="studio-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} required disabled={busy || needsCheck}
+          <input className="studio-input" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} required disabled={busy || needsCheck}
             value={confirmation} onChange={event => setConfirmation(event.target.value)} />
         </label>
         <p className="studio-reset-confirmation-note">This cannot be undone from the recovery bin. Resetting does not cancel your subscription.</p>
       </>}
-      {busy && <OperationsLoading label={operation === 'download' ? 'Preparing your data copy…' : 'Resetting studio data and checking managed uploads. Keep this page open…'} />}
-      {error && <OperationsError>{error}</OperationsError>}
-      {needsCheck && <StudioButton type="button" icon={RefreshCw} disabled={busy} onClick={checkAgain}>Check reset status</StudioButton>}
     </form>
   </OperationsModal>;
 }
