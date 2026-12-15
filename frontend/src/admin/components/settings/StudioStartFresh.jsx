@@ -204,7 +204,7 @@ export default function StudioStartFresh({ disabled, onComplete }) {
   if (!canResetStudioData(user)) return null;
   const studioId = workspaceId(user.workspace);
   return <section className="studio-start-fresh" aria-labelledby="studio-start-fresh-title">
-    <div><h3 id="studio-start-fresh-title">Reset studio data</h3><p>Start with an empty studio while keeping your accounts and plan.</p></div>
+    <div><h2 id="studio-start-fresh-title">Reset studio data</h2><p>Start with an empty studio while keeping your accounts and plan.</p></div>
     <StudioButton type="button" variant="outline" icon={Trash2} disabled={disabled || !token || !studioId} onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>Reset studio data</StudioButton>
     {open && <StudioResetReview key={studioId + ':' + token} token={token} studioId={studioId} studioName={user.workspace.name} onClose={() => setOpen(false)} onComplete={onComplete} />}
   </section>;

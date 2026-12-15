@@ -1,3 +1,4 @@
+import useWorkspacePageName from '../components/common/useWorkspacePageName';
 import { useAuth } from '../../context/AuthContext';
 import { hasModuleAccess } from '../../utils/moduleAccess';
 import { useState } from "react";
@@ -32,6 +33,7 @@ const blank = {
   notes: "",
 };
 export default function DataManagement() {
+  const pageName = useWorkspacePageName('data');
   const { user } = useAuth();
   const { data, loading, error, reload } = useWorkspaceData([
     "/api/studio/assets",
@@ -110,7 +112,7 @@ export default function DataManagement() {
     <div className="studio-ops ops-data-workspace">
       <WorkspaceHeader
         eyebrow="CARE FOR EVERY FRAME"
-        title="Data & backups"
+        title={pageName}
         description="Know where your footage lives and when its backup was checked."
       >
         <button className="studio-button primary" onClick={() => open(null)}>
@@ -176,11 +178,13 @@ export default function DataManagement() {
         </div>
         {error && !data.length ? (
           <WorkspaceEmpty
+            headingLevel={2}
             title="Storage catalogue unavailable"
             description="Use Retry above to reconnect to your studio records."
           />
         ) : loading || !visible.length ? (
           <WorkspaceEmpty
+            headingLevel={2}
             loading={loading}
             title={assets.length ? "No storage records match" : "Every frame deserves a safe home"}
             description={assets.length ? "Try another folder, project or backup status." : "Catalogue a shoot folder, its primary location and backup."}

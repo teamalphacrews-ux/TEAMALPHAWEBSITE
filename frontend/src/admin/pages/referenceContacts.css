@@ -658,7 +658,7 @@ html:not([data-studio-appearance="dark"]) .studio-commercial-glass .reference-wo
 .reference-template-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr));
-  gap: clamp(12px, 2vw, 20px);
+  gap: min(20px, var(--sx-column-gap, clamp(12px, 2vw, 20px)));
 }
 .reference-template-card {
   display: flex;

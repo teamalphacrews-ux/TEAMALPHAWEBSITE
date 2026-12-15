@@ -49,7 +49,7 @@
       border: 1px solid transparent;
       border-radius: 999px;
       box-shadow: none;
-      font: 650 15px/1.45 var(--sx-public-font);
+      font: 600 14px/1.4 var(--sx-public-font);
     }
 
     & .cp-payment-action .cp-button:hover { background: #ffc570; }
@@ -136,7 +136,7 @@
     }
     & .cp-workspace-heading h2 em {
       color: var(--radiance-quote-accent);
-      font: italic 400 1em/1.1 Georgia, Cambria, serif;
+      font: italic 400 1em/1.1 var(--sx-public-font, Urbanist, system-ui, sans-serif);
       letter-spacing: -.04em;
     }
     & .cp-workspace-heading p {
@@ -194,7 +194,7 @@
     & .cp-card .cp-accordion-label small {
       margin-top: 4px;
       color: var(--client-muted);
-      font: 450 14px/1.5 var(--sx-public-font);
+      font: 450 max(12px, calc(.75rem * var(--sx-screen-type-scale, 1)))/1.5 var(--sx-public-font);
       overflow-wrap: anywhere;
     }
     & .cp-accordion-chevron {
@@ -210,7 +210,7 @@
       background: rgb(var(--radiance-rgb) / .12);
       border-color: rgb(var(--radiance-rgb) / .33);
     }
-    & .cp-card .cp-badge { padding: 4px 9px; font: 600 12px/1.45 var(--sx-public-font); }
+    & .cp-card .cp-badge { padding: 4px 9px; font: 600 max(12px, calc(.75rem * var(--sx-screen-type-scale, 1)))/1.45 var(--sx-public-font); }
     & .cp-card .cp-badge:not(.good, .attention) { color: var(--client-muted); background: var(--smart-well); border-color: var(--smart-rule); }
     & .cp-card .cp-empty-inline, & .cp-card .cp-payment-action {
       background: var(--smart-well);
@@ -244,7 +244,7 @@
     }
     & .cp-nested-accordion { border-color: var(--smart-rule); border-radius: 12px; background: var(--smart-well); }
     & .cp-nested-accordion[data-open] { border-color: color-mix(in srgb, var(--radiance-accent) 45%, var(--smart-rule)); }
-    & .cp-nested-accordion .cp-accordion-label > span { color: var(--client-ink); font: 600 16px/1.4 var(--sx-public-font); }
+    & .cp-nested-accordion .cp-accordion-label > span { color: var(--client-ink); font: 600 max(14px, calc(.875rem * var(--sx-screen-type-scale, 1)))/1.4 var(--sx-public-font); }
     & .cp-nested-accordion .cp-accordion-heading > button { border-radius: 11px; }
     & .cp-nested-accordion .cp-accordion-heading > button:hover, & .cp-document-disclosure > summary:hover { background-color: var(--client-glass); }
     & .cp-nested-accordion .cp-accordion-heading > button:focus-visible { outline: 2px solid var(--client-focus); outline-offset: -3px; }

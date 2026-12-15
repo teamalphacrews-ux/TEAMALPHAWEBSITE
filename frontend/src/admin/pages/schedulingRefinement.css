@@ -47,7 +47,11 @@
 .studio-app.studio-app.studio-personal-workspace .scheduling-crew .ops-title-button { min-height:44px; padding:4px 0; font-size:14px; line-height:1.5; text-align:left; }
 .studio-app.studio-app.studio-personal-workspace .scheduling-crew :is(.ops-person-cell small,.ops-crew-table td small,.ops-crew-table td .studio-muted) { font-size:12px; line-height:1.6; }
 .studio-app.studio-app.studio-personal-workspace .scheduling-crew .ops-assignments-button { min-height:44px; font-size:12px; }
-.scheduling-crew .ops-crew-row-actions { gap: 8px; }
+.scheduling-crew .ops-crew-row-actions { flex-wrap: wrap; align-items: center; gap: 8px; }
+.scheduling-crew .ops-crew-table .ops-person > div { min-width: 0; overflow-wrap: anywhere; }
+.scheduling-crew .ops-crew-table .ops-assignment-button { white-space: normal; }
+.scheduling-crew .ops-crew-table .ops-role-label { overflow-wrap: anywhere; }
+.scheduling-crew .ops-crew-table .ops-person-email { overflow-wrap: anywhere; }
 .scheduling-crew .ops-crew-row-actions > button { min-height: 44px; white-space: nowrap; }
 .scheduling-crew .ops-crew-row-actions [data-variant="icon"] { min-width: 44px; }
 .ops-crew-editor-delete { margin-block-start: 20px; padding-block-start: 16px; border-block-start: 1px solid var(--studio-border); }
@@ -63,8 +67,8 @@
 .studio-app.studio-app.studio-personal-workspace #crew-profile-form .ops-input-icon > svg { position:static; transform:none; flex:0 0 16px; width:16px; height:16px; }
 .studio-app.studio-app.studio-personal-workspace #crew-profile-form .ops-input-icon input { flex:1; width:100%; min-width:0; margin:0; padding:10px 0; border:0; box-shadow:none; background:transparent; }
 .studio-app.studio-app.studio-personal-workspace #crew-profile-form .ops-input-icon:focus-within { outline:2px solid var(--studio-control-accent); outline-offset:2px; }
-.studio-app.studio-app.studio-personal-workspace .shoot-day-controls { display:grid; grid-template-columns:44px minmax(130px,210px) 44px auto; align-items:end; gap:10px; width:max-content; max-width:100%; }
-.studio-app.studio-app.studio-personal-workspace .shoot-day-controls .studio-field { min-width:0; gap:6px; font-size:12px; }
+.studio-app.studio-app.studio-personal-workspace .shoot-day-controls { display:grid; grid-template-columns:44px minmax(130px,210px) 44px auto; align-items:end; gap:8px; width:max-content; max-width:100%; }
+.studio-app.studio-app.studio-personal-workspace .shoot-day-controls .studio-field { min-width:0; margin:0; gap:6px; font-size:12px; }
 .studio-app.studio-app.studio-personal-workspace .shoot-day-controls input { box-sizing:border-box; width:100%; min-width:0; min-height:44px; }
 .studio-app.studio-app.studio-personal-workspace .shoot-day-zone { margin:12px 0 24px; font-size:13px; line-height:1.55; }
 .studio-app.studio-app.studio-personal-workspace .shoot-day-list { display:grid; gap:20px; }
@@ -100,19 +104,30 @@
   .studio-app.studio-app.studio-personal-workspace .scheduling-crew .ops-crew-table { min-width:0; }
   .studio-app.studio-app.studio-personal-workspace .scheduling-crew .ops-title-button { font-size:15px; }
   .studio-app.studio-app.studio-personal-workspace #crew-profile-form .ops-input-icon input { font-size:16px; }
-  .studio-app.studio-app.studio-personal-workspace .shoot-day-controls { grid-template-columns:44px minmax(0,1fr) 44px auto; gap:8px; width:100%; }
+  .studio-app.studio-app.studio-personal-workspace .shoot-day-controls {
+    grid-template-columns: 44px minmax(0,1fr) 44px auto;
+    width: 100%;
+    align-items: center;
+    margin-block: 16px 10px;
+  }
+  .shoot-day-controls > .studio-field { width: 100%; max-width: none; }
+  .shoot-day-controls > .studio-field > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .studio-app.studio-app.studio-personal-workspace .shoot-day-controls input[type=date] { padding-inline: 6px; text-align: center; font-size: 16px; }
   .studio-app.studio-app.studio-personal-workspace .shoot-day-event { padding:18px 16px; }
   .studio-app.studio-app.studio-personal-workspace .shoot-day-event > header { flex-direction:column; gap:12px; }
   .studio-app.studio-app.studio-personal-workspace .shoot-day-event h2 { font-size:19px; }
   .studio-app.studio-app.studio-personal-workspace .shoot-day-event .project-hub-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
-@media (max-width:380px) { .studio-app.studio-app.studio-personal-workspace .shoot-day-controls > button:last-child { grid-row:2; grid-column:2; } }
+@media (max-width: 480px) {
+  .studio-app.studio-app.studio-personal-workspace .shoot-day-controls { grid-template-columns: 44px minmax(0,1fr) 44px; }
+  .shoot-day-controls > .studio-button { grid-column: 2; }
+}
 @media (prefers-reduced-motion:reduce) { .studio-app.studio-app.studio-personal-workspace .scheduling-calendar .workspace-agenda-event { transition:none; } }
 .studio-app.studio-app.studio-personal-workspace[data-studio-motion="reduced"] .scheduling-calendar .workspace-agenda-event { transition:none; }
 
 #sx-workspace-shell .scheduling-crew .ops-metrics {
   grid-template-columns: repeat(4,minmax(0,1fr));
-  gap: clamp(10px, 1.3vw, 16px);
+  gap: min(16px, var(--sx-record-gap, clamp(10px, 1.3vw, 16px)));
   padding: 0;
   border: 0;
   background: transparent;
@@ -135,24 +150,15 @@
 #sx-workspace-shell .shoot-day-event .project-hub-actions:empty { display: none; }
 @media (max-width: 768px) {
   #sx-workspace-shell .scheduling-crew .ops-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  #sx-workspace-shell .scheduling-crew .ops-crew-toolbar[data-topbar-search] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #sx-workspace-shell .scheduling-crew .ops-heading-actions > .studio-button { flex: 1 1 max-content; }
+  #sx-workspace-shell .scheduling-crew .ops-crew-toolbar[data-topbar-search] { grid-template-columns: repeat(auto-fit,minmax(min(11em,100%),1fr)); }
   #sx-workspace-shell .scheduling-crew .ops-crew-toolbar .studio-select-trigger { gap: 6px; }
   #sx-workspace-shell .scheduling-crew .ops-crew-toolbar .studio-select-value { white-space: normal; overflow-wrap: anywhere; }
   #sx-workspace-shell .scheduling-crew .ops-table-scroll { padding-block: 12px; }
+  #sx-workspace-shell .scheduling-crew .ops-crew-table tbody > tr { grid-template-columns: repeat(auto-fit,minmax(min(10em,100%),1fr)); }
   #sx-workspace-shell .scheduling-crew .ops-crew-table tbody > tr > td { padding: 0; }
-  #sx-workspace-shell .scheduling-crew .ops-crew-table tbody > tr > td:first-child { padding-block-end: 10px; padding-inline-end: 46px; }
+  #sx-workspace-shell .scheduling-crew .ops-crew-table tbody > tr > td:last-child { padding-block-start: 12px; }
+  #sx-workspace-shell .scheduling-crew .ops-crew-table tbody > tr > td:first-child { padding-block-end: 10px; }
   #sx-workspace-shell .scheduling-crew .ops-crew-table .ops-person { gap: 8px; }
-  #sx-workspace-shell .scheduling-crew .ops-crew-table .ops-person-email { overflow-wrap: anywhere; }
-  #sx-workspace-shell .scheduling-crew .ops-crew-table .ops-assignment-button { white-space: normal; }
-  #sx-workspace-shell .shoot-day-controls {
-    grid-template-columns: 44px minmax(0,1fr) 44px auto;
-    gap: 6px;
-    margin-block: 16px 10px;
-  }
-  #sx-workspace-shell .shoot-day-controls > .studio-button {
-    grid-column: auto;
-    grid-row: auto;
-    justify-self: stretch;
-  }
   #sx-workspace-shell .shoot-day-zone { margin-block: 10px 16px; }
 }

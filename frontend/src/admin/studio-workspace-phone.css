@@ -39,7 +39,7 @@ html[data-studio-keyboard] #sx-workspace-shell.studio-native-phone .studio-iphon
 }
 :is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-mobile-navigation.studio-phone-dock {
   --dock-padding: 4px;
-  --dock-gap: 2px;
+  --dock-gap: 4px;
   position: relative;
   isolation: isolate;
   inset: auto;

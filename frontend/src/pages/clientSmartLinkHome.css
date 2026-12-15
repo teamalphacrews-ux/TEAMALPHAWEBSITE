@@ -81,7 +81,7 @@
       max-width: 68%;
       margin: 8px 0 0;
       color: #f6e9db;
-      font: italic 400 clamp(24px, 2.6vw, 38px)/1.2 Georgia, Cambria, serif;
+      font: italic 400 clamp(24px, 2.6vw, 38px)/1.2 var(--sx-public-font, Urbanist, system-ui, sans-serif);
       letter-spacing: -.025em;
       text-wrap: balance;
     }
@@ -100,7 +100,7 @@
     & .cp-cover-footer > span:first-child { color: #e2dfdb; font-variant-numeric: tabular-nums; }
     & .cp-status-dot { background: #ffc787; box-shadow: none; }
 
-    & .cp-feature-grid { gap: clamp(10px, 1.4vw, 18px); }
+    & .cp-feature-grid { gap: var(--sx-record-gap, clamp(10px, 1.4vw, 18px)); }
 
     & button.cp-feature-card {
       padding: clamp(16px, 1.7vw, 24px);

@@ -4,7 +4,7 @@
   min-width: 0;
 }
 
-.settings-connection-group h3 {
+.settings-connection-group h2 {
   margin: 0 0 8px;
   color: var(--studio-text);
   font-size: 15px;

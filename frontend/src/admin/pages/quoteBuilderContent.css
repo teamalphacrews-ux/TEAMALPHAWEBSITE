@@ -1,10 +1,9 @@
 @media screen {
   :is(#sx-workspace-shell, .studio-app) .document-editor-shell.quote-builder {
     --quote-field-fill: var(--studio-surface);
-    --quote-section-gap: clamp(24px, 3vw, 36px);
 
     & .qw-editor-scroll > .qw-paper {
-      gap: var(--quote-section-gap);
+      gap: var(--document-section-gap);
       padding: 4px var(--document-panel-padding) 20px;
       background: var(--studio-canvas);
     }
@@ -89,7 +88,7 @@
     grid-template-columns: minmax(0, 1.2fr) minmax(15rem, 1fr);
     grid-template-areas: "copy price" "actions actions";
     align-items: start;
-    column-gap: clamp(12px, 2vw, 24px);
+    column-gap: var(--sx-column-gap, clamp(12px, 2vw, 24px));
     row-gap: 4px;
     min-width: 0;
     padding-block: 14px 10px;
@@ -198,6 +197,7 @@
   }
 
   .quote-builder .quote-line-actions button { min-height: 44px; }
+  :is(#sx-workspace-shell, .studio-app) .quote-builder .quote-line-menu > button { padding-inline: 8px; }
 
   .quote-builder .quote-line-undo {
     padding-block: 4px;
@@ -270,7 +270,7 @@
       }
 
       & .qw-editor > .quote-builder-rail {
-        margin-block-start: var(--quote-section-gap);
+        margin-block-start: var(--document-section-gap);
         background: transparent;
         border-radius: 0;
       }

@@ -17,7 +17,7 @@ html .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commerci
     position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     min-height: 44px; padding: 6px 12px; margin: 0; border: 0; border-radius: 0;
     color: var(--studio-muted); background: transparent; box-shadow: none; font: inherit;
-    font-size: 14px; font-weight: 600; cursor: pointer;
+    font-size: 14px; font-weight: 600; line-height: 1.4; cursor: pointer;
   }
   :is(.record-desk,.record-enquiries,.sx-task-page) .record-views > button:is(:hover,[aria-pressed=true]) { color: var(--studio-text); background: transparent; }
   .record-views > button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--record-accent); }
@@ -329,7 +329,6 @@ html[data-studio-motion=reduced] .studio-commercial-glass [data-record-key] { tr
       gap: 4px 8px; margin-bottom: 10px;
     }
     .record-contact-views .record-views { width: auto; margin: 0; }
-    .record-views > button { padding-inline: 8px; }
     .record-contact-type-picker { display: block; min-width: 0; max-width: 100%; }
     .record-contact-type-picker .studio-select-trigger { min-height: 44px; font-size: 14px; }
     .project-contact-filters { display: none; }
@@ -403,7 +402,7 @@ html[data-studio-motion=reduced] .studio-commercial-glass [data-record-key] { tr
 }
 
 #sx-workspace-shell :is(.record-desk, .contact-detail-workspace, .sx-project-detail) {
-  --record-section-gap: clamp(12px, 1.35vw, 20px);
+  --record-section-gap: var(--sx-record-gap, clamp(12px, 1.35vw, 20px));
 }
 #sx-workspace-shell .record-desk[data-topbar-search] .record-register-summary {
   display: flex;

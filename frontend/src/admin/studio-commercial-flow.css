@@ -120,7 +120,6 @@ html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.stud
   html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-marlo-workspace .studio-topbar-context { flex: 1 1 122px; }
   html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-marlo-workspace .studio-topbar-actions { flex: 0 0 auto; margin-inline-start: auto; gap: 6px; }
   html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-marlo-workspace .studio-topbar .studio-record-search-trigger { width: 44px; flex: 0 0 44px; padding: 0; justify-content: center; margin: 0; border-radius: 14px; }
-  .studio-marlo-workspace :is(.sx-record-search-label,.sx-record-search-key) { display: none; }
   html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-marlo-workspace .studio-preview-label { margin: 8px 16px 0; padding: 4px 0; line-height: 1.5; }
   html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-marlo-workspace .studio-main { padding-top: 22px; padding-bottom: 104px; }
   html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-marlo-workspace .studio-main :is(.studio-page-heading h1,.reference-heading h1,.settings-page-title h1,.ov-page-toolbar h1) { font-size: 26px !important; }

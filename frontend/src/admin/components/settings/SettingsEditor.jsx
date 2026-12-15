@@ -26,14 +26,14 @@ export function SettingsToggle({ label, description, value, onChange, disabled =
 function BrandPreview({ values }) {
   const accent = /^#[a-f\d]{6}$/i.test(values.colorTheme || '') ? values.colorTheme : '#34496f';
   const logo = /^(https:\/\/|\/assets\/|\/api\/studio\/profile-images\/)/i.test(values.logoUrl || '') ? values.logoUrl : '';
-  const fonts = { modern: 'ui-sans-serif, system-ui, sans-serif', classic: 'Georgia, serif', editorial: 'Bodoni Moda, Georgia, serif' };
+  const fonts = { modern: 'var(--client-document-modern-font, ui-sans-serif, system-ui, sans-serif)', classic: 'Georgia, serif', editorial: 'Bodoni Moda, Georgia, serif' };
   return <aside className="settings-brand-preview" aria-label="Document brand preview" style={{ '--settings-preview-accent': accent }}>
     <div className="settings-brand-preview-label"><span>Live preview</span><small>New document style</small></div>
     <div className="settings-brand-preview-sheet">
       <div className="settings-brand-preview-identity"><img src={studioImageUrl(logo)} onError={studioImageFallback} alt="Document logo" /><div><strong style={{ fontFamily: fonts[values.fontTheme] || fonts.modern }}>{values.studioName || 'Your studio'}</strong><p>{values.legalName || 'Photography & cinematography'}</p></div></div>
       <p className="settings-brand-preview-address">{values.address || 'Your studio address'}</p>
       <div className="settings-brand-preview-rule" />
-      <h4 style={{ fontFamily: fonts[values.fontTheme] || fonts.modern }}>A story, beautifully told.</h4>
+      <h3><span style={{ fontFamily: fonts[values.fontTheme] || fonts.modern }}>A story, beautifully told.</span></h3>
       <p>Your logo, typography and accent colour come together on new quotations and invoices.</p>
       <span className="settings-brand-preview-accent">Your signature colour <i aria-hidden="true" /></span>
     </div>

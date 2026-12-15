@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import ProductFullPhoneCapture from './ProductFullPhoneCapture';
 import './productTourOverview.css';
+import { homeMedia } from './homeScreens';
 
 const mediaPath = '/assets/studio-x-os/mobile-tour/';
 const sampleOverview = {
@@ -104,8 +105,8 @@ export default function ProductTourOverview({ active = true, framed = true, clas
   </button>;
   return <div ref={container} className="sx-tour-overview">
     <ProductFullPhoneCapture capture={still ? capture : overviewDemoPoster} framed={framed} className={className} loading="eager">
-      <video ref={video} src={mediaPath + 'overview-demo.mp4'} poster={overviewDemoPoster.src}
-        width={780} height={1688} muted playsInline preload="none" disablePictureInPicture
+      <video ref={video} src={homeMedia + 'overview-demo.mp4'} poster={overviewDemoPoster.src}
+        width={786} height={1704} muted playsInline preload="none" disablePictureInPicture
         aria-label="Studio X OS sign-in, then the Studio pulse chart switching from 7 days to 8 weeks" aria-hidden={still}
         onPlaying={() => setStatus('playing')}
         onPause={() => setStatus(old => old === 'playing' ? 'paused' : old)}

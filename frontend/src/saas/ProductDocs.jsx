@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Menu, Moon, Search, Sun, X } from 'lucide-react';
-import { DOC_CATEGORIES, DOC_GUIDES } from './productDocsContent';
+import { DOC_CATEGORIES, guidesForDeployment } from './productDocsContent';
+import { IS_COMMERCIAL_DEPLOYMENT } from './release';
 import { PRODUCT_SCREENSHOTS } from './productScreenshotCatalog';
 import './productDocs.css';
 import './commercialPublicSurface.css';
 
+const DOC_GUIDES = guidesForDeployment(IS_COMMERCIAL_DEPLOYMENT);
 const screenshotThemeKey = 'studio-x-os-docs-screenshot-theme';
 const docsLogo = '/assets/studio-x-os/lockup-white-640-20261108.webp';
 const screenshots = Array.isArray(PRODUCT_SCREENSHOTS) ? PRODUCT_SCREENSHOTS : Object.values(PRODUCT_SCREENSHOTS || {});

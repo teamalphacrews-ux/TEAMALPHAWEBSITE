@@ -119,6 +119,7 @@
     margin: 0;
   }
   .enquiry-filter-controls > .studio-select { width: 100%; }
+  .enquiry-filter-controls .studio-select-value { white-space: normal; overflow-wrap: anywhere; }
   :is(#sx-workspace-shell, .studio-app) .studio-enquiries-page .enquiry-register-results:has(.enquiry-record-list) {
     border: 0;
     border-radius: 0;
@@ -126,4 +127,8 @@
     background: transparent;
     overflow: visible;
   }
+}
+@media (max-width: 480px) {
+  .enquiry-filter-controls { grid-template-columns: minmax(0, 1fr) 44px; }
+  .enquiry-filter-controls > .studio-select:first-child { grid-column: 1 / -1; }
 }

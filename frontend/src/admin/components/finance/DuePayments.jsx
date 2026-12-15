@@ -18,7 +18,7 @@ export default function DuePayments({ rows, query = '', timezone, invoiceLinkSta
   ) : rows;
   const totalPaise = visible.reduce((sum, row) => sum + Math.round(row.amountDue * 100), 0);
 
-  return <section className="finance-due-queue" aria-labelledby="finance-due-heading">
+  return <div className="finance-due-queue">
     <header className="finance-due-heading">
       <div>
         <h2 id="finance-due-heading">Due now</h2>
@@ -81,5 +81,5 @@ export default function DuePayments({ rows, query = '', timezone, invoiceLinkSta
       </div>
       <footer>Dates in {timezone}. Only issued INR invoices with unpaid amounts due now are shown.</footer>
     </>}
-  </section>;
+  </div>;
 }

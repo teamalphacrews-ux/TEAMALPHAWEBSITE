@@ -48,7 +48,8 @@ function resize(decl) {
   // A single var() shorthand can contain a complete font; it isn't a length.
   const node = decl.prop === 'font-size' ? parsed.nodes[0] : parsed.nodes.find(part =>
     lengths.test(unit(part)) || relativeLengths.test(unit(part)) ||
-    (part.type === 'function' && mathFunctions.has(part.value))
+    (part.type === 'function' && (mathFunctions.has(part.value) ||
+      (part.value === 'var' && part.nodes[0]?.value === '--sx-caption-size')))
   );
   if (!node) return;
   const size = sizeValue(node);

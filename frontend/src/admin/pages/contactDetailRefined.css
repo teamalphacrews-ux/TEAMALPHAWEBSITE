@@ -90,6 +90,10 @@
     margin: 0;
   }
   #sx-workspace-shell .contact-record-detail .reference-contact-actions > :only-child { grid-column: 1 / -1; }
+  #sx-workspace-shell .contact-record-detail .reference-contact-actions > div > button {
+    padding-inline: 8px;
+    white-space: normal;
+  }
   #sx-workspace-shell .contact-record-detail .reference-contact-actions > div,
   #sx-workspace-shell .contact-record-detail .reference-contact-actions > div > button {
     width: 100%;

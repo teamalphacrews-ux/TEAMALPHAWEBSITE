@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Copy, MoveDown, MoveUp, Plus, Trash2, Undo2, X } from 'lucide-react';
-import { rupees } from '../operations/workspaceData';
+import { documentMoney as rupees } from '../../utils/documentMoney';
 import { WorkspaceActionMenu } from '../operations/WorkspaceActionMenu';
 import StudioButton from '../common/StudioButton';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';

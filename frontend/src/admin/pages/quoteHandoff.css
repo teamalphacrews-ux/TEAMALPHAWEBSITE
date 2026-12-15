@@ -81,6 +81,7 @@
     list-style: none;
   }
 
+  .quote-setup > .studio-offline-compact summary small { font-size: .75rem; }
   .quote-setup > .studio-offline-compact summary::-webkit-details-marker { display: none; }
   .quote-setup > .studio-offline-compact[open] .studio-offline-chevron { transform: rotate(180deg); }
   .quote-setup > .studio-offline-compact p { margin: 0 0 8px; }
@@ -164,7 +165,7 @@
 
   :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .quote-saved-workspace {
     display: grid;
-    gap: clamp(12px, 2vw, 20px);
+    gap: min(20px, var(--sx-column-gap, clamp(12px, 2vw, 20px)));
     padding: clamp(12px, 2.5vw, 24px);
   }
 

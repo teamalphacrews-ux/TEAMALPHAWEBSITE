@@ -12,7 +12,7 @@
 }
 
 .studio-start-fresh > div { flex: 1 1 240px; min-width: 0; }
-.studio-start-fresh h3 { margin: 0; font-size: 17px; line-height: 1.35; }
+.studio-start-fresh h2 { margin: 0; font-size: 17px; line-height: 1.35; }
 .studio-start-fresh p { margin: 4px 0 0; color: var(--studio-muted); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
 .studio-start-fresh .studio-button { min-height: 44px; color: var(--studio-danger-ink, var(--studio-text)); }
 

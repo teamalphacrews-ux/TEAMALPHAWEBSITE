@@ -138,17 +138,18 @@ export default function SharedQuotation() {
       if (returnSearch.has(key)) editorSearch.set(key, returnSearch.get(key));
     }
   }
+  const DocumentBody = preview ? "main" : "section";
   const quotationDocument = (
     <div className={`shared-quotation sq-document${surface}`} style={style}>
       <meta name="robots" content="noindex,nofollow" />
       <meta name="referrer" content="no-referrer" />
       {preview && (
-        <div className="sq-owner-banner">
+        <nav className="sq-owner-banner" aria-label="Owner preview">
           <Link className="sq-preview-return" to={{ pathname: "/admin/quotations", search: "?" + editorSearch.toString() }} replace>
             <ArrowLeft size={16} aria-hidden="true" /> Back to quote
           </Link>
           <div className="sq-owner-banner-description"><strong>Owner preview</strong><span>Acceptance is disabled.</span></div>
-        </div>
+        </nav>
       )}
       {!quote ? (
         <main className={preview ? "sq-preview-state" : IS_COMMERCIAL_DEPLOYMENT ? "sq-smart-link-state" : "sq-loading"}>
@@ -186,7 +187,7 @@ export default function SharedQuotation() {
                 )}
             </div>
           </header>
-          <main>
+          <DocumentBody aria-label={preview ? undefined : "Quotation details"}>
             <section className="sq-paper sq-summary">
               <div className="sq-document-header">
                 <div className="sq-document-identity">
@@ -326,7 +327,7 @@ export default function SharedQuotation() {
                 </div>
               )}
             </section>
-          </main>
+          </DocumentBody>
           <footer>
             {IS_COMMERCIAL_DEPLOYMENT ? quote.studio.name : "TEAM ALPHA · STUDIO OS"}
             {quote.studio.email && (

@@ -67,7 +67,8 @@
   gap: 6px;
   min-height: 44px;
   color: var(--appearance-link, var(--studio-text));
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: .18em;
 }
 
 .finance-account-summary :is(summary, a):focus-visible {
@@ -75,7 +76,7 @@
   outline-offset: 3px;
 }
 
-.finance-summary-total dd a:hover { text-decoration: underline; }
+.finance-summary-total dd a:hover { text-decoration-thickness: 2px; }
 .finance-account-summary svg { flex: none; }
 .finance-account-summary ::-webkit-details-marker { display: none; }
 

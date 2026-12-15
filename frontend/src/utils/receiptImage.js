@@ -1,5 +1,6 @@
 export async function prepareReceipt(file){
- if(!file||file.size>20*1024*1024||!file.type.startsWith('image/'))throw new Error('Choose a receipt photo smaller than 20 MB.');
+ if(!file||!file.type.startsWith('image/'))throw new Error('Choose an image file, such as a JPEG or PNG receipt.');
+ if(file.size>20*1024*1024)throw new Error('Choose a receipt photo up to 20 MB.');
  const url=URL.createObjectURL(file);
  try{
   const image=new Image();image.src=url;await image.decode();

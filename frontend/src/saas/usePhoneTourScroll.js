@@ -10,7 +10,7 @@ export default function usePhoneTourScroll(enabled, count, select) {
     if (!enabled) return;
     const track = runway.current;
     const panel = pin.current;
-    const header = track.closest('.sos-product')?.querySelector('.sos-header');
+    const header = track.closest('.sos-product, .xh')?.querySelector('.sos-header, .xh-bar');
     let inset = 0;
     let selected = 0;
     let timer = 0;
@@ -27,6 +27,7 @@ export default function usePhoneTourScroll(enabled, count, select) {
       if (touching) return;
       moved = false;
       const { start, step } = position();
+      if (window.scrollY + window.innerHeight < start || window.scrollY > start + step * (count - 1) + panel.offsetHeight) return;
       const progress = (window.scrollY - start) / step;
       // Keep a small dead band at the boundary so rubber-banding won't change the chapter.
       if (Math.abs(progress - selected) < .58) return;

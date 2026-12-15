@@ -1,4 +1,6 @@
+import useWorkspacePageName from '../components/common/useWorkspacePageName';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
+import RecordArchiveDialog from '../components/operations/RecordArchiveDialog';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
 import QuoteAlbumOptionsEditor from '../components/quotations/QuoteAlbumOptionsEditor';
@@ -381,6 +383,7 @@ function TemplateEditor({ template, presets, onClose, onSaved }) {
   );
 }
 export default function QuoteTemplates() {
+  const pageName = useWorkspacePageName('templates', 'Templates');
   const { data, loading, error, reload } = useWorkspaceData([
       "/api/studio/quote-templates",
       "/api/studio/settings",
@@ -388,6 +391,7 @@ export default function QuoteTemplates() {
     [templates = [], settings = {}] = data;
   const [query, setQuery] = useState(""),
     [editing, setEditing] = useState(undefined),
+    [archiving, setArchiving] = useState(null),
     [busyId, setBusyId] = useState("");
   const usesTopbarSearch = useWorkspaceModuleSearch({
     label: 'Search quotation templates',
@@ -395,12 +399,7 @@ export default function QuoteTemplates() {
     onChange: setQuery,
   });
   const remove = async (template) => {
-    if (
-      !window.confirm(
-        `Archive template “${template.name}”? Existing quotations will be kept.`,
-      )
-    )
-      return;
+    if (!template || busyId) return;
     setBusyId(template._id);
     try {
       await workspaceRequest(
@@ -412,6 +411,7 @@ export default function QuoteTemplates() {
     } catch (err) {
       toast.error(recordError(err));
     } finally {
+      setArchiving(null);
       setBusyId("");
     }
   };
@@ -429,7 +429,7 @@ export default function QuoteTemplates() {
   return (
     <div className="reference-workspace quote-template-workspace">
       <div className="reference-heading">
-        <WorkspaceMotionTitle>{IS_COMMERCIAL_DEPLOYMENT ? "Quote templates" : "Templates"}</WorkspaceMotionTitle>
+        <WorkspaceMotionTitle>{pageName}</WorkspaceMotionTitle>
         {!usesTopbarSearch && <label className="reference-search">
           <Search size={16} />
           <input
@@ -481,7 +481,8 @@ export default function QuoteTemplates() {
                   className="reference-icon-button"
                   aria-label={`Archive ${template.name}`}
                   disabled={!!busyId}
-                  onClick={() => remove(template)}
+                  aria-haspopup="dialog"
+                  onClick={() => setArchiving(template)}
                 >
                   <Trash2 size={16} />
                 </button>
@@ -498,6 +499,14 @@ export default function QuoteTemplates() {
             : "Save services, pricing, terms, and settings once. Reuse them for every new client."}
         />
       )}
+      {archiving && <RecordArchiveDialog
+        kind="template"
+        label={archiving.name}
+        retention="Existing quotations will be kept."
+        busy={Boolean(busyId)}
+        onClose={() => setArchiving(null)}
+        onConfirm={() => remove(archiving)}
+      />}
       {editing !== undefined && (
         <TemplateEditor
           template={editing}

@@ -1,3 +1,4 @@
+import RecordArchiveDialog from '../components/operations/RecordArchiveDialog';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useAuth } from '../../context/AuthContext';
 import { hasModuleAccess } from '../../utils/moduleAccess';
@@ -116,6 +117,7 @@ function StudioProjectWorkspace({id}){
   const { data: [detail], loading, error, reload } = useWorkspaceData(['/api/studio-projects/' + id]);
   const [editing, setEditing] = useState(false),
     [deleting, setDeleting] = useState(false),
+    [confirmArchive, setConfirmArchive] = useState(false),
     [document, setDocument] = useState(null),
     [note, setNote] = useState(""),
     [busy, setBusy] = useState(false),
@@ -157,7 +159,10 @@ function StudioProjectWorkspace({id}){
   };
   const setStatus = async (nextStatus) => {
     if (!canEditProject || busy || nextStatus === status) return;
-    if (nextStatus === 'Archived' && !window.confirm('Archive this project? Documents and notes will be kept.')) return;
+    if (nextStatus === 'Archived' && !confirmArchive) {
+      setConfirmArchive(true);
+      return;
+    }
     setBusy(true);
     try {
       await workspaceRequest("patch", "/api/studio-projects/" + id, { status: nextStatus });
@@ -166,6 +171,7 @@ function StudioProjectWorkspace({id}){
     } catch (err) {
       toast.error(recordError(err));
     } finally {
+      setConfirmArchive(false);
       setBusy(false);
     }
   };
@@ -233,7 +239,7 @@ function StudioProjectWorkspace({id}){
           <div className="project-profile-actions" ref={actionsRef}>
             {canEditProject && <WorkspaceActionMenu label="Actions" ariaLabel="Project actions" triggerVariant="outline" disabled={busy}>
               <button aria-haspopup="dialog" onClick={() => editProject(projectActionsTrigger())}>Edit project</button>
-              {status !== 'Archived' && <button onClick={() => setStatus('Archived')}>Archive project</button>}
+              {status !== 'Archived' && <button type="button" aria-haspopup="dialog" onClick={() => setConfirmArchive(true)}>Archive project</button>}
               {canDelete && <button className="sx-project-menu-delete" aria-haspopup="dialog" onClick={() => setDeleting(true)}>
                 <Trash2 size={16} aria-hidden="true" />Delete project
               </button>}
@@ -328,6 +334,14 @@ function StudioProjectWorkspace({id}){
           </ReferenceSection>
         </aside>}
       </div>
+      {canEditProject && confirmArchive && <RecordArchiveDialog
+        kind="project"
+        label={label}
+        retention="Documents and notes will be kept."
+        busy={busy}
+        onClose={() => setConfirmArchive(false)}
+        onConfirm={() => setStatus('Archived')}
+      />}
       {canDelete && deleting && <ProjectDeleteDialog
         project={project}
         noteDraft={noteDraft}

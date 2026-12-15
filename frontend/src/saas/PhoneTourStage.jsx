@@ -82,15 +82,16 @@ export default function PhoneTourStage({ screens, selected, theme, expanded }) {
         <PhoneTourHardware includeRear={warmHardware || Boolean(turn)} />
         {faces.map((index, slot) => {
           const screen = screens[index];
-          const captures = workspacePhoneCaptures(screen.id);
+          const captures = screen.capture ? [screen.capture] : workspacePhoneCaptures(screen.id);
+          const frame = screen.capture ? 'always' : true;
           const capture = captures.find(item => item.theme === theme) || captures[0];
           const outgoing = turn && slot === 0;
           return <div key={slot === 0 ? 'front' : 'incoming'} className={'sx-phone-turn-face ' + (outgoing ? 'sx-turn-from' : 'sx-turn-to')}
             aria-hidden={outgoing || undefined}>
             {screen.id === 'overview'
-              ? <ProductTourOverview capture={capture} className="sx-tour-screenshot"
+              ? <ProductTourOverview capture={capture} framed={frame} className="sx-tour-screenshot"
                 active={!turn && !expanded} controlsHost={controls} />
-              : <ProductFullPhoneCapture capture={capture} className="sx-tour-screenshot" loading="eager" />}
+              : <ProductFullPhoneCapture capture={capture} framed={frame} className="sx-tour-screenshot" loading="eager" />}
           </div>;
         })}
       </div>

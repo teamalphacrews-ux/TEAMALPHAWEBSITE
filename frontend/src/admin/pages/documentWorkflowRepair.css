@@ -35,11 +35,11 @@
   border-radius: 14px;
   background: var(--appearance-subtle);
   padding: 16px;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: .875rem;
+  line-height: 1.5;
 }
 .document-mail-notice p { margin: 0; color: var(--studio-muted); }
-.document-mail-notice a { display: inline-flex; align-items: center; gap: 5px; text-decoration: underline; text-underline-offset: 3px; color: var(--studio-text); }
+.document-mail-notice a { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; color: var(--studio-text); }
 .studio-app.studio-app.studio-personal-workspace :is(.qw-send, .invoice-send-composer) :is(.qw-field, .invoice-field) {
   display: grid;
   gap: 8px;
@@ -214,4 +214,47 @@
 .studio-app.studio-app.studio-personal-workspace :is(.qw-item,.invoice-edit-item)>strong{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--studio-border)}
 .studio-app.studio-app.studio-personal-workspace :is(.qw-item-copy,.invoice-item-copy)>:is(input,textarea),.studio-app.studio-app.studio-personal-workspace :is(.qw-item,.invoice-edit-item)>.studio-document-number-field>:is(input,.invoice-price-input){font-size:16px}
 .studio-app.studio-app.studio-personal-workspace :is(.qw-item-tools,.invoice-item-actions)>button{width:44px;min-width:44px;height:44px;min-height:44px}
+}
+
+/* Tax and discount use the same small dialog in both document editors. */
+@media screen {
+  .studio-app.studio-ops.document-adjustment-dialog {
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+  .studio-app.studio-ops.document-adjustment-dialog > .ops-modal {
+    width: 100%;
+    max-width: 580px;
+  }
+  .document-adjustment-dialog .document-discount-type {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    gap: 4px 16px;
+  }
+  .document-discount-type > legend {
+    padding: 0;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--studio-text);
+  }
+  .document-discount-type > label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: .875rem;
+    color: var(--studio-text);
+    cursor: pointer;
+  }
+  .document-discount-type input[type="radio"] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--studio-control-accent);
+  }
 }

@@ -7,13 +7,14 @@ import QuoteAlbumOptionsEditor from '../components/quotations/QuoteAlbumOptionsE
 import QuoteDeliverablesEditor from '../components/quotations/QuoteDeliverablesEditor';
 import QuoteItemsEditor from '../components/quotations/QuoteItemsEditor';
 import DocumentTextarea from '../components/common/DocumentTextarea';
+import DocumentDiscountType from '../components/common/DocumentDiscountType';
 import useDocumentPhone from '../components/common/useDocumentPhone';
 import DocumentRunningTotal from '../components/common/DocumentRunningTotal';
 import QuoteAlbumOptions from '../../components/QuoteAlbumOptions';
 import QuoteDeliverables from '../../components/QuoteDeliverables';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
 import DocumentSettingsPanel, { DocumentSettingsGroup } from '../components/common/DocumentSettingsPanel';
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TEAM_ALPHA_LOGO } from "../../utils/branding";
 import { quotationDefaults, addDocumentDays, documentCommunication, resolveStudioImage } from '../../utils/settingsDefaults';
 import { API_BASE_URL } from '../../utils/apiConfig';
@@ -32,7 +33,7 @@ import { removeQuoteItem, restoreQuoteItem } from '../utils/quoteItemUndo';
 import { buildQuotationRegister, formatQuoteDay, quoteDateOnly, QUOTATION_STATUSES } from '../utils/quotationRegister';
 import { formatStudioDate } from '../../utils/studioTime';
 import {useOfflineDraft,OfflineDraftStatus} from '../../offline/OfflineDrafts';
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import {
   Save, Send, Mail, Link2, Palette, UserRound, CalendarDays, MapPin, Ellipsis, Share,
   Plus,
@@ -54,9 +55,9 @@ import {
   useWorkspaceData,
   workspaceRequest,
   recordError,
-  rupees,
   recordDate,
 } from "../components/operations/workspaceData";
+import { documentMoney as rupees } from '../utils/documentMoney';
 import "./quotationWorkspace.css";
 import "./documentWorkspaceRefinements.css";
 import "./documentWorkflowRepair.css";
@@ -303,6 +304,30 @@ export default function Quotations() {
     [clock, setClock] = useState(() => Date.now());
   const summaryHeading = useRef(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const { setIsFocusMode } = useOutletContext();
+  const quoteSurface = useRef(null);
+  const returnTarget = useRef(null);
+  const fullscreen = mode !== 'list';
+  useLayoutEffect(() => {
+    if (!fullscreen) return;
+    setIsFocusMode(true);
+    return () => setIsFocusMode(false);
+  }, [fullscreen, setIsFocusMode]);
+  useEffect(() => {
+    quoteSurface.current?.focus({ preventScroll: true });
+  }, [mode]);
+  useEffect(() => {
+    if (mode !== 'list') {
+      // The register unmounts while editing. Remember a stable row ID, not its DOM node.
+      returnTarget.current ??= searchParams.get('quote') || 'new';
+    } else if (returnTarget.current && !loading) {
+      const row = document.getElementById('quote-list-' + returnTarget.current);
+      const origin = row?.querySelector('a') || document.getElementById('new-quotation');
+      origin?.focus({ preventScroll: true });
+      origin?.scrollIntoView({ block: 'nearest' });
+      returnTarget.current = null;
+    }
+  }, [mode, loading, searchParams]);
   const settingsSection = useRef(null);
   const usesTopbarSearch = useWorkspaceModuleSearch({
     label: 'Search quotes',
@@ -528,6 +553,7 @@ export default function Quotations() {
   const invoiceId = current?.invoiceId?._id || current?.invoiceId;
   const invoicePending = IS_COMMERCIAL_DEPLOYMENT && invoiceId && current?.autoCreateInvoice === true && !current.invoiceGeneratedAt && !current.invoiceReady;
   const canSeeInvoices = hasModuleAccess(user, 'invoices');
+  const linkedInvoiceNumber = current?.invoiceId?.documentNumber || current?.invoiceId?.invoiceNumber;
   const nextStep = IS_COMMERCIAL_DEPLOYMENT ? quoteNextStep({
     status: status(current || form), totalPaise: total, hasInvoice: Boolean(invoiceId), linkRevoked: Boolean(current?.linkRevokedAt),
     canSeeInvoices, invoicePending, canShare: fullAccess && canWriteQuotes, editing: canWriteQuotes && mode === 'editor', readOnly: !canWriteQuotes,
@@ -1198,7 +1224,7 @@ export default function Quotations() {
         </QuoteSetup>
       )}
       {(mode === "editor" || mode === "detail") && (
-        <div className={'qw-fullscreen document-editor-shell quote-document-editor' + (mode === 'editor' ? ' qw-quote-editor quote-builder' : '')}>
+        <div ref={quoteSurface} tabIndex={-1} className={'qw-fullscreen document-editor-shell quote-document-editor' + (mode === 'editor' ? ' qw-quote-editor quote-builder' : '')}>
           <header className="qw-doc-header document-editor-header">
             <button type="button" className="document-editor-back" aria-label="Back to quotes" onClick={close}>
               <ArrowLeft size={18} aria-hidden="true" />
@@ -1369,7 +1395,11 @@ export default function Quotations() {
                       <div><dt>Project</dt><dd><Link to={'/admin/studio-projects/' + form.studioProjectId}>{linkedProjectName}</Link></dd></div>
                     )}
                     {invoiceId && (!IS_COMMERCIAL_DEPLOYMENT || canSeeInvoices) && (
-                      <div><dt>Invoice</dt><dd>{invoicePending ? 'Preparing' : <Link to={'/admin/invoices/' + invoiceId}>View invoice</Link>}</dd></div>
+                      <div><dt>Invoice</dt><dd>
+                        {invoicePending ? 'Preparing' : IS_COMMERCIAL_DEPLOYMENT
+                          ? linkedInvoiceNumber || 'Linked'
+                          : <Link to={'/admin/invoices/' + invoiceId}>View invoice</Link>}
+                      </dd></div>
                     )}
                     {canManageDeliveryTasks && form.autoCreateDeliveryTasks && ['Accepted', 'Sent'].includes(current.status) && (
                       <div className="quote-saved-wide">
@@ -1453,7 +1483,7 @@ export default function Quotations() {
         </div>
       )}
       {mode === "send" && (
-        <div className="qw-fullscreen">
+        <div ref={quoteSurface} tabIndex={-1} className="qw-fullscreen">
           <header className="qw-doc-header document-send-header">
             <button type="button" onClick={() => setMode("editor")}>
               <ArrowLeft size={16} /> Back to quotation
@@ -1545,6 +1575,7 @@ export default function Quotations() {
       )}
       {modal && modal !== "delete" && (
         <OperationsModal
+          className={["discount", "tax"].includes(modal) ? "document-adjustment-dialog" : undefined}
           title={
             {
               discount: "Add discount",
@@ -1566,7 +1597,7 @@ export default function Quotations() {
           footer={
             <>
               <button className="qw-button" onClick={() => setModal("")}>
-                {modal === "link" ? "Done" : "Cancel"}
+                {modal === "link" ? "Done" : modal === "cancel" ? "Keep quote" : "Cancel"}
               </button>
               {modal === "discount" ? (
                 <>
@@ -1762,30 +1793,8 @@ export default function Quotations() {
           )}
           {modal === "discount" ? (
             <>
-              <Field label="Type">
-                <div className="qw-radio">
-                  <label>
-                    <input
-                      type="radio"
-                      checked={discount.type === "amount"}
-                      onChange={() =>
-                        setDiscount({ ...discount, type: "amount" })
-                      }
-                    />{" "}
-                    Amount off
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      checked={discount.type === "percent"}
-                      onChange={() =>
-                        setDiscount({ ...discount, type: "percent" })
-                      }
-                    />{" "}
-                    Percent off
-                  </label>
-                </div>
-              </Field>
+              <DocumentDiscountType name="quote-discount-type" percent={discount.type === "percent"}
+                onChange={percent => setDiscount({ ...discount, type: percent ? "percent" : "amount" })} />
               <Field
                 label={discount.type === "percent" ? "Percent" : "Amount (₹)"}
               >

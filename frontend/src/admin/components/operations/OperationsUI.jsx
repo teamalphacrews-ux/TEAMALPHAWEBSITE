@@ -5,14 +5,14 @@ import { AlertCircle, ArrowUpRight, Loader2, X } from "lucide-react";
 import { isolateDialogBackground, lockDialogScroll } from '../studio/studioDialogIsolation';
 import StudioPortalSurface from '../common/StudioPortalSurface';
 
-export function OperationsModal({ title, description, onClose, children, footer, busy = false, className = "" }) {
+export function OperationsModal({ title, description, onClose, children, footer, busy = false, className = "", returnFocusRef }) {
   const dialogId = useId();
   const panelRef = useRef(null);
   const closeRef = useRef(onClose);
   const busyRef = useRef(busy);
   useEffect(() => { closeRef.current = onClose; busyRef.current = busy; }, [onClose, busy]);
   useEffect(() => {
-    const previous = document.activeElement;
+    const previous = returnFocusRef?.current ?? document.activeElement;
     const restoreScroll = lockDialogScroll(document);
     const panel = panelRef.current;
     const restoreBackground = isolateDialogBackground(panel);
@@ -38,7 +38,7 @@ export function OperationsModal({ title, description, onClose, children, footer,
       restoreScroll();
       previous?.focus?.();
     };
-  }, []);
+  }, [returnFocusRef]);
   return createPortal(
     <StudioPortalSurface className={`studio-ops studio-modal-overlay ${className}`} onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
       <section className="studio-modal ops-modal" role="dialog" aria-modal="true" aria-labelledby={`${dialogId}-title`} aria-describedby={description ? `${dialogId}-description` : undefined} aria-busy={busy} tabIndex={-1} ref={panelRef}>

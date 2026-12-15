@@ -439,15 +439,15 @@
     padding: 0;
   }
   .studio-crm-overlay.studio-crm-overlay .studio-crm-form .studio-modal-header {
-    padding: 18px;
+    padding: 16px;
   }
   .studio-crm-overlay.studio-crm-overlay .studio-crm-form-body {
-    padding-inline: 18px;
+    padding-inline: 16px;
     min-height: 0;
   }
   .studio-crm-overlay.studio-crm-overlay .studio-crm-form .studio-modal-footer {
-    margin-inline: -18px;
-    padding: 14px 18px;
+    margin-inline: -16px;
+    padding: 12px 16px;
   }
   .studio-crm-overlay.studio-crm-overlay .studio-crm-detail-grid {
     grid-template-columns: minmax(0, 1fr);

@@ -1,4 +1,4 @@
-.saas-workspace-page { --saas-panel-gap: 18px; container: studio-plan / inline-size; }
+.saas-workspace-page { --saas-panel-gap: 20px; container: studio-plan / inline-size; }
 .saas-workspace-page .saas-workspace-tabs { margin-block: 0 var(--saas-panel-gap); }
 .saas-tab-content { display: grid; gap: var(--saas-panel-gap); }
 .saas-tab-content > *, .saas-overview-grid > .saas-content-card { margin-block: 0; }
@@ -9,7 +9,7 @@
 .saas-workspace-hero > div { min-width: 0; overflow-wrap: anywhere; }
 .saas-workspace-hero h2 { margin-top: 0; }
 .sx-team-desk .sx-team-roster .saas-section-heading { margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
-.sx-team-desk .sx-team-roster .saas-section-heading h3 { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.3; }
+.sx-team-desk .sx-team-roster .saas-section-heading h2 { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.3; }
 .sx-team-desk .sx-team-roster .saas-section-heading p { margin: 4px 0 0; font-size: 13px; color: var(--studio-muted); }
 .sx-team-desk .sx-team-roster .saas-member-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 16px; }
 .studio-commercial-glass .sx-team-desk .sx-team-roster .saas-member {
@@ -51,7 +51,7 @@
   #sx-workspace-shell .saas-tab-compact-label { display: inline; }
 }
 @media (max-width: 540px) {
-  .saas-workspace-page { --saas-panel-gap: 14px; }
+  .saas-workspace-page { --saas-panel-gap: 16px; }
   .sx-team-desk .sx-team-roster .saas-member-list { gap: 10px; }
   .studio-commercial-glass .sx-team-desk .sx-team-roster .saas-member {
     grid-template-columns: auto minmax(0,1fr) auto;

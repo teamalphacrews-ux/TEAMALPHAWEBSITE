@@ -179,3 +179,23 @@ test('a Google-only studio shows one available provider on the sign-in form', ()
   assert.equal(find(buttons, node => node.props?.className?.includes('is-apple')), undefined);
   h.cleanup();
 });
+
+test('closed signup keeps the workspace tour available without offering registration', () => {
+  const h = harness({ config: { ...ready, enabled: false } });
+  const page = h.SignupPage();
+  assert.equal(find(page, node => node.type === h.SocialAuthButtons), undefined);
+  assert.equal(find(page, node => node.type === 'form'), undefined);
+  assert.ok(find(page, node => node.props?.href === '/studio-os#product-demo'));
+  assert.ok(find(page, node => node.props?.href === '/studio-os#plans'));
+  h.cleanup();
+});
+
+test('the registration form shows only the providers configured for signup', () => {
+  const config = { ...ready, oauth: { google: { enabled: true }, apple: { enabled: false } } };
+  const h = harness({ config });
+  const provider = find(h.SignupPage(), node => node.type === h.SocialAuthButtons);
+  const buttons = h.SocialAuthButtons(provider.props);
+  assert.equal(find(buttons, node => node.props?.className?.includes('is-google')).props.disabled, false);
+  assert.equal(find(buttons, node => node.props?.className?.includes('is-apple')), undefined);
+  h.cleanup();
+});

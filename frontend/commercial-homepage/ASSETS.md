@@ -8,6 +8,11 @@ The homepage serves its artwork and fonts from the application’s public assets
 | Google Calendar logo | Unmodified [Google Calendar product artwork](https://www.gstatic.com/images/branding/productlogos/calendar_2020q4/v13/192px.svg). [Google brand guidance](https://about.google/brand-resource-center/products-and-services/). |
 | Gmail logo | Unmodified [Gmail product artwork](https://fonts.gstatic.com/s/i/productlogos/gmail_2020q4/v8/192px.svg). [Google brand guidance](https://about.google/brand-resource-center/products-and-services/). |
 | WhatsApp logo | The original 2026 green digital glyph from the [WhatsApp Brand Resource Center](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/). |
-| Fluid footage and poster frames | The reviewed hero, mobile and workbench films from Scene AI. The public media manifest records the source and encoding of each local rendition. The poster files use the corresponding reviewed frames. |
 | Inter, Manrope and Urbanist | The public `assets/fonts` folder contains the bundled SIL Open Font Licenses. |
-| Studio X OS screenshots | Captured from the fictional Studio X OS sample workspace. The versioned `screens/20261202-phone-polish/` set shows the updated Overview, Finance, Tasks, Enquiries, project details, editors, Calendar, crew, team, delivery, Settings, all five Client Smart Link views, and four phone workflow steps in both themes. Chromium captures use 1440 × 960 and 390 × 844 CSS pixel viewports. |
+| Studio X OS screenshots | Original Chromium captures of the signed-in sample studio and client pages from build `5abf898`, stored in `public/assets/studio-x-os/screens/home-20261215/`. The sample workspace uses fictional people, projects and payments. |
+| Overview walkthrough | Silent 786 × 1704 H.264 recording of the same phone workspace. The existing Studio X OS sign-in logo opens the clip, followed by a scroll to Studio pulse and a change from 7 days to 8 weeks. |
+| Phone hardware | The supplied front frame and back artwork are documented in the [device asset notes](../public/assets/studio-x-os/devices/README.md). |
+
+## Capture set
+
+Each filename begins with the corresponding key in [homeScreens.js](../src/saas/homeScreens.js). The suffix names the device. A `-dark` segment identifies dark mode. All 36 screens have separate desktop (1440 × 900 at 1.5x), tablet (820 × 1180 at 1.5x) and phone (393 × 852 at 2x) captures. The public invoice uses the document's own styling, resulting in 213 unique WebP files. The opening shows only the signed-in workspace. Images embedded in actual client documents remain part of their screenshots.

@@ -38,7 +38,7 @@ export function WorkspaceError({ error, retry }) {
     <div role="alert" className="studio-error">
       <span>{error}</span>
       {retry && (
-        <button className="studio-button small" onClick={retry}>
+        <button type="button" className="studio-button small" onClick={retry}>
           <RefreshCw size={13} />
           Retry
         </button>
@@ -67,10 +67,12 @@ export function WorkspaceSearch({
 }
 export function WorkspaceEmpty({
   loading,
+  headingLevel = 3,
   title = "No records yet",
   description = "Add the first record to get started.",
   children,
 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <div className="studio-empty" role="status">
       {loading ? (
@@ -79,7 +81,7 @@ export function WorkspaceEmpty({
         </>
       ) : (
         <>
-          <h3>{title}</h3>
+          <Heading>{title}</Heading>
           <p>{description}</p>
           {children}
         </>

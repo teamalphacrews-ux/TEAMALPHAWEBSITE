@@ -62,7 +62,8 @@
 }
 
 .task-record-dialog .studio-field .task-field-error {
-  color: var(--studio-danger, #ba3948);
+  color: var(--studio-danger-ink, #ba3948);
+  line-height: 1.5;
 }
 
 @media (max-width: 600px) {

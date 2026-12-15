@@ -1,0 +1,46 @@
+.xh-mobile { position: relative; color: #fff; background: #000; overflow-anchor: none; --sx-public-accent: #ffb54f; }
+.xh-mobile-stage {
+  display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6%;
+  padding-block: clamp(70px,8vw,130px);
+}
+.xh-mobile p { margin: 24px 0 32px; color: #c9c9ce; font-size: clamp(18px,1.65vw,24px); line-height: 1.45; min-height: 3em; text-wrap: pretty; }
+.xh-mobile .xh-steps { flex-wrap: wrap; gap: 9px; }
+.xh-mobile .xh-steps button { background: #222224; color: #dfdfe1; }
+.xh-mobile .xh-steps button:hover { background: #363638; }
+.xh-mobile .xh-steps [aria-pressed=true] { background: #ffbb5e; color: #1c1309; }
+.xh-mobile .sx-phone-tour-stage { position: relative; width: 100%; }
+.xh-mobile .sx-phone-body-size {
+  margin: 0 auto; width: min(68%,322px,37svh); aspect-ratio: 389 / 800; perspective: 1200px;
+  container-type: inline-size;
+}
+.xh-mobile .sx-phone-rotor {
+  --phone-depth: 12cqi; --phone-half-depth: 6cqi; --phone-rest-pose: translateZ(calc(-1 * var(--phone-half-depth)));
+  position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
+  transform: var(--phone-rest-pose) rotateY(0deg);
+}
+.xh-mobile .sx-phone-turn-face {
+  position: absolute; inset: 0; transform: translateZ(var(--phone-half-depth)); backface-visibility: hidden;
+}
+.xh-mobile .sx-iphone-capture { position: relative; display: block; height: 100%; width: 100%; }
+.xh-mobile .sx-tour-overview { height: 100%; }
+.xh-mobile .sx-phone-tour-controls { position: absolute; bottom: 0; right: 0; }
+.xh-mobile .sx-overview-play {
+  background: #2a2a2c; color: white; width: 48px; height: 48px;
+  display: grid; place-items: center; border-radius: 50%;
+}
+.xh-mobile .sx-overview-play:hover { background: #454547; }
+@media (max-width: 700px) {
+  .xh-mobile-stage { padding-block: 56px; display: block; text-align: center; }
+  .xh-mobile .sx-phone-body-size { width: min(235px, 63%, 25svh); }
+  .xh-mobile .xh-mobile-stage h2 { font-size: clamp(27px, 7.6vw, 38px); line-height: 1.1; }
+  .xh-mobile .xh-mobile-stage br { display: none; }
+  .xh-mobile p { margin: 12px auto 14px; font-size: 16px; max-width: 350px; line-height: 1.4; }
+  .xh-mobile .xh-steps { gap: 6px; justify-content: center; max-width: 390px; margin: 0 auto 22px; }
+  .xh-mobile .xh-steps button { padding: 8px 14px; font-size: 14px; }
+  /* Sticky positioning stops at the parent's content edge, before its padding. */
+  .xh-mobile[data-pinned=true]::after { content: ''; display: block; height: 98svh; }
+  .xh-mobile[data-pinned=true] .xh-mobile-stage {
+    position: sticky; top: var(--tour-pin-top, 56px); padding-block: 18px;
+    min-height: calc(100svh - var(--tour-pin-top, 56px)); display: flex; flex-direction: column; justify-content: center; gap: 0;
+  }
+}

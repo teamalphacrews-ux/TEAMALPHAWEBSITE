@@ -76,6 +76,7 @@
     margin: 0;
   }
   .directory-register-filters > .studio-select { width: 100%; }
+  #sx-workspace-shell .directory-register-filters .studio-select-trigger { gap: 4px; }
 }
 
 .project-register .project-earlier-bookings {

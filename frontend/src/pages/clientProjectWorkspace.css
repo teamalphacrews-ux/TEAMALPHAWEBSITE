@@ -668,7 +668,7 @@
 .cp-embedded-invoice .invoice-client-main > footer {
   display: none;
 }
-.cp-quote-document .shared-quotation > main,
+.cp-quote-document .shared-quotation > section,
 .cp-embedded-invoice .invoice-client-main {
   max-width: none;
   margin: 0;

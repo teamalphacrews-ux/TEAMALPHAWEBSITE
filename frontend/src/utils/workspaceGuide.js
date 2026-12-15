@@ -20,7 +20,7 @@ const pageGuides = {
   email: 'email#connect',
   whatsapp: 'whatsapp#identify-route',
   settings: 'studio-settings#identity-documents',
-  data: 'backups#create',
+  data: 'backups#storage',
   'offline-drafts': 'offline-drafts-activity#drafts',
   'activity-log': 'offline-drafts-activity#activity',
   integrations: 'integrations-ai#readiness',
@@ -36,14 +36,15 @@ const settingsGuides = {
   client: 'client-smart-link#prepare',
   backups: 'backups#create',
   production: 'post-production-delivery#templates',
-  connections: 'integrations-ai#readiness',
+  connections: 'studio-settings#connections',
 };
 
-export function workspaceGuideTarget(pathname, search = '') {
+export function workspaceGuideTarget(pathname, search = '', commercial = false) {
   const [, root, page = '', record] = pathname.split('/');
   if (root !== 'admin' || !Object.hasOwn(pageGuides, page)) return null;
   const params = new URLSearchParams(search);
   const tab = params.get('tab');
+  if (page === 'settings' && commercial && params.get('section') === 'backups') return 'backups#recovery';
   if (page === 'settings' && Object.hasOwn(settingsGuides, params.get('section'))) return settingsGuides[params.get('section')];
   if (page === 'crm' && params.has('lead')) return 'enquiries#follow-through';
   if (page === 'contacts' && record) return 'contacts#maintain-profile';

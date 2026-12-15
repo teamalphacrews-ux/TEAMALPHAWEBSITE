@@ -129,7 +129,7 @@
   }
 }
 
-@container settings-fields (max-width: 350px) {
+@container settings-fields (max-width: 420px) {
   .settings-production-controls {
     grid-template-columns: minmax(0, 1fr);
   }

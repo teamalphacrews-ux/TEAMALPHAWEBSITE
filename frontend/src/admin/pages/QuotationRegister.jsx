@@ -4,7 +4,7 @@ import StudioButton from '../components/common/StudioButton';
 import StudioSelect from '../components/common/StudioSelect';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { WorkspaceEmpty, WorkspaceError } from '../components/operations/WorkspaceUI';
-import { rupees } from '../components/operations/workspaceData';
+import { documentMoney as rupees } from '../utils/documentMoney';
 import { formatQuoteDay, QUOTATION_STATUSES, quoteDeadlineDay, quoteReference } from '../utils/quotationRegister';
 import './quotationList.css';
 
@@ -26,7 +26,7 @@ export default function QuotationRegister({
       </div>
       <div className="quote-register-heading-actions workspace-register-actions">
         {canUseTemplates && <Link className="studio-button" to="/admin/quote-templates"><Copy size={16} aria-hidden="true" />Templates</Link>}
-        {canWrite && <StudioButton type="button" variant="primary" icon={Plus} onClick={onNew}>New quote</StudioButton>}
+        {canWrite && <StudioButton id="new-quotation" type="button" variant="primary" icon={Plus} onClick={onNew}>New quote</StudioButton>}
       </div>
     </header>
     {missingQuote && <WorkspaceError error="This quote could not be found. Choose a quotation below." />}

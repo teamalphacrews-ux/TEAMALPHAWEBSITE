@@ -227,8 +227,9 @@
   padding: 8px 16px;
   border-radius: 10px;
   color: var(--invoice-accent-ink);
-  font-size: .875rem;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
   letter-spacing: 0;
 }
 

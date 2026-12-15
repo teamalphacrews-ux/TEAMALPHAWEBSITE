@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
+import StudioButton from './StudioButton';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 
 const RegisterModuleSearch = createContext(null);
@@ -14,6 +15,17 @@ export function WorkspaceModuleSearchProvider({ children }) {
   return <RegisterModuleSearch.Provider value={register}>
     <ActiveModuleSearch.Provider value={search}>{children}</ActiveModuleSearch.Provider>
   </RegisterModuleSearch.Provider>;
+}
+
+export function WorkspaceSearchSummary({ query, onClear }) {
+  if (!query.trim()) return null;
+  return <div className="studio-search-summary">
+    <span role="status">Search results for “<bdi>{query.trim()}</bdi>”</span>
+    <StudioButton type="button" variant="ghost" onClick={() => {
+      onClear();
+      document.querySelector('.studio-record-search-trigger')?.focus({ preventScroll: true });
+    }}>Clear search</StudioButton>
+  </div>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- Paired with the workspace search provider.

@@ -4,6 +4,59 @@
     --sx-screen-type-scale: var(--sx-default-type-scale);
   }
 
+  /* Workspace, account flows and client documents. The marketing page keeps
+     its own display scale. No tokens are active when printing a document. */
+  :root[data-studio-deployment="commercial"]:is([data-studio-view-size], [data-studio-browser-theme],
+    :has(.studio-app, .sq-document, .invoice-public, .saas-product-auth, .client-project)) {
+    --sx-default-type-scale: 1;
+    --sx-caption-size: .75rem;
+    --sx-compact-leading: 1.35;
+    --sx-gap-1: 4px;
+    --sx-gap-2: 8px;
+    --sx-gap-3: 12px;
+    --sx-gap-4: 16px;
+    --sx-gap-5: 20px;
+    --sx-gap-6: 24px;
+    --sx-gap-7: 28px;
+    --sx-gap-8: 32px;
+    --sx-gap-9: 36px;
+    --sx-gap-10: 40px;
+    --sx-gap-11: 44px;
+    --sx-gap-12: 48px;
+    --sx-record-gap: 12px;
+    --sx-column-gap: 12px;
+    --sx-chart-gap: 8px;
+    --client-document-modern-font: Urbanist, system-ui, sans-serif;
+  }
+
+  @media (min-width: 700px) {
+    :root[data-studio-deployment="commercial"]:is([data-studio-browser-theme], [data-studio-view-size]) {
+      --sx-column-gap: 16px;
+      --sx-chart-gap: 16px;
+    }
+  }
+  @media (min-width: 960px) {
+    :root[data-studio-deployment="commercial"]:is([data-studio-browser-theme], [data-studio-view-size]) {
+      --sx-record-gap: 16px;
+      --sx-column-gap: 20px;
+      --sx-chart-gap: 20px;
+    }
+  }
+  @media (min-width: 1200px) {
+    :root[data-studio-deployment="commercial"]:is([data-studio-browser-theme], [data-studio-view-size]) {
+      --sx-record-gap: 20px;
+      --sx-column-gap: 24px;
+      --sx-chart-gap: 28px;
+    }
+  }
+
+  :root[data-studio-deployment="commercial"] .studio-integrations :is(pre, code) {
+    font-family: Urbanist, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-variant-ligatures: none;
+    letter-spacing: .02em;
+  }
+
   /* Supply a base for inherited text without changing rem-based layout. */
   :where(html:is([data-studio-deployment="commercial"], [data-studio-view-size]) body) {
     font-size: 1rem;
@@ -34,5 +87,13 @@
     select, textarea, [contenteditable="true"]) {
     --sx-screen-type-scale: var(--sx-touch-input-scale, 1);
     font-size: max(16px, 1em) !important;
+  }
+}
+
+
+@media screen and (max-width: 768px), screen and (pointer: coarse) {
+  :root[data-studio-deployment="commercial"] .studio-app .studio-select-trigger {
+    font-size: max(16px, 1em) !important;
+    min-height: 44px;
   }
 }

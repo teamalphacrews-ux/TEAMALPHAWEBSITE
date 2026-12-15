@@ -61,8 +61,8 @@ export default function WorkloadPlot({ buckets, values, label, format, series })
     };
   }, [levelKey, reduced]);
 
-  return <div className="sx-desk-plot" aria-label="Upcoming studio workload">
-    <div className="sx-desk-plot-field">
+  return <div className="sx-desk-plot">
+    <div className="sx-desk-plot-field" aria-hidden="true">
       <div className="sx-desk-plot-bars" ref={field}>
         {buckets.map((row, i) => <div key={i} className="sx-desk-column" style={{ '--desk-step': i, '--desk-level': levels[i] }}
           title={label(row.start) + ' · ' + format(values[i]) + ' ' + series}>
@@ -74,6 +74,10 @@ export default function WorkloadPlot({ buckets, values, label, format, series })
         <path ref={line} d={linePath(levels)} pathLength="1" vectorEffect="non-scaling-stroke"/>
       </svg>
     </div>
-    <div className="sx-desk-plot-axis">{buckets.map(row => <small key={row.start}>{label(row.start)}</small>)}</div>
+    <div className="sx-desk-plot-axis" role="list" aria-label="Upcoming studio workload">
+      {buckets.map((row, i) => <small role="listitem" key={row.start}>
+        {label(row.start)}<span className="sr-only">, {format(values[i])} {series}</span>
+      </small>)}
+    </div>
   </div>;
 }

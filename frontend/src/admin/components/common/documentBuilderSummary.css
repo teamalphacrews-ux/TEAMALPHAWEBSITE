@@ -48,6 +48,7 @@
     min-height: 44px;
     padding: 0 8px 0 0;
     border: 0;
+    border-radius: var(--studio-radius-control, 12px);
     background: transparent;
     color: var(--studio-accent-ink-text, var(--studio-text));
     font: inherit;

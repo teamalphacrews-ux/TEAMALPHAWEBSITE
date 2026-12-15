@@ -14,7 +14,7 @@ export default function ProductFullPhoneCapture({ capture, className = '', loadi
     decoding: 'async',
   };
 
-  if (!phone || !framed) {
+  if ((!phone && framed !== 'always') || !framed) {
     return children
       ? <span className={classes + ' sx-unframed-media'}>{children}</span>
       : <img className={classes} {...screenshot} />;

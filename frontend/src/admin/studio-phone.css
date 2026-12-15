@@ -113,7 +113,6 @@
   .studio-app.studio-app.studio-personal-workspace .ops-assignment-button { display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; border-radius: 10px; background: var(--appearance-subtle); font-size: 13px; }
   .studio-app.studio-app.studio-personal-workspace .studio-crm-view-toggle button { min-width: 44px; min-height: 44px; }
   .studio-app.studio-app.studio-personal-workspace .studio-crm-project-crew button { font-size: 13px; padding-inline: 8px; }
-  .studio-app.studio-app.studio-personal-workspace .studio-crm-project-links { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .studio-app.studio-app.studio-personal-workspace .settings-search button { width: 44px; height: 44px; }
   .studio-app.studio-app.studio-personal-workspace .wa-setup summary { display: flex; align-items: center; font-size: 13px; }
   .studio-app.studio-app.studio-personal-workspace .ops-metrics .studio-metric { padding: 14px; }

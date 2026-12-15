@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import StudioButton from '../components/common/StudioButton';
+import { focusInlineError } from '../components/common/fieldValidation';
 import StudioSelect from '../components/common/StudioSelect';
 import { OperationsError, OperationsModal } from '../components/operations/OperationsUI';
 import { taskProjectLabel } from '../utils/taskClientGroups';
@@ -42,7 +43,7 @@ export function TaskEditorDialog({
         <label className="studio-field task-form-wide">
           <span>Internal task title <span aria-hidden="true">*</span></span>
           <input className="studio-input" name="title" value={form.title} required maxLength={200} pattern={String.raw`.*\S.*`}
-            onChange={event => change('title', event.currentTarget.value)} onInvalid={() => setTitleChecked(true)}
+            onChange={event => change('title', event.currentTarget.value)} onInvalid={event => { setTitleChecked(true); focusInlineError(event); }}
             aria-invalid={invalidTitle || undefined} aria-describedby={invalidTitle ? id + '-title-error' : undefined} />
           {invalidTitle && <small id={id + '-title-error'} className="task-field-error">Enter a task title.</small>}
         </label>
@@ -99,7 +100,7 @@ export function TaskEditorDialog({
           </label>
           <label className="studio-field task-form-wide"><span>Delivery or review link</span>
             <input ref={link} name="deliveryUrl" type="url" className="studio-input" maxLength={2000} value={form.deliveryUrl}
-              onChange={event => change('deliveryUrl', event.currentTarget.value)} onBlur={() => setLinkChecked(true)} onInvalid={() => setLinkChecked(true)}
+              onChange={event => change('deliveryUrl', event.currentTarget.value)} onBlur={() => setLinkChecked(true)} onInvalid={event => { setLinkChecked(true); focusInlineError(event); }}
               aria-invalid={linkChecked && invalidUrl || undefined} aria-describedby={id + '-url-help'} />
             <small id={id + '-url-help'} className={linkChecked && invalidUrl ? 'task-field-error' : undefined}>{linkChecked && invalidUrl
               ? 'Enter an HTTPS link without an embedded username or password.'

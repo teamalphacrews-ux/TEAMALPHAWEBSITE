@@ -1,0 +1,63 @@
+.xh-gallery { background: var(--paper); }
+.xh-tools,.xh-devices,.xh-caption,.xh-advance,.xh-viewer div,.xh-steps { display: flex; align-items: center; }
+.xh-tools { margin: 40px auto 24px; gap: 12px; }
+.xh-chooser { position: relative; margin-right: auto; min-width: 0; }
+.xh-chooser svg { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.xh .xh-chooser select { display: block; appearance: none; -webkit-appearance: none; background: white; border: 1px solid #d5d5d9; border-radius: 36px; font-size: 16px; font-weight: 600; min-height: 46px; padding: 8px 38px 8px 18px; width: 236px; max-width: 100%; text-overflow: ellipsis; }
+.xh-devices { background: #e6e6ea; padding: 3px; border-radius: 48px; }
+.xh-tools button,.xh-advance button,.xh-viewer button,.xh .xh-expand { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; color: #434346; transition: background .2s, color .2s; }
+.xh-devices button:hover { color: black; }
+.xh-devices button[aria-pressed=true] { background: white; color: #08080a; box-shadow: 0 2px 5px #0001; }
+.xh .xh-tone,.xh-advance button { background: #e6e6ea; }
+.xh-advance button:hover,.xh .xh-tone:enabled:hover { background: #d9d9dd; color: black; }
+.xh .xh-tone:disabled { opacity: .4; cursor: default; }
+.xh-capture {
+  position: relative; width: 100%; margin: 0 auto; aspect-ratio: 1440 / 900;
+  border-radius: clamp(12px,1.5vw,22px); background: white;
+  box-shadow: 0 18px 42px -12px #16151c24, 0 2px 7px #16151c0a;
+}
+.xh-capture[data-device=tablet] { max-width: 540px; aspect-ratio: 820 / 1180; }
+.xh-capture[data-device=phone] { max-width: 315px; aspect-ratio: 393 / 852; }
+.xh-capture img { position: absolute; width: 100%; height: 100%; inset: 0; border-radius: inherit; object-fit: contain; }
+.xh .xh-expand { position: absolute; background: #232326; color: white; right: -12px; bottom: -12px; }
+.xh .xh-expand:hover { background: #000; }
+.xh-capture .xh-retry { position: absolute; inset: 0; color: var(--blue); text-decoration: underline; }
+.xh-caption { justify-content: space-between; margin-top: 34px; gap: 24px; }
+.xh-caption p { color: var(--soft); text-wrap: pretty; }
+.xh-caption strong { color: var(--ink); font-weight: 650; }
+.xh-advance { gap: 10px; }
+.xh-advance span { font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 6px; }
+html:has(.xh-viewer[open]) { overflow: hidden; }
+.xh .xh-viewer { inset: 0; width: 100%; height: 100%; max-height: none; max-width: none; margin: 0; padding: 0; border: 0; color: white; background: #101012; }
+.xh-viewer[open] { display: flex; flex-direction: column; }
+.xh-viewer::backdrop { background: #101012; }
+.xh-viewer > div { padding: max(12px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 12px max(18px,env(safe-area-inset-left)); gap: 10px; }
+.xh-viewer strong { margin-right: auto; line-height: 1.25; }
+.xh-viewer button { background: #303036; color: white; }
+.xh-viewer button:hover { background: #414147; }
+.xh-viewer figure { padding: 0 14px max(18px,env(safe-area-inset-bottom)); overflow: auto; flex: 1; display: flex; }
+.xh-viewer figure img { flex: none; margin: auto; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.xh-viewer [data-large=true] img { max-height: none; max-width: none; width: max(135%, 720px); }
+.xh .xh-client { display: grid; grid-template-columns: 1fr minmax(34%, .9fr); align-items: center; gap: 9%; }
+.xh-client .xh-steps { gap: 8px; flex-wrap: wrap; margin-top: 28px; }
+.xh-steps button { min-height: 44px; padding: 9px 18px; font-size: 15px; font-weight: 550; border-radius: 45px; color: #404044; background: var(--paper); }
+.xh-steps button:hover { background: #e5e5e7; }
+.xh-steps [aria-pressed=true], .xh-steps [aria-pressed=true]:hover { background: var(--ink); color: white; }
+@media (max-width: 760px) {
+  .xh .xh-client { display: block; }
+  .xh-client .xh-steps { margin: 24px 0 30px; gap: 6px; }
+  .xh-client .xh-steps button { padding-inline: 13px; font-size: 14px; }
+  .xh-tools { gap: 7px; margin: 24px 0; }
+  .xh-caption { flex-direction: column-reverse; gap: 16px; margin-top: 22px; align-items: start; }
+  .xh-advance { width: 100%; }
+  .xh-advance span { margin-right: auto; }
+  .xh .xh-chooser select { padding-left: 12px; padding-right: 26px; }
+  .xh-chooser svg { right: 9px; }
+  .xh .xh-expand { right: -10px; bottom: -9px; }
+}
+@media (max-width: 520px) {
+  .xh-tools { flex-wrap: wrap; justify-content: center; column-gap: 12px; row-gap: 10px; }
+  .xh-chooser { width: 100%; }
+  .xh .xh-chooser select { width: 100%; padding-inline: 20px 36px; }
+  .xh-chooser svg { right: 15px; }
+}

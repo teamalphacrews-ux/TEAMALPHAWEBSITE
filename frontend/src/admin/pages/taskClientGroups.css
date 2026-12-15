@@ -7,7 +7,7 @@
   color: var(--studio-text);
 }
 
-.production-workspace-refined .sx-task-client-heading > h3 {
+.production-workspace-refined .sx-task-client-heading > h2 {
   min-width: 0;
   margin: 0;
   font-size: 1rem;

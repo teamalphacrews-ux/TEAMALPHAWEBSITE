@@ -1,3 +1,6 @@
+/* Keep the modal canvas local to the panel. Footer controls use the portal surface. */
+.calendar-event-dialog { --calendar-action-surface: var(--studio-glass-strong); }
+.calendar-event-dialog .studio-modal-footer { --studio-glass-strong: var(--calendar-action-surface); }
 .calendar-event-dialog > .ops-modal {
   --studio-glass-strong: var(--studio-canvas);
   --studio-glass-bg: var(--studio-canvas);

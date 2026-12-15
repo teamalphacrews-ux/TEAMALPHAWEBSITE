@@ -111,12 +111,13 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
-  .finance-page-actions {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
-    width: 100%;
+  .finance-page-actions { width: 100%; }
+  .finance-page-actions > :is(a, button) {
+    flex: 1 1 max-content;
+    max-width: 100%;
+    min-height: 44px;
+    justify-content: center;
   }
-  .finance-page-actions > :is(a, button) { min-height: 44px; justify-content: center; }
   .finance-view-navigation { gap: 0; }
   .finance-view-navigation > button { flex: 1 1 auto; padding-inline: 6px; font-size: .875rem; }
 }

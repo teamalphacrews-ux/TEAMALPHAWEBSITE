@@ -75,12 +75,12 @@ html[data-studio-appearance=dark] .studio-app.studio-app.studio-personal-workspa
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-currency-info { display: grid; gap: 4px; padding-block: 0 16px; font-size: 13px; line-height: 1.5; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-currency-info > span { color: var(--document-ui-muted); }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-editor-scroll { padding: 16px 28px 32px; scroll-padding-block: 16px; min-width: 0; }
-.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-compact { max-width: 1040px; margin: 0 auto 12px; color: var(--document-ui-muted); font-size: 13px; }
+.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-compact { max-width: 1040px; margin: 0 auto 12px; color: var(--document-ui-muted); font-size: var(--document-copy-size, 13px); }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-compact summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-compact summary::-webkit-details-marker { display: none; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-chevron { margin-left: auto; flex-shrink: 0; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-compact[open] .studio-offline-chevron { transform: rotate(180deg); }
-.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-compact summary small { font-size: 13px; }
+.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-compact summary small { font-size: var(--document-caption-size, 13px); }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-compact > div { padding: 0 0 12px; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .studio-offline-compact p { max-width: 70ch; line-height: 1.6; margin: 0 0 10px; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-paper { max-width: 1040px; padding: 0; margin: auto; border: 0; border-radius: 0; box-shadow: none; background: transparent; }

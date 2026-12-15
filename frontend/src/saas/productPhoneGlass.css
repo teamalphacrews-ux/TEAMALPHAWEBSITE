@@ -1,4 +1,4 @@
-@media screen and (max-width: 600px) {
+@media screen {
   /* Match the 355 × 772 display opening in the original 389 × 800 bezel. */
   .sx-phone-turn-face::after {
     content: '';
@@ -28,7 +28,7 @@
   .sx-lens-lower { --lens-coat: 49 41 67; --glint-left: 30%; --glint-top: 32%; }
 }
 
-@media screen and (max-width: 600px) and (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   .sx-phone-tour-stage[data-turning] .sx-phone-turn-face .sx-iphone-display::after {
     content: '';
     position: absolute;

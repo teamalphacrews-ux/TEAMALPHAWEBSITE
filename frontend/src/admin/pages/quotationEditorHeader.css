@@ -35,7 +35,7 @@
       width: 100%;
       min-height: 44px;
     }
-    :is(#sx-workspace-shell, .studio-app) .quote-document-editor .qw-quotation-toolbar > :only-child {
+    :is(#sx-workspace-shell, .studio-app) .quote-document-editor .qw-quotation-toolbar > :last-child:nth-child(odd) {
       grid-column: 1 / -1;
     }
   }

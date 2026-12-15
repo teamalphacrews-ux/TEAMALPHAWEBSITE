@@ -28,7 +28,7 @@ const openClaw = { to: assistantsPath, title: 'OpenClaw', copy: 'Check your priv
 function ConnectionGroup({ title, entries }) {
   const titleId = useId();
   return <section className="settings-connection-group" aria-labelledby={titleId}>
-    <h3 id={titleId}>{title}</h3>
+    <h2 id={titleId}>{title}</h2>
     <ul>
       {entries.map(({ to, title, copy, brand, icon, tone }) => (
         <li key={title}>

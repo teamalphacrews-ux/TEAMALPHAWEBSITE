@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { scaleTypographyCss } from '../styles/screenTypography.js';
+import { transformDeploymentHtml } from '../src/saas/releaseConfig.js';
 
 const load = relative => readFile(new URL(relative, import.meta.url), 'utf8');
 const fingerprint = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -30,12 +30,7 @@ export function commercialHomepage() {
       order: 'post',
       async handler(_options, bundle) {
         if (!commercial) return;
-        const [snapshot, scaleDefaults, typography, surfaces, handset, entry, polish] = await Promise.all([
-          load('./homepage.html'), load('../src/styles/screenTypography.css'), load('../src/styles/urbanist.css'),
-          load('../src/saas/commercialPublicSurface.css'), load('../src/saas/productHandset.css'),
-          load('./entry.js'),
-          load('../src/saas/productHomePolish.css'),
-        ]);
+        const [snapshot, entry] = await Promise.all([load('./homepage.html'), load('./entry.js')]);
         const showroom = this.getFileName(showroomEntry);
         const styles = new Set(), visited = new Set();
         const collectStyles = file => {
@@ -48,14 +43,9 @@ export function commercialHomepage() {
         };
         collectStyles(showroom);
         const showroomLinks = [...styles].map(path => `<link rel="stylesheet" href="/${path}">`).join('\n');
-        const phoneLayouts = await Promise.all(['Chapters', 'Hero', 'Galleries', 'Closing'].map(part =>
-          load(`../src/saas/productPhone${part}.css`)
-        ));
-        const page = snapshot
-          .replace('</head>', () => `<style>${scaleDefaults}\n${typography}\n${surfaces}\n${handset}\n${phoneLayouts.join('\n')}\n${polish}</style>\n${showroomLinks}</head>`)
-          // These style tags are emitted after Vite's CSS processing.
-          .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi,
-            (_, open, css, close) => open + scaleTypographyCss(css) + close)
+        const page = transformDeploymentHtml(snapshot, { VITE_STUDIO_DEPLOYMENT: 'commercial' })
+          .replace(/<meta name="theme-color"[^>]*>/, '<meta name="theme-color" content="#ffffff">')
+          .replace('</head>', () => showroomLinks + '</head>')
           .replace('</body>', () => `<script type="module" src="/${showroom}"></script></body>`);
         const homePath = `assets/commercial-home-${fingerprint(page)}.html`;
         const entryPath = `assets/commercial-entry-${fingerprint(entry)}.js`;

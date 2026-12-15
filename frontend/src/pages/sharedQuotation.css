@@ -70,7 +70,7 @@
   color: #ffffffc9;
   font-size: 11px;
 }
-.shared-quotation main {
+.shared-quotation > :is(main, section) {
   max-width: 960px;
   padding: 0 24px;
   margin: -55px auto 0;
@@ -312,7 +312,7 @@
   .sq-hero-content > p {
     font-size: 21px;
   }
-  .shared-quotation main {
+  .shared-quotation > :is(main, section) {
     padding: 0 12px;
   }
   .sq-paper {
@@ -354,7 +354,7 @@
   .shared-quotation {
     background: white;
   }
-  .shared-quotation main {
+  .shared-quotation > :is(main, section) {
     margin: 0;
     padding: 0;
     max-width: none;

@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT, SAAS_RELEASE_ENABLED } from '../../../saas/release';
 import { workspaceGuideTarget } from '../../../utils/workspaceGuide';
+import { workspacePageNames } from './workspaceNavigation';
 import WorkspacePageGuide from './WorkspacePageGuide';
 import StudioProductBrand from '../../../components/StudioProductBrand';
 import { formatStudioDate, studioDayKey } from '../../../utils/studioTime';
@@ -24,17 +25,17 @@ const destinations = [
   ['Shoot day','/admin/shoot-day','schedule crew location checklist'],
   ['Offline drafts','/admin/offline-drafts','local drafts recover offline'],
   ...(SAAS_RELEASE_ENABLED ? [['Workspace & plan', '/admin/workspace', 'studio team subscription monthly billing members invitations']] : []),
-  ["Contacts", "/admin/contacts", "clients leads address"], ["Projects", "/admin/studio-projects", "contact projects documents"], ["Quote templates", "/admin/quote-templates", "reusable proposal templates"],
+  ["Contacts", "/admin/contacts", "clients leads address"], ["Projects", "/admin/studio-projects", "contact projects documents"], [workspacePageNames.templates, "/admin/quote-templates", "reusable proposal templates"],
   ['Overview', '/admin', 'dashboard studio summary'], ['Enquiries', '/admin/crm', 'leads crm follow-up'],
-  ['Quotations', '/admin/quotations', 'proposals pricing services terms'], ['Data & backups', '/admin/data', 'nas storage folders backup checks'], ['Settings', '/admin/settings', 'studio profile configuration'],
+  ['Quotations', '/admin/quotations', 'proposals pricing services terms'], [workspacePageNames.data, '/admin/data', 'nas storage folders backup checks'], ['Settings', '/admin/settings', 'studio profile configuration'],
   ['Production projects', '/admin/projects', 'weddings bookings'], ['Crew & scheduling', '/admin/crew', 'photographers team assignments'],
   [IS_COMMERCIAL_DEPLOYMENT ? 'Tasks' : 'Post production', '/admin/post-production', 'post-production tasks editing delivery'], ['Calendar', '/admin/calendar', 'shoots events dates'],
   ['Invoices', '/admin/invoices', 'client billing documents'],
   ['Finance', '/admin/finance', 'invoices expenses payments'],
-  ['Integrations', '/admin/integrations', 'webhook enquiries connect automation'],
+  [workspacePageNames.integrations, '/admin/integrations', 'webhook enquiries connect automation'],
   ['Email', '/admin/email', 'gmail inbox sent mail messages'],
   ['WhatsApp', '/admin/whatsapp', 'business inbox messages clients templates'],
-  ['Client support', '/admin/chats', 'messages chat client project help'], ['Activity', '/admin/activity-log', 'notifications'], ['Team & access', '/admin/users', 'settings permissions users'],
+  [workspacePageNames.chats, '/admin/chats', 'messages chat client project help'], ['Activity', '/admin/activity-log', 'notifications'], ['Team & access', '/admin/users', 'settings permissions users'],
 ];
 
 import WorkspaceRecordSearch from './WorkspaceRecordSearch';
@@ -86,9 +87,9 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
   const notificationLogout = useRef(logout);
   const accountId = user?._id || user?.id || user?.email || 'current';
   const searchShortcut = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
-  const active = destinations.find(item => item[1] !== '/admin' && (item[1] === location.pathname || location.pathname.startsWith(item[1] + '/')))?.[0] || ({ '/admin/templates': 'Quote templates', '/admin/subscription': 'Subscription' }[location.pathname] || 'Overview');
+  const active = destinations.find(item => item[1] !== '/admin' && (item[1] === location.pathname || location.pathname.startsWith(item[1] + '/')))?.[0] || ({ '/admin/templates': workspacePageNames.templates, '/admin/subscription': 'Subscription' }[location.pathname] || 'Overview');
   const now = new Date();
-  const guide = IS_COMMERCIAL_DEPLOYMENT && canAccessStudioPath(user, location.pathname) && workspaceGuideTarget(location.pathname, location.search);
+  const guide = IS_COMMERCIAL_DEPLOYMENT && canAccessStudioPath(user, location.pathname) && workspaceGuideTarget(location.pathname, location.search, IS_COMMERCIAL_DEPLOYMENT);
   const pageTitle = <strong lang={preferences.language} dir="auto"><span className="studio-topbar-full-title">{t(active)}</span><span className="studio-topbar-phone-title">{t(active === 'Crew & scheduling' ? 'Crew' : active)}</span></strong>;
   useEffect(() => { notificationPreferences.current = preferences; studioZone.current = identity?.timezone; }, [preferences, identity?.timezone]);
   useEffect(() => { notificationLogout.current = logout; }, [logout]);
@@ -184,7 +185,7 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
         nativeNavigation ? <Link to="/admin" className="sx-desk-mobile-mark" aria-label="Studio X OS overview"><StudioProductBrand compact /></Link>
           : <button type="button" className="sx-desk-mobile-mark" aria-label="Open navigation" aria-expanded={navOpen} aria-controls="studio-navigation-drawer" onClick={onMenuClick}><Menu size={20} aria-hidden="true" /></button>
       ) : <StudioButton type="button" variant="icon" className="studio-menu-button studio-icon-button" label="Open navigation" icon={Menu} aria-expanded={navOpen} aria-controls="studio-navigation-drawer" onClick={onMenuClick} />}<span className="studio-topbar-workspace" lang={preferences.language} dir="auto">{t("Workspace")}</span><span className="studio-breadcrumb-separator" aria-hidden="true">/</span>
-        {guide ? <WorkspacePageGuide key={location.pathname + guide} target={guide} pageName={active}>{pageTitle}</WorkspacePageGuide> : pageTitle}
+        {guide ? <WorkspacePageGuide key={location.pathname + guide} target={guide} pageName={t(active)}>{pageTitle}</WorkspacePageGuide> : pageTitle}
       </div>
       <div className="studio-topbar-actions"><WorkspaceRecordSearch />
         {IS_COMMERCIAL_DEPLOYMENT && <time className="sx-desk-date" dateTime={studioDayKey(now, identity?.timezone)}>

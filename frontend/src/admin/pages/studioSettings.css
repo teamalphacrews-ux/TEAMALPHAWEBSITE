@@ -111,7 +111,7 @@
 .settings-brand-preview-identity strong{color:#252832!important;font-size:20px}
 .settings-brand-preview-sheet p{color:#636774!important;font-size:12px;line-height:1.8;margin:6px 0}
 .settings-brand-preview-rule{height:2px;background:var(--settings-preview-accent);margin:22px 0}
-.settings-brand-preview-sheet h4{font-size:26px;color:#252832!important;margin:20px 0 12px}
+.settings-brand-preview-sheet h3{font-size:26px;color:#252832!important;margin:20px 0 12px}
 .settings-brand-preview-accent{display:flex;align-items:center;gap:8px;font-size:10px;color:#636774;margin-top:25px}
 .settings-brand-preview-accent i{height:12px;width:12px;border-radius:50%;background:var(--settings-preview-accent)}
 .settings-pref-status{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--studio-muted);font-size:11px;line-height:1.7;margin-bottom:20px;padding:14px 16px;border:1px solid var(--studio-border);border-radius:14px}

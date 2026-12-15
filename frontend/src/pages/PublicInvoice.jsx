@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import axios from "axios";
 import { Printer, Download } from "lucide-react";
 import ClientPaymentDialog from "./ClientPaymentDialog";
+import { paymentOptions } from "../utils/clientPayment";
 import { API_BASE_URL } from "../utils/apiConfig";
 import { resolveStudioImage } from '../utils/settingsDefaults';
 import { documentAccentInk } from "../utils/documentAccent";
@@ -24,7 +25,12 @@ import {
   downloadInvoice,
 } from "../utils/invoiceDocument";
 
-export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onPaymentVerified, onMakePayment }) {
+export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onPaymentVerified, onMakePayment, paymentLabel }) {
+  const DocumentBody = onMakePayment || preview ? "section" : "main";
+  const actionLabel = preview ? "Payment instructions" : paymentLabel || (
+    paymentOptions(invoice, { allowCheckout: Boolean(paymentEndpoint) && typeof onPaymentVerified === "function" }).available
+      ? "Make payment" : "Payment details"
+  );
   const [payment, setPayment] = useState(false),
     [pdfError, setPdfError] = useState("");
   const closePayment = useCallback(() => setPayment(false), []);
@@ -90,7 +96,7 @@ export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onP
             : "Thank you. Your invoice is paid."}</p>
         </div>
       </header>
-      <main className="invoice-client-main">
+      <DocumentBody className="invoice-client-main" aria-label="Invoice details">
         <section className="invoice-paper invoice-summary-paper">
           <div className="invoice-paper-heading">
             <div className="invoice-document-identity">
@@ -149,7 +155,7 @@ export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onP
             <div className="invoice-payment-callout">
               <div><span>Amount due</span><strong>{money(outstanding)}</strong></div>
               <button type="button" className="invoice-pay-now" onClick={onMakePayment || (() => setPayment(true))}>
-                {preview ? "Payment instructions" : "Make payment"}
+                {actionLabel}
               </button>
             </div>
           )}
@@ -274,7 +280,7 @@ export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onP
             <a href={`mailto:${i.studio.email}`}>{i.studio.email}</a>
           )}
         </footer>
-      </main>
+      </DocumentBody>
       {payment && <ClientPaymentDialog invoice={invoice} onClose={closePayment} preview={preview} endpoint={paymentEndpoint} onVerified={onPaymentVerified} />}
     </div>
   );

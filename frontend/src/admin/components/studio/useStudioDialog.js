@@ -12,7 +12,7 @@ export default function useStudioDialog(onClose, { enabled = true, canClose = tr
     if (!dialog.hasAttribute('tabindex')) dialog.tabIndex = -1;
     const previousFocus = document.activeElement;
     const restoreScroll = lockDialogScroll(document);
-    const focusables = () => [...dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')].filter((node) => node.getClientRects().length);
+    const focusables = () => [...dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')].filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && node.getClientRects().length);
     const initialFocus = window.matchMedia('(max-width: 768px)').matches ? dialog : dialog.querySelector("[data-autofocus]") || focusables()[0] || dialog;
     initialFocus.focus({ preventScroll: true });
     const restoreBackground=isolateDialogBackground(dialog);

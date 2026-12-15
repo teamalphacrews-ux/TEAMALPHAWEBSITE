@@ -115,6 +115,15 @@
         grid-auto-columns: minmax(0, 1fr);
         gap: 8px;
         font-size: max(12px, calc(1.125rem * var(--sx-screen-type-scale, 1)));
+
+        @media (max-width: 360px) {
+          /* Give the two-word label more room without shrinking the hit targets. */
+          &:has(> .document-action-phone[data-document-action="share"]) {
+            grid-template-columns: minmax(0, .82fr) minmax(0, 1.06fr) minmax(0, 1fr) minmax(0, 1.2fr);
+          }
+          gap: 4px;
+          font-size: max(14px, calc(1rem * var(--sx-screen-type-scale, 1)));
+        }
       }
       & .document-editor-actions :is([data-document-action], .document-actions-menu > button) {
         --studio-control-icon-size: 18px;
@@ -125,7 +134,7 @@
         min-height: 52px;
         align-items: flex-start;
         padding: 8px 2px;
-        border: 0;
+        border: 1px solid transparent;
         border-radius: var(--studio-radius-control, 12px);
         background: var(--studio-canvas);
         color: var(--studio-text);
@@ -133,6 +142,8 @@
         font-size: 100% !important;
       }
       & .document-editor-actions .studio-button-content {
+        align-self: stretch;
+        justify-content: flex-start;
         flex-direction: column;
         align-items: center;
         flex-wrap: nowrap;

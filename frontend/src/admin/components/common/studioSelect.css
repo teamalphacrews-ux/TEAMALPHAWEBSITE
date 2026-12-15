@@ -33,7 +33,7 @@
  :is(.studio-app,.studio-crm-overlay) .studio-select{padding:0!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;height:auto;min-height:0}
  :is(.studio-app,.studio-crm-overlay) .studio-select-native{display:none!important}
  :is(.studio-app,.studio-crm-overlay) .studio-select-trigger{display:flex!important;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;min-height:44px;max-width:100%;padding:10px 12px!important;border:1px solid var(--studio-border)!important;border-radius:12px!important;background:var(--studio-surface)!important;color:var(--studio-text)!important;font:inherit;font-size:14px!important;line-height:1.4;text-align:left;box-shadow:none!important}
- :is(.studio-app,.studio-crm-overlay) .studio-select-value{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+ :is(.studio-app,.studio-crm-overlay) .studio-select-value{display:block;white-space:normal;overflow-wrap:anywhere;min-width:0}
  :is(.studio-app,.studio-crm-overlay) .studio-select-trigger>svg{flex-shrink:0;opacity:.65}
  :is(.studio-app,.studio-crm-overlay) .studio-select-trigger:focus-visible{outline:2px solid #5383ef;outline-offset:2px}
  :is(.studio-app,.studio-crm-overlay) .studio-select-trigger:disabled{opacity:.5}

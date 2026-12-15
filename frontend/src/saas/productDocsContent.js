@@ -1065,6 +1065,15 @@ export const DOC_GUIDES = [
         ]
       },
       {
+        "id": "connections",
+        "title": "Find a connected service",
+        "steps": [
+          { "title": "Open Connections", "body": "In Settings, choose Connections to see the services available to your account." },
+          { "title": "Choose a service", "body": "Open an email, WhatsApp or calendar entry for its setup. Writing assistants and Google Drive open their sections in Integrations." },
+          { "title": "Check the destination", "body": "Review the connection status there. For links that clients see, open Studio profile instead." }
+        ]
+      },
+      {
         "id": "identity-documents",
         "title": "Review identity and document defaults",
         "paragraphs": [
@@ -1401,20 +1410,40 @@ export const DOC_GUIDES = [
   },
   {
     "slug": "backups",
-    "title": "Create a backup and understand recovery limits",
-    "summary": "Prepare encrypted workspace backups carefully and treat restore as a replacement operation rather than routine cleanup.",
+    "title": "Track footage and manage recovery",
+    "summary": "Catalogue storage locations, check backup status and review the recovery tools available to your studio.",
     "category": "recovery",
     "sections": [
       {
+        "id": "storage",
+        "title": "Catalogue footage and check backups",
+        "steps": [
+          { "title": "Add a storage record", "body": "In Data & backups, choose Add storage record. Enter the record name and primary folder location without passwords." },
+          { "title": "Record the backup location", "body": "Choose the project and media type. Enter the backup folder and mark it Verified only after checking the copy yourself." },
+          { "title": "Keep the catalogue current", "body": "Save changes, then use the backup status filter to find folders that need attention. The catalogue stores metadata. It cannot scan drives, move files or copy your originals." }
+        ]
+      },
+      {
+        "id": "recovery",
+        "deployment": "commercial",
+        "title": "Recover records and review a reset",
+        "steps": [
+          { "title": "Check the Recovery bin first", "body": "As the studio owner, open Settings → Data management. Check the record and expiry date in the Recovery bin. Choose Restore to review an eligible record." },
+          { "title": "Review recovery limits", "body": "Restored documents need new client links and reminders. Reset studio data permanently clears business data and disconnects integrations. Your sign-in and plan stay active." },
+          { "title": "Keep a separate copy", "body": "If available in the reset review, Download backup saves an optional JSON copy of business records. It excludes passwords, keys and uploaded files. Keep originals separately. Choose Cancel to leave without resetting." }
+        ]
+      },
+      {
         "id": "create",
+        "deployment": "personal",
         "title": "Save a usable backup",
         "paragraphs": [
-          "Data & backups can create an encrypted workspace archive when recovery is ready. The archive does not replace your separate backup of hosted photo or video originals. Passwords, active sessions, API keys and Google connections are excluded."
+          "Backups & recovery can create an encrypted workspace archive when recovery is ready. The archive does not replace your separate backup of hosted photo or video originals. Passwords, active sessions, API keys and Google connections are excluded."
         ],
         "steps": [
           {
             "title": "Check readiness",
-            "body": "Open Data & backups or Backups & recovery and read the recovery-key or verification message."
+            "body": "In Settings, open Backups & recovery and read the recovery-key or verification message."
           },
           {
             "title": "Create the archive",
@@ -1434,6 +1463,7 @@ export const DOC_GUIDES = [
       },
       {
         "id": "restore",
+        "deployment": "personal",
         "title": "Plan a restore before starting",
         "paragraphs": [
           "Restore from file replaces current workspace data. It signs users out, disables restored team accounts until fresh passwords are set, resets client links/reminders and requires provider reconnection. A backup file alone is not a reason to overwrite an active studio."
@@ -1603,3 +1633,11 @@ export const DOC_GUIDES = [
     ]
   }
 ];
+
+export function guidesForDeployment(commercial) {
+  const deployment = commercial ? 'commercial' : 'personal';
+  return DOC_GUIDES.map(guide => ({
+    ...guide,
+    sections: guide.sections.filter(section => !section.deployment || section.deployment === deployment),
+  }));
+}

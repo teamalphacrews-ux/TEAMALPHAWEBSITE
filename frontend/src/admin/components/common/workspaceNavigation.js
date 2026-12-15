@@ -80,6 +80,17 @@ const commercialGroups = [
 const workspacePages = new Map(
   [...workspacePrimaryItems, ...workspaceNavigationGroups.flatMap(group => group.items)].map(item => [item.path, item]),
 );
+// Use the navigation labels for workspace headings and browser titles.
+// Both active template routes share the same destination name.
+const templateTitle = 'Quote templates';
+export const workspacePageNames = {
+  chats: workspacePages.get('/admin/chats').name,
+  data: workspacePages.get('/admin/data').name,
+  integrations: workspacePages.get('/admin/integrations').name,
+  templates: templateTitle,
+  'quote-templates': templateTitle,
+};
+
 const commercialTasks = { name: 'Tasks', path: '/admin/post-production', icon: ListTodo };
 
 export function commercialNavSections(user, translate) {

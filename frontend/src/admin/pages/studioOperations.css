@@ -90,10 +90,7 @@
 .studio-ops .ops-crew-table th:first-child, .studio-ops .ops-crew-table td:first-child { padding-left:22px; }
 .studio-ops .ops-role-select { font-size:11px; width:auto; max-width:160px; min-height:37px; padding:8px 26px 8px 10px; }
 .studio-ops .ops-person { display:flex; gap:10px; align-items:center; }
-.studio-ops .ops-avatar { display:flex; align-items:center; justify-content:center; width:35px; height:35px; border-radius:50%; background:var(--brand-paper); color:var(--studio-muted); border:1px solid var(--brand-stone); flex-shrink:0; font-size:11px; letter-spacing:-.02em; }
-.studio-ops .ops-avatar.tone-1 { background:var(--studio-palette-surface,#f1eadd); color:var(--studio-palette-ink,#a78d61); border-color:var(--studio-palette-border,#e8dfcf); }
-.studio-ops .ops-avatar.tone-2 { background:#e9efea; color:#7b9786; border-color:#dfe7e0; }
-.studio-ops .ops-avatar.tone-3 { background:#f3e8e5; color:#b18d80; border-color:#edddd7; }
+.studio-ops .ops-avatar { display:flex; align-items:center; justify-content:center; width:35px; height:35px; border-radius:50%; background:var(--appearance-subtle); color:var(--studio-text); border:1px solid var(--studio-border); flex-shrink:0; font-size:12px; font-weight:500; letter-spacing:-.02em; }
 .studio-ops .ops-person-email { display:block; color:var(--brand-muted); font-size:11px; margin-top:4px; }
 .studio-ops .ops-person-email:hover { color:var(--brand-accent); }
 .studio-ops .ops-role-label { display:block; font-size:11px; color:var(--brand-muted); line-height:1.6; }

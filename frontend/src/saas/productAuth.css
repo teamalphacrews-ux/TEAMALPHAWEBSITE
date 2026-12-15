@@ -21,7 +21,7 @@
 .saas-auth .saas-field input{background:#1b1b1b;border-color:#3c3c3c;border-radius:8px;color:#fff;font-size:15px}
 .saas-auth .saas-field input:focus{border-color:#9daceb;box-shadow:0 0 0 3px #738aff30}
 .saas-auth .saas-field input::placeholder{color:#888}
-.saas-auth .saas-password button{color:#a7a7a7}
+.saas-auth .saas-password button { color: #d1d5db; border-radius: 10px; font-size: 14px; line-height: 1.4; }
 .saas-auth .saas-primary{background:#fff;color:#111;border-color:#fff;border-radius:8px;font-size:14px}
 .saas-auth .saas-primary:hover:not(:disabled){background:#e8e8e8}
 .saas-auth .saas-primary:disabled{cursor:not-allowed}
@@ -58,7 +58,7 @@
 .saas-auth .saas-config-status strong { color: #f5f5f5; font-size: 14px; font-weight: 500; line-height: 1.6; }
 .saas-auth .saas-config-status p { margin: 10px 0 0; overflow-wrap: anywhere; }
 .saas-auth .saas-invite-summary a { gap: 7px; color: #d1dcff; }
-.saas-auth .saas-auth-footer a { color: #b7bbcf; }
+.saas-auth .saas-auth-footer a { color: #b7bbcf; font-size: 14px; line-height: 1.5; }
 .saas-auth .saas-social-button { position: relative; padding-inline: 28px; }
 .saas-auth .saas-social-button[aria-busy=true] { opacity: 1; cursor: progress; }
 .saas-auth .saas-provider-progress { position: absolute; right: 13px; }

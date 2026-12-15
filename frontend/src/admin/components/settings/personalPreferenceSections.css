@@ -123,6 +123,7 @@
 }
 
 .settings-locale-sample > small {
+  font-size: .75rem;
   color: var(--studio-muted);
 }
 

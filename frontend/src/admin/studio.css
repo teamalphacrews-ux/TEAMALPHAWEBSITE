@@ -282,7 +282,7 @@ textarea.studio-input { min-height: 90px; resize: vertical; }
 .studio-app .studio-sidebar-profile { border-color:var(--brand-stone); padding:16px 6px 20px; }
 .studio-app .studio-sidebar-profile strong { color:var(--brand-ink); font-size:12px; font-weight:500; }
 .studio-app .studio-sidebar-profile small { color:var(--brand-muted); font-size:10px; }
-.studio-app .studio-avatar, .studio-app .reference-avatar, .studio-app .studio-crm-avatar, .studio-app .studio-ops .ops-avatar[class*="tone-"] { background:#e8dfd1; border-color:var(--brand-stone); color:var(--brand-muted); font-family:inherit; font-weight:500; }
+.studio-app .studio-avatar, .studio-app .reference-avatar, .studio-app .studio-crm-avatar { background:#e8dfd1; border-color:var(--brand-stone); color:var(--brand-muted); font-family:inherit; font-weight:500; }
 .studio-app .studio-sidebar-profile button { color:var(--brand-muted); }
 .studio-app .studio-topbar { height:64px; background:#fff; padding:0 32px; border-color:var(--brand-stone); }
 .studio-app .studio-topbar-context strong { color:var(--brand-muted); font-size:13px; font-weight:500; }

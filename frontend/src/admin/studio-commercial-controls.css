@@ -1,6 +1,6 @@
 /* Shared commercial control contract. The existing material/semantic tokens own
    appearance; this layer owns geometry, glyph scale and state feedback. */
-html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass {
+html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-crm-overlay) {
   --studio-control-height: 44px;
   --studio-control-icon-size: 18px;
   --studio-navigation-icon-size: 20px;
@@ -43,7 +43,7 @@ html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.stud
   transform: none;
 }
 
-html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.studio-button,.reference-button,.ops-button,.qw-button,.qw-primary,.invoice-primary,.invoice-btn,.invoice-btn-secondary,.workspace-action-trigger) {
+html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-crm-overlay :is(.studio-modal-footer,.studio-crm-assign)) :is(.studio-button,.reference-button,.ops-button,.qw-button,.qw-primary,.invoice-primary,.invoice-btn,.invoice-btn-secondary,.workspace-action-trigger) {
   min-height: var(--studio-control-height);
   gap: var(--studio-control-gap);
   padding: 9px 16px;
@@ -85,7 +85,7 @@ html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.stud
 @media (min-width: 761px) {
   html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass .studio-topbar .studio-record-search-trigger { width: auto; flex: 1 1 220px; max-width: 400px; padding: 0 14px; justify-content: flex-start; }
 }
-html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.studio-button,.reference-button,.ops-button,.qw-button,.qw-primary,.invoice-primary,.invoice-btn,.invoice-btn-secondary,.studio-icon-button,.reference-icon-button,.ops-icon-button,.qw-icon-button,.sx-task-icon) :is(svg.lucide,svg.studio-icon) {
+html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-crm-overlay :is(.studio-modal-footer,.studio-crm-assign)) :is(.studio-button,.reference-button,.ops-button,.qw-button,.qw-primary,.invoice-primary,.invoice-btn,.invoice-btn-secondary,.studio-icon-button,.reference-icon-button,.ops-icon-button,.qw-icon-button,.sx-task-icon) :is(svg.lucide,svg.studio-icon) {
   width: var(--studio-control-icon-size) !important;
   height: var(--studio-control-icon-size) !important;
   min-width: var(--studio-control-icon-size);

@@ -64,7 +64,7 @@ function TaskActions({ task, busyId, canWrite, canDelete, toggleTask, openEditor
 export function TaskClientHeading({ group, id, children }) {
   const count = group.tasks.length;
   return <div className="sx-task-client-heading">
-    <h3 id={id}>{group.name}</h3><span>{count} {count === 1 ? 'task' : 'tasks'}</span>{children}
+    <h2 id={id}>{group.name}</h2><span>{count} {count === 1 ? 'task' : 'tasks'}</span>{children}
   </div>;
 }
 
@@ -88,7 +88,7 @@ function TaskCard({ task, clientName, lane, dragged, setDragged, finishDrag, ...
   </article>;
 }
 
-function StageBoard({ group, showEmptyStages, ...options }) {
+function StageBoard({ group, groupHeadingId, showEmptyStages, ...options }) {
   const boardId = useId();
   const [dragged, setDragged] = useState(null);
   const [target, setTarget] = useState(null);
@@ -98,7 +98,7 @@ function StageBoard({ group, showEmptyStages, ...options }) {
   const mayDrop = lane => options.canWrite && !options.busyId && dragged && taskLane(dragged) !== lane.id;
   return <div className="sx-task-board" role="region" tabIndex={0} aria-label={'Production stages for ' + group.name}
     style={{ '--sx-task-lane-count': visible.length }} data-show-empty={showEmptyStages || undefined} data-dragging={Boolean(dragged) || undefined}>
-    {visible.map(lane => <section className="task-record-lane" key={lane.id} data-lane={lane.id} aria-labelledby={boardId + lane.id}
+    {visible.map(lane => <section className="task-record-lane" key={lane.id} data-lane={lane.id} aria-labelledby={groupHeadingId + ' ' + boardId + lane.id}
       data-drop-target={target === lane.id || undefined}
       onDragOver={event => {
         if (!mayDrop(lane)) return;
@@ -108,7 +108,7 @@ function StageBoard({ group, showEmptyStages, ...options }) {
       }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setTarget(null); }}
       onDrop={event => { if (mayDrop(lane)) { event.preventDefault(); options.moveTask(dragged, lane); } finishDrag(); }}>
-      <header><h4 id={boardId + lane.id}>{lane.title}</h4><span>{lane.items.length}</span></header>
+      <header><h3 id={boardId + lane.id}>{lane.title}</h3><span>{lane.items.length}</span></header>
       {lane.items.map(task => <TaskCard key={task._id} task={task} clientName={group.name} lane={lane} dragged={dragged} setDragged={setDragged} finishDrag={finishDrag} {...options} />)}
       {!lane.items.length && <p className="task-record-lane-empty">No tasks in this stage.</p>}
     </section>)}
@@ -125,7 +125,7 @@ export function ClientTaskBoards({ groups, ...options }) {
         {index === 0 && hasEmpty && <button type="button" className="task-empty-stage-toggle" aria-controls={groupId} aria-expanded={showEmpty}
           onClick={() => setShowEmpty(value => !value)}>{showEmpty ? 'Hide empty stages' : 'Show empty stages'}<ChevronDown size={14} aria-hidden="true" /></button>}
       </TaskClientHeading>
-      <StageBoard group={group} showEmptyStages={showEmpty} {...options} />
+      <StageBoard group={group} groupHeadingId={groupId + group.key} showEmptyStages={showEmpty} {...options} />
     </section>)}</div>;
 }
 

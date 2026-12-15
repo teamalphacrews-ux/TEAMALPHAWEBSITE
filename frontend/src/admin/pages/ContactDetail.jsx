@@ -1,3 +1,4 @@
+import RecordArchiveDialog from '../components/operations/RecordArchiveDialog';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useAuth } from '../../context/AuthContext';
 import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
@@ -68,6 +69,7 @@ function ContactRecord({ id }) {
   const [requestedTab, setTab] = useState("Overview"),
     [editing, setEditing] = useState(false),
     [deleting, setDeleting] = useState(false),
+    [confirmArchive, setConfirmArchive] = useState(false),
     [newProject, setNewProject] = useState(false),
     [document, setDocument] = useState(null),
     [busy, setBusy] = useState(false);
@@ -141,12 +143,6 @@ function ContactRecord({ id }) {
   const archive = async () => {
     if (!canEditContact || busy) return;
     const archived = !contact.archived;
-    if (
-      !window.confirm(
-        `${archived ? "Archive" : "Restore"} ${name}? Their documents and projects will be kept.`,
-      )
-    )
-      return;
     setBusy(true);
     try {
       await workspaceRequest("patch", "/api/contacts/" + id, { archived });
@@ -156,6 +152,7 @@ function ContactRecord({ id }) {
     } catch (err) {
       toast.error(recordError(err));
     } finally {
+      setConfirmArchive(false);
       setBusy(false);
     }
   };
@@ -180,8 +177,8 @@ function ContactRecord({ id }) {
         </div>
         <div className="reference-contact-actions">
           {(canEditContact || canDeleteContact) && <WorkspaceActionMenu label="Contact actions" disabled={busy}>
-            {canEditContact && <button type="button" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit contact</button>}
-            {canEditContact && <button type="button" onClick={archive}>
+            {canEditContact && <button type="button" aria-haspopup="dialog" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" />Edit contact</button>}
+            {canEditContact && <button type="button" aria-haspopup="dialog" onClick={() => setConfirmArchive(true)}>
               {contact.archived ? <ArchiveRestore size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}
               {contact.archived ? 'Restore contact' : 'Archive contact'}
             </button>}
@@ -335,6 +332,15 @@ function ContactRecord({ id }) {
           </ReferenceSection>
         </aside>
       </div>
+      {confirmArchive && canEditContact && <RecordArchiveDialog
+        kind="contact"
+        label={name}
+        retention="Their documents and projects will be kept."
+        restore={contact.archived}
+        busy={busy}
+        onClose={() => setConfirmArchive(false)}
+        onConfirm={archive}
+      />}
       {deleting && canDeleteContact && <ContactDeleteDialog
         contact={contact}
         onClose={() => setDeleting(false)}

@@ -5,12 +5,11 @@ import { useAuth } from '../context/AuthContext';
 import { isWorkspaceSession, openWorkspaceSession, roleLabel, saasRequest, safeDate } from './api';
 import { SignupFrame, PasswordField } from './AuthFrame';
 import { SocialAuthButtons } from './SocialAuth';
-import { publicSignupMode } from './publicAuthConfig';
+import { publicSignupMode, socialProviderState } from './publicAuthConfig';
 import { usePublicConfig } from './usePublicConfig';
 import PublicConfigStatus from './PublicConfigStatus';
 import { useSignupPlan } from './useSignupPlan';
 import { SIGNUP_PLAN_NAMES } from './signupIntent';
-import './saas.css';
 
 const failureMessage = error => error?.message === 'Failed to fetch' ? 'We could not reach Studio OS. Check your connection and try again.' : error?.message || 'Please try again.';
 export function SignupPage() {
@@ -39,22 +38,28 @@ export function SignupPage() {
       setForm(previous => ({ ...previous, password: '' })); await openWorkspaceSession(result);
     } catch (failure) { setError(failureMessage(failure)); } finally { submitting.current = false; setBusy(false); }
   };
-  return <SignupFrame plan={plan} title="Make space for your studio." description="Create your studio workspace and bring your team into one connected place.">
-    <div className="saas-invite-summary" aria-label="Selected plan">
-      <span>Plan you’re exploring: {SIGNUP_PLAN_NAMES[plan]}</span>
-      <small>Your choice stays with you during signup. All new studios start with a Starter trial for up to 5 team members; paid plans are not activated here.</small>
-      <Link to="/studio-os#plans">Compare plans <ArrowRight size={13} /></Link>
+  const hasProvider = ['google', 'apple'].some(provider => socialProviderState(config, provider, 'signup', loading) === 'ready');
+  const closed = !loading && !configError && signupMode === 'closed';
+  return <SignupFrame plan={plan} showOverview={closed} title={closed ? 'Studio registration' : 'Create your studio.'}
+    description={closed ? 'From the first enquiry to the final delivery.' : 'Keep bookings, payments and delivery in one workspace.'}>
+    <div className="xh-choice" aria-label="Selected plan">
+      <strong>{SIGNUP_PLAN_NAMES[plan]} plan</strong>
+      <a href="/studio-os#plans">Compare plans <ArrowRight size={15}/></a>
     </div>
     <PublicConfigStatus loading={loading} slow={slow} error={configError} retry={retry} />
-    {!loading && !configError && signupMode === 'closed' && <div className="saas-info">
-      <h2>New studio registration is not available yet.</h2>
-      <p>Please return when registration opens, or sign in to your existing studio.</p>
-      <Link to={'/studio-os/login?plan=' + plan}>Go to sign in <ArrowRight size={13} /></Link>
-    </div>}
-    {signupMode !== 'closed' && <>
-      <SocialAuthButtons config={config} loading={loading} plan={plan} purpose="signup" disabled={busy || providerBusy} onStart={beginProvider} onFinish={finishProvider} />
-      {signupMode === 'all' && <div className="saas-auth-divider"><span>or continue with email</span></div>}
-      <div className="saas-trial-note"><span><ShieldCheck size={16} />{Number(config.trialDays) || 14}-day Starter trial</span><small>No payment details required to get started.</small></div>
+    {closed ? <div className="saas-info">
+      <h2>Registration is closed.</h2>
+      <p>Existing members can sign in. If you’re new, you can explore the sample studio without an account.</p>
+      <a className="xh-btn xh-big" href="/studio-os#product-demo">Explore the workspace <ArrowRight size={16} /></a>
+    </div> : signupMode !== 'closed' && <>
+      <div className="saas-trial-note">
+        <span><ShieldCheck size={17}/>{Number(config.trialDays) || 14}-day Starter trial</span>
+        <small>Start with up to 5 team members. No payment details required.{plan !== 'starter' && ' Your plan choice is saved. No paid plan is activated.'}</small>
+      </div>
+      {hasProvider && <>
+        <SocialAuthButtons config={config} loading={loading} plan={plan} purpose="signup" disabled={busy || providerBusy} onStart={beginProvider} onFinish={finishProvider} />
+        {signupMode === 'all' && <div className="saas-auth-divider"><span>or continue with email</span></div>}
+      </>}
     </>}
     {signupMode === 'all' && <form onSubmit={submit} className="saas-auth-form">
       <fieldset disabled={busy || providerBusy}>
@@ -64,7 +69,7 @@ export function SignupPage() {
           <label className="saas-field"><span>Last name</span><input name="lastName" value={form.lastName} onChange={change} required maxLength={120} autoComplete="family-name" /></label>
         </div>
         <label className="saas-field"><span>Work email</span><input name="email" type="email" value={form.email} onChange={change} required maxLength={254} autoComplete="email" placeholder="you@yourstudio.com" /></label>
-        <PasswordField value={form.password} onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} description="Use at least 12 characters. You’ll be the owner of this studio." />
+        <PasswordField value={form.password} onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} description="Use at least 12 characters. You’ll be the studio owner." />
         {error && <p className="saas-error" role="alert">{error}</p>}
         <button className="saas-primary" type="submit" disabled={busy || providerBusy} aria-busy={busy}>{busy ? 'Creating your studio…' : 'Create my studio'}<ArrowRight size={16} /></button>
       </fieldset>
@@ -83,7 +88,7 @@ export function AcceptInvitationPage() {
     try { const result = await saasRequest('/invitations/' + encodeURIComponent(inviteToken || '') + '/accept', { method: 'POST', publicRequest: true, body: { ...form, firstName: form.firstName.trim(), lastName: form.lastName.trim() } }); if (!isWorkspaceSession(result)) throw new Error('Your studio access could not be confirmed. Please sign in.'); setForm(previous => ({ ...previous, password: '' })); await openWorkspaceSession(result); }
     catch (failure) { setError(failureMessage(failure)); } finally { submitting.current = false; setBusy(false); }
   };
-  return <SignupFrame invitation title={invite ? 'You’re invited to ' + invite.studioName + '.' : 'Join your studio.'} description="A shared space for the people behind every story.">
+  return <SignupFrame title={invite ? 'You’re invited to ' + invite.studioName + '.' : 'Join your studio.'} description="A shared space for the people behind every story.">
     {loading ? <p className="saas-info" role="status">Checking your invitation…</p> : !invite ? <>
       {error && <p className="saas-error" role="alert">{error}</p>}
       <div className="saas-info"><h2>This invitation could not be opened.</h2><p>Ask the studio owner for a new link if this invitation has expired or been revoked.</p><Link to="/auth">Back to sign in <ArrowRight size={13} /></Link></div>

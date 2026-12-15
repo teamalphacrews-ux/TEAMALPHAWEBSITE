@@ -125,7 +125,6 @@ export default function Calendar() {
     }, { replace: true, preventScrollReset: true });
   };
   const setQuery = search => changeCalendar({ search });
-  const clearFilters = () => changeCalendar({ search: '', crew: '' });
   const useTopbarSearch = useWorkspaceModuleSearch({ label: 'Search events or locations', query, onChange: setQuery });
   const callbackResult = sessionParams.get('sync');
   const todayKey = studioDayKey(now, timezone);
@@ -173,6 +172,11 @@ export default function Calendar() {
   const focusDayHeading = () => {
     dayHeading.current?.scrollIntoView({ block: 'nearest' });
     dayHeading.current?.focus({ preventScroll: true });
+  };
+  const showEmptyAgenda = view === 'agenda' && !agenda.length && (data.length > 0 || (!loading && !error));
+  const clearFilters = () => {
+    changeCalendar({ search: '', crew: '' });
+    if (view === 'agenda') focusDayHeading();
   };
   const openDayAgenda = date => {
     if (agendaScope === 'day' && selected === date) {
@@ -361,7 +365,7 @@ export default function Calendar() {
               {[...new Set(crew.map(person => person.name).filter(Boolean))].map(name => <option key={name} value={name}>{name}</option>)}
             </StudioSelect>}
             {useTopbarSearch && query.trim() && <span className="calendar-query-status" role="status">“{query.trim()}”</span>}
-            {filtered && <StudioButton type="button" variant="ghost" onClick={clearFilters}>Clear filters</StudioButton>}
+            {filtered && !showEmptyAgenda && <StudioButton type="button" variant="ghost" onClick={clearFilters}>Clear filters</StudioButton>}
             <StudioButton type="button" className="calendar-today" onClick={goToday}>Today</StudioButton>
           </div>
         </div>

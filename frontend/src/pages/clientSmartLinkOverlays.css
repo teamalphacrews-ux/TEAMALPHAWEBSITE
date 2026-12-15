@@ -176,6 +176,39 @@
   }
 }
 
+/* On short screens, keep the composer and Close visible. Only the thread scrolls. */
+@media screen and (max-height: 520px) {
+  .client-project.cp-dashboard.studio-client-glass.studio-client-radiance[data-theme] {
+    & .cp-chat-launcher[aria-expanded="true"] { display: none; }
+    & #project-support {
+      --chat-top: max(12px, env(safe-area-inset-top));
+      --chat-bottom: max(12px, env(safe-area-inset-bottom));
+      height: calc(100dvh - var(--chat-top) - var(--chat-bottom));
+      max-height: none;
+      overflow: auto;
+    }
+    & #project-support .cp-chat-heading { padding: 8px 12px; }
+    & #project-support .cp-messages {
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: none;
+      padding: 8px 12px;
+    }
+    & #project-support .cp-compose { padding: 8px 12px; }
+    & #project-support .cp-compose > label { margin-bottom: 4px; }
+    & #project-support .cp-compose textarea {
+      display: block;
+      min-height: 48px;
+      height: 48px;
+      padding-block: 8px;
+    }
+    & #project-support .cp-compose > div { margin-top: 8px; }
+    @media (min-width: 681px) {
+      & #project-support { bottom: var(--chat-bottom); }
+    }
+  }
+}
+
 @media screen and (prefers-reduced-motion: reduce) {
   body:has(.client-project.studio-client-radiance) :is(#project-support, .cp-chat-launcher, .cmp-payment-dialog),
   body:has(.client-project.studio-client-radiance) :is(#project-support, .cmp-payment-dialog) :is(button,a,textarea) { animation: none; transition: none; }

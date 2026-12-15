@@ -61,12 +61,12 @@ export function OfflineDraftStatus({draft,compact=false}) {
   if(!draft.enabled)return null;
   if(compact&&draft.online&&!draft.candidate&&!['uncertain','unavailable'].includes(draft.status))return <details className="studio-offline-compact"><summary><CloudOff size={15} aria-hidden="true"/><span>Device backup</span><small>{draft.status==='loading'?'Checking…':draft.status==='saving'?'Updating copy…':draft.isCurrent?'Current copy available':'Recovery options'}</small><ChevronDown className="studio-offline-chevron" size={16} aria-hidden="true"/></summary><div><p>Studio saves keep your quotation with the team. A device copy is private to this browser and is never sent to your client. After restoring it, save to your studio before sharing.</p><button type="button" className="studio-button small" onClick={()=>draft.saveNow()} disabled={!draft.ready||draft.status==='saving'}>Save device copy</button></div></details>;
   const messages={loading:'Checking for a local draft…',idle:'Edits can be kept on this device.',saving:'Saving a local draft…',local:'Draft saved on this device. It has not been sent.',synced:'Saved to your studio.',uncertain:'The last submission could not be confirmed. Check your studio records before submitting again.',unavailable:'Local draft storage is unavailable.'};
-  return <aside className={'studio-offline-draft is-'+draft.status}>
+  return <div className={'studio-offline-draft is-'+draft.status}>
     <div className="studio-offline-draft-title"><CloudOff size={16}/><strong>{draft.candidate?'Continue your saved draft?':draft.online?'Local draft':'You’re offline'}</strong></div>
     {draft.candidate?<><p>A draft from {new Date(draft.candidate.updatedAt).toLocaleString()} is available on this device. Restoring replaces the fields in this form.{draft.candidate.uncertain?' Its last submission was not confirmed. Check for an existing record before creating another.':''}</p><div><button type="button" className="studio-button small" onClick={draft.restore}>Restore draft</button><button type="button" className="studio-button small" onClick={draft.discard}>Discard local draft</button></div></>:<p role="status">{messages[draft.status]||messages.idle}</p>}
     {draft.error&&<p role="alert">{draft.error}</p>}
     {!draft.candidate&&draft.status!=='synced'&&<button type="button" className="studio-button small" onClick={()=>draft.saveNow()} disabled={!draft.ready||draft.status==='saving'}>Save on this device</button>}
-  </aside>;
+  </div>;
 }
 const kindLabel={enquiry:'Enquiry',quotation:'Quotation','project-note':'Project note'};
 export function OfflineDraftsHub(){

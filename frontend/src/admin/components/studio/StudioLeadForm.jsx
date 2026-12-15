@@ -102,7 +102,7 @@ export default function StudioLeadForm({ initialData, onClose, onSaved }) {
             <label className="studio-field">Cloud folder password<input className="studio-input" value={data.cloudPassword} onChange={set("cloudPassword")} autoComplete="off" /></label></>}
           </div></div>}
           <div className="studio-crm-form-section"><label className="studio-field">Internal notes<textarea rows={3} className="studio-input" value={data.notes} onChange={set("notes")} placeholder="Visible to your studio team" /></label></div></details>
-          <footer className="studio-modal-footer"><button type="button" className="studio-button" onClick={onClose} disabled={saving}>Cancel</button><StudioButton type="submit" variant="primary" loading={saving} loadingLabel="Saving enquiry">{editing ? "Save changes" : "Create enquiry"}</StudioButton></footer>
+          <footer className="studio-modal-footer"><StudioButton type="button" onClick={onClose} disabled={saving}>Cancel</StudioButton><StudioButton type="submit" variant="primary" loading={saving} loadingLabel="Saving enquiry">{editing ? "Save changes" : "Create enquiry"}</StudioButton></footer>
         </form>
       </section>
     </div>, document.body

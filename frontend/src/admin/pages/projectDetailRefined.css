@@ -133,6 +133,18 @@
 }
 .project-profile-facts :is(dt,dd) { min-width: 0; overflow-wrap: anywhere; }
 .project-profile-facts .reference-address-line { display: block; margin-block-start: 2px; }
+.project-profile-facts dd > a {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 24px;
+  min-height: 24px;
+  text-decoration: underline;
+}
+@media (any-pointer: coarse) {
+  .project-profile-facts dd > a { min-width: 44px; min-height: 44px; }
+}
 .project-profile-document-stack { display: grid; min-width: 0; gap: var(--profile-gap); }
 #sx-workspace-shell .project-profile-document-stack > .reference-section {
   min-width: 0;
@@ -195,7 +207,7 @@
   #sx-workspace-shell .project-profile-actions:not(:empty),
   .project-profile-document-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
     gap: 8px;
   }
   #sx-workspace-shell .project-profile-actions { width: 100%; }

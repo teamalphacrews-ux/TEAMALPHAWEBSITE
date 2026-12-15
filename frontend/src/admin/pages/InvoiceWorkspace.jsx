@@ -13,9 +13,10 @@ import InvoiceItemsEditor from "../components/invoices/InvoiceItemsEditor";
 import StudioButton from '../components/common/StudioButton';
 import DocumentSettingsPanel, { DocumentSettingsGroup } from '../components/common/DocumentSettingsPanel';
 import DocumentTextarea from '../components/common/DocumentTextarea';
+import DocumentDiscountType from '../components/common/DocumentDiscountType';
 import useDocumentPhone from '../components/common/useDocumentPhone';
 import DocumentRunningTotal from '../components/common/DocumentRunningTotal';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useStudioDialog from '../components/studio/useStudioDialog';
 import { TEAM_ALPHA_LOGO } from "../../utils/branding";
@@ -60,6 +61,7 @@ import "./studioOperations.css";
 import "./invoiceWorkspaceRefinement.css";
 import "./invoicePaymentPlan.css";
 import { formatStudioDate } from "../../utils/studioTime";
+import { documentMoney as money } from '../utils/documentMoney';
 import "./documentWorkflowRepair.css";
 import "./financeProductionRefinement.css";
 import "./invoiceEditorPolish.css";
@@ -87,10 +89,6 @@ const studioIssuer = (studio) => ({
   bankDetails: studio.bankDetails || "",
   upiId: studio.upiId || "",
 });
-const money = (n) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(
-    Number(n || 0),
-  );
 const day = (v) =>
   v && Number.isFinite(+new Date(v))
     ? new Date(v).toISOString().slice(0, 10)
@@ -217,6 +215,7 @@ function Field({ label, value, onChange, type = "text", children, ...props }) {
   );
 }
 function Toggle({ label, checked, onChange, description }) {
+  const helpId = useId();
   return (
     <div className="invoice-option">
       <strong>{label}</strong>
@@ -225,13 +224,14 @@ function Toggle({ label, checked, onChange, description }) {
           type="checkbox"
           role="switch"
           aria-label={label}
+          aria-describedby={description ? helpId : undefined}
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
         />
         <span className="studio-switch-track" aria-hidden="true" />
         {checked ? "On" : "Off"}
       </label>
-      {description && <small>{description}</small>}
+      {description && <small id={helpId}>{description}</small>}
     </div>
   );
 }
@@ -544,6 +544,14 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       ? { ...p, amountPaise: totalPaise - accumulated, dueDate: draft.dueDate }
       : p,
   );
+  // Read the existing remainder for feedback without changing amounts or save behaviour.
+  const remainder = schedule.at(-1)?.amountPaise;
+  const allocationWarning = draft.paymentScheduleEnabled && remainder < 0
+    ? `Payments exceed the invoice by ${money(-remainder / 100)}. Reduce an earlier payment.`
+    : '';
+  const allocationFeedback = allocationWarning
+    ? { 'aria-invalid': true, 'aria-describedby': 'invoice-allocation-warning' }
+    : {};
   const current = {
     ...draft,
     paymentSchedule: schedule,
@@ -1340,6 +1348,11 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
           {draft.paymentScheduleEnabled && (
             <section className="invoice-editor-section invoice-payment-plan document-editor-panel" aria-labelledby="invoice-payment-plan-title">
               <h2 id="invoice-payment-plan-title" tabIndex={-1}>Payment schedule</h2>
+              {allocationWarning && (
+                <p className="invoice-allocation-warning" id="invoice-allocation-warning" role="alert">
+                  {allocationWarning}
+                </p>
+              )}
               <div className="invoice-schedule">
                 {!schedule.length && <p role="status">Enter an item price and choose a due date after the invoice date to prepare installments.</p>}
                 {schedule.map((payment, index) => {
@@ -1365,7 +1378,11 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                         <dl className="invoice-installment-facts">
                           <div>
                             <dt>Amount</dt>
-                            <dd><strong>{money(payment.amountPaise / 100)}</strong><small>{percent}% of invoice</small></dd>
+                            <dd>
+                              <strong>{money(payment.amountPaise / 100)}</strong>
+                              <small>{percent}% of invoice</small>
+                              {allocationWarning && <small className="invoice-allocation-warning">Payments exceed the invoice total.</small>}
+                            </dd>
                           </div>
                           <div>
                             <dt>Final due date</dt>
@@ -1377,12 +1394,12 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                       ) : (
                         <div className="invoice-installment-controls">
                           <label className="invoice-installment-field"><span>Amount (₹)</span>
-                            <input aria-label={`Payment ${number} amount`} type="number" inputMode="decimal" min="0.01" step="0.01"
+                            <input {...allocationFeedback} aria-label={`Payment ${number} amount`} type="number" inputMode="decimal" min="0.01" step="0.01"
                               value={payment.amountPaise / 100}
                               onChange={event => updatePayment({ amountPaise: Math.round(Number(event.target.value) * 100) })} />
                           </label>
                           <label className="invoice-installment-field"><span>Percentage (%)</span>
-                            <input aria-label={`Payment ${number} percent`} type="number" inputMode="decimal" min="0.01" max="99.99" step="0.01"
+                            <input {...allocationFeedback} aria-label={`Payment ${number} percent`} type="number" inputMode="decimal" min="0.01" max="99.99" step="0.01"
                               value={Number(percent)}
                               onChange={event => updatePayment({ amountPaise: Math.round((totalPaise * Number(event.target.value)) / 100) })} />
                           </label>
@@ -1501,13 +1518,14 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       {settingsDialogTitle && (
         <OperationsModal
           key={modal}
-          className={'invoice-record-dialog invoice-record-dialog--' + modal}
+          className={'invoice-record-dialog invoice-record-dialog--' + modal +
+            (["discount", "tax"].includes(modal) ? ' document-adjustment-dialog' : '')}
           title={settingsDialogTitle}
           onClose={closeDialog}
           busy={busy}
           footer={<>
             <StudioButton type="button" variant={editingSettings ? 'primary' : 'secondary'} onClick={closeDialog} disabled={busy}>
-              {editingSettings ? "Done" : confirmation ? "Cancel" : "Close"}
+              {editingSettings ? "Done" : modal === "cancel" ? "Keep invoice" : confirmation ? "Cancel" : "Close"}
             </StudioButton>
             {modal === "cancel" && (
               <StudioButton type="button" variant="destructive" disabled={busy} onClick={cancelInvoice} loadingLabel="Cancelling invoice">
@@ -1633,27 +1651,8 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
           )}
           {modal === "discount" && (
             <>
-              <fieldset className="invoice-dialog-radio">
-                <legend className="sr-only">Discount type</legend>
-                <label>
-                  <input
-                    type="radio"
-                    name="invoice-discount-type"
-                    checked={draft.discountType === "fixed"}
-                    onChange={() => change("discountType", "fixed")}
-                  />
-                  Amount off
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="invoice-discount-type"
-                    checked={draft.discountType === "percent"}
-                    onChange={() => change("discountType", "percent")}
-                  />
-                  Percent off
-                </label>
-              </fieldset>
+              <DocumentDiscountType name="invoice-discount-type" percent={draft.discountType === "percent"}
+                onChange={percent => change("discountType", percent ? "percent" : "fixed")} />
               <Field
                 label={
                   draft.discountType === "fixed" ? "Amount (₹)" : "Percent (%)"

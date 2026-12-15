@@ -58,7 +58,7 @@
   .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass .qw-quote-reference dd { color: var(--studio-muted); }
   .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass .qw-quote-amount { text-align: right; }
   .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass .qw-list-empty { padding: 48px 24px; text-align: center; color: var(--studio-muted); }
-  .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.qw-list-empty h2,.support-empty h3,.wa-empty h3) { color: var(--studio-text); font-size: 20px; }
+  .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.qw-list-empty h2,.support-empty :is(h2,h3),.wa-empty h3) { color: var(--studio-text); font-size: 20px; }
   .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.qw-badge,.invoice-status) { border: 1px solid var(--studio-border); background: var(--studio-surface-2); color: var(--studio-text); font-size: 14px; line-height: 1.5; letter-spacing: 0; text-transform: none; }
   .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.qw-doc-header,.qw-running-total,.invoice-editor-toolbar) { border-color: var(--studio-glass-border); background: var(--studio-glass-strong); color: var(--studio-text); -webkit-backdrop-filter: blur(var(--studio-glass-blur)); backdrop-filter: blur(var(--studio-glass-blur)); }
   .studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass .qw-doc-header { flex-wrap: wrap; gap: 12px; padding: 16px 24px; }

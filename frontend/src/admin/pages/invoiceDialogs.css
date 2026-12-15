@@ -41,7 +41,7 @@
     border: 0;
   }
 
-  .invoice-record-dialog fieldset:not(.invoice-dialog-radio) > legend {
+  .invoice-record-dialog fieldset:not(.document-discount-type) > legend {
     padding: 0;
     margin-bottom: 8px;
     color: var(--studio-text);
@@ -103,7 +103,7 @@
     border-radius: 6px;
   }
 
-  .invoice-record-dialog :is(.invoice-email-options, .invoice-dialog-radio, .invoice-dialog-share-actions) {
+  .invoice-record-dialog :is(.invoice-email-options, .invoice-dialog-share-actions) {
     display: flex;
     margin: 0;
     gap: 6px 12px;
@@ -111,7 +111,7 @@
     flex-wrap: wrap;
   }
 
-  .invoice-record-dialog :is(.invoice-dialog-radio > label, .invoice-dialog-toggle) {
+  .invoice-record-dialog .invoice-dialog-toggle {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -120,7 +120,7 @@
     cursor: pointer;
   }
 
-  .invoice-record-dialog :is(.invoice-dialog-radio,.invoice-dialog-toggle) input {
+  .invoice-record-dialog .invoice-dialog-toggle input {
     flex: none;
     margin: 0;
     width: 16px;

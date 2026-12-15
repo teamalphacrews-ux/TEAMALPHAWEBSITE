@@ -3,6 +3,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { canWriteWorkspaceModule } from '../../../utils/workspaceActions';
 import { hasModuleAccess, hasFullModuleAccess } from '../../../utils/moduleAccess';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
+import StudioButton from '../common/StudioButton';
 import StudioSelect from '../common/StudioSelect';
 import {useState,useRef} from 'react';
 import {Link} from 'react-router-dom';
@@ -22,9 +23,10 @@ import './projectWorkspace.css';
 import './projectOperations.css';
 const stages=['Not started','In progress','Editing','In review','Awaiting your selection','Ready','Uploaded to Drive','Delivered'];
 function ClientLink({quote}){
+ const trigger = useRef(null);
  const [url,setURL]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const open=async()=>{if(busy)return;setBusy(true);setError('');try{const result=await workspaceRequest('get','/api/studio/quotations/'+quote._id+'/client-link'),u=new URL(result.url);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.search||u.hash||!/^\/quote\/(?:[a-f\d]{24}\.)?[a-f\d]{64}$/i.test(u.pathname))throw new Error('Invalid client link');setURL(u.href);}catch(e){setError(recordError(e));}finally{setBusy(false);}};
- return <><button type="button" className="studio-button" onClick={open} disabled={busy}><Link2 size={15}/>{busy?'Opening…':'Client smart link'}</button><WorkspaceError error={error}/>{url&&<OperationsModal title="Share client smart link" onClose={()=>setURL('')} footer={<button type="button" className="studio-button" onClick={()=>setURL('')}>Done</button>}><p className="studio-muted">This link follows the saved client visibility settings.</p><input className="studio-input" aria-label="Client smart link" value={url} readOnly onFocus={e=>e.target.select()}/><div className="project-hub-actions"><button type="button" className="studio-button primary" onClick={async()=>{try{await navigator.clipboard.writeText(url);toast.success('Link copied');}catch{toast.error('Select and copy the link above.');}}}><Copy size={15}/>Copy link</button>{navigator.share&&<button type="button" className="studio-button" onClick={()=>navigator.share({title:'Your project',url}).catch(()=>{})}><Share2 size={15}/>Share</button>}<a className="studio-button" href={url} target="_blank" rel="noreferrer">Open link<ArrowUpRight size={15}/></a></div></OperationsModal>}</>;
+ return <><button ref={trigger} type="button" aria-haspopup="dialog" className="studio-button" onClick={open} disabled={busy}><Link2 size={15}/>{busy?'Opening…':'Client smart link'}</button><WorkspaceError error={error}/>{url&&<OperationsModal returnFocusRef={trigger} title="Share client smart link" onClose={()=>setURL('')} footer={<button type="button" className="studio-button" onClick={()=>setURL('')}>Done</button>}><p className="studio-muted">This link follows the saved client visibility settings.</p><input className="studio-input" aria-label="Client smart link" value={url} readOnly onFocus={e=>e.target.select()}/><div className="project-hub-actions"><button type="button" className="studio-button primary" onClick={async()=>{try{await navigator.clipboard.writeText(url);toast.success('Link copied');}catch{toast.error('Select and copy the link above.');}}}><Copy size={15}/>Copy link</button>{navigator.share&&<button type="button" className="studio-button" onClick={()=>navigator.share({title:'Your project',url}).catch(()=>{})}><Share2 size={15}/>Share</button>}<a className="studio-button" href={url} target="_blank" rel="noreferrer">Open link<ArrowUpRight size={15}/></a></div></OperationsModal>}</>;
 }
 export function ProjectOverview({detail,onTab,refreshing,loadError}){
  const {user}=useAuth();
@@ -116,7 +118,7 @@ export function ProjectOperations({production,mode,onSaved,projectId,projectStat
       {available.map(p => <option key={p._id} value={p._id}>{p.name} · {p.specialty}</option>)}
      </StudioSelect>
     </label>
-    <button className="studio-button primary" disabled={!crewId || Boolean(busy)}><Plus size={15} aria-hidden="true"/>Assign</button>
+    <StudioButton type="submit" variant="primary" icon={Plus} disabled={!crewId || Boolean(busy)}>Assign</StudioButton>
    </form>}
   </section>
  );

@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, Suspense, lazy } from 'react';
 import { Outlet, Link, useLocation, useNavigationType } from 'react-router-dom';
+import { workspacePageNames } from './workspaceNavigation';
+import { studioText } from '../../../utils/studioTranslations';
 import Sidebar from './Sidebar';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
 import { isWorkspaceSubscriptionReadOnly } from '../../../utils/workspaceActions';
@@ -63,8 +65,16 @@ const pageTitles = {
   calendar: 'Calendar', 'activity-log': 'Activity', chats: 'Messages', users: 'Team',
   workspace: 'Workspace', subscription: 'Subscription',
 };
-function studioRouteTitle(pathname) {
+function studioRouteTitle(pathname, search, language) {
   const [section = '', record] = pathname.replace(/^\/admin\/?/, '').split('/');
+  if (IS_COMMERCIAL_DEPLOYMENT) {
+    if (Object.hasOwn(workspacePageNames, section)) return studioText(language, workspacePageNames[section]);
+    if (section === 'settings') {
+      const pane = new URLSearchParams(search).get('section');
+      if (pane === 'backups') return studioText(language, 'Data management');
+      if (pane === 'connections') return studioText(language, 'Connections');
+    }
+  }
   if (record && section === 'contacts') return 'Contact details';
   if (record && section === 'studio-projects') return 'Project details';
   if (record && section === 'invoices') return record === 'new' ? 'New invoice' : 'Invoice';
@@ -237,9 +247,9 @@ function StudioLayout() {
   };
   useEffect(() => {
     const previous = document.title;
-    document.title = studioRouteTitle(location.pathname) + ' — ' + (user?.workspace?.name || 'Team Alpha') + ' · Studio X OS';
+    document.title = studioRouteTitle(location.pathname, location.search, preferences.language) + ' — ' + (user?.workspace?.name || 'Team Alpha') + ' · Studio X OS';
     return () => { document.title = previous; };
-  }, [location.pathname, user?.workspace?.name]);
+  }, [location.pathname, location.search, preferences.language, user?.workspace?.name]);
   const drawerOpen = !iPhoneNavigation && isDrawerLayout && isSidebarOpen;
   const showSubscriptionNotice = IS_COMMERCIAL_DEPLOYMENT && !isFocusMode &&
     RECORD_REGISTERS.test(location.pathname) && isWorkspaceSubscriptionReadOnly(user?.workspace);

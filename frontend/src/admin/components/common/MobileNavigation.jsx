@@ -39,7 +39,7 @@ export default function MobileNavigation({ onMenuClick, menuOpen, onNavigate, ap
       {renderIcon(icon, tone)}{renderLabel(label)}
     </NavLink>)}
     <button type="button" onClick={onMenuClick} aria-label={commercialDock ? t(closeMenu ? 'Close More menu' : 'More workspace pages') : 'All workspace pages'}
-      aria-haspopup={commercialDock && !menuOpen ? 'dialog' : undefined} aria-expanded={menuOpen} aria-controls={controlsId}
+      aria-haspopup={commercialDock && !menuOpen ? 'dialog' : undefined} aria-expanded={menuOpen} aria-controls={appMenu && !menuOpen ? undefined : controlsId}
       className={moreSelected ? 'is-active' : ''}>
       {renderIcon(commercialDock ? (closeMenu ? CircleX : CircleEllipsis) : Grid2X2, 'slate')}{renderLabel('More')}
     </button>

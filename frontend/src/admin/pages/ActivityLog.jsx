@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { hasFullModuleAccess } from '../../utils/moduleAccess';
 import './studioSettings.css';
 import './studioActivityDesk.css';
+import StudioButton from '../components/common/StudioButton';
 import ActivityTrend from '../components/operations/ActivityTrend';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 
@@ -46,7 +47,7 @@ function FullActivityLog() {
   const visible = filter === 'unread' ? notifications.filter(item => !item.isRead) : notifications;
   return <div className="studio-activity-page">
     <WorkspaceHeader title={IS_COMMERCIAL_DEPLOYMENT ? "Activity" : "Studio activity"} description="Recent updates, reminders and work that needs your attention.">
-      <button type="button" className="studio-button" disabled={Boolean(busy) || !unread} onClick={() => update('allRead')}><CheckCheck size={15} />Mark all read</button>
+      <StudioButton type="button" icon={CheckCheck} loading={busy === 'allRead'} disabled={Boolean(busy) || !unread} onClick={() => update('allRead')}>Mark all read</StudioButton>
       <button type="button" className="studio-icon-button" aria-label="Refresh activity" disabled={loading || Boolean(busy)} onClick={() => load()}><RefreshCw size={16} /></button>
     </WorkspaceHeader>
     <WorkspaceError error={error} retry={() => load()} />

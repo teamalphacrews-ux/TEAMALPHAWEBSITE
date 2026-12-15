@@ -1,3 +1,4 @@
+import useWorkspacePageName from '../components/common/useWorkspacePageName';
 import { hasModuleAccess } from '../../utils/moduleAccess';
 import { useState, useEffect } from 'react';
 import { Webhook, Copy, Check, ArrowRight, ShieldCheck, RefreshCw } from 'lucide-react';
@@ -5,6 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import API_BASE_URL from '../../utils/apiConfig';
+import StudioButton from '../components/common/StudioButton';
 import IntegrationLogo from '../components/integrations/IntegrationLogo';
 import GmailConnectionCard from '../components/integrations/GmailConnectionCard';
 import WhatsAppConnectionCard from '../components/integrations/WhatsAppConnectionCard';
@@ -17,6 +19,7 @@ const sample = { name: 'Ananya & Arjun', email: 'couple@example.com', phone: '+9
 const sampleJson = JSON.stringify(sample, null, 2);
 
 export default function Integrations() {
+  const pageName = useWorkspacePageName('integrations');
   const { user } = useAuth();
   const { hash, key } = useLocation();
   const preview = user?.isPreview === true;
@@ -48,7 +51,7 @@ export default function Integrations() {
     catch { toast.error('Copy is unavailable. Select and copy the text below.'); }
   };
   return <div className="studio-integrations">
-    <WorkspaceHeader title="Integrations" description="Your writing assistants, studio backups and connected services." />
+    <WorkspaceHeader title={pageName} description="Your writing assistants, studio backups and connected services." />
     <AssistantConnections />
     <div className="studio-integration-services">
       <DriveBackupConnection />
@@ -56,7 +59,7 @@ export default function Integrations() {
       {hasModuleAccess(user, 'whatsapp') && <WhatsAppConnectionCard />}
       {hasModuleAccess(user, 'calendar') && <section className="studio-card studio-gmail-card"><IntegrationLogo brand="google-calendar" size={47} /><div><h2>Google Calendar</h2><p>Connect your studio calendar and manage event synchronization.</p><small>Your Calendar connection is managed from the Calendar workspace.</small></div><Link className="studio-button" to="/admin/calendar">Open calendar <ArrowRight size={15} /></Link></section>}
     </div>
-    {error && <div className="studio-error" role="alert">{error}<button className="studio-button small" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={13} />Retry</button></div>}
+    {error && <div className="studio-error" role="alert">{error}<StudioButton type="button" size="sm" icon={RefreshCw} onClick={() => setRefresh(value => value + 1)}>Retry</StudioButton></div>}
     <section className="studio-card studio-webhook-intro"><span className="studio-webhook-icon"><Webhook size={25} strokeWidth={1.3} /></span><div><h2>Website enquiries</h2><p>Connect a form or automation to create new leads in Team Alpha CRM.</p></div><span className={'studio-badge ' + (status?.configured ? 'green' : 'gold')}>{preview ? 'Preview only' : status ? status.configured ? 'Configured' : 'Setup needed' : error ? 'Status unavailable' : 'Checking configuration…'}</span></section>
     <div className="studio-integration-grid">
       <section className="studio-card"><div className="studio-card-heading"><div><h2>Connect your enquiry source</h2><p className="studio-card-subtitle">Send requests from your trusted server or automation.</p></div></div>

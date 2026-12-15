@@ -1,3 +1,4 @@
+import useWorkspacePageName from '../components/common/useWorkspacePageName';
 import { useAuth } from '../../context/AuthContext';
 import { hasModuleAccess, hasFullModuleAccess } from '../../utils/moduleAccess';
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { WorkspaceHeader, WorkspaceError } from "../components/operations/WorkspaceUI";
-import { useWorkspaceModuleSearch } from "../components/common/WorkspaceModuleSearch";
+import { useWorkspaceModuleSearch, WorkspaceSearchSummary } from "../components/common/WorkspaceModuleSearch";
 import {
   workspaceRequest,
   recordError,
@@ -21,6 +22,7 @@ import { IS_COMMERCIAL_DEPLOYMENT } from "../../saas/release";
 import "./projectSupport.css";
 
 export default function ProjectSupport() {
+  const pageName = useWorkspacePageName('chats');
   const { user } = useAuth();
   const [search, setSearch] = useSearchParams();
   const [threads, setThreads] = useState([]),
@@ -289,7 +291,7 @@ export default function ProjectSupport() {
   }
   return (
     <div className="project-support">
-      <WorkspaceHeader title={IS_COMMERCIAL_DEPLOYMENT ? "Inbox" : "Client support"} description={description}>
+      <WorkspaceHeader title={pageName} description={description}>
         {nextThread && <button type="button" className="studio-button primary" onClick={() => choose(nextThread._id)}><MessageSquare size={15} />{nextUnread ? "Read unread messages" : "Review message"}</button>}
         <button type="button" className="studio-button" onClick={() => setRefresh(value => value + 1)} disabled={loading || sending}><RefreshCw size={15} />Refresh</button>
       </WorkspaceHeader>
@@ -302,8 +304,9 @@ export default function ProjectSupport() {
           </button>
         </div>
       )}
+      {usesTopbarSearch && <WorkspaceSearchSummary query={query} onClear={() => applySearch("")} />}
       <div className={"support-workspace" + (selected ? " has-thread" : "") + (!loading && !filtered.length && !selected ? " is-empty" : "")}>
-        <aside className="support-inbox">
+        <aside className="support-inbox" aria-label="Inbox">
           {!usesTopbarSearch && <label className="studio-search">
             <Search size={15} />
             <input
@@ -352,7 +355,7 @@ export default function ProjectSupport() {
             ) : (
               <div className="support-empty">
                 <MessageSquare size={28} />
-                <h3>{query.trim() ? "No matching conversations" : unreadOnly ? "You’re all caught up" : "No conversations yet"}</h3>
+                <h2>{query.trim() ? "No matching conversations" : unreadOnly ? "You’re all caught up" : "No conversations yet"}</h2>
                 <p>
                   {query.trim() ? "Try another client name or clear your search." : unreadOnly ? "New client replies will appear here." : "Accepted quotes appear here. Clients can message you from the same project link."}
                 </p>
@@ -488,7 +491,7 @@ export default function ProjectSupport() {
           ) : (
             <div className="support-empty">
               <MessageSquare size={34} />
-              <h3>{IS_COMMERCIAL_DEPLOYMENT ? "Pick a conversation" : "One conversation per project"}</h3>
+              <h2>{IS_COMMERCIAL_DEPLOYMENT ? "Pick a conversation" : "One conversation per project"}</h2>
               <p>Select a client to read their messages and reply.</p>
             </div>
           )}

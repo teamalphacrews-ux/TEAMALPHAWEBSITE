@@ -55,7 +55,7 @@ fieldset.contact-form-fields {
 }
 
 .contact-form-fields .contact-form-error {
-  color: var(--studio-danger, #bf3746);
+  color: var(--studio-danger-ink, #bf3746);
 }
 
 @media (max-width: 600px) {

@@ -28,17 +28,11 @@ async function openHome() {
   const response = await fetch(assets.dataset.home, { credentials: 'same-origin' });
   if (!response.ok) throw new Error('Homepage unavailable');
   const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-  if (!page.querySelector('.sos-scene-reference')) throw new Error('Homepage unavailable');
+  if (!page.querySelector('#studio-home-root')) throw new Error('Homepage unavailable');
   const scripts = [...page.querySelectorAll('script:not([type="application/json"])')];
   for (const script of scripts) script.remove();
   document.documentElement.replaceChildren(document.adoptNode(page.head), document.adoptNode(page.body));
   for (const script of scripts) runScript(script);
-  // Fragment links can arrive before the requested section exists in the DOM.
-  if (location.hash.length > 1) {
-    let id = location.hash.slice(1);
-    try { id = decodeURIComponent(id); } catch { /* A literal fragment is also valid. */ }
-    document.getElementById(id)?.scrollIntoView();
-  }
 }
 
 if (isHome) {

@@ -28,6 +28,7 @@ import { contactCountries } from "./countries";
 import { contactDirectoryType, contactDisplayName } from "./contactDirectoryData";
 import "./contactForm.css";
 import "./projectForm.css";
+import { focusInlineError } from "../common/fieldValidation";
 import { WorkspaceActionMenu } from "../operations/WorkspaceActionMenu";
 
 function ContactTextField({ field, label, form, change, type = "text", wide, required, pattern, autoComplete, maxLength }) {
@@ -46,7 +47,7 @@ function ContactTextField({ field, label, form, change, type = "text", wide, req
       <Control id={id} name={field} className="studio-input" type={type === "textarea" ? undefined : type}
         required={required} pattern={pattern} autoComplete={autoComplete} maxLength={maxLength}
         value={form[field] ?? ""} aria-invalid={error ? true : undefined} aria-describedby={error ? id + "-error" : undefined}
-        onInvalid={event => setError(message(event.currentTarget))}
+        onInvalid={event => { setError(message(event.currentTarget)); focusInlineError(event); }}
         onChange={event => {
           change(field, event.currentTarget.value);
           if (error) setError(message(event.currentTarget));
@@ -249,7 +250,7 @@ export function ProjectForm({
           <span>Project name <span aria-hidden="true">*</span></span>
           <input className="studio-input" name="name" required maxLength={200} pattern={String.raw`.*\S.*`}
             value={form.name ?? ""} onChange={event => change("name", event.currentTarget.value)}
-            onInvalid={() => setNameChecked(true)} aria-invalid={nameError || undefined}
+            onInvalid={event => { setNameChecked(true); focusInlineError(event); }} aria-invalid={nameError || undefined}
             aria-describedby={nameError ? nameErrorId : undefined} />
           {nameError && <small className="project-form-error" id={nameErrorId}>Enter a project name.</small>}
         </label>
@@ -406,7 +407,7 @@ export function ContactCreateMenu({
     ...(projectId ? { project: projectId } : {}),
   }).toString();
   const options = [
-    { name: "Project", icon: Folder, action: onProject },
+    { name: "Project", icon: Folder, action: onProject, dialog: true },
     {
       name: "Invoice",
       icon: ReceiptText,
@@ -415,11 +416,13 @@ export function ContactCreateMenu({
     {
       name: "Contract",
       icon: FileSignature,
+      dialog: true,
       action: () => onDocument("Contract"),
     },
     {
       name: "Questionnaire",
       icon: ClipboardList,
+      dialog: true,
       action: () => onDocument("Questionnaire"),
     },
     {
@@ -432,7 +435,7 @@ export function ContactCreateMenu({
       icon: CalendarDays,
       action: () => navigate("/admin/calendar?" + query),
     },
-    { name: "Message", icon: Mail, action: () => onDocument("Message") },
+    { name: "Message", icon: Mail, action: () => onDocument("Message"), dialog: true },
   ];
   const available = options.filter(({ name, action }) => action && (IS_COMMERCIAL_DEPLOYMENT
     ? canWriteWorkspaceModule(user, optionModules[name])
@@ -442,13 +445,18 @@ export function ContactCreateMenu({
     <WorkspaceActionMenu label="Create new" className="reference-create-menu" primary>
       {available.map(option => {
         const Icon = option.icon;
-        return <button key={option.name} onClick={option.action}><Icon size={16} aria-hidden="true" />{option.name}</button>;
+        return <button key={option.name} aria-haspopup={option.dialog ? "dialog" : undefined} onClick={option.action}><Icon size={16} aria-hidden="true" />{option.name}</button>;
       })}
     </WorkspaceActionMenu>
   );
 }
 
 export function ContactNote({ note, onSave }) {
+  const trigger = useRef(null);
+  const finish = () => {
+    setEditing(false);
+    requestAnimationFrame(() => trigger.current?.focus());
+  };
   const [editing, setEditing] = useState(false),
     [value, setValue] = useState(note || ""),
     [busy, setBusy] = useState(false),
@@ -458,7 +466,7 @@ export function ContactNote({ note, onSave }) {
     setError("");
     try {
       await onSave(value);
-      setEditing(false);
+      finish();
     } catch (err) {
       setError(recordError(err));
     } finally {
@@ -469,6 +477,7 @@ export function ContactNote({ note, onSave }) {
     <div className="reference-note-editor">
       <textarea
         aria-label="Contact note"
+        autoFocus
         value={value}
         maxLength={5000}
         onChange={(event) => setValue(event.target.value)}
@@ -479,7 +488,7 @@ export function ContactNote({ note, onSave }) {
           type="button"
           className="studio-button"
           disabled={busy}
-          onClick={() => setEditing(false)}
+          onClick={finish}
         >
           Cancel
         </button>
@@ -499,6 +508,7 @@ export function ContactNote({ note, onSave }) {
       <button
         type="button"
         className="studio-button"
+        ref={trigger}
         onClick={() => {
           setValue(note || "");
           setEditing(true);

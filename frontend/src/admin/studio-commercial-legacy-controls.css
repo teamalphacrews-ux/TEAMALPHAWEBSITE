@@ -19,9 +19,6 @@ html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.stud
   justify-content: flex-start;
   text-align: left;
 }
-html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass .studio-crm-project-links {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.studio-crm-project-title,.studio-crm-project-crew > button,.studio-crm-project-links > a,.studio-crm-project-links > button,.ops-assignment-button) > svg {
   width: var(--studio-control-icon-size, 18px);
   height: var(--studio-control-icon-size, 18px);
