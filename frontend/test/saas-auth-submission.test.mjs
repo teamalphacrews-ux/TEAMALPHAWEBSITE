@@ -17,7 +17,7 @@ function find(node, predicate) {
   if (predicate(node)) return node;
   for (const child of [node.props?.children].flat(Infinity)) { const found = find(child, predicate); if (found) return found; }
 }
-function harness({ config = ready, request = async () => { throw new Error('unavailable'); } } = {}) {
+function harness({ config = ready, loading = false, error = '', request = async () => { throw new Error('unavailable'); } } = {}) {
   const requests = [], storage = new Map(), navigations = [], listeners = new Map(), cleanups = [];
   const hooks = { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useRef: initial => ({ current: initial }), useCallback: callback => callback, useId: () => 'test-id', useEffect: callback => { cleanups.push(callback()); } };
   const window = { setTimeout: () => 1, clearTimeout() {}, addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name), location: { assign: value => navigations.push(value) } };
@@ -29,7 +29,7 @@ function harness({ config = ready, request = async () => { throw new Error('unav
     './AuthFrame': { SignupFrame: component('SignupFrame'), PasswordField: component('PasswordField') },
     './api': { saasRequest: (path, options) => { requests.push({ path, ...options }); return request(path, options); }, isWorkspaceSession: value => Boolean(value?.token && value?.user?.workspace), openWorkspaceSession: async () => {}, roleLabel() {}, safeDate() {} },
     './socialAuthFlow': socialFlow, './publicAuthConfig': providerConfig, './signupIntent': signupIntent,
-    './usePublicConfig': { usePublicConfig: () => ({ config, loading: false, error: '', retry() {} }) },
+    './usePublicConfig': { usePublicConfig: () => ({ config, loading, error, retry() {} }) },
     './PublicConfigStatus': { default: component('PublicConfigStatus') }, './useSignupPlan': { useSignupPlan: () => 'scale' }, './release': { IS_COMMERCIAL_DEPLOYMENT: true }, './saas.css': {},
   };
   const load = name => {
@@ -41,6 +41,70 @@ function harness({ config = ready, request = async () => { throw new Error('unav
   return { ...social, ...load('AuthPages'), requests, storage, navigations, listeners, cleanup: () => cleanups.forEach(cleanup => cleanup?.()) };
 }
 const submitEvent = () => ({ preventDefault() {} });
+const googleSignup = { ...ready, signupMode: 'google' };
+const textContent = node => typeof node === 'string' || typeof node === 'number'
+  ? String(node) : [node?.props?.children].flat(Infinity).filter(Boolean).map(textContent).join('');
+
+test('Google registration offers only Google and the Starter trial even when Apple is configured', async () => {
+  const h = harness({ config: googleSignup });
+  const signup = h.SignupPage();
+  assert.equal(find(signup, node => node.type === 'form'), undefined);
+  assert.doesNotMatch(textContent(signup), /continue with email/i);
+  assert.match(textContent(signup), /14-day Starter trial/);
+  const provider = find(signup, node => node.type === h.SocialAuthButtons);
+  const buttons = h.SocialAuthButtons(provider.props);
+  assert.doesNotMatch(textContent(buttons), /apple|or email|email below/i);
+  assert.equal(find(buttons, node => node.props?.className?.includes('is-apple')), undefined);
+  assert.equal(providerConfig.socialProviderState(googleSignup, 'apple', 'signup'), 'closed');
+  const google = find(buttons, node => node.props?.className?.includes('is-google'));
+  assert.equal(google.props.disabled, false);
+  await google.props.onClick();
+  assert.deepEqual(h.requests.map(r => [r.path, r.method, r.body.purpose]), [['/oauth/google/start', 'POST', 'signup']]);
+  h.cleanup();
+});
+
+test('unconfirmed or unavailable Google signup never falls back to email or Apple', () => {
+  for (const options of [
+    { config: null, error: 'offline' }, { config: googleSignup, loading: true }, { config: googleSignup, error: 'offline' },
+    ...[{ enabled: false }, { authEnabled: false }, { oauth: undefined }, { oauth: { apple: ready.oauth.apple } },
+      { oauth: { google: { enabled: false } } }, { oauth: { google: { enabled: 'true' } } },
+      { signupMode: 'unknown' }, { signupMode: null }]
+      .map(overrides => ({ config: { ...googleSignup, ...overrides } })),
+  ]) {
+    const h = harness(options);
+    const page = h.SignupPage();
+    assert.equal(find(page, node => node.type === h.SocialAuthButtons || node.type === 'form'), undefined);
+    assert.equal(h.requests.length, 0);
+    h.cleanup();
+  }
+});
+
+test('Google registration leaves password and Google sign-in available to existing members', async () => {
+  for (const enabled of [true, false]) {
+    const h = harness({ config: { ...googleSignup, enabled } });
+    const login = h.ProductLoginPage();
+    const form = find(login, node => node.type === 'form');
+    assert.equal(find(form, node => node.type === 'fieldset').props.disabled, false);
+    assert.ok(find(form, node => node.type?.name === 'PasswordField' && node.props.autoComplete === 'current-password'));
+    await form.props.onSubmit(submitEvent());
+    const buttons = h.SocialAuthButtons(find(login, node => node.type === h.SocialAuthButtons).props);
+    await find(buttons, node => node.props?.className?.includes('is-google')).props.onClick();
+    assert.deepEqual(h.requests.map(r => [r.path, r.body.purpose]), [['/login', undefined], ['/oauth/google/start', 'login']]);
+    h.cleanup();
+  }
+});
+
+test('legacy and explicit open registration still allow email and Apple', async () => {
+  for (const config of [ready, { ...ready, signupMode: 'all' }]) {
+    const h = harness({ config });
+    const page = h.SignupPage();
+    const buttons = h.SocialAuthButtons(find(page, node => node.type === h.SocialAuthButtons).props);
+    await find(page, node => node.type === 'form').props.onSubmit(submitEvent());
+    await find(buttons, node => node.props?.className?.includes('is-apple')).props.onClick();
+    assert.deepEqual(h.requests.map(r => r.path), ['/signup', '/oauth/apple/start']);
+    h.cleanup();
+  }
+});
 
 for (const name of ['SignupPage', 'ProductLoginPage']) {
   test(name + ' shares a synchronous lock between email and provider submissions', async () => {

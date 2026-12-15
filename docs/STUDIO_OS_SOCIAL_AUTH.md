@@ -4,7 +4,7 @@ Implemented locally. No provider credentials, callback registrations, production
 
 ## Backend configuration
 
-Use backend private settings only, never `VITE_*` values or committed `.env` files. Set `FRONTEND_URL` to the exact public product origin and configure a working MongoDB connection and strong `JWT_SECRET`. Start with `SAAS_ENABLED=false` and `SAAS_SIGNUP_ENABLED=false`; enable in a staging environment only after configuration and tests. `SAAS_ENABLED=true` permits existing account sign-in. `SAAS_SIGNUP_ENABLED=true` opens public registration.
+Use backend private settings only, never `VITE_*` values or committed `.env` files. Set `FRONTEND_URL` to the exact public product origin and configure a working MongoDB connection and strong `JWT_SECRET`. Start with both gates disabled. `SAAS_ENABLED=true` permits existing account sign-in. Set `SAAS_SIGNUP_ENABLED=google` for verified Google registration only. Missing Google configuration closes public signup. Existing passwords and private invitation links still work. The legacy `true` value enables all configured providers and public password registration.
 
 For a private first studio, keep public registration closed and set `SAAS_GOOGLE_TESTER_EMAIL` on the backend to one invited Gmail address. The tester uses **Continue with Google** on the sign-in page, confirms their name, and names their new studio. The backend matches the Google-verified address and checks for prior memberships before creating the studio. After setup, the tester can keep signing in through their membership even if you remove this setting.
 

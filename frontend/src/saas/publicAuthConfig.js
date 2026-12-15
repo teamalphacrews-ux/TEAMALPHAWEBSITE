@@ -1,9 +1,20 @@
 // Public readiness only. Provider credentials always stay on the API server.
+export function publicSignupMode(config) {
+  if (config?.authEnabled !== true || config.enabled !== true) return 'closed';
+  // Earlier API versions exposed only the enabled flag for open registration.
+  if (config.signupMode === undefined || config.signupMode === 'all') return 'all';
+  if (config.signupMode === 'google' && config.oauth?.google?.enabled === true) return 'google';
+  return 'closed';
+}
+
 export function socialProviderState(config, provider, purpose, loading = false) {
   if (loading) return 'checking';
   if (!config?.oauth) return 'unknown';
   if (config.authEnabled !== true) return 'unavailable';
-  if (purpose === 'signup' && config.enabled !== true) return 'closed';
+  if (purpose === 'signup') {
+    const mode = publicSignupMode(config);
+    if (mode === 'closed' || (mode === 'google' && provider !== 'google')) return 'closed';
+  }
   return config.oauth[provider]?.enabled === true ? 'ready' : 'unavailable';
 }
 

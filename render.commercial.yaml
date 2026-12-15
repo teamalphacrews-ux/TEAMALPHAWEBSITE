@@ -31,7 +31,8 @@ services:
       - key: SAAS_ENABLED
         value: "true"
       - key: SAAS_SIGNUP_ENABLED
-        value: "false"
+        # Public Starter trials through verified Google accounts only.
+        value: "google"
       - key: WORKSPACE_RECOVERY_ENABLED
         value: "false"
       - key: APNS_ENABLED

@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const router = express.Router();
 const models = require('./models');
 const service = require('./service');
+const { publicProviderStatus, registrationMode } = require('./socialAuth');
 const { plans, TRIAL_DAYS, accessStatus, subscriptionBilling } = require('./plans');
 const { failure, validId } = require('./access');
 const { runInWorkspace } = require('./tenantContext');
@@ -33,9 +34,15 @@ function authLimit(req, res, next, emailAddress = req.body?.email) {
   next();
 }
 router.use('/oauth', require('./socialRoutes').createSocialRouter({ authLimit }));
-router.get('/config', (_req, res) => res.json({ authEnabled: process.env.SAAS_ENABLED === 'true', enabled: process.env.SAAS_ENABLED === 'true' && process.env.SAAS_SIGNUP_ENABLED === 'true', oauth: require('./socialAuth').publicProviderStatus(), trialDays: TRIAL_DAYS, billingProvider: 'razorpay', plans: plans() }));
+router.get('/config', (_req, res) => {
+  const signupMode = registrationMode();
+  res.json({ authEnabled: process.env.SAAS_ENABLED === 'true', enabled: signupMode !== 'closed',
+    signupMode, oauth: publicProviderStatus(), trialDays: TRIAL_DAYS, billingProvider: 'razorpay', plans: plans() });
+});
 router.post('/signup', enabled, authLimit, guarded(async (req, res) => {
-  if (process.env.SAAS_SIGNUP_ENABLED !== 'true') throw failure(503, 'New studio registration is currently invite-only. Please contact the Studio OS team.');
+  const mode = registrationMode();
+  if (mode === 'google') throw failure(403, 'Use Continue with Google to register a new studio.');
+  if (mode !== 'all') throw failure(503, 'New studio registration is currently invite-only. Please contact the Studio OS team.');
   const name = service.text(req.body.studioName, 'studio name');
   const account = await service.authenticateAccount(req.body, { create: true });
   const { workspace, membership } = await service.provisionWorkspace(account, name);

@@ -124,6 +124,33 @@ function signedLoginFixture({ environment = privateSettings, claims = {}, accoun
   }
   return { ...f, auth, authorize };
 }
+test('Google-only public registration provisions a verified address and keeps returning sign-in', async () => {
+  const environment = { ...env, SAAS_SIGNUP_ENABLED: 'google' };
+  const f = signedLoginFixture({ environment, claims: { email: 'public@example.test' } });
+  const ticket = await f.authorize('google', 'signup');
+  const setup = await f.auth.complete(ticket, {});
+  assert.equal(setup.needsWorkspace, true);
+  assert.equal(setup.profile.email, 'public@example.test');
+  const first = await f.auth.complete({ ...ticket, studioName: 'Light Studio' }, {});
+  assert.equal(first.user.email, setup.profile.email);
+  environment.SAAS_SIGNUP_ENABLED = 'false';
+  const again = await f.auth.complete(await f.authorize(), {});
+  assert.equal(again.user.workspace.id, first.user.workspace.id);
+  assert.deepEqual(f.counts(), { provisions: 1, sessions: 2 });
+});
+test('Google-only signup blocks other providers, outstanding tickets and first-time non-Google login', async () => {
+  const environment = { ...env, SAAS_APPLE_CLIENT_ID: 'com.example.studio.web', SAAS_APPLE_TEAM_ID: 'ABCDEFGHIJ',
+    SAAS_APPLE_KEY_ID: '0123456789', SAAS_APPLE_REDIRECT_URI: 'https://api.example.com/api/saas/oauth/apple/callback',
+    SAAS_APPLE_PRIVATE_KEY: crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+  const f = signedLoginFixture({ environment });
+  const earlier = await f.authorize('apple', 'signup');
+  environment.SAAS_SIGNUP_ENABLED = 'google';
+  await assert.rejects(f.auth.start('apple', 'signup'), { status: 503 });
+  await assert.rejects(f.auth.complete(earlier, {}), { status: 403 });
+  const login = await f.authorize('apple', 'login');
+  await assert.rejects(f.auth.complete(login, {}), { status: 403 });
+  assert.deepEqual(f.counts(), { provisions: 0, sessions: 0 });
+});
 test('private Google login provisions one first studio for the configured verified Gmail, then reuses it', async () => {
   const f = signedLoginFixture({ claims: { email: 'Studio.Tester@Gmail.com' } });
   const body = await f.authorize();
@@ -173,15 +200,16 @@ test('private first-studio access preserves removed memberships, suspended studi
   await assert.rejects(password.auth.complete(await password.authorize(), {}), { status: 409 });
   assert.deepEqual(password.counts(), { provisions: 0, sessions: 0 });
 });
-test('private onboarding keeps signup closed even for the configured address and old signup flows', async t => {
+test('private onboarding keeps signup closed even for the configured address and old signup flows', async () => {
   const environment = { ...privateSettings, SAAS_SIGNUP_ENABLED: 'true' };
   const f = signedLoginFixture({ environment });
   const earlierSignup = await f.authorize('google', 'signup');
   environment.SAAS_SIGNUP_ENABLED = 'false';
   await assert.rejects(f.auth.start('google', 'signup'), { status: 503 });
   await assert.rejects(f.auth.complete(earlierSignup, {}), { status: 403 });
-  const keys = ['SAAS_ENABLED', 'SAAS_SIGNUP_ENABLED', 'SAAS_GOOGLE_TESTER_EMAIL'];
-  for (const key of keys) {
+});
+function signupRouter(t, environment) {
+  for (const key of Object.keys(environment)) {
     const previous = process.env[key];
     process.env[key] = environment[key];
     t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
@@ -193,6 +221,26 @@ test('private onboarding keeps signup closed even for the configured address and
       router.handle({ method, url, body, headers: {}, socket: { remoteAddress: '127.0.0.1' } }, res, error => reject(error || new Error('No response')));
     });
   }
+  return request;
+}
+test('Google-only mode requires configuration and refuses direct password registration', async t => {
+  const request = signupRouter(t, { ...env, SAAS_SIGNUP_ENABLED: 'google' });
+  const { data } = await request('GET', '/config');
+  assert.equal(data.enabled, true);
+  assert.equal(data.signupMode, 'google');
+  assert.equal(data.oauth.google.enabled, true);
+  const signup = await request('POST', '/signup', { email: 'public@example.test', studioName: 'Sample' });
+  assert.equal(signup.status, 403);
+  assert.match(signup.data.msg, /Google/);
+  process.env.SAAS_GOOGLE_CLIENT_SECRET = '';
+  const unavailable = await request('GET', '/config');
+  assert.equal(unavailable.data.enabled, false);
+  assert.equal(unavailable.data.signupMode, 'closed');
+  assert.equal(unavailable.data.authEnabled, true);
+  assert.equal((await request('POST', '/signup', {})).status, 503);
+});
+test('closed mode keeps the private tester out of public configuration', async t => {
+  const request = signupRouter(t, privateSettings);
   const config = await request('GET', '/config');
   assert.equal(config.data.enabled, false);
   assert.equal(JSON.stringify(config.data).toLowerCase().includes(testerEmail), false);

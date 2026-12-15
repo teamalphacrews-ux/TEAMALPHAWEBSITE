@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { isWorkspaceSession, openWorkspaceSession, roleLabel, saasRequest, safeDate } from './api';
 import { SignupFrame, PasswordField } from './AuthFrame';
 import { SocialAuthButtons } from './SocialAuth';
+import { publicSignupMode } from './publicAuthConfig';
 import { usePublicConfig } from './usePublicConfig';
 import PublicConfigStatus from './PublicConfigStatus';
 import { useSignupPlan } from './useSignupPlan';
@@ -15,6 +16,7 @@ const failureMessage = error => error?.message === 'Failed to fetch' ? 'We could
 export function SignupPage() {
   const { user, token } = useAuth();
   const { config, loading, slow, error: configError, retry } = usePublicConfig();
+  const signupMode = loading || configError ? 'closed' : publicSignupMode(config);
   const plan = useSignupPlan();
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [providerBusy, setProviderBusy] = useState(false);
@@ -25,7 +27,7 @@ export function SignupPage() {
   if (token && user?.workspace) return <Navigate to="/admin" replace />;
   const change = event => setForm(previous => ({ ...previous, [event.target.name]: event.target.value }));
   const submit = async event => {
-    event.preventDefault(); if (submitting.current || config?.enabled !== true || config?.authEnabled !== true) return;
+    event.preventDefault(); if (submitting.current || signupMode !== 'all') return;
     submitting.current = true; setBusy(true); setError('');
     try {
       // The chosen plan is retained as an interest; the server provisions a Starter trial.
@@ -44,15 +46,18 @@ export function SignupPage() {
       <Link to="/studio-os#plans">Compare plans <ArrowRight size={13} /></Link>
     </div>
     <PublicConfigStatus loading={loading} slow={slow} error={configError} retry={retry} />
-    {config && <SocialAuthButtons config={config} loading={loading} plan={plan} purpose="signup" disabled={busy || providerBusy} onStart={beginProvider} onFinish={finishProvider} />}
-    {!loading && !configError && (config?.enabled !== true || config?.authEnabled !== true) ? <div className="saas-info">
+    {!loading && !configError && signupMode === 'closed' && <div className="saas-info">
       <h2>New studio registration is not available yet.</h2>
       <p>Please return when registration opens, or sign in to your existing studio.</p>
       <Link to={'/studio-os/login?plan=' + plan}>Go to sign in <ArrowRight size={13} /></Link>
-    </div> : config?.enabled === true && config?.authEnabled === true && <>
-      <div className="saas-auth-divider"><span>or continue with email</span></div>
+    </div>}
+    {signupMode !== 'closed' && <>
+      <SocialAuthButtons config={config} loading={loading} plan={plan} purpose="signup" disabled={busy || providerBusy} onStart={beginProvider} onFinish={finishProvider} />
+      {signupMode === 'all' && <div className="saas-auth-divider"><span>or continue with email</span></div>}
       <div className="saas-trial-note"><span><ShieldCheck size={16} />{Number(config.trialDays) || 14}-day Starter trial</span><small>No payment details required to get started.</small></div>
-      <form onSubmit={submit} className="saas-auth-form"><fieldset disabled={busy || providerBusy}>
+    </>}
+    {signupMode === 'all' && <form onSubmit={submit} className="saas-auth-form">
+      <fieldset disabled={busy || providerBusy}>
         <label className="saas-field"><span>Studio name</span><input name="studioName" value={form.studioName} onChange={change} required minLength={2} maxLength={120} autoComplete="organization" placeholder="Your creative studio" /></label>
         <div className="saas-form-grid">
           <label className="saas-field"><span>First name</span><input name="firstName" value={form.firstName} onChange={change} required maxLength={120} autoComplete="given-name" /></label>
@@ -62,8 +67,8 @@ export function SignupPage() {
         <PasswordField value={form.password} onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} description="Use at least 12 characters. You’ll be the owner of this studio." />
         {error && <p className="saas-error" role="alert">{error}</p>}
         <button className="saas-primary" type="submit" disabled={busy || providerBusy} aria-busy={busy}>{busy ? 'Creating your studio…' : 'Create my studio'}<ArrowRight size={16} /></button>
-      </fieldset></form>
-    </>}
+      </fieldset>
+    </form>}
   </SignupFrame>;
 }
 export function AcceptInvitationPage() {

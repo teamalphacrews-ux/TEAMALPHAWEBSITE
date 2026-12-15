@@ -51,7 +51,7 @@ Keep secrets in private backend deployment settings. Never put database credenti
 | Backend variable | Purpose / current default |
 | --- | --- |
 | `SAAS_ENABLED` | New workspace sessions, APIs and tenant worker execution; disabled unless exactly `true`. Keep disabled pending staging verification. |
-| `SAAS_SIGNUP_ENABLED` | Public studio registration; disabled unless exactly `true`. It is a separate gate from existing tenant access. |
+| `SAAS_SIGNUP_ENABLED` | Use `google` for verified Google registration only. The legacy `true` setting also permits password registration. All other values close public registration. Existing member sign-in is separate. |
 | `SAAS_TRUST_PROXY_HOPS` | Optional trusted proxy count (`1` or `2`) used for source-IP throttling. Set only after verifying the deployment's proxy topology. |
 | `MONGO_URI` | Base database connection. The database user must have the required permissions to create and operate the intended studio databases and indexes. The existing Team Alpha database must remain intact. |
 | `JWT_SECRET` | Stable backend session signing secret. |

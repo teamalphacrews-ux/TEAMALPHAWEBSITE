@@ -47,6 +47,16 @@ function providerConfig(provider, env = process.env) {
 function publicProviderStatus(env = process.env) {
   return Object.fromEntries(Object.keys(providers).map(provider => [provider, { enabled: env.SAAS_ENABLED === 'true' && Boolean(providerConfig(provider, env)) }]));
 }
+// A rollout to older servers must leave signup closed, never enable passwords.
+function registrationMode(env = process.env) {
+  if (env.SAAS_ENABLED !== 'true') return 'closed';
+  if (env.SAAS_SIGNUP_ENABLED === 'google') return providerConfig('google', env) ? 'google' : 'closed';
+  return env.SAAS_SIGNUP_ENABLED === 'true' ? 'all' : 'closed';
+}
+function canRegisterProvider(provider, env) {
+  const mode = registrationMode(env);
+  return mode === 'all' || (mode === 'google' && provider === 'google');
+}
 function displayName(value) { return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120) : ''; }
 async function readJson(response) {
   if (!response.ok || Number(response.headers?.get?.('content-length')) > 128000) throw failure(502, 'The identity provider could not confirm sign-in. Please retry.');
@@ -91,7 +101,7 @@ function createSocialAuth({ models = require('./models'), service = require('./s
   async function start(provider, purpose) {
     const config = configured(provider);
     if (!['signup', 'login'].includes(purpose)) throw failure(400, 'Choose sign up or sign in.');
-    if (purpose === 'signup' && env.SAAS_SIGNUP_ENABLED !== 'true') throw failure(503, 'New studio registration is not open yet.');
+    if (purpose === 'signup' && !canRegisterProvider(provider, env)) throw failure(503, 'Registration with this provider is not available.');
     const state = tokenFactory(), browserProof = tokenFactory(), nonce = tokenFactory(), pkceVerifier = tokenFactory();
     await models.OAuthFlow.create({ provider, purpose, stateHash: digest(state), proofHash: digest(browserProof), nonceHash: digest(nonce), ...(provider === 'google' ? { pkceVerifier } : {}), expiresAt: new Date(now() + FLOW_MS), status: 'pending' });
     const url = new URL(providers[provider].authorize);
@@ -142,7 +152,8 @@ function createSocialAuth({ models = require('./models'), service = require('./s
     return account;
   }
   async function requireWorkspaceRegistration(flow, account) {
-    if (env.SAAS_SIGNUP_ENABLED === 'true') return;
+    // Check again for tickets issued before a policy change, including first-time login.
+    if (canRegisterProvider(flow.provider, env)) return;
     const tester = env.SAAS_GOOGLE_TESTER_EMAIL?.trim().toLowerCase();
     const invited = flow.provider === 'google' && flow.purpose === 'login'
       && tester?.endsWith('@gmail.com') && flow.profile.email === tester;
@@ -205,4 +216,4 @@ function createSocialAuth({ models = require('./models'), service = require('./s
   }
   return { start, callback, complete };
 }
-module.exports = { createSocialAuth, createIdTokenVerifier, providerConfig, publicProviderStatus, frontendOrigin, digest, equalHash };
+module.exports = { createSocialAuth, createIdTokenVerifier, providerConfig, publicProviderStatus, registrationMode, frontendOrigin, digest, equalHash };

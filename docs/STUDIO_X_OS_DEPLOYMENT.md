@@ -20,11 +20,14 @@ beta only and can sleep. It is not the always-on production launch architecture.
 4. Backend `FRONTEND_URL` and frontend `VITE_SITE_ORIGIN` are
    `https://studioxos.com`. The frontend must set
    `VITE_STUDIO_DEPLOYMENT=commercial` and `VITE_STUDIO_SAAS_ENABLED=true`.
-5. Keep `SAAS_ENABLED=true`, `SAAS_SIGNUP_ENABLED=false`,
-   `WORKSPACE_RECOVERY_ENABLED=false` and `APNS_ENABLED=false`.
-6. Verify `/api/health` reports ready and `/api/saas/config` reports signup
-   disabled. Confirm the root homepage, login, signup-closed state and client
-   routes from the actual commercial build before connecting DNS.
+5. Keep `SAAS_ENABLED=true`, `WORKSPACE_RECOVERY_ENABLED=false` and
+   `APNS_ENABLED=false`. For Google-only public Starter trials, deploy the
+   matching frontend first, then set `SAAS_SIGNUP_ENABLED=google` on the API.
+   Never use `true` for this rollout because it also opens password signup.
+6. Verify `/api/health` reports ready and `/api/saas/config` reports
+   `signupMode=google`, `enabled=true` and `oauth.google.enabled=true`.
+   Check the Google signup button, existing password sign-in and client routes.
+   Set `SAAS_SIGNUP_ENABLED=false` to close registration without stopping sign-in.
 7. Add `studioxos.com` in the new static site's Custom Domains. Use the exact DNS
    values Render provides; replace only parked web records. Preserve mail, DMARC,
    nameservers and unrelated records. Verify apex, www, HTTPS and SPA reloads.
