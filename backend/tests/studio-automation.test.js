@@ -40,9 +40,10 @@ test('a workspace acceptance alert links to its generated invoice, with a quote 
   const automation = { notifyQuoteAccepted: true, notifyPaymentOverdue: false, notifyAssignments: false, notifyDeliveryDue: false, dailyDigestEnabled: false };
   const run = createAutomationRunner({
     Config: { findOne: async () => ({ automation }) },
-    Notification: { findOneAndUpdate: async (_filter, update) => { notes.push(update.$setOnInsert.link); } },
+    Notification: { exists: async () => notes.length === rows.length, findOneAndUpdate: async (_filter, update) => { notes.push(update.$setOnInsert.link); } },
     Quotation: { find: () => query(rows) },
   });
+  await runInWorkspace({ _id: id, databaseName: workspaceDatabase(id) }, run);
   await runInWorkspace({ _id: id, databaseName: workspaceDatabase(id) }, run);
   assert.deepEqual(notes, ['/admin/invoices/i1', '/admin/quotations?quote=q2', '/admin/quotations?quote=q3']);
   notes.length = 0;

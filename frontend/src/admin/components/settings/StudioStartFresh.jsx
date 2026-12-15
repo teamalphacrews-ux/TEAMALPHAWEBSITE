@@ -173,6 +173,9 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
         <div ref={notice} className="studio-reset-status">
           {!review && <OperationsLoading label="Checking owner access and reset status…" />}
           {problem && <OperationsError>{problem}</OperationsError>}
+          {status?.code === 'WORKSPACE_UNCERTAIN_READERS' && <p className="studio-reset-reference">
+            Support reference <code>{status.workspaceId}/{status.revision}</code>
+          </p>}
           {needsCheck && <OperationsError>{error}</OperationsError>}
           {operation === 'reset' && <OperationsLoading label="Resetting studio data and checking managed uploads. Keep this page open…" />}
           {interrupted && !blocked && !needsCheck && !busy && <div className="studio-reset-progress" role="status"><RefreshCw size={18} aria-hidden="true" /><p><strong>A previous reset needs to finish.</strong> Review the details below, type RESET, then finish cleanup. Your accounts and plan are kept.</p></div>}

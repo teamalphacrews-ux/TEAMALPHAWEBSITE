@@ -32,6 +32,35 @@ function enableFixtureMail(t) {
   });
 }
 
+test('idle delivery scans avoid writes and interrupted deliveries are rechecked when marked unknown', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  enableFixtureMail(t);
+  t.mock.method(mailer, 'mailerReady', () => false);
+  t.mock.method(Quotation, 'find', () => query([], { _id: 1 }));
+  t.mock.method(Invoice, 'find', filter => query([], filter.paymentReminders ? { _id: 1 } : { 'scheduledDelivery.at': 1, _id: 1 }));
+  for (const [Model, run, expected, state] of [
+    [QuoteDelivery, runQuoteDeliveryJobs, { status: 'processing', startedAt: { $lt: new Date(now.getTime() - 5 * 60000) } }, 'status'],
+    [Invoice, runInvoiceDeliveryJobs, { 'scheduledDelivery.state': 'sending', 'scheduledDelivery.claimAt': { $lt: new Date(now.getTime() - 10 * 60000) } }, 'scheduledDelivery.state'],
+  ]) {
+    let stale = false;
+    const checks = t.mock.method(Model, 'exists', async filter => {
+      assert.deepEqual(filter, expected);
+      return stale ? { _id: 'interrupted' } : null;
+    });
+    const writes = t.mock.method(Model, 'updateMany', async (filter, update) => {
+      assert.deepEqual(filter, expected);
+      assert.equal(update.$set[state], 'unknown');
+      return { modifiedCount: 0 };
+    });
+    await run();
+    assert.equal(writes.mock.callCount(), 0);
+    stale = true;
+    await run();
+    assert.equal(checks.mock.callCount(), 2);
+    assert.equal(writes.mock.callCount(), 1);
+  }
+});
+
 test('the quotation worker reaches reminders after the old limit and keeps the delivery queue oldest-first', async t => {
   t.mock.timers.enable({ apis: ['Date'], now });
   t.mock.method(mailer, 'mailerReady', () => true);
@@ -39,14 +68,23 @@ test('the quotation worker reaches reminders after the old limit and keeps the d
   const active = { ...dormant, _id: 'eligible', revision: 2, remindersEnabled: true, reminderDays: [7] };
   const rows = Array.from({ length: 251 }, (_, index) => ({ ...dormant, _id: String(index).padStart(3, '0') })).concat(active);
   t.mock.method(Quotation, 'find', filter => query(rows, { _id: 1 }, filter));
-  t.mock.method(QuoteDelivery, 'updateMany', async () => ({}));
   const scheduled = [];
+  t.mock.method(QuoteDelivery, 'exists', async filter =>
+    filter.key ? scheduled.includes(filter.key) : filter.status === 'queued' && !scheduled.length);
+  const cancel = t.mock.method(QuoteDelivery, 'updateMany', async filter => {
+    assert.equal(filter.quotation, active._id);
+    assert.equal(filter.status, 'queued');
+    assert.equal(filter.dueAt.$lt.toISOString(), now.toISOString());
+    return { modifiedCount: 1 };
+  });
   t.mock.method(QuoteDelivery, 'updateOne', async ({ key }) => { scheduled.push(key); });
   t.mock.method(QuoteDelivery, 'find', filter => {
     assert.equal(filter.status, 'queued');
     return query([], { dueAt: 1, _id: 1 });
   });
   await runQuoteDeliveryJobs();
+  await runQuoteDeliveryJobs();
+  assert.equal(cancel.mock.callCount(), 1);
   assert.deepEqual(scheduled, ['reminder:eligible:2:7']);
 });
 
@@ -57,7 +95,7 @@ test('quotation delivery suppresses overlapping runs only within the same studio
   const resume = Promise.withResolvers();
   const scans = [];
   t.mock.method(mailer, 'mailerReady', () => false);
-  t.mock.method(QuoteDelivery, 'updateMany', async () => ({}));
+  t.mock.method(QuoteDelivery, 'exists', async () => null);
   t.mock.method(Quotation, 'find', () => ({
     sort() { return this; },
     async limit() {
@@ -87,7 +125,7 @@ test('invoice reminder scan reaches due invoices past the old limit', async t =>
   t.mock.timers.enable({ apis: ['Date'], now });
   const dormant = { total: 1, dueDate: '2026-12-21', reminderOffsets: [0] };
   const due = { ...dormant, _id: 'due', dueDate: '2026-11-28' };
-  t.mock.method(Invoice, 'updateMany', async () => ({}));
+  t.mock.method(Invoice, 'exists', async () => null);
   const rows = Array.from({ length: 201 }, (_, index) => ({ ...dormant, _id: String(index).padStart(3, '0') })).concat(due);
   t.mock.method(Invoice, 'find', filter => filter.paymentReminders
     ? query(rows, { _id: 1 }, filter)
@@ -99,6 +137,8 @@ test('invoice reminder scan reaches due invoices past the old limit', async t =>
     return { modifiedCount: 0 };
   });
   await runInvoiceDeliveryJobs();
+  due.reminderLog = ['0:2026-11-28'];
+  await runInvoiceDeliveryJobs();
   assert.deepEqual(claims, ['due']);
 });
 
@@ -108,7 +148,7 @@ test('bounded invoice reminder deliveries pick up the next due invoices on the f
   const rows = Array.from({ length: 202 }, (_, index) => ({
     _id: String(index).padStart(3, '0'), total: 1, dueDate: '2026-11-28', reminderOffsets: [0],
   }));
-  t.mock.method(Invoice, 'updateMany', async () => ({}));
+  t.mock.method(Invoice, 'exists', async () => null);
   t.mock.method(Invoice, 'find', filter => filter.paymentReminders
     ? query(rows, { _id: 1 }, filter)
     : query([], { 'scheduledDelivery.at': 1, _id: 1 }));
@@ -132,7 +172,7 @@ test('scheduled invoices refuse stale claims and older workers cannot overwrite 
   const stale = { _id: 'stale', updatedAt: shareDate, scheduledDelivery: { at: shareDate } };
   // Old unapproved documents are marked failed under the existing delivery policy.
   const oldDraft = { ...stale, _id: 'unapproved', documentStatus: 'Draft' };
-  t.mock.method(Invoice, 'updateMany', async () => ({}));
+  t.mock.method(Invoice, 'exists', async () => null);
   t.mock.method(Invoice, 'find', filter => filter.paymentReminders
     ? query([], { _id: 1 })
     : query([stale, oldDraft], { 'scheduledDelivery.at': 1, _id: 1 }));

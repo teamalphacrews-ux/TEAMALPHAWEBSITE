@@ -144,6 +144,7 @@ async function restoreRecovery({ id, actorId }) {
     const result = await mergeSnapshot(snapshot, session);
     if (!result.inserted) throw fail('A record with this identity already exists; it was not overwritten.', 409);
     if (row.model === 'StudioProject') await require('./projectDeletion').restoreProjectEnquiry(snapshot.collections.StudioProject[0], session);
+    if (row.model === 'Quotation') await require('./quoteDeletion').restoreQuoteEnquiry(snapshot.collections.Quotation[0], session);
     row.restoredAt = new Date(); await row.save({ session });
     return result;
   });

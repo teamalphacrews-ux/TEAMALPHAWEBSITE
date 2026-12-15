@@ -36,7 +36,7 @@ async function createResetBackup() {
     const content = JSON.stringify(backup);
     if (Buffer.byteLength(content) > MAX_BYTES) throw tooLarge();
     return content;
-  }));
+  }), { deferEffects: true });
 }
 
 module.exports = { createResetBackup };

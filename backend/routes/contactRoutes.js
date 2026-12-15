@@ -31,6 +31,7 @@ const wrap = (fn) => async (req, res) => {
       )
       .json({
         error: err.status ? err.message : "Unable to complete this operation",
+        ...(err.status === 409 && typeof err.code === "string" ? { code: err.code } : {}),
       });
   }
 };
@@ -289,7 +290,7 @@ router.delete(
       actorId: req.user.id,
     }));
     if (!project) throw error("Project not found", 404);
-    res.json({ message: "Project moved to recovery." });
+    res.json({ message: "Project moved to recovery.", deletedId: String(project._id) });
   }),
 );
 router.post(

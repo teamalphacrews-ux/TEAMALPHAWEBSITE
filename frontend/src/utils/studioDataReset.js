@@ -16,7 +16,7 @@ export function readStudioResetStatus(value, studioId) {
     typeof value.eligible !== 'boolean' || !phases.has(value.phase)) {
     throw new Error('Reset status could not be verified for this studio. Check again before continuing.');
   }
-  if (value.code === uncertainReaders) return { ...value, eligible: false };
+  if (value.code === uncertainReaders || value.code === 'WORKSPACE_BUSY') return { ...value, eligible: false };
   return value;
 }
 
@@ -31,7 +31,7 @@ export function studioResetIssue(issue, phase) {
   switch (issue?.code) {
     case uncertainReaders:
       return (phase === 'cleanup' ? 'Reset cleanup is blocked.' : 'Studio reset is blocked.') +
-        ' An earlier operation may still be running. Contact Studio X OS support to check the server and clear the safety block. Then check reset status.';
+        ' An earlier operation may still be running. Check reset status again shortly. If it stays blocked, contact Studio X OS support.';
     case 'WORKSPACE_RESET_CLEANUP_PENDING':
       return 'Studio records were cleared. Check reset status to finish removing managed uploads.';
     case 'WORKSPACE_RESET_ASSET_CONFIGURATION_REQUIRED':

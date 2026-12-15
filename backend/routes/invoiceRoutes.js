@@ -377,6 +377,14 @@ router.delete(
   require('../services/studioSecurity').requirePermission('deletion'),
   wrap(async (req, res) => {
     const i = await load(req.params.id);
+    const version = req.query.editVersion;
+    if (version !== undefined && (typeof version !== 'string' || version !== String(i.editVersion ?? 0))) {
+      throw editConflict();
+    }
+    if (i.scheduledDelivery?.state === 'scheduled')
+      return res.status(409).json({ error: 'Cancel scheduled delivery before deleting this draft.' });
+    if (['sending', 'unknown', 'sent'].includes(i.scheduledDelivery?.state))
+      return res.status(409).json({ error: 'Review the invoice delivery history before deleting this draft.' });
     if (
       i.sourceQuotation ||
       i.documentStatus !== "Draft" ||
@@ -384,15 +392,19 @@ router.delete(
       i.status === "Cancelled" ||
       i.advancePaid > 0 ||
       i.sharedAt ||
+      i.linkRevokedAt ||
       i.status === "Paid"
     )
       return res.status(409).json({
         error:
           "Only an unissued, unshared draft without payments or a source quotation can be deleted.",
       });
-    const deleted = await require('../services/studioRecovery').recoverableDelete({ Model: Invoice, filter: deletableInvoiceFilter(i._id), actorId: req.user.id, label: `Invoice ${i.documentNumber || i._id}` });
+    const deleted = await require('../services/studioRecovery').recoverableDelete({
+      Model: Invoice, filter: { ...deletableInvoiceFilter(i._id), ...currentEditFilter(i) },
+      actorId: req.user.id, label: `Invoice ${i.documentNumber || i._id}`,
+    });
     if (!deleted) return res.status(409).json({ error: 'Invoice changed before deletion. Reload and try again.' });
-    res.json({ message: "Invoice deleted" });
+    res.json({ message: "Invoice deleted", deletedId: String(deleted._id) });
   }),
 );
 module.exports = router;

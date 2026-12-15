@@ -173,17 +173,21 @@ readiness.initialize(() => {
     initCronJobs();
     require('./services/quoteWorkflow').startQuoteWorker();
     const { forEachWorkspace } = require('./saas/workers');
-    require('node-cron').schedule('* * * * *',()=>forEachWorkspace(() => archiveGate.withShared(() => require('./services/invoiceDelivery').runInvoiceDeliveryJobs(), { integrations: true })).catch(()=>console.error('Invoice delivery worker failed.')));
+    // These scans only read until a fenced model write or a nested provider
+    // call. Keep the integration pause check even when there is no work.
+    require('node-cron').schedule('* * * * *', () => forEachWorkspace(workspace => archiveGate.withShared(
+        () => require('./services/invoiceDelivery').runInvoiceDeliveryJobs(), { integrations: true, deferEffects: !!workspace },
+    )).catch(() => console.error('Invoice delivery worker failed.')));
     let deliveryTaskSweepRunning = false;
     const settingsJobs = () => {
         forEachWorkspace(workspace => workspace
-            ? archiveGate.withShared(() => require('./saas/service').expireInvitations(workspace._id))
+            ? archiveGate.withShared(() => require('./saas/service').expireInvitations(workspace._id), { deferEffects: true })
             : Promise.resolve()).catch(() => console.error('Studio invitation cleanup failed.'));
-        forEachWorkspace(() => archiveGate.withShared(() => require('./services/studioRecovery').runBackupJobs())).catch(() => console.error('Studio backup job failed.'));
-        forEachWorkspace(() => archiveGate.withShared(() => require('./services/studioAutomation').runStudioAutomation(), { integrations: true })).catch(() => console.error('Studio notification job failed.'));
+        forEachWorkspace(workspace => archiveGate.withShared(() => require('./services/studioRecovery').runBackupJobs(), { deferEffects: !!workspace })).catch(() => console.error('Studio backup job failed.'));
+        forEachWorkspace(workspace => archiveGate.withShared(() => require('./services/studioAutomation').runStudioAutomation(), { integrations: true, deferEffects: !!workspace })).catch(() => console.error('Studio notification job failed.'));
         if (!deliveryTaskSweepRunning) {
             deliveryTaskSweepRunning = true;
-            forEachWorkspace(() => archiveGate.withShared(() => require('./services/quoteDeliveryTasks').reconcileQuoteDeliveryTasks()))
+            forEachWorkspace(workspace => archiveGate.withShared(() => require('./services/quoteDeliveryTasks').reconcileQuoteDeliveryTasks(), { deferEffects: !!workspace }))
                 .catch(() => console.error('Quote delivery task sync will retry.'))
                 .finally(() => { deliveryTaskSweepRunning = false; });
         }
@@ -212,7 +216,7 @@ readiness.initialize(() => {
                         if (workspace && !await require('./saas/calendarConnection').activeCalendarOwner(workspace, user._id)) continue;
                         await pollGoogleCalendar(user, scopedIO);
                     }
-                }, { integrations: true });
+                }, { integrations: true, deferEffects: !!workspace });
             });
         } finally { polling = false; }
     }, 60000);
@@ -364,6 +368,7 @@ if (process.env.SAAS_ENABLED === 'true') process.once('SIGTERM', async () => {
         const closed = new Promise(resolve => io.close(resolve));
         await Promise.all([drained, closed]);
         await mongoose.disconnect();
+        console.log('Studio shutdown complete. Requests and jobs drained, database disconnected.');
         process.exit(0);
     } catch {
         console.error('Studio server shutdown did not complete.');

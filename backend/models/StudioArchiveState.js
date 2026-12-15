@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const reader = new mongoose.Schema({
   id: { type: String, required: true },
+  // No default. An older backend could already have begun a write.
+  phase: { type: String, enum: ['passive', 'active'] },
   dataVersion: { type: Number, required: true, min: 0 },
   expiresAt: { type: Date, required: true },
 }, { _id: false });

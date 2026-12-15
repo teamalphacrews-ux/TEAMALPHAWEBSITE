@@ -19,7 +19,10 @@ async function reconcileStudioMaintenance(registry, { workspace, revision, apply
     throw Error('Cannot confirm studio maintenance state.');
   const now = Date.now();
   const expired = state.readers.filter(row => row.expiresAt instanceof Date && row.expiresAt.getTime() <= now);
-  const blocked = state.uncertainReaders === true || expired.length > 0;
+  // Match the owner's review. The next normal admission reclaims an
+  // abandoned passive read, so it does not justify an offline repair.
+  const blocked = state.uncertainReaders === true ||
+    expired.some(row => row.phase !== 'passive' || row.dataVersion !== state.dataVersion);
   const maintenance = Boolean(state.maintenanceToken) || state.maintenanceUntil != null;
   const summary = { workspace, revision: state.dataVersion, blocked, maintenance,
     readers: state.readers.length, expired: expired.length, applied: false };
@@ -30,7 +33,9 @@ async function reconcileStudioMaintenance(registry, { workspace, revision, apply
   // Match the complete observed lease list. A new or renewed reader cancels
   // the repair. No business records, maintenance tokens or versions change.
   const result = await states.updateOne({
-    _id: key, dataVersion: revision, readers: state.readers, uncertainReaders: state.uncertainReaders ?? false,
+    _id: key, dataVersion: revision, readers: state.readers,
+    // Some older rows predate this flag. Match its observed absence exactly.
+    uncertainReaders: Object.hasOwn(state, 'uncertainReaders') ? state.uncertainReaders : { $exists: false },
     maintenanceToken: null, maintenanceUntil: null,
   }, { $set: { uncertainReaders: false, readers: [] } }, { writeConcern: { w: 'majority' } });
   if (result.modifiedCount !== 1 || !await states.findOne({

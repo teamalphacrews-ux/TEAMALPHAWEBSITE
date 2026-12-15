@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const models = require('./models');
-const { runInWorkspace, workspaceDatabase } = require('./tenantContext');
+const { runInWorkspace, workspaceDatabase, currentWorkspace } = require('./tenantContext');
 const { TRIAL_DAYS, plans } = require('./plans');
 const { failure } = require('./access');
 const archiveGate = require('../services/studioArchiveGate');
@@ -134,15 +134,21 @@ async function releaseInvitation(filter, state) {
   });
 }
 async function expireInvitations(workspaceId) {
+  // Owner navigation stays available while pending upload cleanup forbids
+  // unrelated writes. The workspace view already filters expired invites.
+  if (currentWorkspace()?.resetCleanupPending) return;
+  // Invitations and seats are control-plane models outside the tenant write
+  // fence. Promote the scan before changing either, including transaction commit.
+  const change = work => currentWorkspace() ? archiveGate.withShared(work) : work();
   const interrupted = await models.Invitation.find({ workspaceId, state: 'accepting', acceptingUntil: { $lte: new Date() } });
   for (const row of interrupted) {
     const account = await models.Account.findOne({ email: row.email });
     const joined = account && await models.Membership.exists({ workspaceId, accountId: account._id, state: 'active' });
-    await models.Invitation.updateOne({ _id: row._id, state: 'accepting', acceptingUntil: { $lte: new Date() } }, { $set: { state: joined ? 'accepted' : 'pending' }, $unset: { acceptingUntil: 1 } });
+    await change(() => models.Invitation.updateOne({ _id: row._id, state: 'accepting', acceptingUntil: { $lte: new Date() } }, { $set: { state: joined ? 'accepted' : 'pending' }, $unset: { acceptingUntil: 1 } }));
   }
   const pending = await models.Invitation.find({ workspaceId, state: 'pending', expiresAt: { $lte: new Date() } }).select('_id');
   for (const row of pending) {
-    await releaseInvitation({ _id: row._id, workspaceId, state: 'pending', expiresAt: { $lte: new Date() } }, 'expired');
+    await change(() => releaseInvitation({ _id: row._id, workspaceId, state: 'pending', expiresAt: { $lte: new Date() } }, 'expired'));
   }
 }
 module.exports = { emailOf, text, credentials, authenticateAccount, workspaceView, defaultStudioProfile, localMember, provisionWorkspace, issueSession, expireInvitations, releaseInvitation, releaseSeat };

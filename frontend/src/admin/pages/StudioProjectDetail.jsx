@@ -330,6 +330,8 @@ function StudioProjectWorkspace({id}){
       </div>
       {canDelete && deleting && <ProjectDeleteDialog
         project={project}
+        noteDraft={noteDraft}
+        hasUnsavedNote={Boolean(note.trim())}
         onClose={() => { setDeleting(false); returnFocus(projectActionsTrigger()); }}
         onDeleted={() => navigate(directory, { replace: true })}
       />}

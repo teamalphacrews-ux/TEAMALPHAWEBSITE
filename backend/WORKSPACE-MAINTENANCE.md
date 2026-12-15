@@ -1,19 +1,42 @@
 # Workspace maintenance safety block
 
-The archive gate persistently blocks reset, replace-restore and integration resume
-if any shared reader lease expires before it is released. Normal shared work can
-continue. Restarting the backend does not clear this block.
+The archive gate protects reset, replace-restore, integration resume and deletions
+that require exclusive access (including quotes and projects). A draft invoice
+uses separate eligibility checks for issuance, sharing, payment, delivery and
+quotation links.
 
-An expired lease does not prove that its process stopped: a partitioned or paused
+An expired lease does not prove that its process stopped. A partitioned or paused
 process could still have submitted an old database command. Do not clear the flag
 while an old process, request, worker or database transaction may still be running.
 
 ## Commercial Studio X OS
 
-The owner dialog checks for an expired operation before it accepts confirmation.
-An operator must establish that all old processes have stopped before removing
-the block. Normal work and the optional business backup can continue while the
-studio is blocked, except during unfinished upload cleanup.
+Each shared operation starts with a passive lease. Only reviewed read routes
+and worker scans may continue in this phase. Before a write or provider call
+the backend must promote the same unexpired lease in the same studio and
+revision to active. New routes default to active. Keep any raw writes or
+external calls inside an active operation, including on read routes.
+
+- Expired passive leases in the current revision are reclaimed automatically
+  on the next admission. The read-only owner status check ignores them.
+- An expired active lease blocks exclusive work until its exact operation
+  releases it. The server retries failed releases without repeating the work.
+  Check status again after a slow request finishes or connectivity returns.
+- A pre-upgrade lease with no phase, an existing `uncertainReaders` flag or
+  an abandoned active lease cannot be cleared safely by a timeout or restart.
+  Use the verified offline procedure below if the block persists.
+
+Drain old API and worker processes when upgrading. An older version can
+still turn any expired lease into a persistent flag. Normal shared work and
+the optional business backup can continue during a block unless upload
+cleanup is pending or the workspace has reached its reader limit.
+
+An owner reporting `WORKSPACE_UNCERTAIN_READERS` can supply the support
+reference from Settings → Data management → Reset studio data. It contains the
+workspace ID and reset revision, separated by a slash. Check both against the
+registry. The optional JSON download is not an independent database backup.
+For `WORKSPACE_BUSY`, wait for the current operation to finish and recheck the
+status instead of applying this repair.
 
 1. Use the commercial registry environment with `SAAS_ENABLED=true` and its private
    `MONGO_URI`. Verify the affected studio ID and owner in the registry. From

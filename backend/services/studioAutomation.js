@@ -11,6 +11,9 @@ function indiaClock(value = new Date()) {
 }
 function createAutomationRunner({ Config, Notification, Quotation, Invoice, Task, Event, Lead, now = () => new Date() }) {
   const notify = async (key, values) => {
+    // Most scans only rediscover an existing event. Keep the unique-key
+    // upsert below as the authority when two workers find a new one.
+    if (currentWorkspace() && await Notification.exists({ eventKey: key })) return;
     try { const result = await Notification.findOneAndUpdate({ eventKey: key }, { $setOnInsert: { ...values, eventKey: key, createdAt: now() } }, { upsert: true, new: true, includeResultMetadata: true }); if(result?.lastErrorObject?.upserted && result.value) void require('./studioPush').deliverNotification(result.value).catch(()=>{}); }
     catch (error) { if (error.code !== 11000) throw error; }
   };

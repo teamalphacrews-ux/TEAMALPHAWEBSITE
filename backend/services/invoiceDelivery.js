@@ -217,13 +217,14 @@ async function sendInvoiceEmail(invoice, options = {}) {
 }
 async function runInvoiceDeliveryJobs() {
   const now = new Date();
-  await Invoice.updateMany(
-    {
-      "scheduledDelivery.state": "sending",
-      "scheduledDelivery.claimAt": {
-        $lt: new Date(now.getTime() - 10 * 60000),
-      },
+  const interrupted = {
+    "scheduledDelivery.state": "sending",
+    "scheduledDelivery.claimAt": {
+      $lt: new Date(now.getTime() - 10 * 60000),
     },
+  };
+  if (await Invoice.exists(interrupted)) await Invoice.updateMany(
+    interrupted,
     {
       $set: {
         "scheduledDelivery.state": "unknown",
@@ -335,6 +336,7 @@ async function runInvoiceDeliveryJobs() {
       );
       if (!(invoice.reminderOffsets || []).includes(diff)) continue;
       const key = `${index}:${today}`;
+      if (invoice.reminderLog?.includes(key)) continue;
       const claim = await Invoice.updateOne(
         { _id: invoice._id, reminderLog: { $ne: key }, status: "Pending" },
         { $push: { reminderLog: key } },

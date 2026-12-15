@@ -9,7 +9,8 @@ services:
     branch: feature/studio-x-os-commercial-beta
     rootDir: backend
     buildCommand: npm ci
-    startCommand: npm start
+    # Deliver SIGTERM to the process that drains studio requests and jobs.
+    startCommand: node server.js
     healthCheckPath: /api/health
     autoDeployTrigger: off
     envVars:

@@ -6,15 +6,28 @@ const READER_LEASE_MS = 60_000;
 const HEARTBEAT_MS = 15_000;
 const EXCLUSIVE_LEASE_MS = 10 * 60_000;
 const MAX_READERS = 256;
-const RESET_READER_WAITS_MS = [100, 200, 400, 800, 1500];
+const READER_WAITS_MS = [100, 200, 400, 800, 1500];
+const RELEASE_RETRIES_MS = [75, 200];
 const fail = (message, status = 409, code = 'WORKSPACE_BUSY') =>
   Object.assign(new Error(message), { status, code });
 const unavailable = () => fail('Workspace safety checks are unavailable. Please try again.', 503, 'WORKSPACE_GATE_UNAVAILABLE');
 const shuttingDown = () => fail('The studio service is restarting. Please retry shortly.', 503, 'WORKSPACE_DRAINING');
 const excluded = name => !name || /^SaaS/.test(name) ||
   ['StudioArchiveState', 'StudioArchive', 'StudioArchiveChunk', 'StudioPushDevice'].includes(name);
-const recordDeletePath = /^\/api\/(?:contacts|leads|studio-projects|photographers)\/[^/]+$/;
+const recordDeletePath = /^\/api\/(?:contacts|leads|studio-projects|photographers|studio\/quotations)\/[^/]+$/;
 const resetNavigationPaths = new Set(['/api/auth/me', '/api/saas/setup', '/api/saas/workspace', '/api/studio/settings']);
+// Positive list only. Some GETs (provider callbacks, calendar sync, client
+// links) have effects outside the write hooks. The invitation check on
+// /saas/workspace explicitly promotes before updating registry records.
+const passiveReads = new Set([
+  'auth/me', 'saas/setup', 'saas/workspace', 'saas/workspaces', 'saas/workspace/reset/backup', 'studio/preferences',
+  'studio/settings', 'studio/finance', 'studio/quotations', 'studio/clients',
+  'dashboard/studio-overview', 'dashboard/stats', 'dashboard/recent-activity',
+  'dashboard/upcoming-events', 'contacts', 'studio-projects', 'invoices',
+  'invoices/register', 'invoices/delivery-status', 'calendar', 'calendar/sync-status',
+  'tasks', 'leads', 'notifications',
+].map(path => '/api/' + path));
+const passiveDetail = /^\/api\/(?:(?:contacts|studio-projects|invoices)\/[a-f0-9]{24}|studio\/quotations\/[a-f0-9]{24}\/(?:client-link|preview|email-history))$/;
 const installations = new WeakSet();
 
 function createArchiveGate({
@@ -24,6 +37,7 @@ function createArchiveGate({
 } = {}) {
   const storage = new AsyncLocalStorage();
   const pins = new WeakMap();
+  const sessions = new WeakMap();
   const bulkModels = new WeakSet();
   const model = () => State || require('../models/StudioArchiveState');
   const scopeKey = () => workspace()?.databaseName || 'legacy';
@@ -88,17 +102,36 @@ function createArchiveGate({
       return row;
     });
   }
-  // The owner review must not create a state document or prune a reader.
-  async function hasUncertainReaders() {
-    return Boolean(await database(() => query(model().findOne({
-      _id: scopeKey(), $or: [{ uncertainReaders: true }, { 'readers.expiresAt': { $lte: stamp() } }],
-    }, { _id: 1 }))));
+  function expiredBlock(state, key, at) {
+    return state?.uncertainReaders || state?.readers?.some(reader => reader.expiresAt <= at &&
+      (key === 'legacy' || reader.phase !== 'passive' || reader.dataVersion !== state.dataVersion));
   }
-  async function prune(key) {
-    await database(() => model().updateOne(
-      { _id: key, 'readers.expiresAt': { $lte: stamp() } },
-      { $set: { uncertainReaders: true }, $pull: { readers: { expiresAt: { $lte: stamp() } } } },
+  // The owner review must not create a state document or prune a reader.
+  async function maintenanceBlock() {
+    const key = scopeKey();
+    const state = await database(() => query(model().findOne({ _id: key },
+      { uncertainReaders: 1, dataVersion: 1, 'readers.expiresAt': 1, 'readers.phase': 1,
+        'readers.dataVersion': 1, maintenanceUntil: 1 })));
+    const at = stamp();
+    if (expiredBlock(state, key, at)) return 'WORKSPACE_UNCERTAIN_READERS';
+    return state?.maintenanceUntil > at ? 'WORKSPACE_BUSY' : null;
+  }
+  async function prune(key, state) {
+    const at = stamp();
+    const expired = state.readers.filter(reader => reader.expiresAt <= at);
+    if (!expired.length) return;
+    const retire = (match, latch) => database(() => model().updateOne(
+      { _id: key, dataVersion: state.dataVersion, readers: { $elemMatch: match } },
+      { ...(latch && { $set: { uncertainReaders: true } }), $pull: { readers: match } },
     ));
+    const expiry = { expiresAt: { $lte: at } };
+    if (key === 'legacy') return retire(expiry, true);
+    // Retain active IDs, even after expiry. Only an exact final release or
+    // verified offline repair can remove them. Never erase a historical block.
+    if (expired.some(reader => reader.phase === undefined))
+      await retire({ ...expiry, phase: { $exists: false } }, true);
+    if (expired.some(reader => reader.phase === 'passive'))
+      await retire({ ...expiry, phase: 'passive', dataVersion: state.dataVersion }, false);
   }
   function retain(context) {
     if (!context || context.closed || context.invalid ||
@@ -107,39 +140,106 @@ function createArchiveGate({
     }
     context.refs++;
   }
+  // A disconnected response can end between the last write and commit.
+  // Hold the reader for the full driver session, including commit retries.
+  function retainTransaction(context, session) {
+    if (context.key === 'legacy' || context.mode !== 'shared' || !session?.inTransaction?.()) return;
+    if (sessions.get(session) === context) return;
+    if (sessions.has(session)) throw fail('A transaction cannot span studio operations.');
+    retain(context);
+    sessions.set(session, context);
+    session.once('ended', () => {
+      sessions.delete(session);
+      void release(context);
+    });
+  }
+  function removeReader({ key, dataVersion, id }) {
+    return model().updateOne(
+      { _id: key, dataVersion, 'readers.id': id },
+      { $pull: { readers: { id, dataVersion } } },
+    );
+  }
+  // Retain only the identity of a finished operation during an outage.
+  // Keep one cleanup loop per gate and include it in graceful shutdown.
+  const pending = new Set();
+  let cleanupTimer, cleaning = false;
+  function retryRelease({ key, dataVersion, id }) {
+    pending.add({ key, dataVersion, id });
+    if (cleanupTimer) return;
+    roots++;
+    cleanupTimer = setTimer(async () => {
+      if (cleaning) return;
+      cleaning = true;
+      try {
+        for (const lease of [...pending]) {
+          try {
+            await removeReader(lease);
+            pending.delete(lease);
+          } catch { /* Retry this lease next tick without delaying other studios. */ }
+        }
+        if (pending.size) return;
+        clearTimer(cleanupTimer);
+        cleanupTimer = null;
+        finishRoot();
+      } finally { cleaning = false; }
+    }, 5000);
+    cleanupTimer?.unref?.();
+  }
   async function release(context) {
     context.refs--;
     if (context.refs > 0 || context.closed) return;
     context.closed = true;
     if (context.timer) clearTimer(context.timer);
-    // Token filters cannot release a replacement lease after a crash/expiry.
+    // A transient release failure can otherwise strand a completed reader
+    // until it expires. Only retry our own idempotent release, never the work.
     try {
-      if (context.mode === 'exclusive') await model().updateOne(
-        { _id: context.key, maintenanceToken: context.id },
-        { $unset: { maintenanceToken: 1, maintenanceUntil: 1 } },
-      );
-      else await model().updateOne(
-        { _id: context.key, dataVersion: context.dataVersion, 'readers.id': context.id },
-        { $pull: { readers: { id: context.id } } },
-      );
-    } catch { /* A failed cleanup expires safely; never undo a committed operation. */ }
+      for (let attempt = 0; ; attempt++) {
+        try {
+          if (context.mode === 'exclusive') await model().updateOne(
+            { _id: context.key, maintenanceToken: context.id },
+            { $unset: { maintenanceToken: 1, maintenanceUntil: 1 } },
+          );
+          else await removeReader(context);
+          return;
+        } catch (error) {
+          if (attempt >= RELEASE_RETRIES_MS.length) throw error;
+          await wait(RELEASE_RETRIES_MS[attempt]);
+        }
+      }
+    } catch {
+      if (context.mode === 'shared' && context.key !== 'legacy') retryRelease(context);
+    }
     finally { finishRoot(); }
   }
-  async function assertCurrent(context, session) {
+  async function assertCurrent(context, session, effect = false) {
     if (context.closed || context.invalid) throw fail('Workspace data changed. Reload before trying again.', 409, 'WORKSPACE_GENERATION_CHANGED');
     const at = stamp();
     const filter = { _id: context.key, dataVersion: context.dataVersion, ...noMaintenance(at),
       readers: { $elemMatch: { id: context.id, dataVersion: context.dataVersion, expiresAt: { $gt: at } } } };
-    // The heartbeat extends the lease independently of a commercial transaction.
-    // An expired reader still blocks destructive maintenance until reconciled.
-    const valid = context.key !== 'legacy' && session
-      ? Boolean(await database(() => query(model().findOne(filter), session)))
-      : (await database(() => model().updateOne(filter,
-        { $set: { 'readers.$.expiresAt': new Date(now() + READER_LEASE_MS) } }, session ? { session } : undefined))).matchedCount === 1;
+    // Serialize activation against pruning on the same array element. This
+    // must see the live lease even if the caller has an older transaction
+    // snapshot. Concurrent first writes can safely promote the same ID.
+    const commercial = context.key !== 'legacy';
+    const promote = commercial && effect && context.phase === 'passive';
+    if (commercial && effect && !promote) filter.readers.$elemMatch.phase = 'active';
+    let valid;
+    if (commercial && session && !promote) {
+      valid = Boolean(await database(() => query(model().findOne(filter))));
+    } else {
+      const options = promote ? { writeConcern: { w: 'majority' } } : {};
+      if (!commercial && session) options.session = session;
+      const result = await database(() => model().updateOne(filter, { $set: {
+        'readers.$.expiresAt': new Date(now() + READER_LEASE_MS),
+        ...(promote && { 'readers.$.phase': 'active' }),
+      } }, options));
+      valid = result.matchedCount === 1;
+    }
     if (context.closed || context.invalid || !valid) {
       context.invalid = true;
       throw fail('Workspace data changed. Reload before trying again.', 409, 'WORKSPACE_GENERATION_CHANGED');
     }
+    if (promote) context.phase = 'active';
+    if (effect) retainTransaction(context, session);
   }
   function heartbeat(context) {
     let busy = false;
@@ -154,23 +254,26 @@ function createArchiveGate({
   async function acquireShared(signIn) {
     const key = scopeKey(), state = await getState(key);
     assertScopeGeneration(state);
-    await prune(key);
+    await prune(key, state);
     const id = randomId(), at = stamp();
+    // A lost admission acknowledgement must not strand an active lease.
+    // No callback with effects can run before an acknowledged promotion.
+    const phase = key === 'legacy' ? undefined : 'passive';
     const row = await database(() => query(model().findOneAndUpdate(
       { _id: key, dataVersion: state.dataVersion, ...noMaintenance(at),
         ...(!signIn && { resetCleanupPending: { $ne: true } }),
         ['readers.' + (MAX_READERS - 1)]: { $exists: false } },
-      { $push: { readers: { id, dataVersion: state.dataVersion, expiresAt: new Date(now() + READER_LEASE_MS) } } },
+      { $push: { readers: { id, ...(phase && { phase }), dataVersion: state.dataVersion, expiresAt: new Date(now() + READER_LEASE_MS) } } },
       { new: true },
     )));
     if (!row) throw fail('Workspace maintenance is in progress. Please try again shortly.');
-    const context = { mode: 'shared', key, id, dataVersion: row.dataVersion,
+    const context = { mode: 'shared', key, id, phase, dataVersion: row.dataVersion,
       integrationsPaused: row.integrationsPaused === true, sessionOnly: row.resetCleanupPending === true,
       refs: 1, closed: false, invalid: false };
     heartbeat(context);
     return context;
   }
-  async function withShared(work, { integrations = false, rejectPaused = false, signIn = false } = {}) {
+  async function withShared(work, { integrations = false, rejectPaused = false, signIn = false, deferEffects = false } = {}) {
     if (typeof work !== 'function') throw new TypeError('Workspace work must be a function.');
     if (!protectedScope()) {
       if (draining) throw shuttingDown();
@@ -191,11 +294,11 @@ function createArchiveGate({
       // reader alive even if the originating HTTP response finishes meanwhile.
       retain(existing);
       try {
-        await assertCurrent(existing);
         if (integrations && existing.integrationsPaused) {
           if (rejectPaused) throw fail('Studio integrations are paused. The owner can resume them from recovery settings.', 409, 'WORKSPACE_INTEGRATIONS_PAUSED');
           return { skipped: true, paused: true };
         }
+        await assertCurrent(existing, undefined, !deferEffects);
         return await work(existing);
       } finally { await release(existing); }
     }
@@ -206,6 +309,7 @@ function createArchiveGate({
           if (rejectPaused) throw fail('Studio integrations are paused. The owner can resume them from recovery settings.', 409, 'WORKSPACE_INTEGRATIONS_PAUSED');
           return { skipped: true, paused: true };
         }
+        if (!deferEffects && context.phase === 'passive') await assertCurrent(context, undefined, true);
         return await work(context);
       } finally { await release(context); }
     });
@@ -213,11 +317,10 @@ function createArchiveGate({
   async function acquireExclusive({ allowResetCleanup = false, waitForReaders = false }) {
     const key = scopeKey(), scopedState = await getState(key);
     assertScopeGeneration(scopedState);
-    await prune(key);
+    await prune(key, scopedState);
     // A background refresh or the optional backup may still be releasing a
-    // reader. Retry only the atomic admission, never the reset itself.
+    // reader. Retry only the atomic admission, never the deletion or reset.
     const id = randomId(), deadline = now() + 3000;
-    let sawReader = scopedState.readers.length > 0;
     for (let attempt = 0; ; attempt++) {
       if (draining) throw shuttingDown();
       const at = stamp(), until = now() + EXCLUSIVE_LEASE_MS;
@@ -232,16 +335,16 @@ function createArchiveGate({
       const state = await getState(key);
       assertScopeGeneration(state);
       const checkedAt = stamp();
-      if (state.uncertainReaders === true || state.readers.some(reader => reader.expiresAt <= checkedAt)) throw fail(
-        'A previous studio operation expired. An operator must stop all old backend processes and clear the safety block before maintenance.',
+      if (expiredBlock(state, key, checkedAt)) throw fail(
+        'An earlier studio operation is unconfirmed. Try again shortly. If the block remains, contact Studio X OS support.',
         409, 'WORKSPACE_UNCERTAIN_READERS',
       );
-      const delay = Math.min(RESET_READER_WAITS_MS[attempt] || 0, deadline - now());
+      const delay = Math.min(READER_WAITS_MS[attempt] || 0, deadline - now());
       // A reader may have released between the failed admission and this read.
-      if (waitForReaders && workspace() && delay > 0 && (sawReader || state.readers.length) &&
+      if (waitForReaders && workspace() && delay > 0 &&
           !(state.maintenanceUntil > checkedAt) && (allowResetCleanup || !state.resetCleanupPending)) {
-        sawReader = state.readers.length > 0;
-        if (sawReader) await wait(delay);
+        if (state.readers.some(reader => reader.expiresAt <= checkedAt)) await prune(key, state);
+        else if (state.readers.length) await wait(delay);
         continue;
       }
       throw fail('Studio work is still running. Wait for it to finish, then retry maintenance.');
@@ -277,7 +380,7 @@ function createArchiveGate({
   function withRecordDeletion(work) {
     // Related-record checks and deletion must start after competing requests
     // leave, so MongoDB snapshot reads cannot miss a concurrent new reference.
-    return workspace() && protectedScope() ? withExclusive(work) : work();
+    return workspace() && protectedScope() ? withExclusive(work, { waitForReaders: true }) : work();
   }
   function middleware() {
     return (req, res, next) => {
@@ -302,14 +405,14 @@ function createArchiveGate({
         const done = () => { res.removeListener?.('finish', done); res.removeListener?.('close', done); resolve(); };
         res.once('finish', done); res.once('close', done);
         try { next(); } catch (error) { done(); reject(error); }
-      })).catch(error => {
+      }), { deferEffects: req.method === 'GET' && (passiveReads.has(path) || passiveDetail.test(path)) }).catch(error => {
         if (!res.headersSent) res.status(error.status || 503).json({ error: error.message || 'Workspace checks are unavailable.', code: error.code || 'WORKSPACE_GATE_UNAVAILABLE' });
         else res.destroy?.();
       });
     };
   }
   const modelName = target => target?.modelName || target?.model?.modelName || target?.constructor?.modelName || target?._model?.modelName;
-  const sessionFor = target => target?.getOptions?.().session || target?.$session?.();
+  const sessionFor = target => target?.getOptions?.().session || target?.$session?.() || target?.options?.session;
   async function pinWrite(target) {
     if (!protectedScope() || excluded(modelName(target))) return;
     const context = currentLease();
@@ -317,7 +420,7 @@ function createArchiveGate({
     if (context.sessionOnly && modelName(target) !== 'AdminSession') throw fail('Studio upload cleanup is still in progress.');
     retain(context);
     try {
-      if (context.mode !== 'exclusive') await assertCurrent(context, sessionFor(target));
+      if (context.mode !== 'exclusive') await assertCurrent(context, sessionFor(target), true);
       const stack = pins.get(target) || []; stack.push(context); pins.set(target, stack);
     } catch (error) { await release(context); throw error; }
   }
@@ -332,7 +435,7 @@ function createArchiveGate({
     if (!context) throw fail('This write has no active workspace safety lease.', 503, 'WORKSPACE_WRITE_UNFENCED');
     if (context.sessionOnly && modelName(target) !== 'AdminSession') throw fail('Studio upload cleanup is still in progress.');
     retain(context);
-    try { if (context.mode !== 'exclusive') await assertCurrent(context, sessionFor(target)); }
+    try { if (context.mode !== 'exclusive') await assertCurrent(context, sessionFor(target), true); }
     finally { await release(context); }
   }
   function installWriteFence(mongoose) {
@@ -358,7 +461,10 @@ function createArchiveGate({
           Model[method] = async function (...args) {
             if (!protectedScope() || excluded(this.modelName)) return original.apply(this, args);
             if (!currentLease()) throw fail('This write has no active workspace safety lease.', 503, 'WORKSPACE_WRITE_UNFENCED');
-            return withShared(() => original.apply(this, args));
+            return withShared(context => {
+              retainTransaction(context, args[1]?.session);
+              return original.apply(this, args);
+            });
           };
         }
       });
@@ -370,7 +476,7 @@ function createArchiveGate({
       schema.post('aggregate', function (error, _result, next) { unpinWrite(this).then(() => next(error), () => next(error)); });
     });
   }
-  return { getState, hasUncertainReaders, startDrain, withShared, withExclusive, withRecordDeletion, middleware, installWriteFence, assertExclusive,
+  return { getState, maintenanceBlock, startDrain, withShared, withExclusive, withRecordDeletion, middleware, installWriteFence, assertExclusive,
     // Exposed for focused safety tests and adapters, not a public HTTP capability.
     assertWrite };
 }

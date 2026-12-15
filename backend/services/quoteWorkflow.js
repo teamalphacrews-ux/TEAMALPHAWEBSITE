@@ -292,11 +292,12 @@ async function runQuoteDeliveryJobs() {
   if (runningStudios.has(studio)) return;
   runningStudios.add(studio);
   try {
-    await QuoteDelivery.updateMany(
-      {
-        status: "processing",
-        startedAt: { $lt: new Date(Date.now() - 5 * 60000) },
-      },
+    const interrupted = {
+      status: "processing",
+      startedAt: { $lt: new Date(Date.now() - 5 * 60000) },
+    };
+    if (await QuoteDelivery.exists(interrupted)) await QuoteDelivery.updateMany(
+      interrupted,
       {
         $set: {
           status: "unknown",
@@ -311,6 +312,7 @@ async function runQuoteDeliveryJobs() {
     });
     for await (const quote of quotes) {
       if (expired(quote)) {
+        if (quote.expiredNotifiedAt) continue;
         const claimed = await Quotation.findOneAndUpdate(
           {
             _id: quote._id,
@@ -352,14 +354,15 @@ async function runQuoteDeliveryJobs() {
           new Date(quote.sharedAt).getTime() + day * 86400000,
         );
         if (expired(quote, dueAt)) continue;
-        await QuoteDelivery.updateMany(
-          {
-            quotation: quote._id,
-            revision: quote.revision,
-            kind: "reminder",
-            status: "queued",
-            dueAt: { $lt: dueAt },
-          },
+        const superseded = {
+          quotation: quote._id,
+          revision: quote.revision,
+          kind: "reminder",
+          status: "queued",
+          dueAt: { $lt: dueAt },
+        };
+        if (await QuoteDelivery.exists(superseded)) await QuoteDelivery.updateMany(
+          superseded,
           {
             $set: {
               status: "cancelled",
@@ -368,6 +371,7 @@ async function runQuoteDeliveryJobs() {
           },
         );
         const key = `reminder:${quote._id}:${quote.revision}:${day}`;
+        if (await QuoteDelivery.exists({ key })) continue;
         await QuoteDelivery.updateOne(
           { key },
           {
@@ -402,7 +406,9 @@ async function runQuoteDeliveryJobs() {
 }
 function startQuoteWorker() {
   const tick = () =>
-    require('../saas/workers').forEachWorkspace(() => require('./studioArchiveGate').withShared(() => runQuoteDeliveryJobs(), { integrations: true })).catch(() =>
+    require('../saas/workers').forEachWorkspace(workspace => require('./studioArchiveGate').withShared(
+      () => runQuoteDeliveryJobs(), { integrations: true, deferEffects: !!workspace },
+    )).catch(() =>
       console.error("Quotation delivery worker is temporarily unavailable."),
     );
   tick();

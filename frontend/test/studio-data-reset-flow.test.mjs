@@ -65,6 +65,7 @@ test('blocked owners can download a copy and recheck from the fixed footer witho
   const dialog = h.render();
   const problem = find(dialog, node => node.type?.name === 'OperationsError').props.children;
   assert.match(problem, /blocked.*Studio X OS support/);
+  assert.equal(find(dialog, node => node.type === 'code').props.children.join(''), 'studio-one/0');
   assert.doesNotMatch(problem, /Internal detail/);
   assert.equal(h.input(), undefined);
   assert.equal(h.button('Reset studio data'), undefined);
@@ -92,6 +93,25 @@ test('a safety block during cleanup keeps backup and confirmation unavailable', 
   assert.ok(h.button('Check reset status'));
   await h.submit();
   assert.equal(h.requests.length, 1);
+  h.cleanup();
+});
+test('a timed-out reset rechecks active maintenance and verifies completion without a second POST', async () => {
+  let status = ready;
+  const h = harness({ request: async (_path, options) => {
+    if (options.method === 'POST') throw new Error('timeout');
+    return status;
+  } });
+  h.render(); await tick(); h.render(); h.type('RESET'); await h.submit(); h.render();
+  status = { ...ready, eligible: false, code: 'WORKSPACE_BUSY' };
+  h.button('Check reset status').props.onClick(); h.render(); await tick();
+  assert.match(find(h.render(), node => node.type?.name === 'OperationsError').props.children, /in progress/);
+  assert.equal(h.input(), undefined);
+  assert.equal(h.button('Download backup'), undefined);
+  assert.equal(h.completions.length, 0);
+  status = { ...complete, eligible: true };
+  h.button('Check reset status').props.onClick(); h.render(); await tick(); h.render();
+  assert.equal(h.completions.length, 1);
+  assert.deepEqual(h.requests.map(row => row.method), [undefined, 'POST', undefined, undefined]);
   h.cleanup();
 });
 test('a new block on submit explains support and rechecks by GET only', async () => {

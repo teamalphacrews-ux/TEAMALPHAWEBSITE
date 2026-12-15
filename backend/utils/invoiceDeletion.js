@@ -8,6 +8,11 @@ function deletableInvoiceFilter(id) {
     advancePaid: { $not: { $gt: 0 } },
     sourceQuotation: null,
     sharedAt: null,
+    shareToken: null,
+    shareTokenHash: null,
+    linkRevokedAt: null,
+    'testCheckout.receipts.0': { $exists: false },
+    'scheduledDelivery.state': { $nin: ['scheduled', 'sending', 'unknown', 'sent'] },
   };
 }
 

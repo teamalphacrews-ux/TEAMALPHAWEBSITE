@@ -163,7 +163,21 @@ test('commercial reset preserves two-studio access, removes scoped business data
     assert.ok(!JSON.stringify(otherBackup).includes('NORTH-' + nonce));
     assert.equal(await aDB.collection('leads').countDocuments(), 1);
   });
-  await t.test('expired work blocks only the affected studio until verified offline repair', async () => {
+  await t.test('owner recheck cannot offer a second reset while an exclusive operation is active', async () => {
+    const states = registry.collection('studioarchivestates');
+    const scope = { _id: aDB.databaseName };
+    await states.updateOne(scope, { $set: { maintenanceToken: 'in-progress', maintenanceUntil: new Date(Date.now() + 60000) } });
+    try {
+      const status = (await call('GET', resetPath, a.token)).data;
+      assert.equal(status.eligible, false);
+      assert.equal(status.code, 'WORKSPACE_BUSY');
+      assert.equal((await call('GET', resetPath, b.token)).data.eligible, true);
+    } finally {
+      await states.updateOne({ ...scope, maintenanceToken: 'in-progress' }, { $unset: { maintenanceToken: 1, maintenanceUntil: 1 } });
+    }
+    assert.deepEqual((await call('GET', resetPath, a.token)).data, readiness);
+  });
+  await t.test('an unmarked expired reader still requires offline repair alongside an expired passive reader', async () => {
     const { reconcileStudioMaintenance, maintenanceOptions } = require('../scripts/reconcileStudioMaintenance');
     const flags = ['--workspace=' + aId, '--apply', '--revision=' + readiness.revision, '--backup-verified', '--all-processes-stopped'];
     assert.equal(maintenanceOptions(flags).workspace, String(aId));
@@ -174,6 +188,10 @@ test('commercial reset preserves two-studio access, removes scoped business data
     const scope = { _id: aDB.databaseName };
     const repair = { workspace: String(aId), revision: readiness.revision, apply: true, stopped: true, backedUp: true };
     const expired = { id: 'stopped-worker', dataVersion: readiness.revision, expiresAt: new Date(Date.now() - 90000) };
+    const passive = { ...expired, id: 'stopped-list', phase: 'passive' };
+    await states.updateOne(scope, { $push: { readers: passive } });
+    assert.equal((await reconcileStudioMaintenance(registry, { workspace: String(aId) })).blocked, false);
+    assert.equal((await reconcileStudioMaintenance(registry, repair)).applied, false);
     await states.updateOne(scope, { $push: { readers: expired } });
     const before = await states.findOne(scope);
     const status = (await call('GET', resetPath, a.token)).data;
@@ -199,6 +217,9 @@ test('commercial reset preserves two-studio access, removes scoped business data
     await states.updateOne(scope, { $unset: { maintenanceToken: 1 } });
     assert.equal((await reconcileStudioMaintenance(registry, repair)).applied, true);
     assert.equal((await reconcileStudioMaintenance(registry, repair)).applied, false);
+    await states.updateOne(scope, { $unset: { uncertainReaders: 1 }, $push: { readers: expired } });
+    assert.equal((await reconcileStudioMaintenance(registry, repair)).applied, true);
+    assert.equal((await reconcileStudioMaintenance(registry, { workspace: String(aId) })).blocked, false);
     await assert.rejects(reconcileStudioMaintenance(registry, { ...repair, revision: repair.revision + 1 }));
     assert.deepEqual((await call('GET', resetPath, a.token)).data, readiness);
     assert.deepEqual(await states.findOne({ _id: bDB.databaseName }), other);

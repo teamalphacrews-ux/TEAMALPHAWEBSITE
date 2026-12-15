@@ -5,6 +5,32 @@ const { forEachWorkspace } = require('../saas/workers');
 
 const studio = character => { const id = character.repeat(24); return { _id: id, state: 'active', databaseName: `studio_${id}`, subscriptionStatus: 'trialing' }; };
 
+test('invitation scans only require promotion before repairing a stalled acceptance or releasing a seat', async t => {
+  const { runInWorkspace } = require('../saas/tenantContext');
+  const { expireInvitations } = require('../saas/service');
+  const gate = require('../services/studioArchiveGate');
+  const { Invitation, Account } = require('../saas/models');
+  const workspace = studio('a');
+  let candidate;
+  t.mock.method(Invitation, 'find', ({ state }) => {
+    const rows = state === candidate ? [{ _id: 'stale', email: 'test@example.test' }] : [];
+    return state === 'pending' ? { select: async () => rows } : rows;
+  });
+  t.mock.method(Account, 'findOne', async () => null);
+  const update = t.mock.method(Invitation, 'updateOne', () => assert.fail('expired reader wrote an invitation'));
+  const promote = t.mock.method(gate, 'withShared', async (_work, options) => {
+    assert.ok(!options?.deferEffects);
+    throw new Error('reader expired');
+  });
+  const scan = () => runInWorkspace(workspace, () => expireInvitations(workspace._id));
+  await scan();
+  assert.equal(promote.mock.callCount(), 0);
+  for (candidate of ['accepting', 'pending']) await assert.rejects(scan(), /reader expired/);
+  await runInWorkspace({ ...workspace, resetCleanupPending: true }, () => expireInvitations(workspace._id));
+  assert.equal(promote.mock.callCount(), 2);
+  assert.equal(update.mock.callCount(), 0);
+});
+
 test('disabled SaaS runs the legacy job once in a cleared context and never queries the registry', async () => {
   const storage = new AsyncLocalStorage(), calls = [];
   const outcomes = await storage.run(studio('a'), () => forEachWorkspace(async workspace => { await Promise.resolve(); calls.push([workspace, storage.getStore()]); }, { env: {}, Workspace: { find() { throw new Error('Must not load registry'); } }, runInWorkspace: (workspace, fn) => storage.run(workspace, fn) }));

@@ -219,7 +219,28 @@ test("quote deliverables survive creation, older clients' edits, duplication, an
   assert.deepEqual(cleared.body.softCopyDeliverables, []);
 });
 test("all quotation workflow routes enforce admin authorization", async () => {
+  assert.equal((await dispatch(routes, "DELETE", `/quotations/${id}`, {}, "client")).status, 403);
   for (const [method,path] of [["GET","preview"],["GET","email-history"],["POST","email"],["POST","share"],["POST","schedule"],["DELETE","schedule"],["POST","duplicate"],["POST","cancel"],["POST","archive"],["PATCH","project"],["PATCH","number"],["PUT","settings"]]) assert.equal((await dispatch(routes,method,`/quotations/${id}/${path}`,{},"client")).status,403);
+});
+test("deleting a quotation returns its identity or the maintenance code without hiding the failure", async t => {
+  const gate = require('../services/studioArchiveGate');
+  const deletion = require('../services/quoteDeletion');
+  const remove = t.mock.method(deletion, 'deleteDraftQuote', async ({ id, actorId }) => {
+    assert.equal(actorId, adminUserId);
+    return { _id: id };
+  });
+  const url = `/quotations/${id}`;
+  assert.equal((await dispatch(routes, "DELETE", "/quotations/not-an-id")).status, 400);
+  const deleted = await dispatch(routes, "DELETE", url);
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.body.deletedId, id);
+  t.mock.method(gate, 'withRecordDeletion', async () => {
+    throw Object.assign(new Error('Workspace is busy.'), { code: 'WORKSPACE_BUSY', status: 409 });
+  });
+  const blocked = await dispatch(routes, "DELETE", url);
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.code, 'WORKSPACE_BUSY');
+  assert.equal(remove.mock.callCount(), 1);
 });
 test("admin preview excludes tokens and cannot accept a quotation", async t => {
   t.mock.method(Quotation,"findById", async () => ({ ...quote, shareToken:token }));
@@ -386,6 +407,7 @@ test("confirmation retries report the persisted delivery state honestly", async 
 });
 test("reminder recovery schedules only the newest missed reminder", async t => {
   const keys=[];
+  t.mock.method(QuoteDelivery,"exists",async () => null);
   t.mock.method(mailer,"mailerReady",() => true);
   t.mock.method(Quotation,"find",() => ({
     sort() { return this; },

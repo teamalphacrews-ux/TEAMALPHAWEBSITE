@@ -55,6 +55,17 @@ test('a linked document, booking or production record blocks project deletion an
   }
 });
 
+test('a project with work on the enquiry explains what is blocking deletion', async t => {
+  for (const [value, reason] of [
+    [{ quotationId: 'q' }, /quote/], [{ depositAmount: 10 }, /payment/],
+    [{ people: ['p'] }, /crew/], [{ tasks: ['t'] }, /tasks/], [{ cloudLink: 'link' }, /gallery/],
+  ]) await t.test(Object.keys(value)[0], async t => {
+    const { writes } = prepare(t, { existingLead: { ...enquiry, ...value } });
+    await assert.rejects(detachUnusedProject({ row, session }), { status: 409, message: reason });
+    assert.deepEqual(writes, []);
+  });
+});
+
 test('project deletion refuses an inconsistent or concurrently changed enquiry link', async t => {
   await t.test('inconsistent contact', async t => {
     const { writes } = prepare(t, { existingLead: { ...enquiry, contactId: 'different-contact' } });

@@ -85,7 +85,7 @@ test('legacy invoice migration subtracts prior tax exactly and sub-paise input f
 
 test('reminder checks operate in integer paise and handle absent historical advances', async t => {
   // No SMTP delivery is permitted. Each attempted claim returns modifiedCount zero.
-  t.mock.method(Invoice, 'updateMany', async () => ({}));
+  t.mock.method(Invoice, 'exists', async () => null);
   for (const key of ['EMAIL_USER', 'EMAIL_PASS']) {
     const previous = process.env[key];
     process.env[key] = 'isolated-test-only';

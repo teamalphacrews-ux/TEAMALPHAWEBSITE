@@ -19,6 +19,11 @@ app.get('/api/saas/oauth/google/callback', createGoogleCallbackDispatcher({
   calendar: scopedCalendarReturn(createGoogleOAuthHandlers().callback, 'state'),
 }));
 app.use('/api', archiveGate.middleware());
+app.get('/api/invoices', (req, _res, next) => {
+  if (req.get('x-journey-pause') !== 'invoice-list') return next();
+  // The test kills this disposable server before the response or release.
+  process.send('invoice-list-ready');
+});
 app.use('/api/studio-projects', async (req, _res, next) => {
   if (req.method === 'POST' && req.get('x-journey-pause') === 'project-create') {
     // Hold the genuine HTTP shared lease while the parent races a contact delete.
@@ -64,6 +69,7 @@ mongoose.connect('mongodb://127.0.0.1:' + port + '/audit_registry?replicaSet=stu
   process.on('disconnect', async () => {
     server.closeAllConnections();
     server.close();
+    await archiveGate.startDrain();
     await mongoose.disconnect();
     process.exit(0);
   });

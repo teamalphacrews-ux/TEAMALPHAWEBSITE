@@ -17,7 +17,9 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { TEAM_ALPHA_LOGO } from "../../utils/branding";
 import { quotationDefaults, addDocumentDays, documentCommunication, resolveStudioImage } from '../../utils/settingsDefaults';
 import { API_BASE_URL } from '../../utils/apiConfig';
-import { canWriteWorkspaceModule } from '../../utils/workspaceActions';
+import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
+import RecordDeleteDialog from "../components/operations/RecordDeleteDialog";
+import { deviceDraftBlock } from "../components/operations/recordDeletion";
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import DocumentNextStep from '../components/operations/DocumentNextStep';
 import { documentClientContext, projectIncludesClient, quoteNextStep } from '../components/operations/documentGuidance';
@@ -235,6 +237,7 @@ export default function Quotations() {
   const canWriteQuotes = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'quotations');
   const canUseTemplates = !IS_COMMERCIAL_DEPLOYMENT || (user?.workspaceRole || user?.workspace?.role) !== 'staff';
   const fullAccess = hasFullModuleAccess(user);
+  const canDeleteQuote = canDeleteWorkspaceModule(user, 'quotations');
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -891,15 +894,18 @@ export default function Quotations() {
     [searchParams.has('contact'), contactLookup, 'The client for this quote could not be loaded.'],
     [searchParams.has('project'), projectLookup, 'The project for this quote could not be loaded.'],
   ].find(([needed, lookup]) => needed && lookup.error) : undefined;
-  const quoteActionsMenu = canWriteQuotes && fullAccess && (
+  const showDeleteQuote = canDeleteQuote && current?._id;
+  const quoteActionsMenu = canWriteQuotes && (fullAccess || showDeleteQuote) && (
     <WorkspaceActionMenu label="Actions" triggerVariant="secondary" phoneIcon={mode === "editor" ? Ellipsis : undefined}
       phoneMenuClassName={mode === "editor" ? "document-phone-menu" : undefined} className="qw-menu document-actions-menu"
       menuClassName="qw-dropdown qw-editor-action-menu" open={actionMenu} onOpenChange={setActionMenu} disabled={busy}
-      phoneItems={mode === 'editor' && <>
+      phoneItems={fullAccess && mode === 'editor' && <>
         <button onClick={() => saveDraft().catch(() => {})}><Save size={15} aria-hidden="true" />Save to studio</button>
         <button aria-haspopup="dialog" onClick={prepareSend}><Mail size={15} aria-hidden="true" />Email quote</button>
       </>}>
       {actionItems()}
+      {showDeleteQuote && <button type="button" className="studio-document-destructive" aria-haspopup="dialog"
+        onClick={() => { setActionMenu(false); setModal("delete"); }}>Delete quote</button>}
     </WorkspaceActionMenu>
   );
   const editorActions = (mode === 'editor' || mode === 'detail') && (
@@ -1524,7 +1530,20 @@ export default function Quotations() {
           </div>
         </div>
       )}
-      {modal && (
+      {modal === "delete" && showDeleteQuote && (
+        <RecordDeleteDialog kind="quote" record={current} label={quoteReference}
+          blocked={deviceDraftBlock(offline) || ((dirty || saving || busy) && "Save your changes to the studio before deleting this quote.")}
+          onClose={() => setModal("")}
+          onDeleted={() => {
+            if (offline.isCurrent) offline.clear().catch(() => toast("Review the remaining device copy in Offline drafts."));
+            setModal("");
+            close();
+            reload();
+          }}>
+          {offline.isCurrent && <p>The matching backup on this device will also be removed.</p>}
+        </RecordDeleteDialog>
+      )}
+      {modal && modal !== "delete" && (
         <OperationsModal
           title={
             {

@@ -4,6 +4,7 @@ export const STUDIO_APP_MODULES = [
   { group: 'Workspace', title: 'Enquiries', path: '/admin/crm' },
   { group: 'Workspace', title: 'Projects', path: '/admin/studio-projects' },
   { group: 'Workspace', title: 'Quotations', path: '/admin/quotations' },
+  { group: 'Workspace', title: 'Invoices', path: '/admin/invoices' },
   { group: 'Workspace', title: 'Contacts', path: '/admin/contacts' },
   { group: 'Workspace', title: 'Shoot day', path: '/admin/shoot-day' },
   { group: 'Workspace', title: 'Calendar', path: '/admin/calendar' },
@@ -39,7 +40,7 @@ export function appPreviewDestination(value) {
     const url = new URL(value, 'http://studio-preview.invalid');
     if (url.origin !== 'http://studio-preview.invalid' || !/^\/admin(?:\/|$)/.test(url.pathname)) return null;
     const match = STUDIO_APP_MODULES.some(item => url.pathname === item.path || (item.path !== '/admin' && url.pathname.startsWith(item.path + '/')));
-    if (!match && !/^\/admin\/(?:invoices|subscription|quote-templates|projects)(?:\/|$)/.test(url.pathname)) return null;
+    if (!match && !/^\/admin\/(?:subscription|quote-templates|projects)(?:\/|$)/.test(url.pathname)) return null;
     return url.pathname + url.search + url.hash;
   } catch { return null; }
 }

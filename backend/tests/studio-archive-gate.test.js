@@ -37,9 +37,9 @@ function fixture({ paused = false, workspace = () => null, enableTenants = () =>
     if (update.$push?.readers) state.readers.push(clone(update.$push.readers));
     if (update.$pull?.readers) state.readers = state.readers.filter(reader => !matches(update.$pull.readers, reader));
     for (const [key, value] of Object.entries(update.$set || {})) {
-      if (key === 'readers.$.expiresAt') {
+      if (key === 'readers.$.expiresAt' || key === 'readers.$.phase') {
         const reader = state.readers.find(item => item.id === filter.readers.$elemMatch.id);
-        reader.expiresAt = clone(value);
+        reader[key.slice('readers.$.'.length)] = clone(value);
       } else state[key] = clone(value);
     }
     for (const key of Object.keys(update.$unset || {})) delete state[key];
@@ -76,24 +76,245 @@ function fixture({ paused = false, workspace = () => null, enableTenants = () =>
 }
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 
+const commercial = () => fixture({ workspace: currentWorkspace, enableTenants: () => true, wait: async () => {} });
+const tenant = { _id: 'a'.repeat(24), databaseName: 'studio_' + 'a'.repeat(24) };
+
+test('only audited reads start passive, including backup, and effectful GETs and unknown routes stay protected', async () => {
+  const f = commercial();
+  await runInWorkspace(tenant, async () => {
+    for (const [method, originalUrl, phase] of [
+      ['GET', '/api/invoices?filter=drafts', 'passive'],
+      ['GET', '/api/studio/quotations', 'passive'],
+      ['GET', '/api/studio-projects/' + 'b'.repeat(24), 'passive'],
+      ['GET', '/api/saas/workspace/reset/backup', 'passive'],
+      ['GET', '/api/calendar/sync-now', 'active'],
+      ['GET', '/api/quotes/test', 'active'],
+      ['GET', '/api/future-feature', 'active'],
+      ['POST', '/api/invoices', 'active'],
+    ]) {
+      const response = new EventEmitter(), entered = deferred();
+      f.gate.middleware()({ method, originalUrl }, response, entered.resolve);
+      await entered.promise;
+      assert.deepEqual((await f.gate.getState()).readers.map(reader => reader.phase), [phase], originalUrl);
+      response.emit('finish');
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    await f.gate.startDrain();
+  });
+});
+
+test('lost admission reply leaves only a reclaimable reservation, with no work started', async () => {
+  const f = commercial(), insert = f.State.findOneAndUpdate;
+  await runInWorkspace(tenant, async () => {
+    f.State.findOneAndUpdate = (filter, update, options) => {
+      const op = insert(filter, update, options);
+      if (!update.$push) return op;
+      return { async lean() { await op.lean(); throw Error('ack lost'); } };
+    };
+    await assert.rejects(f.gate.withShared(() => assert.fail('not admitted')), { code: 'WORKSPACE_GATE_UNAVAILABLE' });
+    f.State.findOneAndUpdate = insert;
+    assert.equal((await f.gate.getState()).readers[0].phase, 'passive');
+    f.advance(60_001);
+    assert.equal(await f.gate.maintenanceBlock(), null);
+    await f.gate.withRecordDeletion(() => f.gate.assertExclusive());
+    assert.deepEqual((await f.gate.getState()).readers, []);
+  });
+});
+
+test('a reclaimed scan cannot acquire write permission from an old transaction or start an integration', async () => {
+  for (const effect of ['write', 'provider']) {
+    const f = commercial(), entered = deferred(), resumed = deferred();
+    await runInWorkspace(tenant, async () => {
+      const scan = f.gate.withShared(async () => {
+        entered.resolve();
+        await resumed.promise;
+        if (effect === 'write') {
+          await f.gate.assertWrite({ modelName: 'Invoice', getOptions: () => ({ session: {} }) });
+        } else {
+          await f.gate.withShared(() => assert.fail('no message may be sent'), { integrations: true });
+        }
+      }, { deferEffects: true });
+      await entered.promise;
+      f.advance(60_001);
+      // A normal deletion does not change the data generation.
+      await f.gate.withRecordDeletion(() => f.gate.assertExclusive());
+      resumed.resolve();
+      await assert.rejects(scan, { code: 'WORKSPACE_GENERATION_CHANGED' });
+      assert.equal((await f.gate.getState()).uncertainReaders, false);
+    });
+  }
+});
+
+test('a side effect already admitted remains protected through expiry, until its own final release', async () => {
+  const f = commercial(), entered = deferred(), finish = deferred();
+  await runInWorkspace(tenant, async () => {
+    let send;
+    await f.gate.withShared(() => {
+      send = f.gate.withShared(async () => {
+        assert.equal((await f.gate.getState()).readers[0].phase, 'active');
+        entered.resolve();
+        await finish.promise;
+      }, { integrations: true });
+    }, { deferEffects: true, integrations: true });
+    await entered.promise;
+    f.advance(60_001);
+    await assert.rejects(f.gate.withExclusive(() => assert.fail()), { code: 'WORKSPACE_UNCERTAIN_READERS' });
+    assert.equal((await f.gate.getState()).uncertainReaders, false);
+    finish.resolve();
+    await send;
+    await f.gate.withExclusive(() => f.gate.assertExclusive());
+  });
+});
+
+test('a completed transaction must end before its reader can be released after a client disconnect', async () => {
+  const f = commercial(), session = Object.assign(new EventEmitter(), { inTransaction: () => true });
+  await runInWorkspace(tenant, async () => {
+    const write = () => f.gate.assertWrite({ modelName: 'Invoice', getOptions: () => ({ session }) });
+    await f.gate.withShared(async () => { await write(); await write(); }, { deferEffects: true });
+    assert.equal(session.listenerCount('ended'), 1);
+    assert.equal((await f.gate.getState()).readers[0].phase, 'active');
+    await assert.rejects(f.gate.withExclusive(() => assert.fail()), { code: 'WORKSPACE_BUSY' });
+    session.emit('ended');
+    await f.gate.startDrain();
+    assert.equal((await f.gate.getState()).readers.length, 0);
+  });
+});
+
+test('a bulk insert keeps its transaction lease until the session ends', async () => {
+  const f = commercial(), mongoose = new (require('mongoose').Mongoose)();
+  f.gate.installWriteFence(mongoose);
+  const Model = mongoose.model('BulkInvoice', new mongoose.Schema({ name: String }));
+  const session = Object.assign(new EventEmitter(), { inTransaction: () => true });
+  Model.collection.insertMany = async () => ({ acknowledged: true });
+  await runInWorkspace(tenant, async () => {
+    await f.gate.withShared(() => Model.insertMany([{ name: 'draft' }], { session }), { deferEffects: true });
+    assert.equal(session.listenerCount('ended'), 1);
+    assert.equal((await f.gate.getState()).readers[0].phase, 'active');
+    await assert.rejects(f.gate.withExclusive(() => assert.fail()), { code: 'WORKSPACE_BUSY' });
+    session.emit('ended');
+    await f.gate.startDrain();
+    assert.equal((await f.gate.getState()).readers.length, 0);
+  });
+});
+
+test('loss of connectivity past the quick retries releases only completed work after reconnect', async () => {
+  const f = commercial(), update = f.State.updateOne;
+  await runInWorkspace(tenant, async () => {
+    let runs = 0, online = false;
+    f.State.updateOne = async (filter, patch) => {
+      if (patch.$pull?.readers?.id && !online) throw Error('offline');
+      return update(filter, patch);
+    };
+    await f.gate.withShared(() => ++runs);
+    const cleanup = f.timers.at(-1);
+    await cleanup();
+    f.advance(60_001);
+    assert.equal(await f.gate.maintenanceBlock(), 'WORKSPACE_UNCERTAIN_READERS');
+    await f.gate.withShared(async active => {
+      online = true;
+      await cleanup();
+      assert.deepEqual((await f.gate.getState()).readers.map(row => row.id), [active.id]);
+    });
+    assert.equal(runs, 1);
+    assert.equal(await f.gate.maintenanceBlock(), null);
+    await f.gate.withExclusive(() => f.gate.assertExclusive());
+    await f.gate.startDrain();
+  });
+});
+
+test('one studio failing cleanup cannot delay release for another studio', async () => {
+  const f = commercial(), update = f.State.updateOne;
+  const other = { _id: 'b'.repeat(24), databaseName: 'studio_' + 'b'.repeat(24) };
+  const offline = new Set([tenant.databaseName, other.databaseName]);
+  f.State.updateOne = async (filter, patch) => {
+    if (patch.$pull?.readers?.id && offline.has(filter._id)) throw Error('offline');
+    return update(filter, patch);
+  };
+  await runInWorkspace(tenant, () => f.gate.withShared(() => {}));
+  const cleanup = f.timers.at(-1);
+  await runInWorkspace(other, () => f.gate.withShared(() => {}));
+  offline.delete(other.databaseName);
+  await cleanup();
+  assert.equal((await f.gate.getState(tenant.databaseName)).readers.length, 1);
+  assert.equal((await f.gate.getState(other.databaseName)).readers.length, 0);
+  offline.clear();
+  await cleanup();
+  await f.gate.startDrain();
+  assert.equal((await f.gate.getState(tenant.databaseName)).readers.length, 0);
+});
+
 test('owner review reports expired or uncertain readers in this studio without creating or modifying leases', async () => {
   const f = fixture({ workspace: currentWorkspace, enableTenants: () => true });
   const studio = { _id: 'a'.repeat(24), databaseName: 'studio_' + 'a'.repeat(24) };
   const other = { _id: 'b'.repeat(24), databaseName: 'studio_' + 'b'.repeat(24) };
   await runInWorkspace(studio, async () => {
-    assert.equal(await f.gate.hasUncertainReaders(), false);
+    assert.equal(await f.gate.maintenanceBlock(), null);
     assert.equal(f.calls.length, 0);
+    await f.gate.withExclusive(async () => {
+      assert.equal(await f.gate.maintenanceBlock(), 'WORKSPACE_BUSY');
+      await runInWorkspace(other, async () => assert.equal(await f.gate.maintenanceBlock(), null));
+    });
     await f.gate.withShared(async () => {
-      assert.equal(await f.gate.hasUncertainReaders(), false);
+      assert.equal(await f.gate.maintenanceBlock(), null);
       f.advance(60_001);
       const before = await f.gate.getState();
-      assert.equal(await f.gate.hasUncertainReaders(), true);
+      assert.equal(await f.gate.maintenanceBlock(), 'WORKSPACE_UNCERTAIN_READERS');
       assert.deepEqual(await f.gate.getState(), before);
-      await runInWorkspace(other, async () => assert.equal(await f.gate.hasUncertainReaders(), false));
+      await runInWorkspace(other, async () => assert.equal(await f.gate.maintenanceBlock(), null));
     });
     await f.State.updateOne({ _id: studio.databaseName }, { $set: { uncertainReaders: true } });
-    assert.equal(await f.gate.hasUncertainReaders(), true);
+    assert.equal(await f.gate.maintenanceBlock(), 'WORKSPACE_UNCERTAIN_READERS');
     assert.equal((await f.gate.getState()).uncertainReaders, true);
+  });
+});
+
+test('a transient release error retries only cleanup, never the completed work', async () => {
+  const f = fixture({ wait: async delay => f.advance(delay) });
+  const update = f.State.updateOne;
+  let shared = 0, exclusive = 0, runs = 0;
+  f.State.updateOne = async (filter, patch) => {
+    if (patch.$pull?.readers?.id && ++shared === 1) throw new Error('transient');
+    if (patch.$unset?.maintenanceToken && ++exclusive === 1) {
+      await update(filter, patch);
+      throw new Error('lost acknowledgement');
+    }
+    return update(filter, patch);
+  };
+  await f.gate.withShared(() => runs++);
+  f.advance(60_001);
+  await f.gate.withExclusive(() => runs++);
+  assert.deepEqual([runs, shared, exclusive], [2, 2, 2]);
+  assert.equal(await f.gate.maintenanceBlock(), null);
+  assert.equal(f.state.readers.length, 0);
+  assert.equal(f.state.maintenanceToken, undefined);
+});
+
+test('persistent release failure remains bounded and the expired lease still blocks reset', async () => {
+  const f = fixture({ wait: async delay => f.advance(delay) });
+  const update = f.State.updateOne;
+  let releases = 0;
+  f.State.updateOne = async (filter, patch) => {
+    if (patch.$pull?.readers?.id) { releases++; throw new Error('offline'); }
+    return update(filter, patch);
+  };
+  assert.equal(await f.gate.withShared(() => 'done'), 'done');
+  assert.equal(releases, 3);
+  f.advance(60_001);
+  await assert.rejects(f.gate.withExclusive(() => assert.fail('unsafe reset')), { code: 'WORKSPACE_UNCERTAIN_READERS' });
+  assert.equal(f.state.uncertainReaders, true);
+});
+
+test('record deletion waits for a background request, then runs once', async () => {
+  const entered = deferred(), finish = deferred();
+  let reader, runs = 0;
+  const f = fixture({ workspace: currentWorkspace, enableTenants: () => true,
+    wait: async () => { finish.resolve(); await reader; } });
+  await runInWorkspace({ _id: 'a'.repeat(24), databaseName: 'studio_' + 'a'.repeat(24) }, async () => {
+    reader = f.gate.withShared(async () => { entered.resolve(); await finish.promise; });
+    await entered.promise;
+    await f.gate.withRecordDeletion(async () => { await f.gate.assertExclusive(); runs++; });
+    assert.equal(runs, 1);
+    assert.equal(await f.gate.maintenanceBlock(), null);
   });
 });
 

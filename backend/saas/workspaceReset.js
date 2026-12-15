@@ -43,9 +43,11 @@ function getStatus(identity, actorId, sessionId) {
 
 async function getReviewStatus(identity, actorId, sessionId) {
   const status = getStatus(identity, actorId, sessionId);
-  if (status.eligible && await gate.hasUncertainReaders()) {
-    return { ...status, eligible: false, code: 'WORKSPACE_UNCERTAIN_READERS',
-      msg: 'A previous studio operation did not finish safely. Contact support before resetting studio data.' };
+  const code = status.eligible && await gate.maintenanceBlock();
+  if (code) {
+    return { ...status, eligible: false, code,
+      msg: code === 'WORKSPACE_BUSY' ? 'Studio maintenance is in progress. Check status again shortly.'
+        : 'An earlier operation is unconfirmed. Check reset status again shortly. Contact support if it stays blocked.' };
   }
   return status;
 }

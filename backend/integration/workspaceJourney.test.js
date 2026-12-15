@@ -323,23 +323,67 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
     assert.equal((await read('overview', 'ledger', year - 1)).annualSales, 900);
     assert.equal((await read('overview', 'invoices', year, b.token)).annualSales, 0);
   });
+  const recovery = '/studio/security/recovery';
+  const restore = async (model, recordId) => {
+    const records = await request('GET', recovery, token);
+    const item = records.find(record => record.model === model && record.recordId === recordId);
+    assert.ok(item, model + ' in Recovery bin');
+    await request('POST', recovery + '/' + item._id + '/restore', token, { confirmation: 'RESTORE RECORD' });
+  };
+  const standalone = {
+    clientName: 'Draft Client', title: 'Draft coverage',
+    items: [{ title: 'Portraits', quantity: 2, unitPricePaise: 12345 }],
+  };
+  for (const [model, base, protectedId, versionField, details] of [
+    ['Invoice', '/invoices', invoice._id, 'editVersion', { invoiceDate: '2026-12-15' }],
+    ['Quotation', '/studio/quotations', quote._id, 'revision', { email: 'draft@example.test' }],
+  ]) {
+    await t.test(model + ' deletion recovers only a permitted draft in the current studio', async () => {
+      const list = () => request('GET', base, token);
+      const draft = await request('POST', base, token, { ...standalone, ...details }, 201);
+      assert.equal(model === 'Invoice' ? draft.documentStatus : draft.status, 'Draft');
+      const resource = base + '/' + draft._id;
+      const originalVersion = draft[versionField] ?? 0;
+      const edited = await request('PUT', resource, token, {
+        ...standalone, ...details, documentNumber: draft.documentNumber, [versionField]: originalVersion, title: 'Updated coverage',
+      });
+      assert.equal(edited[versionField], originalVersion + 1);
+      const target = version => resource + '?' + versionField + '=' + version;
+      const current = target(edited[versionField]);
+      await request('DELETE', base + '/' + protectedId, token, null, 409);
+      await request('DELETE', current, b.token, null, 404);
+      await request('DELETE', current, editor.token, null, 403);
+      await request('DELETE', target(originalVersion), token, null, 409);
+      if (model === 'Invoice') {
+        const scope = { _id: new ObjectId(draft._id) };
+        await tenantDB.collection('invoices').updateOne(scope, { $set: {
+          scheduledDelivery: { state: 'scheduled', at: new Date(Date.now() + 86400000) },
+        } });
+        await request('DELETE', current, token, null, 409);
+        await request('DELETE', resource + '/scheduled-delivery', token);
+      }
+      assert.ok((await list()).some(row => row._id === draft._id));
+      assert.equal((await request('DELETE', current, token)).deletedId, draft._id);
+      assert.deepEqual((await list()).map(row => row._id), [protectedId]);
+      assert.equal((await request('GET', recovery, b.token)).length, 0);
+      await restore(model, draft._id);
+      const recovered = (await list()).find(row => row._id === draft._id);
+      assert.equal(recovered.documentNumber, draft.documentNumber);
+      assert.equal(recovered.title, 'Updated coverage');
+      assert.equal(recovered.items[0].unitPricePaise, 12345);
+    });
+  }
   await t.test('contact, enquiry, project and crew deletion use tenant recovery and preserve linked records', async () => {
-    const recovery = '/studio/security/recovery';
-    const restore = async (model, recordId) => {
-      const records = await request('GET', recovery, token);
-      const item = records.find(record => record.model === model && record.recordId === recordId);
-      assert.ok(item, model + ' in Recovery bin');
-      await request('POST', recovery + '/' + item._id + '/restore', token, { confirmation: 'RESTORE RECORD' });
-    };
-
     const contact = await request('POST', '/contacts', token, { firstName: 'Temporary', lastName: 'Client', email: 'temporary@example.test' }, 201);
     const contactPath = '/contacts/' + contact._id;
     const project = await request('POST', '/studio-projects', token, { name: 'Temporary project', contactId: contact._id }, 201);
     const projectPath = '/studio-projects/' + project._id;
     const enquiryPath = '/leads/' + project.leadId;
+    await request('DELETE', '/studio-projects/' + projects[0].project._id, token, null, 409);
+    await request('DELETE', projectPath, b.token, null, 404);
     await request('DELETE', contactPath, token, null, 409);
     await request('DELETE', projectPath, editor.token, null, 403);
-    await request('DELETE', projectPath, token);
+    assert.equal((await request('DELETE', projectPath, token)).deletedId, project._id);
     await request('GET', projectPath, token, null, 404);
     assert.ok(!(await tenantDB.collection('leads').findOne({ _id: new ObjectId(project.leadId) })).studioProjectId);
     await restore('StudioProject', project._id);
@@ -373,9 +417,31 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
     assert.ok((await request('GET', '/photographers', token)).some(row => row._id === crew._id));
     await request('DELETE', crewPath, token);
   });
-  await t.test('contact deletion cannot race a project creation referencing that contact', async () => {
-    const contact = await request('POST', '/contacts', token, { firstName: 'Concurrent', email: 'concurrent@example.test' }, 201);
-    const contactPath = '/contacts/' + contact._id;
+  await t.test('removing and restoring a project draft updates its enquiry and keeps linked projects protected', async () => {
+    const contact = await request('POST', '/contacts', token, { firstName: 'Draft', email: 'linked@example.test' }, 201);
+    const project = await request('POST', '/studio-projects', token, { name: 'Draft project', contactId: contact._id }, 201);
+    const enquiry = () => tenantDB.collection('leads').findOne({ _id: new ObjectId(project.leadId) });
+    const projectPath = '/studio-projects/' + project._id;
+    const draft = await request('POST', '/studio/quotations', token, {
+      ...standalone, email: contact.email, contactId: contact._id, studioProjectId: project._id,
+    }, 201);
+    const quotePath = '/studio/quotations/' + draft._id;
+    assert.equal(String((await enquiry()).quotationId), draft._id);
+    assert.match((await request('DELETE', projectPath, token, null, 409)).error, /quote/);
+    await request('DELETE', quotePath, token);
+    const detached = await enquiry();
+    assert.ok(!detached.quotationId && !detached.quotationStatus && !detached.quotationNumber);
+    assert.equal(detached.totalAmount, 0);
+    await restore('Quotation', draft._id);
+    const recovered = await enquiry();
+    assert.equal(String(recovered.quotationId), draft._id);
+    assert.equal(recovered.totalAmount, draft.totalPaise / 100);
+    await request('DELETE', projectPath, token, null, 409);
+    await request('DELETE', quotePath, token);
+    await request('DELETE', projectPath, token);
+    await request('DELETE', '/leads/' + project.leadId, token);
+  });
+  async function withPausedProjectCreation(contact, whilePaused) {
     const paused = once(service, 'message');
     const creating = fetch(origin + '/api/studio-projects', {
       method: 'POST',
@@ -385,13 +451,20 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
     try {
       const [signal] = await Promise.race([paused, creating.then(() => assert.fail('Project creation did not pause'))]);
       assert.equal(signal, 'project-create-ready');
-      const busy = await request('DELETE', contactPath, token, null, 409);
-      assert.match(busy.error, /studio work is still running/i);
-      assert.equal((await request('GET', contactPath, token)).contact._id, contact._id);
+      await whilePaused();
     } finally {
       service.send('continue');
     }
-    const created = await creating;
+    return creating;
+  }
+  await t.test('contact deletion cannot race a project creation referencing that contact', async () => {
+    const contact = await request('POST', '/contacts', token, { firstName: 'Concurrent', email: 'concurrent@example.test' }, 201);
+    const contactPath = '/contacts/' + contact._id;
+    const created = await withPausedProjectCreation(contact, async () => {
+      const busy = await request('DELETE', contactPath, token, null, 409);
+      assert.match(busy.error, /studio work is still running/i);
+      assert.equal((await request('GET', contactPath, token)).contact._id, contact._id);
+    });
     assert.equal(created.status, 201);
     const project = await created.json();
     const linked = await request('DELETE', contactPath, token, null, 409);
@@ -481,5 +554,150 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
     const login = await request('POST', '/saas/login', null, ownerAccount);
     assert.equal(login.user.id, a.user.id);
     assert.ok(login.user.workspaceDataVersion > 0);
+  });
+  await t.test('a stale safety flag blocks quote and project deletion but keeps the studio backup available', async () => {
+    const contact = await request('POST', '/contacts', token, { firstName: 'Blocked', email: 'blocked@example.test' }, 201);
+    const project = await request('POST', '/studio-projects', token, { name: 'Blocked project', contactId: contact._id }, 201);
+    const draft = await request('POST', '/studio/quotations', token, { ...standalone, email: contact.email }, 201);
+    const states = db.db('audit_registry').collection('studioarchivestates');
+    const scope = { _id: tenantDB.databaseName };
+    assert.equal((await states.updateOne(scope, { $set: { uncertainReaders: true } })).matchedCount, 1);
+    const resetPath = '/saas/workspace/reset';
+    const status = await request('GET', resetPath, token);
+    assert.equal(status.eligible, false);
+    assert.equal(status.code, 'WORKSPACE_UNCERTAIN_READERS');
+    assert.equal((await request('GET', resetPath, b.token)).eligible, true);
+    for (const path of ['/studio/quotations/' + draft._id, '/studio-projects/' + project._id]) {
+      const error = await request('DELETE', path, token, null, 409);
+      assert.equal(error.code, 'WORKSPACE_UNCERTAIN_READERS');
+    }
+    const backup = await request('GET', resetPath + '/backup', token);
+    assert.equal(backup.workspace.id, a.user.workspace.id);
+    assert.ok(backup.collections.Quotation.some(row => row._id === draft._id));
+    assert.ok(backup.collections.StudioProject.some(row => row._id === project._id));
+    assert.equal((await states.findOne(scope)).uncertainReaders, true);
+    // Stop the fixture before simulating verified offline repair.
+    await stop(service);
+    const { reconcileStudioMaintenance } = require('../scripts/reconcileStudioMaintenance');
+    const repaired = await reconcileStudioMaintenance(db.db('audit_registry'), {
+      workspace: status.workspaceId, revision: status.revision, apply: true, stopped: true, backedUp: true,
+    });
+    assert.equal(repaired.applied, true);
+    await startApp();
+    assert.equal((await request('GET', resetPath, token)).eligible, true);
+    assert.equal((await request('DELETE', '/studio/quotations/' + draft._id, token)).deletedId, draft._id);
+    assert.equal((await request('DELETE', '/studio-projects/' + project._id, token)).deletedId, project._id);
+  });
+  await t.test('an expired active request blocks maintenance until its own release, then expired passive reads clear automatically', async () => {
+    const contact = await request('POST', '/contacts', token, { firstName: 'Lease', email: 'lease@example.test' }, 201);
+    const project = await request('POST', '/studio-projects', token, { name: 'Lease project', contactId: contact._id }, 201);
+    const draft = await request('POST', '/studio/quotations', token, { ...standalone, email: contact.email }, 201);
+    const targets = [['/studio/quotations/', draft._id], ['/studio-projects/', project._id]];
+    const reset = '/saas/workspace/reset';
+    const ready = await request('GET', reset, token);
+    assert.equal(ready.eligible, true);
+    const confirmation = { revision: ready.revision, confirmation: 'RESET' };
+    const states = db.db('audit_registry').collection('studioarchivestates');
+    const scope = { _id: tenantDB.databaseName };
+    const other = { _id: 'studio_' + b.user.workspace.id };
+    const otherBefore = await states.findOne(other);
+    // HTTP finish precedes the asynchronous release of its reader.
+    async function waitForRelease() {
+      for (let i = 0; i < 100; i++) {
+        const state = await states.findOne(scope);
+        assert.equal(state.uncertainReaders, false);
+        if (!state.readers.length) return;
+        await delay(20);
+      }
+      assert.fail('HTTP reader was not released');
+    }
+    const expiresAt = new Date(Date.now() - 90000);
+    async function abandonPassive(id) {
+      const reader = { id, phase: 'passive', expiresAt, dataVersion: ready.revision };
+      assert.equal((await states.updateOne(scope, { $push: { readers: reader } })).modifiedCount, 1);
+    }
+    await waitForRelease();
+    const resumed = await withPausedProjectCreation(contact, async () => {
+      const { readers } = await states.findOne(scope);
+      assert.equal(readers.length, 1);
+      assert.equal(readers[0].phase, 'active');
+      assert.equal((await states.updateOne({ ...scope, 'readers.id': readers[0].id },
+        { $set: { 'readers.$.expiresAt': expiresAt } })).modifiedCount, 1);
+      await abandonPassive('abandoned-list');
+      const before = await states.findOne(scope);
+      const blocked = await request('GET', reset, token);
+      assert.equal(blocked.eligible, false);
+      assert.equal(blocked.code, 'WORKSPACE_UNCERTAIN_READERS');
+      assert.deepEqual(await states.findOne(scope), before, 'review must not prune either reader');
+      assert.equal((await request('GET', reset, b.token)).eligible, true);
+      for (const [base, id] of targets) {
+        const error = await request('DELETE', base + id, token, null, 409);
+        assert.equal(error.code, 'WORKSPACE_UNCERTAIN_READERS');
+      }
+      assert.equal((await request('POST', reset, token, confirmation, 409)).code, 'WORKSPACE_UNCERTAIN_READERS');
+      const retained = await states.findOne(scope);
+      assert.equal(retained.uncertainReaders, false);
+      assert.deepEqual(retained.readers, [{ ...readers[0], expiresAt }]);
+      await request('GET', '/invoices', token);
+      const backup = await request('GET', reset + '/backup', token);
+      assert.ok(backup.collections.Quotation.some(row => row._id === draft._id));
+      assert.ok(backup.collections.StudioProject.some(row => row._id === project._id));
+      assert.ok(await states.findOne({ ...scope, 'readers.id': readers[0].id, uncertainReaders: false }));
+    });
+    assert.equal(resumed.status, 409);
+    assert.equal((await resumed.json()).code, 'WORKSPACE_GENERATION_CHANGED');
+    await waitForRelease();
+    assert.equal(await tenantDB.collection('studioprojects').countDocuments({ name: 'Concurrent project' }), 0);
+    assert.deepEqual(await request('GET', reset, token), ready);
+
+    for (const [base, id] of targets) {
+      await abandonPassive('before-delete-' + id);
+      assert.equal((await request('DELETE', base + id, token)).deletedId, id);
+      assert.deepEqual((await states.findOne(scope)).readers, []);
+    }
+    await abandonPassive('abandoned-backup');
+    const beforeReview = await states.findOne(scope);
+    assert.deepEqual(await request('GET', reset, token), ready);
+    assert.deepEqual(await states.findOne(scope), beforeReview, 'review must leave passive expiry untouched');
+    const completed = await request('POST', reset, token, confirmation);
+    assert.equal(completed.phase, 'complete');
+    assert.equal(completed.revision, ready.revision + 1);
+    assert.equal(await tenantDB.collection('leads').countDocuments(), 0);
+    const after = await states.findOne(scope);
+    assert.deepEqual(after.readers, []);
+    assert.equal(after.uncertainReaders, false);
+    assert.deepEqual(await states.findOne(other), otherBefore);
+    assert.equal((await request('GET', '/calendar', b.token)).length, 1);
+  });
+
+  await t.test('a hard stop during invoice browsing recovers after restart without an operator', async () => {
+    const states = db.db('audit_registry').collection('studioarchivestates');
+    const scope = { _id: tenantDB.databaseName };
+    const ready = await request('GET', '/saas/workspace/reset', token);
+    assert.equal(ready.eligible, true);
+    const paused = once(service, 'message').then(([message]) => message);
+    const waiting = fetch(origin + '/api/invoices', {
+      headers: { 'x-auth-token': token, 'x-journey-pause': 'invoice-list' },
+    }).then(response => response.status, () => 'closed');
+    assert.equal(await Promise.race([paused, waiting]), 'invoice-list-ready');
+    const row = await states.findOne(scope);
+    assert.equal(row.readers.length, 1);
+    const [reader] = row.readers;
+    assert.equal(reader.phase, 'passive');
+    await stop(service, 'SIGKILL');
+    assert.equal(await waiting, 'closed');
+    assert.deepEqual(await states.findOne(scope), row);
+    // Simulate expiry of just the orphan without a minute-long sleep.
+    const expired = await states.updateOne({ ...scope, 'readers.id': reader.id },
+      { $set: { 'readers.$.expiresAt': new Date(Date.now() - 10000) } });
+    assert.equal(expired.modifiedCount, 1);
+    await startApp();
+    assert.deepEqual(await request('GET', '/saas/workspace/reset', token), ready);
+    await request('GET', '/invoices', token);
+    const after = await states.findOne(scope);
+    assert.equal(after.readers.some(r => r.id === reader.id), false);
+    assert.equal(after.uncertainReaders, false);
+    assert.equal(after.dataVersion, row.dataVersion);
+    assert.equal((await request('GET', '/calendar', b.token)).length, 1);
   });
 });

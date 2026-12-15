@@ -1,4 +1,5 @@
-import { canWriteWorkspaceModule } from '../../utils/workspaceActions';
+import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
+import RecordDeleteDialog from "../components/operations/RecordDeleteDialog";
 import { draftScope } from '../../offline/draftVault';
 import { invoiceEditorKey, loadInvoiceRecord } from '../components/operations/invoiceNavigation';
 import { invoiceCreationKey, invoiceEdits, rebaseInvoiceEdits } from '../components/operations/invoiceSave';
@@ -291,6 +292,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
   const canReadContacts = hasModuleAccess(user, 'contacts');
   const canReadProjects = hasModuleAccess(user, 'projects');
   const canReadEnquiries = hasModuleAccess(user, 'enquiries');
+  const showDeleteInvoice = id && canDeleteWorkspaceModule(user, 'invoices');
   const fromRegister = typeof registerSearch === 'string';
   const canReadFinance = hasModuleAccess(user, 'finance');
   const fromFinance = !fromRegister && canReadFinance && typeof financeSearch === 'string';
@@ -330,6 +332,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
     [overlap, setOverlap] = useState(false),
     [notice, setNotice] = useState(""),
     [modal, setModal] = useState(""),
+    [deleteBlock, setDeleteBlock] = useState(""),
     [actions, setActions] = useState(false),
     [link, setLink] = useState(""),
     [compose, setCompose] = useState({
@@ -783,6 +786,9 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
   const action = async (name) => {
     setActions(false);
     if (["cancel", "delete"].includes(name)) {
+      if (name === "delete") setDeleteBlock(conflict
+        ? "Review the latest invoice before deleting it."
+        : dirty.current || saving.current ? "Save your changes to the studio before deleting this invoice." : "");
       setModal(name);
       return;
     }
@@ -852,27 +858,22 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       setBusy(false);
     }
   };
-  const destructive = async () => {
+  const cancelInvoice = async () => {
     setBusy(true);
     try {
-      if (modal === "delete") {
-        await workspaceRequest("delete", `/api/invoices/${savedId.current}`);
-        if (mounted.current) navigate(returnPath, { state: returnState });
-      } else {
-        const cancelled = await workspaceRequest("put", `/api/invoices/${savedId.current}`, {
-          status: "Cancelled",
-          documentStatus: "Cancelled",
-          editVersion: editBase.current.editVersion,
-        });
-        editBase.current = normalize(cancelled);
-        setDraft((d) => ({
-          ...d,
-          status: "Cancelled",
-          documentStatus: "Cancelled",
-        }));
-        setModal("");
-        setNotice("Invoice cancelled. Client access is closed.");
-      }
+      const cancelled = await workspaceRequest("put", `/api/invoices/${savedId.current}`, {
+        status: "Cancelled",
+        documentStatus: "Cancelled",
+        editVersion: editBase.current.editVersion,
+      });
+      editBase.current = normalize(cancelled);
+      setDraft((d) => ({
+        ...d,
+        status: "Cancelled",
+        documentStatus: "Cancelled",
+      }));
+      setModal("");
+      setNotice("Invoice cancelled. Client access is closed.");
     } catch (e) {
       setError(recordError(e));
       if (e.response?.data?.code === "invoice_edit_conflict") {
@@ -913,7 +914,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       <InvoiceDocument invoice={current} preview />
     </div>;
   }
-  const confirmation = ["cancel", "delete", "confirm-link", "approve"].includes(modal);
+  const confirmation = ["cancel", "confirm-link", "approve"].includes(modal);
   const editingSettings = ["business", "discount", "tax", "design"].includes(modal);
   const settingsDialogTitle = {
     business: "Business details",
@@ -923,7 +924,6 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
     link: "Invoice link",
     history: "Delivery history",
     cancel: "Cancel invoice?",
-    delete: "Delete draft?",
     "confirm-link": "Share invoice link",
     approve: "Approve and issue invoice?",
   }[modal];
@@ -987,20 +987,10 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             <button className="studio-document-destructive" onClick={() => action("cancel")} disabled={!id}>
               Cancel invoice
             </button>
-            <button
-              className="studio-document-destructive"
-              onClick={() => action("delete")}
-              disabled={
-                !id ||
-                draft.documentStatus !== "Draft" ||
-                !!draft.sourceQuotation ||
-                !!draft.sharedAt ||
-                draft.status === "Paid"
-              }
-              title="Unsent drafts can be deleted. Cancel issued or quotation-linked invoices to retain their history."
-            >
+            {showDeleteInvoice && <button type="button" className="studio-document-destructive"
+              aria-haspopup="dialog" onClick={() => action("delete")}>
               Delete invoice
-            </button>
+            </button>}
         </>
       </WorkspaceActionMenu>
       <StudioButton type="button" className="document-action-phone" data-document-action="design" icon={Palette}
@@ -1503,6 +1493,11 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
           });
         }} />
       )}
+      {modal === "delete" && showDeleteInvoice && (
+        <RecordDeleteDialog kind="invoice" record={draft} label={invoiceTitle} blocked={deleteBlock}
+          onClose={() => setModal("")}
+          onDeleted={() => navigate(returnPath, { state: returnState, replace: true })} />
+      )}
       {settingsDialogTitle && (
         <OperationsModal
           key={modal}
@@ -1514,9 +1509,9 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             <StudioButton type="button" variant={editingSettings ? 'primary' : 'secondary'} onClick={closeDialog} disabled={busy}>
               {editingSettings ? "Done" : confirmation ? "Cancel" : "Close"}
             </StudioButton>
-            {["cancel", "delete"].includes(modal) && (
-              <StudioButton type="button" variant="destructive" disabled={busy} onClick={destructive} loadingLabel={modal === "delete" ? "Deleting invoice" : "Cancelling invoice"}>
-                {modal === "delete" ? "Delete invoice" : "Cancel invoice"}
+            {modal === "cancel" && (
+              <StudioButton type="button" variant="destructive" disabled={busy} onClick={cancelInvoice} loadingLabel="Cancelling invoice">
+                Cancel invoice
               </StudioButton>
             )}
             {modal === "approve" && (
@@ -1833,12 +1828,6 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             <p>
               Cancel this invoice and close its client link. The invoice remains
               in studio records.
-            </p>
-          )}
-          {modal === "delete" && (
-            <p>
-              Delete this unsent draft permanently? Sent, paid and
-              quotation-linked invoices are retained.
             </p>
           )}
         </OperationsModal>

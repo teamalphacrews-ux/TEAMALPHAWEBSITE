@@ -23,22 +23,26 @@ async function detachUnusedProject({ row, session }) {
   const directLink = { studioProjectId };
   const withEnquiry = field => lead ? { $or: [directLink, { [field]: lead._id }] } : directLink;
   const checks = [
-    [Quotation, withEnquiry('lead')],
-    [Invoice, withEnquiry('leadId')],
-    [Finance, directLink],
-    [Event, withEnquiry('lead')],
-    [Document, directLink],
+    [Quotation, withEnquiry('lead'), 'a linked quote'],
+    [Invoice, withEnquiry('leadId'), 'a linked invoice'],
+    [Finance, directLink, 'a financial record'],
+    [Event, withEnquiry('lead'), 'a calendar event'],
+    [Document, directLink, 'a client document'],
   ];
-  if (lead) checks.push([Task, { lead: lead._id }], [Asset, { lead: lead._id }]);
+  if (lead) checks.push([Task, { lead: lead._id }, 'a production task'], [Asset, { lead: lead._id }, 'a production asset']);
 
-  const linked = () => conflict('This project has linked records or production work. Archive it to keep its history.');
-  if (lead && (lead.quotationId || lead.quotationStatus || lead.quotationNumber || lead.totalAmount || lead.depositAmount ||
-    (lead.paymentStatus && lead.paymentStatus !== 'Unpaid') || lead.people?.length ||
-    lead.tasks?.length || lead.galleryTag || lead.cloudLink || lead.cloudPassword))
-    throw linked();
+  const linked = reason => conflict(`This project has ${reason}. Archive it to keep its history.`);
+  if (lead) {
+    if (lead.quotationId || lead.quotationStatus || lead.quotationNumber) throw linked('a quote on its enquiry');
+    if (lead.totalAmount || lead.depositAmount || (lead.paymentStatus && lead.paymentStatus !== 'Unpaid'))
+      throw linked('a booking amount or payment record');
+    if (lead.people?.length) throw linked('assigned crew');
+    if (lead.tasks?.length) throw linked('production tasks');
+    if (lead.galleryTag || lead.cloudLink || lead.cloudPassword) throw linked('a gallery or delivery link');
+  }
 
-  for (const [Model, filter] of checks) {
-    if (await Model.exists(filter).session(session)) throw linked();
+  for (const [Model, filter, reason] of checks) {
+    if (await Model.exists(filter).session(session)) throw linked(reason);
   }
 
   if (lead) {

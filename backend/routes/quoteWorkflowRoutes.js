@@ -35,6 +35,7 @@ const wrap = (fn) => async (req, res) => {
               : 500),
       )
       .json({
+        ...(error.status === 409 && typeof error.code === "string" && error.code.startsWith("WORKSPACE_") && { code: error.code }),
         error: error.status
           ? error.message
           : error.code === 11000
@@ -297,6 +298,23 @@ router.post(
           ],
         }),
       );
+  }),
+);
+router.delete(
+  "/quotations/:id",
+  require("../services/studioSecurity").requirePermission("deletion"),
+  wrap(async (req, res) => {
+    const id = req.params.id, revision = req.query?.revision;
+    if (!mongoose.isObjectIdOrHexString(id)) throw fail("Invalid quotation.");
+    if (revision !== undefined && (typeof revision !== "string" ||
+      !/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))))
+      throw fail("Invalid quotation revision.");
+    const removed = await require("../services/studioArchiveGate").withRecordDeletion(() =>
+      require("../services/quoteDeletion").deleteDraftQuote({
+        id, actorId: req.user.id, revision: revision === undefined ? undefined : Number(revision),
+      }),
+    );
+    res.json({ message: "Draft quote moved to recovery.", deletedId: String(removed._id) });
   }),
 );
 router.post(

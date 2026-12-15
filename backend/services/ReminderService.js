@@ -60,7 +60,7 @@ const initCronJobs = () => {
 
     // Run at 08:00 on the legacy studio calendar.
     cron.schedule('0 8 * * *', async () => {
-      await require('../saas/workers').forEachWorkspace(() => require('./studioArchiveGate').withShared(async () => {
+      await require('../saas/workers').forEachWorkspace(workspace => workspace ? undefined : require('./studioArchiveGate').withShared(async () => {
         // Tenant mail needs its own approved sender; never reuse Team Alpha SMTP.
         if (require('../saas/tenantContext').currentWorkspace()) return;
         console.log("Running Daily Photographer Reminder Cron Job");
