@@ -4,7 +4,8 @@ export const PRODUCT_METADATA = Object.freeze({
   title: 'Studio X OS · Supercharge your photography business',
   description: 'The connected workspace for photography studios. Explore enquiries, quotes, invoices, crew, post-production and the client smart link.',
   socialDescription: 'Your clients, crew, money and creative work. One connected studio. Explore the commercial product preview.',
-  themeColor: '#090a0e',
+  // Match the white public shell before route-specific browser colors take over.
+  themeColor: '#ffffff',
 });
 
 // Deployment identity changes routing, never server-side signup or billing gates.

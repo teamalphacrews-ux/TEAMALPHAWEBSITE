@@ -107,3 +107,76 @@
   .xh-account .saas-form-grid { grid-template-columns: minmax(0,1fr); }
   .xh-account .saas-info .xh-btn { font-size: 15px; padding-inline: 14px; }
 }
+
+/* Only the phone sign-in route uses this compact, single-column frame. */
+.xh-phone-login {
+  --width: 430px;
+  --gutter: max(clamp(16px, 6vw, 28px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --login-gap: clamp(16px, 2.5svh, 24px);
+  --login-radius: 14px;
+}
+.xh-phone-login .xh-head {
+  height: auto; justify-content: center;
+  padding-top: calc(clamp(18px, 4svh, 42px) + env(safe-area-inset-top));
+}
+.xh-phone-login .xh-head .xh-brand { margin: 0; }
+.xh-phone-login .xh-head .xh-brand img { width: 64px; height: 64px; }
+.xh-phone-login .xh-account-main {
+  grid-template-columns: minmax(0, 1fr); padding-block: 8px; gap: var(--login-gap);
+}
+.xh-phone-login .xh-intro { display: block; }
+.xh-phone-login .xh-intro h1:not(.xh-access-title) { font-size: clamp(29px, 8.4vw, 36px); line-height: 1.15; }
+.xh-phone-login .xh-intro p { margin: 6px auto 0; font-size: 15px; line-height: 1.45; }
+.xh-phone-login :is(.saas-social-button, .saas-primary) {
+  min-height: 50px; border-radius: var(--login-radius); gap: 9px; font-size: 16px; font-weight: 600;
+}
+.xh-phone-login .saas-social-status { text-align: center; margin: 8px 0 0; font-size: 13px; text-wrap: balance; }
+.xh-phone-login :is(.saas-form-help, .saas-field small) { text-wrap: balance; }
+.xh-phone-login .saas-auth-divider { margin: var(--login-gap) 0 14px; font-size: 13px; gap: 12px; }
+.xh-phone-login .xh-auth-method { padding: 3px; border-radius: var(--login-radius); margin-bottom: 16px; }
+.xh-phone-login .xh-auth-method button { border-radius: 11px; font-size: 14px; padding-inline: 6px; }
+.xh-phone-login .xh-auth-method button[aria-pressed=true] { box-shadow: 0 2px 6px #18181a16, inset 0 0 0 1px #18181a0a; }
+.xh-phone-login .saas-auth-form fieldset { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.xh-phone-login .saas-field { align-items: center; gap: 7px; font-weight: 600; font-size: 14px; }
+.xh-phone-login .saas-field input { height: 50px; background: #fafafc; border-radius: var(--login-radius); }
+.xh-phone-login .saas-field input:focus { background: white; border-color: transparent; }
+.xh-phone-login .saas-field:has(.saas-password) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(28px, auto) auto;
+  gap: 9px;
+  margin-top: -5px;
+}
+.xh-phone-login .saas-password { grid-column: 1 / -1; min-width: 0; }
+.xh-phone-login .saas-password button { top: 3px; right: 3px; color: var(--soft); }
+.xh-phone-login .saas-password button svg { width: 19px; height: 19px; }
+.xh-phone-login .saas-restart-auth { font-size: 14px; margin-top: 4px; }
+.xh-phone-login .xh-account-body > .saas-restart-auth { display: flex; width: fit-content; margin-inline: auto; }
+.xh-phone-login .saas-field .saas-restart-auth {
+  grid-area: 1 / 2; justify-self: end; margin-block: -8px; font-size: 13px;
+}
+.xh-phone-login .saas-primary { margin-top: 4px; }
+.xh-phone-login .saas-error { margin: 0; font-size: 14px; }
+.xh-phone-login .xh-create-studio {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 0 6px; margin-top: 12px; color: var(--soft); font-size: 14px;
+}
+.xh-phone-login .xh-create-studio a { min-height: 44px; color: var(--ink); font-weight: 600; }
+.xh-phone-login .saas-auth-existing { justify-content: center; margin-top: 0; }
+.xh-phone-login .saas-auth-existing a { color: var(--soft); font-size: 14px; }
+/* The workspace stylesheet can still be loaded after signing out. */
+.xh-phone-login :is(.saas-auth-existing a, .saas-restart-auth):not(:hover) { text-decoration: none !important; }
+.xh-phone-login .xh-foot { padding-block: 0 max(12px, env(safe-area-inset-bottom)); font-size: 13px; border: 0; }
+.xh-phone-login .xh-foot nav { justify-content: center; gap: 0 clamp(14px, 5vw, 24px); }
+@media (max-height: 780px) {
+  .xh-phone-login .xh-head { padding-top: calc(14px + env(safe-area-inset-top)); }
+  .xh-phone-login .xh-head .xh-brand img { width: 52px; height: 52px; }
+  .xh-phone-login .xh-auth-method { margin-bottom: 12px; }
+  .xh-phone-login .saas-auth-divider { margin-block: 12px; }
+  .xh-phone-login .xh-create-studio { margin-top: 6px; }
+  .xh-phone-login .xh-account-main { padding-bottom: 0; }
+}
+@media (max-height: 600px) {
+  .xh-phone-login .xh-head { padding-top: calc(6px + env(safe-area-inset-top)); }
+  .xh-phone-login .xh-head .xh-brand img { width: 44px; height: 44px; }
+  .xh-phone-login .xh-account-main { padding-top: 0; gap: 12px; }
+}

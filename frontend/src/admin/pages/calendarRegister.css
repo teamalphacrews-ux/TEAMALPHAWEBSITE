@@ -1,8 +1,8 @@
 :is(#sx-workspace-shell, .studio-app.studio-personal-workspace) .calendar-register {
   --calendar-gap: calc(16px * var(--sx-view-density, 1));
   --calendar-line: 1px solid var(--studio-border);
-  --booking-fill: var(--studio-palette-surface, var(--studio-selected));
-  --booking-ink: var(--studio-palette-ink, var(--studio-text));
+  --booking-fill: var(--studio-selected);
+  --booking-ink: var(--studio-text);
   --booking-alt: var(--studio-surface-2);
   --calendar-pill: color-mix(in srgb, var(--studio-control-accent, var(--studio-accent)) 12%, var(--studio-surface));
   min-width: 0;

@@ -136,9 +136,9 @@
   gap: 5px;
   min-block-size: 48px;
   padding: 5px;
-  border: 1px solid var(--palette-border, var(--studio-border));
+  border: 1px solid var(--studio-border);
   border-radius: 8px;
-  background: var(--palette-canvas, var(--studio-canvas));
+  background: var(--studio-canvas);
 }
 
 .settings-color-sample-selection,
@@ -146,7 +146,7 @@
   min-inline-size: 0;
   padding: 5px;
   border-radius: 4px;
-  background: var(--palette-surface, var(--studio-surface));
+  background: var(--studio-surface);
 }
 
 .settings-color-sample-selection {
@@ -163,14 +163,14 @@
 
 .settings-color-sample-selection::before {
   block-size: 8px;
-  background: var(--palette-selection, var(--studio-selected));
+  background: var(--studio-selected);
   box-shadow: inset 2px 0 var(--palette-accent, var(--studio-accent));
 }
 
 .settings-color-sample-selection::after {
   inline-size: 60%;
   block-size: 3px;
-  background: var(--palette-border, var(--studio-border));
+  background: var(--studio-border);
 }
 
 .settings-color-sample-content {
@@ -185,7 +185,7 @@
   inline-size: 58%;
   block-size: 3px;
   border-radius: 2px;
-  background: var(--palette-muted, var(--studio-muted));
+  background: var(--studio-muted);
 }
 
 .settings-color-sample-content::after {
@@ -194,7 +194,7 @@
   align-self: stretch;
   inline-size: 100%;
   border-radius: 3px;
-  background: var(--palette-raised, var(--studio-surface-2));
+  background: var(--studio-surface-2);
 }
 
 .settings-color-sample-action {

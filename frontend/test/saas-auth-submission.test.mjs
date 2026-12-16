@@ -24,7 +24,7 @@ function harness({ config = ready, loading = false, error = '', hash = '', reque
   const mocks = {
     react: hooks, 'react/jsx-runtime': require('react/jsx-runtime'),
     'react-router-dom': { Link: component('Link'), Navigate: component('Navigate'), useParams: () => ({}), useNavigate: () => (path, options) => { navigations.push({ path, replace: options?.replace }); window.location.hash = ''; } },
-    'lucide-react': Object.fromEntries(['ArrowRight', 'LoaderCircle', 'LockKeyhole', 'ShieldCheck'].map(name => [name, component(name)])),
+    'lucide-react': Object.fromEntries(['ArrowRight', 'ArrowUpRight', 'LoaderCircle', 'LockKeyhole', 'ShieldCheck'].map(name => [name, component(name)])),
     '../context/AuthContext': { useAuth: () => ({}) },
     './AuthFrame': { SignupFrame: component('SignupFrame'), PasswordField: component('PasswordField') },
     './EmailCodeForm': { AuthMethodSwitch: component('AuthMethodSwitch'), EmailCodeForm: component('EmailCodeForm') },
@@ -55,7 +55,7 @@ function harness({ config = ready, loading = false, error = '', hash = '', reque
     return page(props);
   }
   const renderRecovery = (reset = false) => render(recovery, { reset });
-  const renderLogin = () => render(social.ProductLoginPage);
+  const renderLogin = props => render(social.ProductLoginPage, props);
   return { ...social, ...load('AuthPages'), renderLogin, renderRecovery, requests, sessions, storage, navigations, listeners, cleanup: () => cleanups.forEach(cleanup => cleanup?.()) };
 }
 const submitEvent = () => ({ preventDefault() {} });
@@ -233,6 +233,30 @@ test('the registration form shows only the providers configured for signup', () 
 const recoveryReady = { ...googleSignup, passwordRecoveryEnabled: true };
 const codeMethod = tree => find(tree, node => node.type?.name === 'AuthMethodSwitch')?.props;
 const codeForm = tree => find(tree, node => node.type?.name === 'EmailCodeForm')?.props;
+
+test('phone sign-in keeps password help and the selected signup plan across method changes', () => {
+  const h = harness({ config: { ...recoveryReady, emailCodeEnabled: true } });
+  const help = tree => find(tree, node => node.props?.to === '/studio-os/forgot-password');
+  const create = tree => find(tree, node => node.props?.to === '/signup?plan=scale');
+  const phoneLogin = () => h.renderLogin({ phone: true });
+  const login = phoneLogin();
+  assert.equal(login.props.phoneSignIn, true);
+  const password = find(login, node => node.type?.name === 'PasswordField');
+  assert.ok(help(password.props.labelAction));
+  assert.equal(help(login), undefined); // No second link after the password form.
+  assert.ok(create(login));
+  codeMethod(login).onChange(true);
+  const switched = phoneLogin();
+  assert.ok(codeForm(switched));
+  assert.ok(help(switched));
+  assert.ok(create(switched));
+  const wide = h.renderLogin();
+  assert.ok(codeForm(wide));
+  assert.equal(wide.props.phoneSignIn, false);
+  assert.equal(create(wide), undefined); // The wide frame already offers signup.
+  assert.equal(h.requests.length, 0);
+  h.cleanup();
+});
 
 test('email codes require explicit public capabilities and never open password registration', () => {
   const config = { ...recoveryReady, emailCodeEnabled: true };

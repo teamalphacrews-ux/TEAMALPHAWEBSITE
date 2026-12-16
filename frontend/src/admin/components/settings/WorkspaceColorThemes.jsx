@@ -8,8 +8,8 @@ export default function WorkspaceColorThemes({ current, onChange }) {
 
   return (
     <fieldset className="settings-color-themes">
-      <legend>Color theme</legend>
-      <p>Accent colors apply in both modes. Daylight also uses the palette’s surfaces.</p>
+      <legend>Accent color</legend>
+      <p>Change the color of buttons and highlights. Backgrounds follow your display mode.</p>
       <div className="settings-color-grid">
         {STUDIO_COLOR_THEMES.map(({ value, label, description }) => (
           <label className="settings-color-option" data-studio-palette-preview={value} key={value}>

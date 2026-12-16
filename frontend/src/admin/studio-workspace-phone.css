@@ -66,6 +66,13 @@ html[data-studio-keyboard] #sx-workspace-shell.studio-native-phone .studio-iphon
   overflow: hidden;
   pointer-events: none;
 }
+/* Keep the gold glass treatment for Studio Default. A softer reflection on
+   custom accents preserves contrast with their light or dark active icon. */
+html[data-studio-color-theme]:not([data-studio-color-theme="default"]) .studio-phone-dock-highlight {
+  --dock-glint: rgb(255 255 255 / 16%);
+  --dock-edge: rgb(0 0 0 / 14%);
+  --dock-shade: rgb(0 0 0 / 10%);
+}
 .studio-phone-dock-highlight {
   --dock-slide-tab: var(--dock-active-tab);
   position: absolute;
@@ -73,11 +80,11 @@ html[data-studio-keyboard] #sx-workspace-shell.studio-native-phone .studio-iphon
   inset-inline-start: 0;
   width: calc((100% - (var(--dock-tab-count) - 1) * var(--dock-gap)) / var(--dock-tab-count));
   border-radius: inherit;
-  background: radial-gradient(ellipse at 28% 0%, rgb(255 255 255 / 62%), transparent 68%),
-    linear-gradient(155deg, #ffda8e, #f8c062 60%, #efad48);
+  background: radial-gradient(ellipse at 28% 0%, var(--dock-glint, rgb(255 255 255 / 62%)), transparent 68%),
+    var(--palette-gradient, linear-gradient(155deg, #ffda8e, #f8c062 60%, #efad48));
   background-size: 140% 100%, 100% 100%;
   background-position: calc(var(--dock-slide-tab) * 14%) 0, center;
-  box-shadow: inset 0 0 0 1px rgb(116 68 12 / 20%), inset 0 1px 2px rgb(255 255 255 / 68%), inset 0 -2px 4px rgb(124 61 9 / 14%);
+  box-shadow: inset 0 0 0 1px var(--dock-edge, rgb(116 68 12 / 20%)), inset 0 1px 2px rgb(255 255 255 / 68%), inset 0 -2px 4px var(--dock-shade, rgb(124 61 9 / 14%));
   transform: translateX(calc(var(--dock-direction, 1) * var(--dock-slide-tab) * (100% + var(--dock-gap))));
   transition: transform 310ms cubic-bezier(.18, .86, .27, 1.05), background-position 340ms var(--desk-ease);
 }
@@ -98,7 +105,7 @@ html[data-studio-keyboard] #sx-workspace-shell.studio-native-phone .studio-iphon
   transition: min-height 220ms var(--desk-ease), background-color 150ms ease, color 140ms ease;
 }
 :is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock > .is-active {
-  color: #1c1304;
+  color: var(--studio-on-accent, #1c1304);
   transition-delay: 0s, 0s, 70ms;
 }
 :is(#sx-workspace-shell, .studio-commercial-glass #studio-iphone-more) .studio-phone-dock > :is(a, button):not(.is-active):active {
@@ -142,7 +149,7 @@ html[data-studio-motion=reduced] :is(#sx-workspace-shell, .studio-commercial-gla
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .studio-phone-dock-highlight { background: #f8c062; box-shadow: none; }
+  .studio-phone-dock-highlight { background: var(--palette-accent, #f8c062); box-shadow: none; }
 }
 @media (forced-colors: active) {
   .studio-phone-dock-highlight { background: Highlight; box-shadow: none; forced-color-adjust: none; }

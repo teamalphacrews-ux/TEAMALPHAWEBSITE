@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect } from 'react';
 import { installStudioProductIcons } from '../utils/studioProductMetadata';
 import { installStudioBrowserTheme } from '../utils/studioBrowserTheme';
 
-export default function StudioProductMetadata({ accountPage }) {
+export default function StudioProductMetadata({ accountTheme }) {
   useLayoutEffect(() => {
-    if (accountPage) return installStudioBrowserTheme(document, 'product-auth');
-  }, [accountPage]);
+    if (accountTheme) return installStudioBrowserTheme(document, accountTheme);
+  }, [accountTheme]);
   useEffect(() => installStudioProductIcons(document), []);
   return null;
 }

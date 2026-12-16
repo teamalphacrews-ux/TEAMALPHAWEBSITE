@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { ArrowRight, LoaderCircle, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, LoaderCircle, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { SignupFrame, PasswordField } from './AuthFrame';
 import { AuthMethodSwitch, EmailCodeForm } from './EmailCodeForm';
@@ -86,7 +86,7 @@ export function SocialAuthButtons({ config, loading = false, purpose = 'signup',
   </div>;
 }
 
-export function ProductLoginPage() {
+export function ProductLoginPage({ phone = false } = {}) {
   const { user, token, accountDeleted, deviceCleanupFailed } = useAuth(), availability = usePublicConfig();
   const plan = useSignupPlan();
   const { config, loading } = availability;
@@ -95,6 +95,7 @@ export function ProductLoginPage() {
   const [alternativeBusy, setAlternativeBusy] = useState(false);
   const [useCode, setUseCode] = useState(false);
   const codeAvailable = !loading && !availability.error && config?.authEnabled === true && config.emailCodeEnabled === true;
+  const showCode = codeAvailable && useCode;
   const submitting = useRef(false);
   const beginAlternative = useCallback(() => { if (submitting.current) return false; submitting.current = true; setAlternativeBusy(true); return true; }, []);
   const finishAlternative = useCallback(() => { submitting.current = false; setAlternativeBusy(false); }, []);
@@ -114,7 +115,8 @@ export function ProductLoginPage() {
       setForm(previous => ({ ...previous, password: '' })); await openWorkspaceSession(result, { signIn: true });
     } catch (failure) { setError(errorMessage(failure)); } finally { submitting.current = false; setBusy(false); }
   };
-  return <SignupFrame signIn plan={plan} title={accountDeleted ? 'Account deleted' : 'Welcome back.'}
+  const passwordHelp = !busy && !alternativeBusy && <Link className="saas-restart-auth" to="/studio-os/forgot-password">Forgot password?</Link>;
+  return <SignupFrame signIn phoneSignIn={phone} plan={plan} title={accountDeleted ? 'Account deleted' : 'Welcome back.'}
     description={accountDeleted ? undefined : 'Sign in to your Studio X OS workspace.'}>
     {accountDeleted && <div className="saas-info" role="status">
       <p>Your Studio X OS account was permanently deleted. You’ve been signed out.</p>
@@ -126,17 +128,23 @@ export function ProductLoginPage() {
       <div className="saas-auth-divider"><span>or sign in with email</span></div>
     </>}
     {codeAvailable && <AuthMethodSwitch purpose="login" useCode={useCode} onChange={changeMethod} disabled={busy || alternativeBusy} />}
-    {codeAvailable && useCode ? <EmailCodeForm purpose="login" email={form.email} onEmailChange={email => setForm({ email, password: '' })}
+    {showCode ? <EmailCodeForm purpose="login" email={form.email} onEmailChange={email => setForm({ email, password: '' })}
       disabled={busy || alternativeBusy} onStart={beginAlternative} onFinish={finishAlternative} /> :
     <form className="saas-auth-form" onSubmit={submit} method="post"><fieldset disabled={busy || alternativeBusy || loading || config?.authEnabled !== true}>
       <label className="saas-field"><span>Email address</span><input type="email" value={form.email} onChange={event => setForm(previous => ({ ...previous, email: event.target.value }))} autoComplete="username" required maxLength={254} placeholder="you@yourstudio.com" /></label>
-      <PasswordField value={form.password} onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} minLength={1} autoComplete="current-password" />
+      <PasswordField value={form.password} onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} minLength={1} autoComplete="current-password"
+        labelAction={phone && passwordHelp} />
       {error && <p className="saas-error" role="alert">{error}</p>}
       <button className="saas-primary" type="submit" disabled={busy || alternativeBusy || loading || config?.authEnabled !== true} aria-busy={busy}>{busy ? 'Signing in…' : 'Open my studio'}<ArrowRight size={16} /></button>
     </fieldset></form>}
-    {!busy && !alternativeBusy && <Link className="saas-restart-auth" to="/studio-os/forgot-password">Forgot password?</Link>}
+    {(!phone || showCode) && passwordHelp}
     {!loading && config && config.authEnabled !== true && <p className="saas-social-status">Studio account sign-in is not available here yet. Please return when the service opens.</p>}
-    <p className="saas-auth-existing"><LockKeyhole size={14} />Existing Team Alpha team? {IS_COMMERCIAL_DEPLOYMENT ? <a href="https://teamalpha.photography/auth">Use Team Alpha sign-in</a> : <Link to="/auth">Use studio sign-in</Link>}</p>
+    {phone && <p className="xh-create-studio">New here? <Link to={signupHref(plan)}>Create a studio <ArrowUpRight size={15} aria-hidden="true" /></Link></p>}
+    <p className="saas-auth-existing">
+      <LockKeyhole size={14} aria-hidden="true" />
+      {!phone && 'Existing Team Alpha team? '}
+      {IS_COMMERCIAL_DEPLOYMENT ? <a href="https://teamalpha.photography/auth">Use Team Alpha sign-in</a> : <Link to="/auth">Use studio sign-in</Link>}
+    </p>
   </SignupFrame>;
 }
 

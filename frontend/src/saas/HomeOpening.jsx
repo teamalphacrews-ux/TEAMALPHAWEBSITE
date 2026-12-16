@@ -9,9 +9,9 @@ const chapters = [
   ['smart-link', 'Client link'], ['plans', 'Plans'],
 ];
 
-export function HomeBrand({ href = '#sos-main' }) {
+export function HomeBrand({ href = '#sos-main', symbolOnly = false }) {
   return <a className="xh-brand" href={href} aria-label="Studio X OS home">
-    <img src={PRODUCT_BRAND.symbol} width="38" height="38" alt="" />Studio X OS
+    <img src={PRODUCT_BRAND.symbol} width="38" height="38" alt="" />{!symbolOnly && 'Studio X OS'}
   </a>;
 }
 

@@ -349,7 +349,7 @@
 .support-mail-filters span {
   border-radius: 99px;
   padding: 1px 7px;
-  background: var(--studio-warning-surface);
+  background: var(--studio-palette-surface, var(--studio-warning-surface));
   color: var(--studio-accent-ink-text);
 }
 .studio-marlo-workspace .support-thread-list > button {
@@ -362,7 +362,7 @@
 .studio-marlo-workspace .support-thread-list > button.selected { border-left-color: var(--studio-accent); }
 .studio-marlo-workspace .support-avatar {
   width: 36px; height: 36px;
-  background: var(--studio-warning-surface); color: var(--studio-accent-ink-text);
+  background: var(--studio-palette-surface, var(--studio-warning-surface)); color: var(--studio-accent-ink-text);
   font-weight: 700;
 }
 .studio-marlo-workspace .support-thread-list > button:nth-child(3n) .support-avatar {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { installStudioBrowserTheme } from '../src/utils/studioBrowserTheme.js';
+import { transformDeploymentHtml } from '../src/saas/releaseConfig.js';
+import { installStudioBrowserTheme, studioAccountTheme } from '../src/utils/studioBrowserTheme.js';
 
 function fakeDocument() {
   const attr = new Map(), css = new Map(), metaAttr = new Map([['content','#F6F3ED']]);
@@ -69,7 +70,30 @@ test('sign-in uses a white safe-area canvas rather than the public ivory theme, 
 });
 
 
-test('commercial account routes use a dark edge-to-edge canvas and restore the previous viewport', () => {
+test('commercial sign-in stays white from the initial HTML through loading and rotation', () => {
+  const html = '<html><head><meta name="theme-color" content="#F6F3ED" /></head><body></body></html>';
+  assert.equal(transformDeploymentHtml(html), html);
+  const shell = transformDeploymentHtml(html, { VITE_STUDIO_DEPLOYMENT: 'commercial' });
+  assert.match(shell, /<meta name="theme-color" content="#ffffff"/);
+  for (const pathname of ['/studio-os/login', '/studio-os/login/', '/AUTH', '/auth/']) {
+    const doc = fakeDocument();
+    const restore = installStudioBrowserTheme(doc, studioAccountTheme(pathname));
+    assert.equal(doc.meta.getAttribute('content'), '#ffffff');
+    assert.equal(doc.documentElement.style.colorScheme, 'light');
+    assert.equal(doc.documentElement.style.getPropertyValue('--studio-browser-canvas'), '#ffffff');
+    assert.equal(doc.querySelector('meta[name="viewport"]').getAttribute('content'), 'width=device-width, initial-scale=1.0');
+    restore();
+    assert.equal(doc.meta.getAttribute('content'), '#F6F3ED');
+  }
+});
+
+test('other commercial account routes keep their existing theme', () => {
+  for (const path of ['/signup', '/join/token', '/invite/token', '/studio-os/auth/callback', '/studio-os/forgot-password', '/studio-os/reset-password']) {
+    assert.equal(studioAccountTheme(path), 'product-auth');
+  }
+});
+
+test('dark commercial account routes use a dark edge-to-edge canvas and restore the previous viewport', () => {
   const doc = fakeDocument();
   const viewport = doc.querySelector('meta[name="viewport"]');
   const previous = 'width=device-width, initial-scale=1.0, viewport-fit=contain';

@@ -3,8 +3,10 @@ import { Fragment, Suspense, lazy, useEffect } from "react";
 import { useAuth } from './context/AuthContext';
 import { StudioPreviewStart, StudioPreviewNavigation } from './native/StudioPreview';
 import { IS_COMMERCIAL_DEPLOYMENT, SAAS_RELEASE_ENABLED } from './saas/release';
+import { studioAccountTheme } from './utils/studioBrowserTheme';
 import StudioProductMetadata from './components/StudioProductMetadata';
 import StudioProductBrand from './components/StudioProductBrand';
+import useProductPhoneWidth from './saas/useProductPhoneWidth';
 import { workspaceId } from './saas/workspaceValues';
 
 // The marketing surface authors its own motion. Load the personal site's route
@@ -116,13 +118,16 @@ function App() {
   const isDocsPage = /^\/(?:studio-os\/)?docs(?:\/|$)/.test(location.pathname);
   const isAccountPage = (IS_COMMERCIAL_DEPLOYMENT && /^\/auth\/?$/i.test(location.pathname)) ||
     (SAAS_RELEASE_ENABLED && /^\/(?:studio-os\/(?:login|forgot-password|reset-password|auth\/callback)|signup|(?:join|invite)\/[^/]+)\/?$/i.test(location.pathname));
-  const darkLoading = isDocsPage || isAccountPage;
+  const accountTheme = isAccountPage ? studioAccountTheme(location.pathname) : null;
+  const phoneSignIn = useProductPhoneWidth(accountTheme === 'auth');
+  const darkAccount = accountTheme === 'product-auth';
+  const darkLoading = isDocsPage || darkAccount;
   const isStudioPage = IS_COMMERCIAL_DEPLOYMENT || location.pathname.startsWith("/studio-os") || location.pathname === "/auth" || location.pathname === '/signup' || /^\/(?:join|invite)\//.test(location.pathname) || location.pathname === "/admin" || location.pathname.startsWith("/admin/");
 
   return (
-    <div className={`font-sans text-[#1C1C1C] ${isAccountPage ? "bg-black" : isStudioPage ? "bg-white" : "bg-[#F7F5F2]"} min-h-screen selection:bg-black selection:text-white`}>
+    <div className={`font-sans text-[#1C1C1C] ${darkAccount ? "bg-black" : isStudioPage ? "bg-white" : "bg-[#F7F5F2]"} min-h-screen selection:bg-black selection:text-white`}>
       {import.meta.env.DEV && <StudioPreviewNavigation />}
-      {isStudioPage && <StudioProductMetadata accountPage={isAccountPage} />}
+      {isStudioPage && <StudioProductMetadata accountTheme={accountTheme} />}
       <Toaster position="top-right" containerStyle={isStudioPage ? { top: 'calc(80px + env(safe-area-inset-top, 0px))' } : undefined} toastOptions={{ className: isStudioPage ? "studio-toast" : undefined }} />
       <Suspense
         fallback={
@@ -171,7 +176,7 @@ function App() {
             <Route path="/studio-os/docs" element={<ProductDocs />} />
             <Route path="/studio-os/docs/:slug" element={<ProductDocs />} />
             {IS_COMMERCIAL_DEPLOYMENT && <><Route path="/docs" element={<ProductDocs />} /><Route path="/docs/:slug" element={<ProductDocs />} /></>}
-            <Route path="/studio-os/login" element={<ProductLoginPage />} />
+            <Route path="/studio-os/login" element={<ProductLoginPage phone={phoneSignIn} />} />
             <Route path="/studio-os/forgot-password" element={<PasswordRecoveryPage key="request" />} />
             <Route path="/studio-os/reset-password" element={<PasswordRecoveryPage key="reset" reset />} />
             <Route path="/studio-os/auth/callback" element={<SocialCallbackPage />} />

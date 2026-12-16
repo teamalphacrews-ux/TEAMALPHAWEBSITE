@@ -1,5 +1,11 @@
 const colors = { dark: '#131416', light: '#ffffff', auth: '#ffffff', 'product-auth': '#000000' };
 
+// Only called on account routes. The commercial /auth alias redirects to sign-in.
+// Use the page color in both orientations, independent of the layout breakpoint.
+export function studioAccountTheme(pathname) {
+  return /^\/(?:auth|studio-os\/login)\/?$/i.test(pathname) ? 'auth' : 'product-auth';
+}
+
 /** Match browser chrome and safe-area canvas to the workspace; restore public-page branding on exit. */
 export function installStudioBrowserTheme(document, theme, { canvasColor } = {}) {
   const workspace = theme === 'dark' || theme === 'light';
