@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Eye, EyeOff } from 'lucide-react';
 import { signupHref, signupPlanId } from './signupIntent';
+import { IS_COMMERCIAL_DEPLOYMENT } from './release';
 import { PRODUCT_HELP_LINKS } from './productLinks';
 import { HomeBrand, HomeHeadline, HomeScreens } from './HomeOpening';
 import './homeEditorial.css';
@@ -32,7 +33,10 @@ export function SignupFrame({ title, description, children, signIn = false, phon
         {description && <p>{description}</p>}
         {!phoneSignIn && <HomeScreens/>}
       </div>
-      <div className="xh-account-body">{children}</div>
+      <div className="xh-account-body">
+        {children}
+        {IS_COMMERCIAL_DEPLOYMENT && <p className="xh-activity-note">The Studio X OS platform administrator can review your sign-in times and estimated daily activity for the last 30 days.</p>}
+      </div>
     </main>
     <footer className="xh-wrap xh-foot">
       {!phoneSignIn && <a className="xh-brand" href="/studio-os">Studio X OS</a>}

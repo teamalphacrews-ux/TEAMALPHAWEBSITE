@@ -180,3 +180,5 @@
   .xh-phone-login .xh-head .xh-brand img { width: 44px; height: 44px; }
   .xh-phone-login .xh-account-main { padding-top: 0; gap: 12px; }
 }
+
+.xh-account-body .xh-activity-note { margin: 18px 0 0; font-size: max(12px, calc(14px * var(--sx-screen-type-scale, 1))); line-height: 1.5; color: #62656c; }

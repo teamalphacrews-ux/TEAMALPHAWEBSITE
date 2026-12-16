@@ -35,6 +35,9 @@ const chatRoutes = require('./routes/chatRoutes');
 
 const app = express();
 if (/^[12]$/.test(process.env.SAAS_TRUST_PROXY_HOPS || '')) app.set('trust proxy', Number(process.env.SAAS_TRUST_PROXY_HOPS));
+const commercial = process.env.SAAS_ENABLED === 'true';
+const help = commercial ? require('./saas/platformSupport') : null;
+const registration = commercial ? require('./saas/registrationPolicy') : null;
 const readiness = createRuntimeReadiness({
     release: process.env.SAAS_ENABLED === 'true' ? process.env.RENDER_GIT_COMMIT : undefined,
     connect: async () => {
@@ -47,6 +50,8 @@ const readiness = createRuntimeReadiness({
         'StudioArchive', 'StudioArchiveChunk', 'StudioArchiveState', 'DriveBackupConnection', 'DriveBackupOAuthNonce',
         'AdminSession', 'StudioBackup', 'RecoveryRecord', 'StudioProfileImage', 'DocumentCounter', 'Task', 'Notification', 'StudioOperationLease',
         'WhatsAppConnection', 'WhatsAppConversation', 'WhatsAppMessage', 'WhatsAppReceipt', 'WabbMessageAttempt', 'StudioPushDevice', 'FinanceReceipt'].map(name => require(`./models/${name}`)).concat(Object.values(require('./saas/models')))
+        .concat(commercial ? [registration.RegistrationPolicy, registration.RegistrationRequest,
+            help.PlatformTicket, help.PlatformBulletin, require('./saas/platformHistory').PlatformHistory] : [])
 });
 app.use(compression()); // Compress all responses
 const server = require('http').createServer(app);
@@ -111,6 +116,11 @@ app.use((req, res, next) => {
 // Health remains reachable while the database/indexes initialize; other APIs fail closed.
 app.get('/api/health', readiness.health);
 app.use('/api', readiness.requireReady);
+if (commercial) {
+    app.use('/api', require('./saas/platformMetrics').observe);
+    // Platform sessions use a separate credential and never enter a studio context.
+    app.use('/api/platform', require('./saas/platform').createPlatformRouter({ authLimit: require('./saas/routes').authLimit }));
+}
 // The signed webhook selects its own studio and acquires that studio's maintenance lease.
 app.post('/api/invoice-payments/razorpay/test/:workspaceId/webhook', require('./routes/invoicePayments').webhook);
 app.use('/api', require('./saas/access').createWorkspaceMiddleware({ onWorkspace: workspaceRealtime.ensureWorkspace }));
@@ -143,6 +153,7 @@ if (commercialCalendar) app.post('/api/calendar/connect', auth, requireAdmin, (r
     return googleOAuth.start(req, res);
 });
 // The personal website retains shared support modules without publishing SaaS APIs.
+if (commercial) app.use('/api/saas/help', help.createMemberRouter());
 if (process.env.SAAS_ENABLED === 'true') app.use('/api/saas', require('./saas/routes'));
 
 // --- Socket.IO Middleware ---

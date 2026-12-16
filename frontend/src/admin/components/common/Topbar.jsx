@@ -3,7 +3,7 @@ import StudioButton from './StudioButton';
 import StudioIcon from './StudioIcon';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Search, Menu, ArrowUpRight, CheckCheck, X, Sun, Moon, ChevronDown } from 'lucide-react';
+import { Bell, Search, Menu, ArrowUpRight, CheckCheck, X, Sun, Moon, ChevronDown, LifeBuoy, Megaphone, ChevronRight } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../context/AuthContext';
@@ -11,6 +11,8 @@ import { IS_COMMERCIAL_DEPLOYMENT, SAAS_RELEASE_ENABLED } from '../../../saas/re
 import { workspaceGuideTarget } from '../../../utils/workspaceGuide';
 import { workspacePageNames } from './workspaceNavigation';
 import WorkspacePageGuide from './WorkspacePageGuide';
+import usePlatformUpdates from './usePlatformUpdates';
+import PlatformHelp from './PlatformHelp';
 import StudioProductBrand from '../../../components/StudioProductBrand';
 import { formatStudioDate, studioDayKey } from '../../../utils/studioTime';
 import { roleLabel } from '../../../saas/workspaceValues';
@@ -56,6 +58,8 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
   const [notifications, setNotifications] = useState([]);
   const [notificationError, setNotificationError] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const { scope, hasUpdates, markRead } = usePlatformUpdates(user, token);
+  const [help, setHelp] = useState(null);
   const notificationPresence = useWorkspaceMotionPresence(showNotifications, 150);
   const [showProfile, setShowProfile] = useState(false);
   const [markingRead, setMarkingRead] = useState(false);
@@ -177,7 +181,9 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
     } catch { return '/admin/activity-log'; }
   };
   const unread = notifications.filter(item => !item.isRead).length;
-  const badgeUnread = preferences.notificationBadges !== false ? notifications.filter(item => !item.isRead && notificationIsSelected(item, preferences)).length : 0;
+  const badgeUnread = fullAccess && preferences.notificationBadges !== false ? notifications.filter(item => !item.isRead && notificationIsSelected(item, preferences)).length : 0;
+  const showUpdateBadge = hasUpdates && preferences.notificationBadges !== false;
+  const openHelp = section => { closeNotifications(); setHelp({ section, scope }); };
   const matches = destinations.filter(item => canAccessStudioPath(user, item[1]) && (item[0] + ' ' + t(item[0]) + ' ' + item[2]).toLowerCase().includes(query.toLowerCase()));
   return <>
     <header className="studio-topbar" ref={panelRef}>
@@ -199,8 +205,18 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
         {!IS_COMMERCIAL_DEPLOYMENT && <div className="studio-global-search"><Search size={16} /><input ref={searchInputRef} aria-label={t("Find a page")} aria-controls="studio-page-results" aria-expanded={searchOpen} placeholder={t("Find a page") + "…"} value={query} onFocus={() => { setSearchOpen(true); setShowNotifications(false); }} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setSearchOpen(true); panelRef.current?.querySelector('.studio-search-results a')?.focus(); } if (e.key === 'Enter' && matches[0]) { navigate(matches[0][1]); setSearchOpen(false); setQuery(''); } }} /><kbd className="studio-search-shortcut" aria-hidden="true">{searchShortcut}</kbd>
           {searchOpen && <div id="studio-page-results" className="studio-search-results" onKeyDown={event => { if (!['ArrowDown','ArrowUp'].includes(event.key)) return; const links = [...event.currentTarget.querySelectorAll('a')]; const index = links.indexOf(document.activeElement); if (index < 0) return; event.preventDefault(); links[(index + (event.key === 'ArrowDown' ? 1 : links.length - 1)) % links.length]?.focus(); }}><p className="studio-search-label">{t("Find a page")}</p>{matches.length ? matches.map(item => <Link to={item[1]} key={item[1]} onClick={() => { setSearchOpen(false); setQuery(''); }}>{t(item[0])}<ArrowUpRight size={14} /></Link>) : <p className="studio-muted">No matching pages.</p>}</div>}
         </div>}
-        {fullAccess && <div className="studio-notification-wrap"><button type="button" className="studio-icon-button studio-notification-button" aria-label={'Notifications' + (badgeUnread ? ', ' + badgeUnread + ' unread' : '')} aria-expanded={showNotifications} aria-controls="studio-notifications" ref={notificationButtonRef} onClick={() => { setShowNotifications(value => !value); setSearchOpen(false); }}><StudioIcon icon={Bell} size={18} />{badgeUnread > 0 && (IS_COMMERCIAL_DEPLOYMENT ? <span className="sx-desk-badge" aria-hidden="true">{badgeUnread > 99 ? "99+" : badgeUnread}</span> : <i />)}</button>
-          {notificationPresence.present && <section inert={notificationPresence.leaving} aria-hidden={notificationPresence.leaving || undefined} data-leaving={notificationPresence.leaving || undefined} className="studio-notification-panel" id="studio-notifications" aria-label="Notifications"><div className="studio-notification-heading"><h2>Notifications</h2><StudioButton type="button" variant="icon" className="studio-icon-button" label="Close notifications" icon={X} onClick={closeNotifications} /></div>{notificationError ? <p className="studio-empty">Activity is unavailable. Try again shortly.</p> : notifications.length ? <div className="studio-notification-list">{notifications.slice(0, 6).map(item => <Link key={item._id} to={notificationLink(item)} className={item.isRead ? '' : 'is-unread'} onClick={() => setShowNotifications(false)}><span className="studio-status-dot" /><div><strong>{item.title}</strong><p>{item.description}</p></div></Link>)}</div> : <p className="studio-empty">You’re all caught up.</p>}<div className="studio-notification-footer"><StudioButton type="button" variant="ghost" size="sm" icon={CheckCheck} onClick={markAll} disabled={!unread} loading={markingRead} loadingLabel="Marking notifications as read">Mark all read</StudioButton><Link to="/admin/activity-log" onClick={() => setShowNotifications(false)}>View all <ArrowUpRight size={14} /></Link></div></section>}
+        {(fullAccess || scope) && <div className="studio-notification-wrap"><button type="button" className="studio-icon-button studio-notification-button" aria-label={'Notifications' + (badgeUnread ? ', ' + badgeUnread + ' unread' : '') + (showUpdateBadge ? ', new Studio X OS updates' : '')} aria-expanded={showNotifications} aria-controls="studio-notifications" ref={notificationButtonRef} onClick={() => { setShowNotifications(value => !value); setSearchOpen(false); }}><StudioIcon icon={Bell} size={18} />{badgeUnread > 0 ? (IS_COMMERCIAL_DEPLOYMENT ? <span className="sx-desk-badge" aria-hidden="true">{badgeUnread > 99 ? "99+" : badgeUnread}</span> : <i />) : showUpdateBadge && <span className="sx-help-dot" aria-hidden="true" />}</button>
+          {notificationPresence.present && <section inert={notificationPresence.leaving} aria-hidden={notificationPresence.leaving || undefined} data-leaving={notificationPresence.leaving || undefined} className="studio-notification-panel" id="studio-notifications" aria-label="Notifications"><div className="studio-notification-heading"><h2>Notifications</h2><StudioButton type="button" variant="icon" className="studio-icon-button" label="Close notifications" icon={X} onClick={closeNotifications} /></div>
+            {scope && <div className="sx-help-links">
+              <button type="button" aria-haspopup="dialog" onClick={() => openHelp('bulletins')}>
+                <Megaphone size={17} aria-hidden="true" />Updates &amp; offers{hasUpdates && <small>New</small>}<ChevronRight size={16} aria-hidden="true" />
+              </button>
+              <button type="button" aria-haspopup="dialog" onClick={() => openHelp('report')}>
+                <LifeBuoy size={17} aria-hidden="true" />Report an issue<ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>}
+            {fullAccess && <>{notificationError ? <p className="studio-empty">Activity is unavailable. Try again shortly.</p> : notifications.length ? <div className="studio-notification-list">{notifications.slice(0, 6).map(item => <Link key={item._id} to={notificationLink(item)} className={item.isRead ? '' : 'is-unread'} onClick={() => setShowNotifications(false)}><span className="studio-status-dot" /><div><strong>{item.title}</strong><p>{item.description}</p></div></Link>)}</div> : <p className="studio-empty">{hasUpdates ? 'No new studio activity.' : 'You’re all caught up.'}</p>}<div className="studio-notification-footer"><StudioButton type="button" variant="ghost" size="sm" icon={CheckCheck} onClick={markAll} disabled={!unread} loading={markingRead} loadingLabel="Marking notifications as read">Mark all read</StudioButton><Link to="/admin/activity-log" onClick={() => setShowNotifications(false)}>View all <ArrowUpRight size={14} /></Link></div></>}
+          </section>}
         </div>}
         <span className="studio-topbar-divider" /><button type="button" className="studio-profile-button" onClick={() => setShowProfile(true)} aria-label="Edit your profile"><span className="studio-avatar">{user?.firstName?.[0] || 'A'}{user?.lastName?.[0] || ''}</span>
           {IS_COMMERCIAL_DEPLOYMENT && <><span className="sx-desk-profile-name"><strong>{[user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.name || 'Your profile'}</strong>
@@ -208,6 +224,8 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
         </button>
       </div>
     </header>
+    {scope && help?.scope === scope && <PlatformHelp key={scope} token={token} initialSection={help.section}
+      markRead={markRead} onClose={() => setHelp(null)} returnFocusRef={notificationButtonRef} />}
     {showProfile && <AdminProfileModal profile={user} onClose={() => setShowProfile(false)} onSave={updated => { updateUser(updated); setShowProfile(false); toast.success('Profile updated'); }} />}
   </>;
 }

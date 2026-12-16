@@ -3,6 +3,7 @@ const net = require('node:net');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { failure } = require('./access');
+const registration = require('./registrationPolicy');
 
 const FLOW_MS = 10 * 60 * 1000;
 const HEX_TOKEN = /^[a-f\d]{64}$/;
@@ -53,6 +54,14 @@ function registrationMode(env = process.env) {
   if (env.SAAS_SIGNUP_ENABLED === 'google') return providerConfig('google', env) ? 'google' : 'closed';
   return env.SAAS_SIGNUP_ENABLED === 'true' ? 'all' : 'closed';
 }
+async function publicRegistration(env = process.env) {
+  const mode = registrationMode(env);
+  if (mode === 'closed') return { signupMode: 'closed', approvalRequired: false };
+  const policy = await registration.getPolicy();
+  if (policy.mode === 'open') return { signupMode: mode, approvalRequired: false };
+  if (policy.mode === 'approval' && providerConfig('google', env)) return { signupMode: 'google', approvalRequired: true };
+  return { signupMode: 'closed', approvalRequired: false };
+}
 function canRegisterProvider(provider, env) {
   const mode = registrationMode(env);
   return mode === 'all' || (mode === 'google' && provider === 'google');
@@ -91,17 +100,19 @@ function createIdTokenVerifier({ fetchImpl = fetch, now = Date.now } = {}) {
       || typeof claims.sub !== 'string' || !/^[\x21-\x7e]{1,255}$/.test(claims.sub)
       || ![true, 'true'].includes(claims.email_verified) || typeof claims.email !== 'string' || claims.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(claims.email)
       || (claims.azp !== undefined && claims.azp !== clientId)) throw failure(401, 'Identity verification failed.');
-    return { subject: claims.sub, email: claims.email.toLowerCase(), firstName: displayName(claims.given_name), lastName: displayName(claims.family_name) };
+    return { ...(provider === 'google' && typeof claims.hd === 'string' && { hostedDomain: claims.hd.toLowerCase() }), subject: claims.sub, email: claims.email.toLowerCase(), firstName: displayName(claims.given_name), lastName: displayName(claims.family_name) };
   };
 }
 
 function createSocialAuth({ models = require('./models'), service = require('./service'), env = process.env, fetchImpl = fetch, now = Date.now, tokenFactory = randomToken, verifyIdToken = createIdTokenVerifier({ fetchImpl, now }) } = {}) {
   const enabled = () => { if (env.SAAS_ENABLED !== 'true') throw failure(503, 'Studio account sign-in is not enabled yet.'); };
   const configured = provider => { enabled(); const config = providerConfig(provider, env); if (!config) throw failure(503, 'This sign-in option is not configured yet.'); return config; };
-  async function start(provider, purpose) {
+  async function begin(provider, purpose) {
     const config = configured(provider);
-    if (!['signup', 'login'].includes(purpose)) throw failure(400, 'Choose sign up or sign in.');
-    if (purpose === 'signup' && !canRegisterProvider(provider, env)) throw failure(503, 'Registration with this provider is not available.');
+    if (purpose === 'signup') {
+      const { signupMode } = await publicRegistration(env);
+      if (signupMode !== 'all' && signupMode !== provider) throw failure(503, 'Registration with this provider is not available.');
+    }
     const state = tokenFactory(), browserProof = tokenFactory(), nonce = tokenFactory(), pkceVerifier = tokenFactory();
     await models.OAuthFlow.create({ provider, purpose, stateHash: digest(state), proofHash: digest(browserProof), nonceHash: digest(nonce), ...(provider === 'google' ? { pkceVerifier } : {}), expiresAt: new Date(now() + FLOW_MS), status: 'pending' });
     const url = new URL(providers[provider].authorize);
@@ -110,6 +121,10 @@ function createSocialAuth({ models = require('./models'), service = require('./s
     else params.response_mode = 'form_post';
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
     return { authorizationUrl: url.href, browserProof };
+  }
+  async function start(provider, purpose) {
+    if (!['signup', 'login'].includes(purpose)) throw failure(400, 'Choose sign up or sign in.');
+    return begin(provider, purpose);
   }
   async function callback(provider, body) {
     const config = configured(provider);
@@ -131,9 +146,10 @@ function createSocialAuth({ models = require('./models'), service = require('./s
       const ticket = tokenFactory();
       const resultUpdate = await models.OAuthFlow.updateOne({ _id: flow._id, status: 'exchanging', expiresAt: { $gt: new Date(now()) } }, { $set: { status: 'ready', ticketHash: digest(ticket), profile }, $unset: { pkceVerifier: 1, nonceHash: 1 } });
       if (!resultUpdate.modifiedCount) throw failure(401, 'The sign-in request has expired.');
-      return { ticket, redirect: config.frontendOrigin + '/studio-os/auth/callback#ticket=' + ticket };
+      return { ticket, redirect: config.frontendOrigin + (flow.purpose === 'platform' ? '/platform' : '/studio-os/auth/callback') + '#ticket=' + ticket };
     } catch (error) {
       await models.OAuthFlow.updateOne({ _id: flow._id, status: 'exchanging' }, { $set: { status: 'failed' }, $unset: { pkceVerifier: 1, nonceHash: 1 } }).catch(() => {});
+      if (flow.purpose === 'platform') error.platformSignIn = true;
       throw error;
     }
   }
@@ -151,27 +167,30 @@ function createSocialAuth({ models = require('./models'), service = require('./s
     if (!account && await models.Account.exists({ email: flow.profile.email })) throw failure(409, 'This email already has a Studio OS account. Sign in using the method you originally used; accounts are not linked automatically.');
     return account;
   }
-  async function requireWorkspaceRegistration(flow, account) {
+  async function requireWorkspaceRegistration(flow, account, details) {
     // Check again for tickets issued before a policy change, including first-time login.
-    if (canRegisterProvider(flow.provider, env)) return;
+    if (canRegisterProvider(flow.provider, env)) return registration.admission(flow, details);
     const tester = env.SAAS_GOOGLE_TESTER_EMAIL?.trim().toLowerCase();
     const invited = flow.provider === 'google' && flow.purpose === 'login'
       && tester?.endsWith('@gmail.com') && flow.profile.email === tester;
     if (!invited || (account && await models.Membership.exists({ accountId: account._id }))) {
       throw failure(403, 'No active studio is available and new registration is not open yet.');
     }
+    return registration.admission(flow, details);
   }
   async function complete(body, req) {
     enabled();
     if (!HEX_TOKEN.test(body?.ticket || '') || !HEX_TOKEN.test(body?.browserProof || '')) throw failure(401, 'Return to sign in and start again.');
     const filter = { ticketHash: digest(body.ticket), status: 'ready', expiresAt: { $gt: new Date(now()) } };
     const flow = await models.OAuthFlow.findOne(filter).select('+proofHash');
-    if (!flow || !equalHash(body.browserProof, flow.proofHash)) throw failure(401, 'Return to sign in and start again.');
+    if (!flow || flow.purpose === 'platform' || !equalHash(body.browserProof, flow.proofHash)) throw failure(401, 'Return to sign in and start again.');
     let account = await providerAccount(flow);
     let existing = account && await activeMembership(account);
-    if (!existing) {
-      await requireWorkspaceRegistration(flow, account);
-      if (!body.studioName) return { needsWorkspace: true, profile: { email: flow.profile.email, firstName: flow.profile.firstName, lastName: flow.profile.lastName } };
+    if (!existing && !body.studioName) {
+      const access = await requireWorkspaceRegistration(flow, account);
+      if (access.pendingApproval) return { pendingApproval: true };
+      return { needsWorkspace: true, ...(access.approvalRequired && { approvalRequired: true }),
+        profile: { email: flow.profile.email, firstName: flow.profile.firstName, lastName: flow.profile.lastName } };
     }
     // Validate before claiming, so a mistyped display name can be corrected safely.
     const name = !existing ? service.text(body.studioName, 'studio name') : null;
@@ -180,8 +199,19 @@ function createSocialAuth({ models = require('./models'), service = require('./s
     const lastName = !existing && lastNameInput !== '' ? service.text(lastNameInput, 'last name') : '';
     const claimed = await models.OAuthFlow.findOneAndUpdate({ ...filter, proofHash: digest(body.browserProof) }, { $set: { status: 'completing' } }, { new: true });
     if (!claimed) throw failure(409, 'This sign-in is already being completed. Please sign in again if it does not finish.');
+    const consume = async () => {
+      const consumed = await models.OAuthFlow.updateOne({ _id: flow._id, status: 'completing', expiresAt: { $gt: new Date(now()) } }, { $set: { status: 'consumed' }, $unset: { profile: 1, proofHash: 1 } });
+      if (!consumed.modifiedCount) throw failure(401, 'The sign-in request has expired.');
+    };
+    const details = { name: [firstName, lastName].filter(Boolean).join(' '), studioName: name };
     let lease = null;
     try {
+      // Queue only verified identities with validated studio details. No account,
+      // workspace, or session is created for a request awaiting a decision.
+      if (!existing && (await requireWorkspaceRegistration(flow, account, details)).pendingApproval) {
+        await consume();
+        return { pendingApproval: true };
+      }
       if (!account) {
         try {
           // No password supplied by the client; this random password is unusable and never returned.
@@ -199,13 +229,16 @@ function createSocialAuth({ models = require('./models'), service = require('./s
         // Another browser may already have completed the same identity while this flow was open.
         existing = await activeMembership(account);
         if (!existing) {
-          await requireWorkspaceRegistration(flow, account);
-          existing = await service.provisionWorkspace(account, name);
+          const admission = await requireWorkspaceRegistration(flow, account, details);
+          if (admission.pendingApproval) {
+            await consume();
+            return { pendingApproval: true };
+          }
+          existing = await service.provisionWorkspace(account, name, admission);
         }
       }
       if (!await models.Account.exists({ _id: account._id, state: 'active' })) throw failure(403, 'This account is not available.');
-      const consumed = await models.OAuthFlow.updateOne({ _id: flow._id, status: 'completing', expiresAt: { $gt: new Date(now()) } }, { $set: { status: 'consumed' }, $unset: { profile: 1, proofHash: 1 } });
-      if (!consumed.modifiedCount) throw failure(401, 'The sign-in request has expired.');
+      await consume();
       return await service.issueSession(account, existing.workspace, existing.membership, req, { accountAuthenticatedAt: now() });
     } catch (error) {
       await models.OAuthFlow.updateOne({ _id: flow._id, status: 'completing' }, { $set: { status: 'failed' }, $unset: { profile: 1, proofHash: 1 } }).catch(() => {});
@@ -214,6 +247,6 @@ function createSocialAuth({ models = require('./models'), service = require('./s
       if (lease && account) await models.Account.updateOne({ _id: account._id, socialProvisioningToken: lease }, { $unset: { socialProvisioningToken: 1, socialProvisioningUntil: 1 } }).catch(() => {});
     }
   }
-  return { start, callback, complete };
+  return { start, callback, complete, startPlatform: () => begin('google', 'platform') };
 }
-module.exports = { createSocialAuth, createIdTokenVerifier, providerConfig, publicProviderStatus, registrationMode, frontendOrigin, digest, equalHash };
+module.exports = { createSocialAuth, createIdTokenVerifier, providerConfig, publicProviderStatus, registrationMode, publicRegistration, frontendOrigin, digest, equalHash };

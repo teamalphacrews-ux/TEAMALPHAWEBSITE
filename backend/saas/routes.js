@@ -4,8 +4,8 @@ const crypto = require('node:crypto');
 const router = express.Router();
 const models = require('./models');
 const service = require('./service');
-const { publicProviderStatus, registrationMode } = require('./socialAuth');
-const { plans, TRIAL_DAYS, accessStatus, subscriptionBilling } = require('./plans');
+const { publicProviderStatus, publicRegistration } = require('./socialAuth');
+const { plans, TRIAL_DAYS, accessStatus, subscriptionBilling, accessFilter } = require('./plans');
 const { failure, validId } = require('./access');
 const { runInWorkspace } = require('./tenantContext');
 const billing = require('./billing');
@@ -39,18 +39,20 @@ function authLimit(req, res, next, emailAddress = req.body?.email, recoveryScope
   next();
 }
 router.use('/oauth', require('./socialRoutes').createSocialRouter({ authLimit }));
-router.get('/config', (_req, res) => {
-  const signupMode = registrationMode();
+router.get('/config', guarded(async (_req, res) => {
+  const { signupMode, approvalRequired } = await publicRegistration();
+  res.set?.('Cache-Control', 'no-store');
   res.json({ authEnabled: process.env.SAAS_ENABLED === 'true', enabled: signupMode !== 'closed',
     passwordRecoveryEnabled: recovery.available(), emailCodeEnabled: emailCode.available(),
-    signupMode, oauth: publicProviderStatus(), trialDays: TRIAL_DAYS, billingProvider: 'razorpay', plans: plans() });
-});
+    signupMode, approvalRequired, oauth: publicProviderStatus(), trialDays: TRIAL_DAYS, billingProvider: 'razorpay', plans: plans() });
+}));
 router.post('/signup', enabled, authLimit, guarded(async (req, res) => {
-  const mode = registrationMode();
+  const { signupMode: mode } = await publicRegistration();
   if (mode === 'google') throw failure(403, 'Use Continue with Google to register a new studio.');
   if (mode !== 'all') throw failure(503, 'New studio registration is currently invite-only. Please contact the Studio OS team.');
   const name = service.text(req.body.studioName, 'studio name');
   const account = await service.authenticateAccount(req.body, { create: true });
+  if ((await publicRegistration()).signupMode !== 'all') throw failure(403, 'Registration has changed. Please start again.');
   const { workspace, membership } = await service.provisionWorkspace(account, name);
   res.status(201).json(await service.issueSession(account, workspace, membership, req));
 }));
@@ -271,7 +273,7 @@ router.post('/invitations', owner, guarded(async (req, res) => {
     if (memberAccount && await models.Membership.exists({ workspaceId: workspace._id, accountId: memberAccount._id, state: 'active' }).session(session))
       throw failure(409, 'This person is already a member.');
     const reserved = await models.Workspace.findOneAndUpdate(
-      { _id: workspace._id, state: 'active', $or: [{ subscriptionStatus: 'active' }, { subscriptionStatus: 'trialing', trialEndsAt: { $gt: new Date() } }], $expr: { $lt: ['$seatsReserved', '$seatLimit'] } },
+      { _id: workspace._id, state: 'active', $or: accessFilter(), $expr: { $lt: ['$seatsReserved', '$seatLimit'] } },
       { $inc: { seatsReserved: 1 } }, { session });
     if (!reserved) throw failure(409, 'Your plan has no available team seats. Cancel an invitation or check your subscription.');
     const [created] = await models.Invitation.create([{ workspaceId: workspace._id, email, role, tokenHash: digest(token),

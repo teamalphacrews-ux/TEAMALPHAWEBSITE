@@ -19,7 +19,7 @@ function createSocialRouter({ authLimit, social = createSocialAuth(), env = proc
     } catch (error) {
       const code = error.message === 'Sign-in was cancelled.' ? 'cancelled' : error.message === 'The sign-in request has expired.' ? 'expired' : error.status === 503 ? 'unavailable' : 'verification_failed';
       // Only server-configured destinations and fixed error codes; never return provider errors/tokens.
-      try { res.redirect(303, frontendOrigin(env) + '/studio-os/auth/callback#error=' + code); }
+      try { res.redirect(303, frontendOrigin(env) + (error.platformSignIn ? '/platform' : '/studio-os/auth/callback') + '#error=' + code); }
       catch { res.status(503).json({ msg: 'Sign-in is not configured. Please return to Studio OS.' }); }
     }
   };

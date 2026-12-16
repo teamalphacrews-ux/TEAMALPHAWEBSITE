@@ -103,6 +103,7 @@ const AdminFinance = lazy(() => import("./admin/pages/Finance"));
 const AdminCalendarPage = lazy(() => import("./admin/pages/Calendar"));
 const AdminActivityLog = lazy(() => import("./admin/pages/ActivityLog"));
 const AdminChats = lazy(() => import("./admin/pages/ProjectSupport"));
+const PlatformPage = IS_COMMERCIAL_DEPLOYMENT && SAAS_RELEASE_ENABLED ? lazy(() => import('./platform/PlatformPage')) : null;
 const AdminUserManagement = lazy(() => import("./admin/pages/UserManagement"));
 
 import { Toaster } from "react-hot-toast";
@@ -176,6 +177,7 @@ function App() {
             <Route path="/studio-os/docs" element={<ProductDocs />} />
             <Route path="/studio-os/docs/:slug" element={<ProductDocs />} />
             {IS_COMMERCIAL_DEPLOYMENT && <><Route path="/docs" element={<ProductDocs />} /><Route path="/docs/:slug" element={<ProductDocs />} /></>}
+            {IS_COMMERCIAL_DEPLOYMENT && <Route path="/platform" element={<PlatformPage />} />}
             <Route path="/studio-os/login" element={<ProductLoginPage phone={phoneSignIn} />} />
             <Route path="/studio-os/forgot-password" element={<PasswordRecoveryPage key="request" />} />
             <Route path="/studio-os/reset-password" element={<PasswordRecoveryPage key="reset" reset />} />

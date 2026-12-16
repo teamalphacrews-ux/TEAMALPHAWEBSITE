@@ -20,7 +20,7 @@ function find(node, predicate) {
 function harness({ config = ready, loading = false, error = '', hash = '', request = async () => { throw new Error('unavailable'); } } = {}) {
   const requests = [], sessions = [], storage = new Map(), navigations = [], listeners = new Map(), cleanups = [];
   const hooks = { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useRef: initial => ({ current: initial }), useCallback: callback => callback, useId: () => 'test-id', useEffect: callback => { cleanups.push(callback()); } };
-  const window = { setTimeout: () => 1, clearTimeout() {}, addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name), location: { hash, assign: value => navigations.push(value) } };
+  const window = { history: { replaceState() { window.location.hash = ''; } }, setTimeout: () => 1, clearTimeout() {}, addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name), location: { hash, assign: value => navigations.push(value) } };
   const mocks = {
     react: hooks, 'react/jsx-runtime': require('react/jsx-runtime'),
     'react-router-dom': { Link: component('Link'), Navigate: component('Navigate'), useParams: () => ({}), useNavigate: () => (path, options) => { navigations.push({ path, replace: options?.replace }); window.location.hash = ''; } },
@@ -36,7 +36,7 @@ function harness({ config = ready, loading = false, error = '', hash = '', reque
   };
   const load = name => {
     const module = { exports: {} };
-    runInNewContext(compiled[name], { module, exports: module.exports, require: name => { assert.ok(Object.hasOwn(mocks, name), 'unexpected import: ' + name); return mocks[name]; }, window, sessionStorage: { setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, AbortController, URL, URLSearchParams, TextEncoder });
+    runInNewContext(compiled[name], { module, exports: module.exports, require: name => { assert.ok(Object.hasOwn(mocks, name), 'unexpected import: ' + name); return mocks[name]; }, window, sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, AbortController, URL, URLSearchParams, TextEncoder });
     return module.exports;
   };
   const social = load('SocialAuth'); mocks['./SocialAuth'] = social;
@@ -56,7 +56,8 @@ function harness({ config = ready, loading = false, error = '', hash = '', reque
   }
   const renderRecovery = (reset = false) => render(recovery, { reset });
   const renderLogin = props => render(social.ProductLoginPage, props);
-  return { ...social, ...load('AuthPages'), renderLogin, renderRecovery, requests, sessions, storage, navigations, listeners, cleanup: () => cleanups.forEach(cleanup => cleanup?.()) };
+  const renderCallback = () => render(social.SocialCallbackPage);
+  return { ...social, ...load('AuthPages'), renderCallback, renderLogin, renderRecovery, requests, sessions, storage, navigations, listeners, cleanup: () => cleanups.forEach(cleanup => cleanup?.()) };
 }
 const submitEvent = () => ({ preventDefault() {} });
 const googleSignup = { ...ready, signupMode: 'google' };
@@ -91,6 +92,53 @@ test('Google registration offers only Google and the Starter trial even when App
   await google.props.onClick();
   assert.deepEqual(h.requests.map(r => [r.path, r.method, r.body.purpose]), [['/oauth/google/start', 'POST', 'signup']]);
   h.cleanup();
+});
+
+async function googleCallback(request, purpose = 'signup') {
+  const h = harness({ request, config: { ...googleSignup, approvalRequired: true }, hash: '#ticket=' + 'a'.repeat(64) });
+  h.storage.set(socialFlow.SOCIAL_FLOW_KEY, JSON.stringify({
+    browserProof: 'b'.repeat(64), purpose, provider: 'google', createdAt: Date.now(), plan: 'scale',
+  }));
+  h.renderCallback();
+  await new Promise(resolve => setImmediate(resolve));
+  return h;
+}
+const details = { needsWorkspace: true, profile: { email: 'owner@example.test', firstName: 'Alex' } };
+
+test('Google signup in approval mode requests review, clears the proof and opens no workspace', async () => {
+  const h = await googleCallback(async (_path, { body }) => body.studioName
+    ? { pendingApproval: true } : { ...details, approvalRequired: true });
+  const signup = h.SignupPage();
+  assert.match(textContent(signup), /after approval/);
+  assert.equal(find(signup, node => node.type === 'form'), undefined);
+  const form = find(h.renderCallback(), node => node.type === 'form');
+  assert.match(textContent(form), /Request access/);
+  find(form, node => node.props?.name === 'studioName').props.onChange({ target: { name: 'studioName', value: ' Daylight ' } });
+  await find(h.renderCallback(), node => node.type === 'form').props.onSubmit(submitEvent());
+  assert.equal(h.requests.length, 2);
+  assert.equal(h.requests[1].body.studioName, 'Daylight');
+  const result = h.renderCallback();
+  assert.match(textContent(result), /Awaiting approval.*same Google account/);
+  assert.equal(find(result, node => node.type === 'form'), undefined);
+  assert.equal(h.sessions.length, 0);
+  assert.equal(h.storage.size, 0);
+  h.cleanup();
+});
+
+test('returning Google applicants see the previous decision or continue setup without a second request', async () => {
+  for (const reply of ['pending', 'declined', 'approved']) {
+    const h = await googleCallback(async () => {
+      if (reply === 'declined') throw Object.assign(new Error('Request declined.'), { status: 403 });
+      return reply === 'pending' ? { pendingApproval: true } : details;
+    }, 'login');
+    const result = h.renderCallback();
+    assert.equal(h.requests.length, 1);
+    assert.equal(h.sessions.length, 0);
+    assert.equal(h.storage.size, reply === 'approved' ? 1 : 0);
+    assert.match(textContent(result), { pending: /Awaiting approval/, declined: /Request declined/, approved: /Create my studio/ }[reply]);
+    assert.doesNotMatch(textContent(result), /Request access/);
+    h.cleanup();
+  }
 });
 
 test('unconfirmed or unavailable Google signup never falls back to email or Apple', () => {

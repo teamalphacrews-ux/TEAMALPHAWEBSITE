@@ -3,6 +3,13 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const { createSocialAuth, createIdTokenVerifier, providerConfig, publicProviderStatus, digest } = require('../saas/socialAuth');
+const { RegistrationPolicy, RegistrationRequest } = require('../saas/registrationPolicy');
+// This OAuth fixture has no database. Model the default registry state here,
+// leaving policy and approval integration to saas-registration-policy.test.js.
+test.beforeEach(t => {
+  t.mock.method(RegistrationPolicy, 'findById', () => ({ lean: async () => null }));
+  t.mock.method(RegistrationRequest, 'findOne', () => ({ lean: async () => null }));
+});
 const time = Date.parse('2026-10-26T12:00:00.000Z');
 const clientId = 'studio-test.apps.googleusercontent.com';
 const env = { NODE_ENV: 'test', SAAS_ENABLED: 'true', SAAS_SIGNUP_ENABLED: 'true', FRONTEND_URL: 'https://studio.example.com', SAAS_GOOGLE_CLIENT_ID: clientId, SAAS_GOOGLE_CLIENT_SECRET: 'test-only-provider-secret', SAAS_GOOGLE_REDIRECT_URI: 'https://api.example.com/api/saas/oauth/google/callback' };

@@ -208,6 +208,8 @@ async function clearDirectory(account, scope, session) {
     { accountId }, { workspaceId: { $in: owned }, state: 'removed' },
   ] }, { session });
   const closed = await models.Workspace.deleteMany({ _id: { $in: owned }, ownerAccountId: accountId, state: 'active' }, { session });
+  await require('./platformHistory').PlatformHistory.deleteMany({ accountId }, { session });
+  await require('./platformSupport').purgeAccount(accountId, session, owned);
   const deleted = await models.Account.deleteOne({ _id: accountId, state: 'active' }, { session });
   if (deleted.deletedCount !== 1 || closed.deletedCount !== owned.length ||
       await models.Workspace.exists({ ownerAccountId: accountId }).session(session) ||
@@ -248,6 +250,7 @@ async function deleteAccount(req) {
     await fenceStudios(scope, leases, session);
     return { deleted: true, accountId: String(account._id), scopes };
   }));
+  await require('./platformHistory').PlatformHistory.deleteMany({ accountId: result.accountId }).catch(() => console.warn('Activity cleanup deferred to expiry.'));
   try { req.app.get('io')?.disconnectAccountSessions?.(result.accountId, (account.credentialVersion || 0) + 1); }
   catch { console.warn('Account disconnection deferred to the next session check.'); }
   return result;

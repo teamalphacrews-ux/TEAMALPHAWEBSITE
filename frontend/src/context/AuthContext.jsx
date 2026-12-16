@@ -30,6 +30,7 @@ export const AuthProvider = ({ children }) => {
   const [verification, setVerification] = useState({ identity: '', status: '' });
   const navigate = useNavigate();
   const location = useLocation();
+  const platformRoute = /^\/platform\/?$/i.test(location.pathname);
   const currentLocation = useRef(location);
   useEffect(() => { currentLocation.current = location; }, [location]);
   const currentSession=useRef(session);
@@ -105,7 +106,7 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('storage', changed);
   }, [replaceSession]);
   useEffect(() => {
-    if (!session.token || session.user?.isPreview === true) return;
+    if (platformRoute || !session.token || session.user?.isPreview === true) return;
     const controller = new AbortController(), token = session.token;
     const stillCurrent = () => !controller.signal.aborted && isCurrentSession(identity, currentSession.current, readStoredSession());
     verifyStoredSession(session, { fetcher: fetch, api: API, signal: controller.signal }).then(async result => {
@@ -126,9 +127,9 @@ export const AuthProvider = ({ children }) => {
     return () => controller.abort();
     // A profile update must not restart verification of the same sign-in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identity, expireSession, replaceSession]);
+  }, [identity, expireSession, replaceSession, platformRoute]);
   useEffect(() => {
-    if (!session.token || session.user?.role !== 'admin' || session.user?.isPreview === true || verification.identity !== identity) return;
+    if (platformRoute || !session.token || session.user?.role !== 'admin' || session.user?.isPreview === true || verification.identity !== identity) return;
     let lastActivity = 0;
     const controller = new AbortController();
     const activity = event => {
@@ -140,7 +141,7 @@ export const AuthProvider = ({ children }) => {
     const events = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
     events.forEach(event => window.addEventListener(event, activity, { passive: true, capture: true }));
     return () => { controller.abort(); events.forEach(event => window.removeEventListener(event, activity, { capture: true })); };
-  }, [identity, session.token, session.user?.role, session.user?.isPreview, verification.identity, expireSession]);
+  }, [identity, session.token, session.user?.role, session.user?.isPreview, verification.identity, expireSession, platformRoute]);
   const updateUser = useCallback((userData, expectedToken) => {
     const current = currentSession.current;
     if ((expectedToken && expectedToken !== current.token) || !isCurrentSession(identity, current, readStoredSession())) return;

@@ -156,6 +156,7 @@ export function SocialCallbackPage() {
   const [flow] = useState(callbackState), [profile, setProfile] = useState(null), [error, setError] = useState(flow.error || ''), [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ studioName: '', firstName: '', lastName: '' });
   const [fieldErrors, setFieldErrors] = useState({});
+  const [approval, setApproval] = useState(null);
   const formId = useId();
   const exchange = useRef(null), applied = useRef(false), finishing = useRef(false);
   const mounted = useRef(true);
@@ -168,8 +169,10 @@ export function SocialCallbackPage() {
     exchange.current.then(async result => {
       if (!active || applied.current) return;
       applied.current = true;
+      if (result.pendingApproval === true) { clearFlow(); setApproval('pending'); return; }
       if (isWorkspaceSession(result)) { clearFlow(); await openWorkspaceSession(result, { signIn: true }); return; }
       if (!result.needsWorkspace || !result.profile?.email) throw new Error('Your sign-in could not be confirmed. Please start again.');
+      if (result.approvalRequired === true) setApproval('required');
       setProfile(result.profile); setForm(previous => ({ ...previous, firstName: result.profile.firstName || '', lastName: result.profile.lastName || '' }));
     }).catch(failure => { if (active) { clearFlow(); setError(errorMessage(failure)); } });
     return () => { active = false; };
@@ -183,11 +186,14 @@ export function SocialCallbackPage() {
     try {
       const result = await completeSocialSignIn({ ticket: flow.ticket, browserProof: flow.browserProof, ...values });
       if (!mounted.current) return;
+      if (result.pendingApproval === true) { clearFlow(); setApproval('pending'); return; }
       if (!isWorkspaceSession(result)) throw new Error('Your studio session could not be confirmed. Please start again.');
       clearFlow(); await openWorkspaceSession(result);
     } catch (failure) {
       if (!mounted.current) return;
-      if (!failure.status || failure.status === 401 || failure.status === 410 || failure.status >= 500) {
+      if (failure.status === 403) {
+        clearFlow(); setProfile(null); setError(errorMessage(failure));
+      } else if (!failure.status || failure.status === 401 || failure.status === 410 || failure.status >= 500) {
         clearFlow(); setProfile(null);
         setError('Studio setup could not be confirmed. Start sign-in again to safely open your account or finish setup.');
       } else setError(errorMessage(failure));
@@ -200,19 +206,29 @@ export function SocialCallbackPage() {
   };
   const restartPath = flow.purpose === 'signup' ? signupHref(flow.plan) : '/studio-os/login';
   const providerName = flow.provider === 'google' ? 'Google' : flow.provider === 'apple' ? 'Apple' : '';
-  return <SignupFrame plan={flow.plan} title={profile ? 'Make it your studio.' : error ? 'Let’s try that again.' : 'Opening your workspace.'} description={profile ? 'Your identity is verified. Give your new workspace a name to finish setting up.' : 'Secure sign-in for your creative team.'}>
+  if (approval === 'pending') return <SignupFrame plan={flow.plan} title="Request received.">
+    <div className="saas-info" role="status">
+      <h2>Awaiting approval</h2>
+      <p>Once approved, sign in with the same Google account to finish creating your studio. Your trial will start then.</p>
+      <Link className="xh-btn xh-big" to="/studio-os">Back to Studio X OS <ArrowRight size={16} aria-hidden="true" /></Link>
+    </div>
+  </SignupFrame>;
+  const requesting = profile && approval === 'required';
+  const submitLabel = requesting ? (busy ? 'Sending request…' : 'Request access') : (busy ? 'Creating your studio…' : 'Create my studio');
+  return <SignupFrame plan={flow.plan} title={requesting ? 'Request a studio.' : profile ? 'Make it your studio.' : error ? 'Let’s try that again.' : 'Opening your workspace.'}
+    description={requesting ? 'Check your details and send them to Studio X OS for approval.' : profile ? 'Your identity is verified. Give your new workspace a name to finish setting up.' : 'Secure sign-in for your creative team.'}>
     {error && <p className="saas-error" role="alert">{error}</p>}
-    {profile && signupPlanId(flow.plan) && <div className="saas-invite-summary" aria-label="Selected plan"><span>Plan you’re exploring: {SIGNUP_PLAN_NAMES[flow.plan]}</span><small>Your new workspace starts with a Starter trial for up to 5 team members. Your plan preference is kept; no paid plan is activated here.</small></div>}
+    {profile && !requesting && signupPlanId(flow.plan) && <div className="saas-invite-summary" aria-label="Selected plan"><span>Plan you’re exploring: {SIGNUP_PLAN_NAMES[flow.plan]}</span><small>Your new workspace starts with a Starter trial for up to 5 team members. Your plan preference is kept; no paid plan is activated here.</small></div>}
     {profile ? <>
       <div className="saas-invite-summary"><span>{profile.email}</span><small><ShieldCheck size={13} aria-hidden="true" />{providerName ? `Verified with ${providerName}` : 'Verified account'}</small></div>
       {flow.provider === 'apple' && <p className="saas-form-help saas-identity-help">Using Hide My Email? This private address is your Studio X OS account email. You can add your studio’s public contact email in Settings later.</p>}
       <form className="saas-auth-form" onSubmit={complete} noValidate><fieldset disabled={busy}>
         <label className="saas-field"><span id={formId + "-studioName-label"}>Studio name</span><input aria-labelledby={formId + "-studioName-label"} name="studioName" required minLength={2} maxLength={120} autoComplete="organization" value={form.studioName} onChange={change} placeholder="Your creative studio" aria-invalid={Boolean(fieldErrors.studioName)} aria-describedby={fieldErrors.studioName ? formId + '-studioName' : undefined} />{fieldErrors.studioName && <small className="saas-field-error" id={formId + '-studioName'}>{fieldErrors.studioName}</small>}</label>
         <div className="saas-form-grid"><label className="saas-field"><span id={formId + "-firstName-label"}>First name</span><input aria-labelledby={formId + "-firstName-label"} name="firstName" required maxLength={120} autoComplete="given-name" value={form.firstName} onChange={change} aria-invalid={Boolean(fieldErrors.firstName)} aria-describedby={fieldErrors.firstName ? formId + '-firstName' : undefined} />{fieldErrors.firstName && <small className="saas-field-error" id={formId + '-firstName'}>{fieldErrors.firstName}</small>}</label><label className="saas-field"><span id={formId + "-lastName-label"}>Last name <small>(optional)</small></span><input aria-labelledby={formId + "-lastName-label"} name="lastName" maxLength={120} autoComplete="family-name" value={form.lastName} onChange={change} aria-invalid={Boolean(fieldErrors.lastName)} aria-describedby={fieldErrors.lastName ? formId + '-lastName' : undefined} />{fieldErrors.lastName && <small className="saas-field-error" id={formId + '-lastName'}>{fieldErrors.lastName}</small>}</label></div>
-        <p className="saas-form-help">You’ll be the studio owner. Continue using this verified account to sign in; no additional password is needed.</p>
-        <button className="saas-primary" type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Creating your studio…' : 'Create my studio'}{busy ? <LoaderCircle className="saas-auth-spinner" size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}</button>
+        <p className="saas-form-help">{requesting ? 'You can create your studio with this Google account once your request is approved.' : 'You’ll be the studio owner. Continue using this verified account to sign in. No additional password is needed.'}</p>
+        <button className="saas-primary" type="submit" disabled={busy} aria-busy={busy}>{submitLabel}{busy ? <LoaderCircle className="saas-auth-spinner" size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}</button>
       </fieldset></form>
-      {busy ? <span className="saas-restart-auth" aria-disabled="true">Finishing secure setup…</span> : <Link className="saas-restart-auth" to={restartPath} onClick={clearFlow}>Use a different account</Link>}
+      {busy ? !requesting && <span className="saas-restart-auth" aria-disabled="true">Finishing secure setup…</span> : <Link className="saas-restart-auth" to={restartPath} onClick={clearFlow}>Use a different account</Link>}
     </> : !error && <p className="saas-auth-verifying" role="status"><LoaderCircle className="saas-auth-spinner" size={20} aria-hidden="true" />Verifying your account securely…</p>}
     {error && !profile && <Link className="saas-restart-auth" to={restartPath} onClick={clearFlow}>Start sign-in again<ArrowRight size={15} aria-hidden="true" /></Link>}
   </SignupFrame>;

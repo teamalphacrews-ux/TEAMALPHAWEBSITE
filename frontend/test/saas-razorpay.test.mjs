@@ -21,9 +21,9 @@ function find(node, predicate) {
   }
 }
 
-async function render({ role = 'owner', response = {}, status = 'trialing', current = 'trialing', checkout } = {}) {
+async function render({ role = 'owner', response = {}, status = 'trialing', current = 'trialing', checkout, access = {} } = {}) {
   const data = {
-    role, members: [], workspace: { planId: 'studio', subscriptionStatus: current },
+    role, members: [], workspace: { planId: 'studio', subscriptionStatus: current, ...access },
     billing: { mode: 'test', configured: true, checkout },
     plans: [
       { id: 'studio', name: 'Studio', currency: 'INR', monthlyAmount: 2500, configured: true },
@@ -82,8 +82,21 @@ async function render({ role = 'owner', response = {}, status = 'trialing', curr
   assert.ok(find(tree, item => item.type === 'strong' && item.props.children === 'Razorpay test mode'));
   const button = label => find(tree, item => item.type === 'button' && item.props.children?.[0] === label)?.props;
   const support = find(tree, item => item.type === 'a' && item.props.href === PRODUCT_HELP_LINKS.support);
-  return { action: button('Test Studio'), requests, opened, successes, messages, button, support, rerender };
+  const accessNote = find(tree, item => item.type === 'p' && item.props.className === 'saas-help')?.props.children;
+  return { action: button('Test Studio'), requests, opened, successes, messages, button, support, rerender, accessNote };
 }
+
+test('extra access is shown independently of paid renewal and never initiates checkout', async () => {
+  const paid = await render({ current: 'active', access: { queuedDays: 3 } });
+  assert.match(paid.accessNote, /3 bonus days start when the paid subscription ends/);
+  assert.equal(paid.action, undefined);
+  assert.deepEqual(paid.requests.map(item => item.path), ['/workspace']);
+  const bonusUntil = new Date(Date.now() + 86400000).toISOString();
+  const extra = await render({ current: 'cancelled', access: { bonusUntil } });
+  assert.equal(extra.accessNote, 'Complimentary access until ' + values.safeDate(bonusUntil) + '.');
+  assert.equal(extra.action.disabled, false);
+  assert.equal(extra.opened.length, 0);
+});
 
 test('active and unresolved owners get support before any checkout, including for other plans', async () => {
   for (const props of [

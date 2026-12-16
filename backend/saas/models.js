@@ -43,6 +43,14 @@ const workspace = new Schema({
   untrackedHostedAssets: { type: Number, default: 0, min: 0 },
   subscriptionStatus: { type: String, enum: ['trialing', 'pending', 'active', 'past_due', 'cancelled', 'expired'], default: 'trialing' },
   trialEndsAt: { type: Date, required: true }, seatLimit: { type: Number, default: 5 },
+  // Complimentary access is separate from the provider's plan, seat and payment state.
+  bonusUntil: Date,
+  bonusQueuedMs: { type: Number, min: 0, validate: Number.isSafeInteger },
+  bonusGrants: { select: false, default: undefined, type: [new Schema({
+    requestId: { type: String, required: true }, actorId: { type: String, required: true },
+    days: { type: Number, min: 1, max: 365, required: true }, at: { type: Date, required: true },
+    queued: Boolean, until: Date,
+  }, { _id: false })] },
   seatsReserved: { type: Number, default: 1, min: 0 },
   razorpaySubscriptionId: String, razorpayPlanId: String, razorpayPlanAmountPaise: Number,
   pendingSubscriptionId: String, pendingPlanId: String,
@@ -59,6 +67,7 @@ const membership = new Schema({
   state: { type: String, enum: ['active', 'removed'], default: 'active' },
 }, { timestamps: true });
 membership.index({ workspaceId: 1, accountId: 1 }, { unique: true });
+membership.index({ accountId: 1, state: 1 });
 const invitation = new Schema({
   workspaceId: { type: Schema.Types.ObjectId, required: true, ref: 'SaaSWorkspace' },
   email: { type: String, required: true, lowercase: true, trim: true },
@@ -80,17 +89,25 @@ const resetAsset = new Schema({
 resetAsset.index({ workspaceId: 1, revision: 1 });
 const oauthFlow = new Schema({
   provider: { type: String, enum: ['google', 'apple'], required: true },
-  purpose: { type: String, enum: ['signup', 'login'], required: true },
+  purpose: { type: String, enum: ['signup', 'login', 'platform'], required: true },
   stateHash: { type: String, required: true, unique: true, select: false },
   proofHash: { type: String, required: true, select: false }, nonceHash: { type: String, required: true, select: false },
   pkceVerifier: { type: String, select: false },
   ticketHash: { type: String, unique: true, sparse: true, select: false },
-  status: { type: String, enum: ['pending', 'exchanging', 'ready', 'completing', 'consumed', 'failed'], default: 'pending' },
-  profile: { subject: String, email: String, firstName: String, lastName: String },
+  status: { type: String, enum: ['pending', 'exchanging', 'ready', 'completing', 'challenge', 'consumed', 'failed'], default: 'pending' },
+  profile: { subject: String, email: String, firstName: String, lastName: String, hostedDomain: String },
+  platformCodeHash: { type: String, select: false },
+  platformAttempts: { type: Number, select: false },
   expiresAt: { type: Date, required: true },
 }, { timestamps: true });
 oauthFlow.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+const platformSession = new Schema({
+  _id: String, operator: { type: String, required: true }, actorId: { type: String, required: true },
+  expiresAt: { type: Date, required: true },
+}, { versionKey: false });
+platformSession.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 module.exports = {
+  PlatformSession: globalModel('SaaSPlatformSession', platformSession),
   Account: globalModel('SaaSAccount', account), Workspace: globalModel('SaaSWorkspace', workspace),
   Membership: globalModel('SaaSMembership', membership), Invitation: globalModel('SaaSInvitation', invitation),
   BillingEvent: globalModel('SaaSBillingEvent', billingEvent),

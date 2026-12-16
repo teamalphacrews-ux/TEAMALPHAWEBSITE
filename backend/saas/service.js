@@ -40,6 +40,8 @@ async function authenticateAccount(body, { create = false } = {}) {
 function workspaceView(workspace, membership) {
   return { id: String(workspace._id), name: workspace.name, slug: workspace.slug, role: membership?.role,
     planId: workspace.planId, subscriptionStatus: workspace.subscriptionStatus, status: workspace.subscriptionStatus,
+    ...(workspace.bonusUntil && { bonusUntil: workspace.bonusUntil }),
+    ...(workspace.bonusQueuedMs > 0 && { queuedDays: Math.ceil(workspace.bonusQueuedMs / 86400000) }),
     trialEndsAt: workspace.trialEndsAt, state: workspace.state, setupRequired: require('./setupAccess').requiresSetup(workspace) };
 }
 function defaultStudioProfile(name, email) {
@@ -64,7 +66,7 @@ async function lockWorkspaceOwnership(accountId, session) {
     { $inc: { workspaceProvisionRevision: 1 } }, { session, timestamps: false });
   if (!locked.matchedCount) throw failure(403, 'This account is not available.');
 }
-async function provisionWorkspace(account, name) {
+async function provisionWorkspace(account, name, { registrationRequestId } = {}) {
   const id = new mongoose.Types.ObjectId(), plan = plans()[0];
   const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'studio';
   const workspace = await mongoose.connection.transaction(async session => {
@@ -93,6 +95,7 @@ async function provisionWorkspace(account, name) {
     const user = await localMember(workspace, account, 'owner');
     return await mongoose.connection.transaction(async session => {
       await lockWorkspaceOwnership(account._id, session);
+      if (registrationRequestId) await require('./registrationPolicy').completeRequest(registrationRequestId, session);
       const active = await models.Workspace.findOneAndUpdate(
         { _id: id, state: 'provisioning', provisioningExpiresAt: { $gt: new Date() } },
         { $set: { state: 'active' }, $unset: { provisioningExpiresAt: 1 } }, { new: true, session });
@@ -121,6 +124,7 @@ async function issueSession(account, workspace, membership, req, { accountAuthen
     const sign = (payload, secret, options) => jwt.sign({ ...payload, accountId, credentialVersion, workspaceId: String(workspace._id),
       ...(Number.isSafeInteger(verifiedAt) && verifiedAt > 0 && { accountAuthenticatedAt: verifiedAt }) }, secret, options);
     const token = await require('../services/studioSecurity').openSession(user, req, sign, process.env.JWT_SECRET, { credentialVersion });
+    if (req) req.platformAccountId = accountId;
     return { token, user: { id: String(user._id), accountId, firstName: user.firstName, lastName: user.lastName,
       email: account.email, role: 'admin', workspaceDataVersion: user.workspaceDataVersion || 0,
       ...require('../utils/moduleAccess').accessPayload(user), workspaceRole: membership.role, workspace: workspaceView(workspace, membership) } };

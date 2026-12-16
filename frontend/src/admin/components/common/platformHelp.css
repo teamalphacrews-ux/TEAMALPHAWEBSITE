@@ -1,0 +1,111 @@
+/* On compact phones, a second row of toolbar buttons can sit below 70px. */
+@media (max-width: 768px) {
+  #sx-workspace-shell .studio-notification-panel {
+    top: var(--studio-topbar-height, calc(70px + env(safe-area-inset-top)));
+  }
+}
+#sx-workspace-shell .sx-help-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--studio-canvas);
+  border-radius: 50%;
+  background: var(--studio-accent);
+}
+#sx-workspace-shell .sx-help-links {
+  flex: none;
+  padding: 6px;
+  border-bottom: 1px solid var(--studio-border);
+}
+#sx-workspace-shell .sx-help-links button,
+.sx-platform-help .sx-ticket-heading,
+.sx-platform-help .sx-help-tabs button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  text-align: start;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--studio-text);
+  background: transparent;
+  line-height: 1.4;
+  cursor: pointer;
+}
+#sx-workspace-shell .sx-help-links button { padding: 8px 11px; border-radius: 10px; }
+#sx-workspace-shell .sx-help-links button:hover { background: var(--studio-surface-2); }
+#sx-workspace-shell .sx-help-links svg:last-child { margin-inline-start: auto; }
+#sx-workspace-shell .sx-help-links small {
+  background: var(--studio-selected);
+  border-radius: 10px;
+  font-size: 12px;
+  padding: 2px 7px;
+}
+.studio-app.sx-platform-help .ops-modal { max-width: 560px; }
+.sx-platform-help .ops-modal-body,
+.sx-platform-help .sx-help-form {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.sx-platform-help .ops-modal-body > * { flex: none; }
+.sx-platform-help .sx-help-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  padding: 4px;
+  background: var(--studio-surface-2);
+  border-radius: 15px;
+}
+.sx-platform-help .sx-help-tabs button {
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+  border-radius: 11px;
+  padding: 5px;
+}
+.sx-platform-help .sx-help-tabs button[aria-pressed="true"] {
+  background: var(--studio-text);
+  color: var(--studio-canvas);
+}
+.sx-platform-help .sx-help-row,
+.sx-platform-help .sx-ticket-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sx-platform-help .sx-ticket-heading { padding: 0; }
+.sx-platform-help .sx-ticket-heading[aria-expanded="true"] svg { transform: rotate(180deg); }
+.sx-platform-help .sx-ticket-heading svg { flex: none; }
+.sx-platform-help .sx-help-item + .sx-help-item {
+  border-top: 1px solid var(--studio-border);
+  padding-top: 14px;
+}
+.sx-platform-help .sx-help-item p { white-space: pre-wrap; margin: 8px 0 0; font-size: 14px; line-height: 1.55; }
+.sx-platform-help .sx-help-meta,
+.sx-platform-help .ops-modal-body small {
+  display: block;
+  color: var(--studio-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 450;
+}
+.sx-platform-help .sx-help-meta { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+.sx-platform-help .sx-help-item small { margin-top: 9px; }
+.sx-platform-help .sx-help-row h3,
+.sx-platform-help .sx-help-item h3 { margin: 0; font-size: 16px; font-weight: 620; }
+.sx-platform-help .sx-help-reply {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--studio-surface-2);
+  margin-top: 12px;
+}
+.sx-platform-help .sx-help-form textarea { min-height: 122px; resize: vertical; }
+.sx-platform-help .sx-help-form label { display: grid; gap: 6px; margin: 0; }
+.sx-platform-help .sx-help-form .studio-muted { font-size: 13px; line-height: 1.5; margin: 0; }

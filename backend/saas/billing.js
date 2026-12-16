@@ -70,6 +70,9 @@ async function reconcileSubscription(workspace, subscriptionId, { models, env, l
   if (isPending && (active || ended)) {
     update.$unset = pendingCheckoutFields;
   }
+  // Reconcile once under the existing lease, only after provider verification.
+  // A pause or missed payment never starts the complimentary period.
+  if (update.$set) Object.assign(update.$set, require('./platformAccess').bonusTransition(workspace, update.$set.subscriptionStatus));
   if (update.$set || update.$unset) {
     const result = await models.Workspace.updateOne(filter, update);
     if (!result.matchedCount) throw failure(409, 'The studio plan or seat usage changed. Refresh before continuing.');

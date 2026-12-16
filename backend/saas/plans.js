@@ -26,10 +26,17 @@ function plans(env = process.env) {
     };
   });
 }
+const bonusStatuses = ['trialing', 'cancelled', 'expired'];
 function accessStatus(workspace, now = Date.now()) {
   if (workspace.state !== 'active') return 'suspended';
   if (workspace.subscriptionStatus === 'active') return 'active';
   if (workspace.subscriptionStatus === 'trialing' && new Date(workspace.trialEndsAt).getTime() > now) return 'trialing';
+  if (bonusStatuses.includes(workspace.subscriptionStatus) && new Date(workspace.bonusUntil).getTime() > now) return 'trialing';
   return 'read_only';
 }
-module.exports = { plans, TRIAL_DAYS, accessStatus, subscriptionBilling };
+// Same entitlement check at the atomic seat reservation boundary.
+function accessFilter(now = new Date()) {
+  return [{ subscriptionStatus: 'active' }, { subscriptionStatus: 'trialing', trialEndsAt: { $gt: now } },
+    { subscriptionStatus: { $in: bonusStatuses }, bonusUntil: { $gt: now } }];
+}
+module.exports = { plans, TRIAL_DAYS, accessStatus, subscriptionBilling, accessFilter };

@@ -40,8 +40,9 @@ export function SignupPage() {
   };
   const hasProvider = ['google', 'apple'].some(provider => socialProviderState(config, provider, 'signup', loading) === 'ready');
   const closed = !loading && !configError && signupMode === 'closed';
-  return <SignupFrame plan={plan} showOverview={closed} title={closed ? 'Studio registration' : 'Create your studio.'}
-    description={closed ? 'From the first enquiry to the final delivery.' : 'Keep bookings, payments and delivery in one workspace.'}>
+  const approvalRequired = signupMode === 'google' && config.approvalRequired === true;
+  return <SignupFrame plan={plan} showOverview={closed} title={closed ? 'Studio registration' : approvalRequired ? 'Request a studio.' : 'Create your studio.'}
+    description={closed ? 'From the first enquiry to the final delivery.' : approvalRequired ? 'Verify your Google account, then send your studio details for review.' : 'Keep bookings, payments and delivery in one workspace.'}>
     <div className="xh-choice" aria-label="Selected plan">
       <strong>{SIGNUP_PLAN_NAMES[plan]} plan</strong>
       <a href="/studio-os#plans">Compare plans <ArrowRight size={15}/></a>
@@ -54,7 +55,7 @@ export function SignupPage() {
     </div> : signupMode !== 'closed' && <>
       <div className="saas-trial-note">
         <span><ShieldCheck size={17}/>{Number(config.trialDays) || 14}-day Starter trial</span>
-        <small>Start with up to 5 team members. No payment details required.{plan !== 'starter' && ' Your plan choice is saved. No paid plan is activated.'}</small>
+        <small>{approvalRequired && 'Your trial starts when you create your studio after approval. '}Start with up to 5 team members. No payment details required.{plan !== 'starter' && ' Your plan choice is saved. No paid plan is activated.'}</small>
       </div>
       {hasProvider && <>
         <SocialAuthButtons config={config} loading={loading} plan={plan} purpose="signup" disabled={busy || providerBusy} onStart={beginProvider} onFinish={finishProvider} />

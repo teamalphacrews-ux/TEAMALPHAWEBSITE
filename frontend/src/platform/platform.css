@@ -1,0 +1,1175 @@
+.sxPlatform * {
+  box-sizing: border-box;
+}
+.sxPlatform {
+  margin: 0;
+  color: #1a1a1d;
+  background: #f6f6f7;
+  font:
+    14px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.018em;
+  font-variant-numeric: tabular-nums;
+  /* Platform controls have their own type sizes, independent of studio preferences. */
+  --sx-screen-type-scale: 1;
+  --muted: #62656c;
+  --line: #e8e8eb;
+  --accent: #ffb33c;
+  --ink: #17171b;
+}
+.sxPlatform button,
+.sxPlatform select,
+.sxPlatform input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  min-width: 0;
+}
+.sxPlatform button,
+.sxPlatform select,
+.sxPlatform input[type='radio'] {
+  cursor: pointer;
+}
+.sxPlatform button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0;
+  background: none;
+  font-weight: 550;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 11px;
+}
+.sxPlatform button:hover {
+  background: #f5f5f6;
+}
+.sxPlatform button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sxPlatform button:focus-visible,
+.sxPlatform :focus-visible,
+.sxPlatform .field:focus-within {
+  outline: 3px solid #c5790c;
+  outline-offset: 2px;
+}
+.sxPlatform button:active {
+  opacity: 0.82;
+}
+.sxPlatform button svg,
+.sxPlatform svg {
+  flex: none;
+}
+.sxPlatform h1,
+.sxPlatform h2,
+.sxPlatform h3,
+.sxPlatform p,
+.sxPlatform ol {
+  margin: 0;
+}
+.sxPlatform h1 {
+  font-size: clamp(26px, 3.2vw, 36px);
+  font-weight: 680;
+  letter-spacing: -0.055em;
+  line-height: 1.18;
+}
+.sxPlatform h2 {
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  font-weight: 660;
+}
+.sxPlatform h3 {
+  font-size: 15px;
+  margin-top: 20px;
+}
+.sxPlatform b {
+  font-weight: 590;
+}
+.sxPlatform p {
+  color: var(--muted);
+  margin-top: 7px;
+  font-size: 15px;
+}
+.sxPlatform small,
+.sxPlatform time {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 430;
+}
+.sxPlatform header {
+  background: white;
+  border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top);
+}
+.sxPlatform .wrap {
+  margin: auto;
+  width: min(1140px, 100% - 88px);
+}
+.sxPlatform .between,
+.sxPlatform .tools,
+.sxPlatform .brand,
+.sxPlatform .preview,
+.sxPlatform .metricLabel,
+.sxPlatform .person,
+.sxPlatform .field,
+.sxPlatform .actions,
+.sxPlatform .foot,
+.sxPlatform .hint,
+.sxPlatform .health span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sxPlatform .between {
+  justify-content: space-between;
+}
+.sxPlatform header .wrap {
+  height: 72px;
+}
+.sxPlatform .brand {
+  font-size: 19px;
+  letter-spacing: -0.05em;
+  font-weight: 710;
+  gap: 8px;
+}
+.sxPlatform .brand img {
+  height: 36px;
+  width: 36px;
+  object-fit: contain;
+}
+.sxPlatform .brand span {
+  font-size: 14px;
+  font-weight: 480;
+  letter-spacing: -0.02em;
+  color: var(--muted);
+  margin-left: 9px;
+  padding-left: 16px;
+  border-left: 1px solid #d6d7da;
+}
+.sxPlatform .preview {
+  color: #77500d;
+  background: #fff4de;
+  padding: 6px 11px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 540;
+  border-radius: 20px;
+}
+.sxPlatform .icon {
+  width: 44px;
+  flex: none;
+  padding: 0;
+  color: #5b5e64;
+}
+.sxPlatform .intro {
+  padding: 36px 0 25px;
+}
+.sxPlatform .primary {
+  background: var(--accent);
+  color: #271b05;
+  padding: 0 18px;
+  font-weight: 610;
+}
+.sxPlatform .primary:not(:disabled):hover {
+  background: #ffbe52;
+}
+.sxPlatform .policy {
+  min-height: 46px;
+  gap: 11px;
+}
+.sxPlatform .panel,
+.sxPlatform dialog {
+  border-radius: 19px;
+  border: 1px solid #e6e6e9;
+  box-shadow: 0 2px 3px #17171b03;
+  background: white;
+}
+.sxPlatform .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 20px 5px;
+}
+.sxPlatform .metrics button {
+  flex-direction: column;
+  gap: 0;
+  align-items: start;
+  text-align: left;
+  padding: 3px 24px;
+  position: relative;
+}
+.sxPlatform .metrics button + button:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  border-left: 1px solid var(--line);
+}
+.sxPlatform .metricLabel {
+  color: #4f5157;
+  gap: 9px;
+  font-weight: 510;
+}
+.sxPlatform .metricLabel svg {
+  color: #62656c;
+}
+.sxPlatform .stat {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 640;
+  letter-spacing: -0.055em;
+  font-size: 35px;
+  line-height: 1.22;
+  margin: 9px 0 3px;
+}
+.sxPlatform .dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: #11965b;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #e8f7f0;
+}
+.sxPlatform .columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(310px, 1fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+.sxPlatform .columns .panel {
+  padding: 18px 25px 22px;
+}
+.sxPlatform .switch {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: #f1f1f3;
+  border-radius: 11px;
+}
+.sxPlatform .switch button {
+  color: #5c5e64;
+  font-size: 13px;
+  min-height: 32px;
+  padding-inline: 12px;
+  border-radius: 8px;
+}
+.sxPlatform .switch button[aria-pressed='true'] {
+  background: #fff;
+  color: #1b1b1d;
+  box-shadow: 0 1px 5px #18181820;
+}
+.sxPlatform .chartStat {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.sxPlatform .chartStat strong {
+  font-size: 27px;
+  letter-spacing: -0.045em;
+  font-weight: 625;
+  color: var(--ink);
+  margin-right: 2px;
+}
+.sxPlatform .chart {
+  height: 154px;
+  position: relative;
+  margin: 19px 20px 29px 25px;
+}
+.sxPlatform .chart svg,
+.sxPlatform .hit,
+.sxPlatform .gridline {
+  position: absolute;
+  width: 100%;
+  left: 0;
+}
+.sxPlatform .chart svg,
+.sxPlatform .hit {
+  height: 100%;
+  top: 0;
+  overflow: visible;
+}
+.sxPlatform .gridline {
+  height: 1px;
+  background: #ececef;
+}
+.sxPlatform .gridline span,
+.sxPlatform .date,
+.sxPlatform .tooltip {
+  position: absolute;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sxPlatform .gridline span {
+  right: calc(100% + 12px);
+  transform: translateY(-50%);
+}
+.sxPlatform .date {
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.sxPlatform .hit button {
+  position: absolute;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+}
+.sxPlatform .hit button:hover {
+  background: transparent;
+}
+.sxPlatform .point {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.sxPlatform .point i {
+  display: block;
+  height: 9px;
+  width: 9px;
+  background: #fff;
+  border: 2px solid #d87b00;
+  border-radius: 50%;
+}
+.sxPlatform .point .chosen {
+  height: 11px;
+  width: 11px;
+  background: #e58a00;
+  box-shadow: 0 0 0 5px #ffb33c35;
+  border: 2px solid white;
+}
+.sxPlatform .tooltip {
+  transform: translate(-50%, -145%);
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: 7px;
+  color: #fff;
+  background: #202024;
+  pointer-events: none;
+}
+.sxPlatform .quiet {
+  padding: 0 5px;
+  gap: 4px;
+  font-size: 13px;
+  color: #79500d;
+}
+.sxPlatform .history {
+  padding: 0;
+  list-style: none;
+  margin-top: 6px;
+}
+.sxPlatform .history li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+}
+.sxPlatform .history li + li {
+  border-top: 1px solid #f0f0f2;
+}
+.sxPlatform .history time {
+  font-size: 12px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.sxPlatform .eventIcon,
+.sxPlatform .avatar {
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #f3f3f5;
+  color: #555860;
+  border-radius: 50%;
+}
+.sxPlatform .history li:first-child .eventIcon {
+  background: #fff1d6;
+  color: #895100;
+}
+.sxPlatform .health {
+  margin: 18px 0;
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  gap: 16px;
+  width: 100%;
+  padding: 18px 24px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.sxPlatform .health span {
+  gap: 7px;
+  font-weight: 440;
+  color: var(--muted);
+}
+.sxPlatform .health span:first-child {
+  font-weight: 610;
+  font-size: 15px;
+  color: #17171a;
+}
+.sxPlatform .health .healthTime {
+  margin-right: auto;
+}
+.sxPlatform .health b {
+  color: var(--ink);
+}
+.sxPlatform .directory {
+  scroll-margin-top: 18px;
+  overflow: hidden;
+}
+.sxPlatform .tableHead {
+  padding: 19px 24px;
+}
+.sxPlatform .tableHead h2 span {
+  color: var(--muted);
+  margin-left: 5px;
+  font-size: 15px;
+  font-weight: 480;
+}
+.sxPlatform .field {
+  position: relative;
+  padding: 0 11px;
+  border: 1px solid #d8d9dd;
+  border-radius: 10px;
+  height: 41px;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sxPlatform .field input,
+.sxPlatform .field select {
+  background: transparent;
+  outline: none;
+  border: none;
+  height: 100%;
+  color: var(--ink);
+  min-width: 0;
+}
+.sxPlatform .field input {
+  width: 208px;
+}
+.sxPlatform .field input::placeholder {
+  color: #68696e;
+}
+.sxPlatform .field select {
+  appearance: none;
+  padding-right: 23px;
+}
+.sxPlatform .field select + svg {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+.sxPlatform .row {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 0.82fr 0.76fr 90px;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 24px;
+  text-align: left;
+  width: 100%;
+  border-top: 1px solid #eeeef0;
+  border-radius: 0;
+  font-weight: 440;
+}
+.sxPlatform .labels {
+  background: #fafafb;
+  font-size: 13px;
+  font-weight: 520;
+  color: var(--muted);
+  padding-block: 10px;
+}
+.sxPlatform .avatar {
+  font-weight: 590;
+  font-size: 13px;
+  background: #eaf2ff;
+  color: #315589;
+}
+.sxPlatform .a1 {
+  background: #e2f4ee;
+  color: #20654c;
+}
+.sxPlatform .a2 {
+  background: #f4ebff;
+  color: #6d3899;
+}
+.sxPlatform .a3 {
+  background: #ffeddd;
+  color: #923f0f;
+}
+.sxPlatform .a4 {
+  background: #fbe9f1;
+  color: #963965;
+}
+.sxPlatform .badge span {
+  padding: 4px 9px;
+  border-radius: 18px;
+  font-size: 12px;
+  font-weight: 540;
+}
+.sxPlatform .Registered {
+  color: #176740;
+  background: #e8f7ef;
+}
+.sxPlatform .Pending {
+  color: #8a5508;
+  background: #fff1cf;
+}
+.sxPlatform .Declined {
+  color: #952b3c;
+  background: #ffebe9;
+}
+.sxPlatform .end,
+.sxPlatform .seen {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sxPlatform .seen .dot {
+  margin-right: 4px;
+  width: 6px;
+  height: 6px;
+  box-shadow: none;
+}
+.sxPlatform .end {
+  justify-self: end;
+  font-weight: 550;
+  color: #4d5056;
+}
+.sxPlatform .paginator {
+  border-top: 1px solid var(--line);
+  padding: 5px 16px 5px 24px;
+}
+.sxPlatform .empty {
+  padding: 45px 16px;
+  text-align: center;
+}
+.sxPlatform .foot {
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 25px 0 calc(40px + env(safe-area-inset-bottom));
+}
+.sxPlatform dialog {
+  padding: 0;
+  border: 0;
+  max-width: min(450px, 100% - 32px);
+  width: 100%;
+  max-height: 92dvh;
+  box-shadow: 0 20px 80px #13141229;
+  color: var(--ink);
+}
+.sxPlatform dialog::backdrop {
+  background: #13141865;
+  backdrop-filter: blur(4px);
+}
+.sxPlatform .dialog {
+  padding: 17px 24px 24px;
+}
+.sxPlatform .dialog h2 {
+  font-size: 20px;
+}
+.sxPlatform .dialog p {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  margin: 8px 0 18px;
+}
+.sxPlatform .dialog .line {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.sxPlatform .line + small {
+  margin: -5px 0 12px;
+}
+.sxPlatform .actions {
+  justify-content: end;
+  margin-top: 19px;
+}
+.sxPlatform .radioGroup {
+  display: grid;
+  gap: 8px;
+}
+.sxPlatform .radioGroup label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid #dadadf;
+  padding: 14px;
+  border-radius: 13px;
+  cursor: pointer;
+}
+.sxPlatform .radioGroup small {
+  margin-top: 3px;
+}
+.sxPlatform .radioGroup input {
+  margin-left: auto;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: #191a1c;
+}
+.sxPlatform .radioGroup label:has(input:checked) {
+  background: #fffaef;
+  border-color: #e19a2c;
+}
+.sxPlatform .dialog .hint {
+  font-size: 13px;
+  align-items: start;
+}
+.sxPlatform .toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #18191a;
+  color: white;
+  position: fixed;
+  bottom: max(env(safe-area-inset-bottom), 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 7px 5px 15px;
+  border-radius: 14px;
+  box-shadow: 0 10px 40px #2223;
+  max-width: 95%;
+  width: max-content;
+}
+.sxPlatform .toast .icon {
+  color: #fff;
+}
+.sxPlatform .toast .icon:hover {
+  background: #29292a;
+}
+@media (max-width: 1040px) {
+  .sxPlatform .wrap {
+    width: calc(100% - 48px);
+  }
+  .sxPlatform .metrics button {
+    padding-inline: 16px;
+  }
+  .sxPlatform .health {
+    gap: 12px;
+  }
+  .sxPlatform .health .healthTime {
+    display: none;
+  }
+  .sxPlatform .row {
+    grid-template-columns: 1.5fr 1fr 0.75fr 0.75fr 78px;
+  }
+  .sxPlatform .columns .panel {
+    padding-inline: 19px;
+  }
+  .sxPlatform .date {
+    font-size: 11px;
+  }
+}
+@media (max-width: 880px) {
+  .sxPlatform .columns {
+    grid-template-columns: 1fr;
+  }
+  .sxPlatform .history li {
+    min-height: 60px;
+  }
+  .sxPlatform .metrics {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 24px;
+  }
+  .sxPlatform .metrics button:nth-child(3):before {
+    display: none;
+  }
+  .sxPlatform .row {
+    grid-template-columns: 1.6fr 0.9fr 0.75fr 76px;
+  }
+  .sxPlatform .row > :nth-child(4) {
+    display: none;
+  }
+  .sxPlatform .health {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .sxPlatform .health span:first-child {
+    grid-column: 1/3;
+  }
+  .sxPlatform .health > svg {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+  }
+  .sxPlatform .health span:nth-child(n + 3) {
+    display: block;
+  }
+  .sxPlatform .health b {
+    display: block;
+    font-size: 18px;
+  }
+  .sxPlatform .field {
+    height: 44px;
+  }
+  .sxPlatform .switch button {
+    min-height: 42px;
+  }
+  .sxPlatform .feed {
+    grid-row: 2;
+  }
+}
+@media (max-width: 690px) {
+  .sxPlatform .wrap {
+    width: calc(100% - 32px);
+  }
+  .sxPlatform .intro {
+    display: block;
+    padding: 25px 2px 19px;
+  }
+  .sxPlatform .intro p {
+    font-size: 14px;
+    margin-top: 5px;
+  }
+  .sxPlatform .primary.policy {
+    margin-top: 17px;
+    width: 100%;
+    justify-content: start;
+  }
+  .sxPlatform .policy svg:last-child {
+    margin-left: auto;
+  }
+  .sxPlatform .brand {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .sxPlatform .brand img {
+    width: 30px;
+    height: 30px;
+  }
+  .sxPlatform .brand span {
+    display: none;
+  }
+  .sxPlatform header .wrap {
+    height: 61px;
+  }
+  .sxPlatform .preview {
+    font-size: 12px;
+    padding: 5px 8px;
+    gap: 4px;
+  }
+  .sxPlatform .tools {
+    gap: 3px;
+  }
+  .sxPlatform .metrics {
+    padding: 16px 0;
+    row-gap: 17px;
+  }
+  .sxPlatform .metricLabel {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .sxPlatform .stat {
+    font-size: 28px;
+    margin: 6px 0 2px;
+  }
+  .sxPlatform .metrics small {
+    font-size: 12px;
+  }
+  .sxPlatform .metrics button {
+    padding-inline: 15px;
+  }
+  .sxPlatform .columns {
+    margin-top: 13px;
+    gap: 13px;
+  }
+  .sxPlatform .columns .panel {
+    padding: 12px 16px;
+  }
+  .sxPlatform .panel {
+    border-radius: 16px;
+  }
+  .sxPlatform .chart {
+    height: 128px;
+    margin: 17px 16px 31px 17px;
+  }
+  .sxPlatform .date {
+    font-size: 11px;
+  }
+  .sxPlatform .date:nth-last-child(even) {
+    display: none;
+  }
+  .sxPlatform .switch button {
+    font-size: 12px;
+    padding-inline: 9px;
+    min-height: 38px;
+  }
+  .sxPlatform .chartStat {
+    margin-top: 6px;
+  }
+  .sxPlatform .chartStat strong {
+    font-size: 23px;
+  }
+  .sxPlatform .health {
+    margin: 13px 0;
+    padding: 16px 15px;
+    gap: 8px;
+  }
+  .sxPlatform .health span:nth-child(n + 3) {
+    font-size: 12px;
+  }
+  .sxPlatform .health b {
+    font-size: 16px;
+    margin-top: 3px;
+  }
+  .sxPlatform .row {
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    padding: 15px 16px;
+    gap: 2px 8px;
+  }
+  .sxPlatform .row.labels {
+    display: none;
+  }
+  .sxPlatform .end {
+    font-size: 0;
+    gap: 0;
+    grid-row: 1/3;
+    grid-column: 3;
+  }
+  .sxPlatform .badge {
+    grid-row: 1/3;
+    grid-column: 2;
+  }
+  .sxPlatform .person {
+    gap: 8px;
+  }
+  .sxPlatform .person small {
+    display: none;
+  }
+  .sxPlatform .studio {
+    padding-left: 43px;
+    font-size: 12px;
+    color: var(--muted);
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: -6px;
+  }
+  .sxPlatform .person b,
+  .sxPlatform .studio {
+    overflow-wrap: anywhere;
+  }
+  .sxPlatform .field input {
+    width: 100%;
+  }
+  .sxPlatform .field:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .sxPlatform .field {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .sxPlatform .field select {
+    padding-right: 16px;
+  }
+  .sxPlatform .searchGroup {
+    gap: 7px;
+    width: 100%;
+  }
+  .sxPlatform .tableHead {
+    display: grid;
+    grid-template-columns: 100%;
+    gap: 12px;
+    padding: 17px 14px;
+  }
+  .sxPlatform .paginator {
+    padding-left: 16px;
+  }
+  .sxPlatform .foot {
+    font-size: 12px;
+    align-items: start;
+    gap: 7px;
+  }
+  .sxPlatform .dialog {
+    padding: 14px 17px 20px;
+  }
+  .sxPlatform .actions button {
+    padding-inline: 11px;
+  }
+  .sxPlatform .date {
+    white-space: nowrap;
+  }
+  .sxPlatform h2 {
+    font-size: 16px;
+  }
+  .sxPlatform .history .eventIcon {
+    height: 32px;
+    width: 32px;
+  }
+  .sxPlatform .history li {
+    gap: 9px;
+  }
+  .sxPlatform .history time {
+    font-size: 11px;
+  }
+  .sxPlatform .history small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .sxPlatform .wrap {
+    width: calc(100% - 24px);
+  }
+  .sxPlatform .metrics button {
+    padding-inline: 11px;
+  }
+  .sxPlatform .metricLabel svg {
+    display: none;
+  }
+  .sxPlatform .metricLabel {
+    font-size: 12px;
+  }
+  .sxPlatform .metrics small {
+    font-size: 11px;
+  }
+  .sxPlatform .health span:nth-child(n + 3) {
+    font-size: 11px;
+  }
+  .sxPlatform .history li {
+    font-size: 13px;
+  }
+  .sxPlatform .brand {
+    font-size: 16px;
+  }
+  .sxPlatform .switch button {
+    padding-inline: 7px;
+  }
+  .sxPlatform .brand img {
+    width: 27px;
+  }
+  .sxPlatform .health {
+    gap: 4px;
+  }
+  .sxPlatform .chartStat {
+    font-size: 12px;
+  }
+  .sxPlatform .columns .panel {
+    padding-inline: 13px;
+  }
+  .sxPlatform .radioGroup label {
+    padding: 11px;
+  }
+  .sxPlatform .intro p {
+    font-size: 13px;
+  }
+  .sxPlatform .dialog h2 {
+    font-size: 18px;
+  }
+}
+
+.sxPlatform {
+  min-height: 100dvh;
+  display: flow-root;
+  color-scheme: light;
+  overflow-wrap: anywhere;
+}
+.sxPlatform h1,
+.sxPlatform h2,
+.sxPlatform h3 {
+  font-family: inherit;
+  color: var(--ink);
+}
+.sxPlatform .brand img {
+  border-radius: 22%;
+}
+.sxPlatform nav {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sxPlatform nav button {
+  position: relative;
+  border-radius: 0;
+  color: var(--muted);
+  padding: 0 4px;
+  flex: none;
+  gap: 6px;
+  min-height: 46px;
+}
+.sxPlatform nav button[aria-current] {
+  color: var(--ink);
+  font-weight: 650;
+}
+.sxPlatform nav button[aria-current]:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  background: var(--accent);
+  height: 3px;
+  border-radius: 6px;
+}
+.sxPlatform nav button b {
+  font-size: 12px;
+  background: #ffefce;
+  color: #784c08;
+  padding: 0 6px;
+  border-radius: 20px;
+}
+.sxPlatform .notice {
+  background: #ffefef;
+  color: #9c233a;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 16px;
+  line-height: 1.55;
+}
+.sxPlatform .record > * {
+  min-width: 0;
+}
+.sxPlatform .badge .Approved {
+  color: #1857a3;
+  background: #e5f3ff;
+}
+.sxPlatform .badge .Disabled {
+  color: #694654;
+  background: #f5f0f2;
+}
+.sxPlatform .between.line b {
+  text-align: right;
+}
+.sxPlatform .activityGrid {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 1fr;
+  gap: 10px;
+  text-align: right;
+  margin-top: 10px;
+}
+.sxPlatform .activityGrid > *:first-child {
+  text-align: left;
+}
+.sxPlatform details summary {
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 580;
+  display: list-item;
+  padding: 10px 0;
+}
+.sxPlatform .grant input,
+.sxPlatform .loginPanel input {
+  width: 100%;
+  border: 1px solid #c3c5cc;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 16px;
+  margin-top: 6px;
+}
+.sxPlatform .home {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  font-weight: 560;
+  color: var(--ink);
+  text-decoration: none;
+}
+.sxPlatform .loginPanel {
+  display: grid;
+  place-items: center;
+  padding: clamp(32px, 13vh, 146px) 0;
+}
+.sxPlatform .loginPanel > section {
+  max-width: 450px;
+  width: 100%;
+  text-align: center;
+  padding: clamp(24px, 5vw, 42px);
+}
+.sxPlatform .secure {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  background: #fff3db;
+  color: #805008;
+  margin: 0 auto 20px;
+}
+.sxPlatform .loginPanel p {
+  margin: 13px 0 24px;
+  line-height: 1.6;
+}
+.sxPlatform .loginPanel .primary {
+  width: 100%;
+  min-height: 50px;
+  font-size: 15px;
+}
+.sxPlatform .loginPanel small {
+  margin: 18px auto 0;
+  max-width: 290px;
+}
+.sxPlatform .loginPanel label {
+  display: block;
+  margin-bottom: 15px;
+  text-align: left;
+}
+.sxPlatform .loginPanel h1 {
+  font-size: 30px;
+}
+.sxPlatform dialog {
+  margin: auto;
+}
+@media (max-width: 690px) {
+  .sxPlatform nav {
+    gap: 10px;
+    justify-content: space-between;
+  }
+  .sxPlatform nav button {
+    font-size: 13px;
+    letter-spacing: -0.03em;
+  }
+  .sxPlatform .tools button:not(.icon) {
+    padding-inline: 4px;
+  }
+  .sxPlatform .field input:focus {
+    font-size: 16px;
+  }
+  .sxPlatform .dialog .actions button {
+    font-size: 13px;
+  }
+  .sxPlatform .health span:nth-child(n + 3) {
+    white-space: normal;
+  }
+  .sxPlatform .history li > div {
+    min-width: 0;
+  }
+  .sxPlatform .history time {
+    white-space: normal;
+    flex: none;
+  }
+  .sxPlatform .person {
+    min-width: 0;
+  }
+}
+@media (max-width: 360px) {
+  .sxPlatform nav {
+    gap: 4px;
+  }
+  .sxPlatform nav button {
+    font-size: 12px;
+  }
+  .sxPlatform .tools button:not(.icon) {
+    font-size: 13px;
+  }
+  .sxPlatform .tools button:not(.icon) svg {
+    display: none;
+  }
+  .sxPlatform .chartStat {
+    font-size: 11px;
+  }
+  .sxPlatform .primary.policy svg:last-child {
+    margin-left: auto;
+  }
+}
