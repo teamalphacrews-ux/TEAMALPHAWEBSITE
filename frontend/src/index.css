@@ -14,6 +14,13 @@
   --soft-shadow: 0 8px 30px rgba(0, 0, 0, 0.08); /* Updated premium shadow */
 }
 
+html[data-studio-deployment="commercial"] body:has(> #root:empty),
+html[data-studio-browser-theme="auth"],
+html[data-studio-browser-theme="auth"] body {
+  background-color: #fff;
+  color-scheme: light;
+}
+
 html[data-studio-browser-theme="product-auth"],
 html[data-studio-browser-theme="product-auth"] body {
   background-color: var(--studio-browser-canvas);
