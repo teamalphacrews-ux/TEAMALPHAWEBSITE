@@ -2,7 +2,8 @@ name: Studio OS checks
 on:
   pull_request:
   push:
-    branches: [feat/premium-redesign-revepod-audit]
+    branches: [feat/premium-redesign-revepod-audit, feature/studio-x-os-commercial-beta]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -21,9 +22,15 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm test
-      - run: npm run lint:studio
-      - run: npx --no-install eslint src/main.jsx src/components/AppErrorBoundary.jsx src/components/RouteErrorBoundary.js src/utils/studioLogin.js src/utils/studioProfileImage.js src/utils/settingsActionGate.js src/utils/enquiryWorkflow.js
+      - run: npm run lint
       - run: npm run build
+      - name: Build the commercial entry and product gallery
+        run: npm run build
+        env:
+          VITE_STUDIO_DEPLOYMENT: commercial
+          VITE_STUDIO_SAAS_ENABLED: 'true'
+          VITE_SITE_ORIGIN: https://studio.example.test
+          VITE_API_URL: https://api.example.test
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -38,5 +45,25 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
-      - run: npm test
       - run: node --check server.js
+      - name: Start a disposable single-node replica set for transaction tests
+        run: |
+          set -eu
+          docker run --detach --name studio-test-db --publish 127.0.0.1:27017:27017 mongo:8.0.11 --replSet studioCI --bind_ip_all
+          node scripts/initTestReplica.js
+          # The journey and reset suites each start and own a separate temporary replica.
+          docker cp studio-test-db:/usr/bin/mongod "$RUNNER_TEMP/mongod"
+          "$RUNNER_TEMP/mongod" --version
+      - name: Run all backend tests including replica checks
+        env:
+          NODE_ENV: test
+          STUDIO_AUDIT_MONGO_PORT: '27017'
+          STUDIO_TEST_REPLICA_PORT: '27017'
+        run: |
+          set -euo pipefail
+          export STUDIO_AUDIT_MONGOD="$RUNNER_TEMP/mongod"
+          node --test --test-concurrency=3 --test-reporter=tap tests/*.test.js integration/*.test.js | tee "$RUNNER_TEMP/studio-tests.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/studio-tests.tap"
+      - name: Remove disposable replica and its volumes
+        if: always()
+        run: docker rm -fv studio-test-db

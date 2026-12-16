@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { ArrowRight, LoaderCircle, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { SignupFrame, PasswordField } from './AuthFrame';
+import { AuthMethodSwitch, EmailCodeForm } from './EmailCodeForm';
 import { isWorkspaceSession, openWorkspaceSession, saasRequest } from './api';
 import { socialCallbackState, safeAuthorizationUrl, SOCIAL_FLOW_KEY, validSocialCode, validateWorkspaceDetails } from './socialAuthFlow';
 import { socialProviderState } from './publicAuthConfig';
@@ -86,15 +87,23 @@ export function SocialAuthButtons({ config, loading = false, purpose = 'signup',
 }
 
 export function ProductLoginPage() {
-  const { user, token } = useAuth(), availability = usePublicConfig();
+  const { user, token, accountDeleted, deviceCleanupFailed } = useAuth(), availability = usePublicConfig();
   const plan = useSignupPlan();
   const { config, loading } = availability;
   const hasLoginProvider = ['google', 'apple'].some(provider => socialProviderState(config, provider, 'login', loading) === 'ready');
   const [form, setForm] = useState({ email: '', password: '' }), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [providerBusy, setProviderBusy] = useState(false);
+  const [alternativeBusy, setAlternativeBusy] = useState(false);
+  const [useCode, setUseCode] = useState(false);
+  const codeAvailable = !loading && !availability.error && config?.authEnabled === true && config.emailCodeEnabled === true;
   const submitting = useRef(false);
-  const beginProvider = useCallback(() => { if (submitting.current) return false; submitting.current = true; setProviderBusy(true); return true; }, []);
-  const finishProvider = useCallback(() => { submitting.current = false; setProviderBusy(false); }, []);
+  const beginAlternative = useCallback(() => { if (submitting.current) return false; submitting.current = true; setAlternativeBusy(true); return true; }, []);
+  const finishAlternative = useCallback(() => { submitting.current = false; setAlternativeBusy(false); }, []);
+  function changeMethod(next) {
+    if (submitting.current || useCode === next) return;
+    setForm(previous => ({ ...previous, password: '' }));
+    setError('');
+    setUseCode(next);
+  }
   if (token && user?.workspace) return <Navigate to="/admin" replace />;
   const submit = async event => {
     event.preventDefault(); if (submitting.current || config?.authEnabled !== true) return;
@@ -102,21 +111,30 @@ export function ProductLoginPage() {
     try {
       const result = await saasRequest('/login', { method: 'POST', publicRequest: true, body: { email: form.email.trim(), password: form.password } });
       if (!isWorkspaceSession(result)) throw new Error('Your studio session could not be confirmed.');
-      setForm(previous => ({ ...previous, password: '' })); await openWorkspaceSession(result);
+      setForm(previous => ({ ...previous, password: '' })); await openWorkspaceSession(result, { signIn: true });
     } catch (failure) { setError(errorMessage(failure)); } finally { submitting.current = false; setBusy(false); }
   };
-  return <SignupFrame signIn plan={plan} title="Welcome back." description="Sign in to your Studio X OS workspace.">
+  return <SignupFrame signIn plan={plan} title={accountDeleted ? 'Account deleted' : 'Welcome back.'}
+    description={accountDeleted ? undefined : 'Sign in to your Studio X OS workspace.'}>
+    {accountDeleted && <div className="saas-info" role="status">
+      <p>Your Studio X OS account was permanently deleted. You’ve been signed out.</p>
+      {deviceCleanupFailed && <p>Some data may remain on this device. Clearing this site’s data also removes other users’ offline drafts.</p>}
+    </div>}
     <PublicConfigStatus {...availability} signIn />
     {hasLoginProvider && <>
-      <SocialAuthButtons config={config} loading={loading} plan={plan} purpose="login" disabled={busy || providerBusy} onStart={beginProvider} onFinish={finishProvider} />
+      <SocialAuthButtons config={config} loading={loading} plan={plan} purpose="login" disabled={busy || alternativeBusy} onStart={beginAlternative} onFinish={finishAlternative} />
       <div className="saas-auth-divider"><span>or sign in with email</span></div>
     </>}
-    <form className="saas-auth-form" onSubmit={submit}><fieldset disabled={busy || providerBusy || loading || config?.authEnabled !== true}>
+    {codeAvailable && <AuthMethodSwitch purpose="login" useCode={useCode} onChange={changeMethod} disabled={busy || alternativeBusy} />}
+    {codeAvailable && useCode ? <EmailCodeForm purpose="login" email={form.email} onEmailChange={email => setForm({ email, password: '' })}
+      disabled={busy || alternativeBusy} onStart={beginAlternative} onFinish={finishAlternative} /> :
+    <form className="saas-auth-form" onSubmit={submit} method="post"><fieldset disabled={busy || alternativeBusy || loading || config?.authEnabled !== true}>
       <label className="saas-field"><span>Email address</span><input type="email" value={form.email} onChange={event => setForm(previous => ({ ...previous, email: event.target.value }))} autoComplete="username" required maxLength={254} placeholder="you@yourstudio.com" /></label>
       <PasswordField value={form.password} onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} minLength={1} autoComplete="current-password" />
       {error && <p className="saas-error" role="alert">{error}</p>}
-      <button className="saas-primary" type="submit" disabled={busy || providerBusy || loading || config?.authEnabled !== true} aria-busy={busy}>{busy ? 'Signing in…' : 'Open my studio'}<ArrowRight size={16} /></button>
-    </fieldset></form>
+      <button className="saas-primary" type="submit" disabled={busy || alternativeBusy || loading || config?.authEnabled !== true} aria-busy={busy}>{busy ? 'Signing in…' : 'Open my studio'}<ArrowRight size={16} /></button>
+    </fieldset></form>}
+    {!busy && !alternativeBusy && <Link className="saas-restart-auth" to="/studio-os/forgot-password">Forgot password?</Link>}
     {!loading && config && config.authEnabled !== true && <p className="saas-social-status">Studio account sign-in is not available here yet. Please return when the service opens.</p>}
     <p className="saas-auth-existing"><LockKeyhole size={14} />Existing Team Alpha team? {IS_COMMERCIAL_DEPLOYMENT ? <a href="https://teamalpha.photography/auth">Use Team Alpha sign-in</a> : <Link to="/auth">Use studio sign-in</Link>}</p>
   </SignupFrame>;
@@ -142,7 +160,7 @@ export function SocialCallbackPage() {
     exchange.current.then(async result => {
       if (!active || applied.current) return;
       applied.current = true;
-      if (isWorkspaceSession(result)) { clearFlow(); await openWorkspaceSession(result); return; }
+      if (isWorkspaceSession(result)) { clearFlow(); await openWorkspaceSession(result, { signIn: true }); return; }
       if (!result.needsWorkspace || !result.profile?.email) throw new Error('Your sign-in could not be confirmed. Please start again.');
       setProfile(result.profile); setForm(previous => ({ ...previous, firstName: result.profile.firstName || '', lastName: result.profile.lastName || '' }));
     }).catch(failure => { if (active) { clearFlow(); setError(errorMessage(failure)); } });

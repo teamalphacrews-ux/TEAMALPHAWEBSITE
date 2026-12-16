@@ -1430,7 +1430,7 @@ export const DOC_GUIDES = [
         "steps": [
           { "title": "Check the Recovery bin first", "body": "As the studio owner, open Settings → Data management. Check the record and expiry date in the Recovery bin. Choose Restore to review an eligible record." },
           { "title": "Review recovery limits", "body": "Restored documents need new client links and reminders. Reset studio data permanently clears business data and disconnects integrations. Your sign-in and plan stay active." },
-          { "title": "Keep a separate copy", "body": "If available in the reset review, Download backup saves an optional JSON copy of business records. It excludes passwords, keys and uploaded files. Keep originals separately. Choose Cancel to leave without resetting." }
+          { "title": "Keep a separate copy", "body": "In the reset review, choose Check size for a record count and file estimate. Download backup verifies the JSON copy before saving. Keep the file and original uploads separately. The copy excludes passwords, keys and file contents and cannot be imported for recovery. Choose Cancel to leave without resetting." }
         ]
       },
       {

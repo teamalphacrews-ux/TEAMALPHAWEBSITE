@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { transformSync } from 'esbuild';
 import * as values from '../src/saas/workspaceValues.js';
+import { PRODUCT_HELP_LINKS } from '../src/saas/productLinks.js';
 
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../src/saas/WorkspacePage.jsx', import.meta.url), 'utf8');
@@ -20,11 +21,14 @@ function find(node, predicate) {
   }
 }
 
-async function render({ role = 'owner', response = {}, status = 'trialing' } = {}) {
+async function render({ role = 'owner', response = {}, status = 'trialing', current = 'trialing', checkout } = {}) {
   const data = {
-    role, members: [], workspace: { planId: 'studio', subscriptionStatus: 'trialing' },
-    billing: { mode: 'test', configured: true },
-    plans: [{ id: 'studio', name: 'Studio', currency: 'INR', monthlyAmount: 2500, configured: true }],
+    role, members: [], workspace: { planId: 'studio', subscriptionStatus: current },
+    billing: { mode: 'test', configured: true, checkout },
+    plans: [
+      { id: 'studio', name: 'Studio', currency: 'INR', monthlyAmount: 2500, configured: true },
+      { id: 'scale', name: 'Scale', currency: 'INR', monthlyAmount: 5000, configured: true },
+    ],
   };
   const opened = [], requests = [], successes = [], messages = [];
   class Checkout {
@@ -40,7 +44,11 @@ async function render({ role = 'owner', response = {}, status = 'trialing' } = {
       if (path === '/billing/checkout') return {
         keyId: 'rzp_test_fixture', subscriptionId: 'sub_Fixture', mode: 'test', currency: 'INR', monthlyAmount: 2500, ...response,
       };
-      if (path === '/billing/verify') return { status: 'verified', subscriptionStatus: status };
+      if (path === '/billing/verify') {
+        data.workspace.subscriptionStatus = status;
+        data.billing.checkout = status === 'active' ? { status: 'active' } : { status: 'pending', planId: 'studio' };
+        return { status: 'verified', subscriptionStatus: status };
+      }
       throw new Error('Unexpected workspace request');
     },
   };
@@ -59,7 +67,7 @@ async function render({ role = 'owner', response = {}, status = 'trialing' } = {
     'react-hot-toast': Object.assign(text => messages.push(text), { success: text => successes.push(text) }),
     'react-router-dom': { useSearchParams: () => [new URLSearchParams()] },
     '../context/AuthContext': { useAuth: () => ({ user: { workspace: data.workspace, email: 'owner@example.test' } }) },
-    './api': api, './previewData': { createWorkspacePreview: () => ({}) },
+    './api': api, './previewData': { createWorkspacePreview: () => ({}) }, './productLinks': { PRODUCT_HELP_LINKS },
     '../admin/components/operations/WorkspaceUI': {}, './release': {}, '../components/StudioProductBrand': {},
     './saas.css': {}, './studioTeamDesk.css': {},
   };
@@ -69,15 +77,46 @@ async function render({ role = 'owner', response = {}, status = 'trialing' } = {
   page();
   await new Promise(resolve => setImmediate(resolve));
   mounted = true; index = 0;
-  const tree = page();
+  let tree = page();
+  const rerender = () => { index = 0; tree = page(); };
   assert.ok(find(tree, item => item.type === 'strong' && item.props.children === 'Razorpay test mode'));
-  const action = find(tree, item => item.type === 'button' && item.props.children?.[0] === 'Test Studio');
-  return { action: action.props, requests, opened, successes, messages };
+  const button = label => find(tree, item => item.type === 'button' && item.props.children?.[0] === label)?.props;
+  const support = find(tree, item => item.type === 'a' && item.props.href === PRODUCT_HELP_LINKS.support);
+  return { action: button('Test Studio'), requests, opened, successes, messages, button, support, rerender };
 }
+
+test('active and unresolved owners get support before any checkout, including for other plans', async () => {
+  for (const props of [
+    { current: 'active' }, { current: 'past_due' }, { current: 'pending' },
+    { checkout: { status: 'review' } }, { checkout: { status: 'preparing' } },
+    { checkout: { status: 'pending', planId: 'removed-plan' } },
+  ]) {
+    const { support, action, button, requests } = await render(props);
+    assert.ok(support);
+    assert.equal(action, undefined);
+    assert.equal(button('Test Scale'), undefined);
+    assert.equal(button('Resume checkout'), undefined);
+    assert.deepEqual(requests.map(item => item.path), ['/workspace']);
+  }
+  assert.equal((await render({ role: 'staff', current: 'active' })).support, undefined);
+});
+
+test('a pending plan can only resume that checkout', async () => {
+  const { button, requests, opened } = await render({ checkout: { status: 'pending', planId: 'scale' }, response: { monthlyAmount: 5000 } });
+  assert.equal(button('Test Studio'), undefined);
+  assert.equal(button('Test Scale'), undefined);
+  const resume = button('Resume checkout');
+  assert.equal(resume.disabled, false);
+  await resume.onClick();
+  assert.equal(requests[1].body.planId, 'scale');
+  assert.equal(opened.length, 1);
+  await opened[0].modal.ondismiss();
+  assert.equal(requests[2].path, '/workspace');
+});
 
 test('owner test checkout uses the displayed terms, locks repeated taps and waits for activation', async () => {
   for (const status of ['trialing', 'active']) {
-    const { action, requests, opened, successes, messages } = await render({ status });
+    const { action, requests, opened, successes, messages, rerender, button } = await render({ status });
     assert.equal(action.disabled, false);
     await Promise.all([action.onClick(), action.onClick()]);
     assert.equal(opened.length, 1);
@@ -86,12 +125,26 @@ test('owner test checkout uses the displayed terms, locks repeated taps and wait
     assert.match(opened[0].description, /Test mode/);
     assert.deepEqual(JSON.parse(JSON.stringify(requests[1].body)), { planId: 'studio', mode: 'test', monthlyAmount: 2500 });
     const receipt = { razorpay_subscription_id: 'sub_Fixture', razorpay_payment_id: 'pay_Fixture', razorpay_signature: 'signed' };
-    await opened[0].handler(receipt);
+    await Promise.all([opened[0].handler(receipt), opened[0].handler(receipt)]);
+    assert.equal(requests.length, 4);
     assert.deepEqual(JSON.parse(JSON.stringify(requests[2])), { path: '/billing/verify', body: receipt });
     assert.equal(requests[3].path, '/workspace');
+    rerender();
+    assert.equal(button('Resume checkout'), undefined);
+    assert.equal(button('Test Scale'), undefined);
     if (status === 'active') assert.deepEqual(successes, ['Test subscription active']);
     else { assert.deepEqual(successes, []); assert.match(messages[0], /check activation/); }
   }
+});
+
+test('a callback for a different subscription never verifies or reopens checkout', async () => {
+  const { action, opened, requests, rerender, button } = await render();
+  await action.onClick();
+  await opened[0].handler({ razorpay_subscription_id: 'sub_Other' });
+  assert.deepEqual(requests.map(item => item.path), ['/workspace', '/billing/checkout']);
+  rerender();
+  assert.equal(button('Test Studio'), undefined);
+  assert.equal(button('Test Scale'), undefined);
 });
 
 test('test checkout refuses live keys, changed mode, changed amount, changed currency and staff access', async () => {

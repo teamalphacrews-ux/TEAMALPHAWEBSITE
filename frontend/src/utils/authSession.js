@@ -56,6 +56,11 @@ export async function verifyStoredSession(session, { fetcher, api = '', signal, 
     if (profile.workspace && typeof profile.workspace.setupRequired === 'boolean') {
       const workspace = profile.workspace;
       if (typeof workspace.id !== 'string' || !workspace.id || (user.workspace?.id && user.workspace.id !== workspace.id)) return { status: 'expired' };
+      // Older sign-ins stored only the workspace's local user ID.
+      if (profile.accountId !== undefined) {
+        if (typeof profile.accountId !== 'string' || !profile.accountId || (user.accountId && user.accountId !== profile.accountId)) return { status: 'expired' };
+        user.accountId = profile.accountId;
+      }
       user.workspace = { ...user.workspace, id: workspace.id, setupRequired: workspace.setupRequired };
       if (typeof workspace.name === 'string') user.workspace.name = workspace.name;
       for (const field of ['state', 'subscriptionStatus', 'status', 'trialEndsAt']) {

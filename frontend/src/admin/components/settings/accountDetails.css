@@ -1,0 +1,96 @@
+#sx-workspace-shell .settings-grouped .studio-app-icon.settings-icon-account { --symbol-top: #365dc3; }
+
+.account-page { width: 100%; max-width: 760px; margin-inline: auto; }
+.account-page .studio-page-heading { margin-block-end: 16px; }
+.account-details,
+.account-details-panel,
+.account-delete-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--settings-page-gap, 16px);
+  min-width: 0;
+  color: var(--studio-text);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.account-details-panel {
+  padding: var(--settings-inset, 16px);
+  border-radius: 16px;
+  background: var(--studio-surface);
+}
+
+.account-details-panel h2,
+.account-delete-review h3 {
+  margin: 0;
+  color: var(--studio-text);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.account-details-panel p,
+.account-delete-review p,
+.account-details-panel :is(dl, dd, ul) { margin: 0; }
+.account-details-panel p,
+.account-name-actions > span,
+.account-delete-review,
+.account-access,
+.account-studios { font-size: 15px; }
+.account-details-panel p,
+.account-name-actions > span,
+.account-access dt,
+.account-studios span { color: var(--studio-muted); }
+
+.account-name-fields,
+.account-access {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 12px 16px;
+}
+.account-access { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.account-access > div { min-width: 0; }
+.account-access dt { font-size: 14px; margin-bottom: 2px; }
+.account-access dd { font-weight: 550; }
+.account-studios { list-style: none; padding: 0; border-block-start: 1px solid var(--studio-border); }
+.account-studios li { padding-block-start: 12px; }
+.account-studios strong { font-weight: 600; }
+
+.account-name-actions,
+.account-delete,
+.account-studios li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.account-delete { row-gap: 12px; }
+.account-delete > div { flex: 1 1 250px; min-width: 0; }
+.account-delete p { margin-top: 4px; }
+#sx-workspace-shell .account-details .studio-field,
+.account-delete-modal .account-delete-review .studio-field { font-size: max(.875rem, 13px); }
+:is(.account-details, .account-delete-modal) .studio-button { min-height: 44px; }
+:is(.account-details, .account-delete-review) .studio-field { min-width: 0; margin: 0; }
+:is(.account-details, .account-delete-review) .studio-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: max(16px, 1em);
+}
+
+.account-delete-modal .ops-modal { width: min(100%, 560px); }
+.account-delete-modal .ops-modal :is(.ops-loading, .ops-error) { margin-block: 0; overflow-wrap: anywhere; }
+.account-delete-review ul { margin-block: 6px; padding-inline-start: 20px; }
+.account-delete-review li + li, .account-delete-review div > p { margin-block-start: 6px; }
+.account-delete-blocked { border-inline-start: 3px solid var(--studio-focus); padding-inline-start: 12px; }
+
+@media (max-width: 480px) {
+  .account-delete .studio-button, .account-name-actions .studio-button { width: 100%; }
+  .account-name-actions > span:empty { display: none; }
+  .account-delete-modal .studio-modal-footer > button:first-child { flex: 1 1 0; }
+  .account-delete-modal .studio-modal-footer > button:last-child { flex: 2 1 0; }
+  .account-delete-modal .studio-modal-footer .studio-button-content { white-space: normal; }
+}

@@ -1032,7 +1032,7 @@ html:not([data-studio-appearance="dark"]) .studio-commercial-glass .reference-wo
   padding: 12px var(--contact-card-padding);
 }
 #sx-workspace-shell .contact-detail-workspace .sx-client-next > :is(.studio-button,div) { min-width: 0; max-width: 100%; }
-#sx-workspace-shell .contact-detail-workspace .sx-client-next > .studio-button { min-height: 44px; border-radius: 12px; }
+#sx-workspace-shell .contact-detail-workspace .sx-client-next > .studio-button { min-height: var(--studio-control-height); }
 
 /* Wrap related records to the panel's width. The same table metadata becomes a compact card when the panel is narrow. */
 #sx-workspace-shell .contact-detail-workspace .contact-related-records {
@@ -1148,7 +1148,7 @@ html:not([data-studio-appearance="dark"]) .studio-commercial-glass .reference-wo
   .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .reference-contact-title .reference-status-select { font-size: 12px; min-height: 40px; padding: 8px 12px; }
   .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .reference-contact-actions { grid-column: 1/-1; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; width: 100%; }
   .reference-contact-actions > :is(.reference-more,.reference-create-menu) { width: 100%; min-width: 0; }
-  .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .reference-contact-actions > :is(.reference-more,.reference-create-menu) > button { width: 100%; min-height: 44px; justify-content: center; border: 1px solid var(--studio-border); border-radius: 12px; font-size: 13px; }
+  .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .reference-contact-actions > :is(.reference-more,.reference-create-menu) > button { width: 100%; min-height: 44px; justify-content: center; border: 1px solid var(--studio-border); border-radius: var(--studio-button-radius, 12px); font-size: 13px; }
   .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .contact-detail-workspace .reference-detail-grid { gap: 0; }
   .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .contact-detail-workspace .reference-section { box-sizing: border-box; min-width: 0; margin: 0 0 16px; padding: 16px; border: 1px solid var(--studio-border); border-radius: 18px; background: var(--studio-surface); color: var(--studio-text); }
   .contact-detail-workspace .reference-section-heading { min-height: 36px; gap: 12px; padding-bottom: 12px; margin-bottom: 14px; align-items: center; border-color: var(--studio-border); }

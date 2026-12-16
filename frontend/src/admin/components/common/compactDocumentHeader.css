@@ -46,6 +46,19 @@
   :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-actions > .document-actions-menu > button:enabled:is(:hover, :focus-visible, [aria-expanded="true"]) {
     background: var(--studio-surface-2);
   }
+  /* Match the studio toolbar type and retain the phone dock's four columns. */
+  #sx-workspace-shell :is(.quote-builder, .invoice-polished-editor) > .document-editor-header > .document-editor-actions {
+    font-size: 14px;
+    gap: 8px;
+    & :is([data-document-action], .document-actions-menu > button) {
+      --studio-control-icon-size: 18px;
+      font-weight: var(--studio-button-weight);
+      min-height: var(--studio-control-height);
+      border-radius: var(--studio-button-radius);
+      padding-inline: 14px;
+    }
+  }
+
   @media (width > 768px) {
     :is(.quote-builder, .invoice-polished-editor) .document-action-phone { display: none !important; }
   }
@@ -53,6 +66,31 @@
   @media (max-width: 768px), (pointer: coarse) {
     :is(#sx-workspace-shell, .studio-app) :is(.quote-builder, .invoice-polished-editor) .document-editor-header .document-editor-actions :is([data-document-action], .document-actions-menu > button) {
       min-height: 44px;
+    }
+    :is(#sx-workspace-shell, .studio-app) .document-editor-header .document-editor-meta > a {
+      display: inline-flex;
+      align-items: center;
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+  /* Keep fields in their own scroll area between the two toolbars, as in
+     the quote editor. Short landscape windows retain normal page scrolling. */
+  @media (max-width: 768px) and (min-height: 560px) {
+    :is(#sx-workspace-shell, .studio-app) .document-editor-shell.invoice-polished-editor:has(> .document-editor-dock) {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+      & > .document-editor-header { flex: none; }
+      & > .invoice-editor-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        scroll-padding-block: 12px;
+        --invoice-toolbar-height: 0px;
+      }
     }
   }
   @media (max-width: 768px) {
@@ -64,6 +102,10 @@
       gap: 4px 8px;
       border-radius: 0;
 
+      &:has(.document-editor-meta > a) {
+        row-gap: 0;
+        & .document-editor-identity { gap: 0; }
+      }
       & .document-editor-identity { gap: 2px; padding: 0; margin: 0; }
       & .document-editor-heading {
         display: grid;
@@ -81,7 +123,7 @@
       }
       & .document-editor-meta {
         gap: 2px 10px;
-        align-items: baseline;
+        align-items: center;
       }
       & .document-editor-meta > a {
         color: var(--studio-accent-ink-text, var(--studio-text)) !important;
@@ -136,7 +178,7 @@
         padding: 8px 2px;
         border: 1px solid transparent;
         border-radius: var(--studio-radius-control, 12px);
-        background: var(--studio-canvas);
+        background: var(--document-dock-surface, var(--studio-canvas));
         color: var(--studio-text);
         box-shadow: none;
         font-size: 100% !important;
@@ -149,6 +191,10 @@
         flex-wrap: nowrap;
         gap: 4px;
         line-height: 1.2;
+      }
+      /* The bar groups the controls. Only Share needs a permanent fill. */
+      &:where(#sx-workspace-shell *) .document-editor-actions {
+        --document-dock-surface: transparent;
       }
       & .document-editor-actions > [data-document-action="share"]:enabled {
         background: var(--studio-accent);

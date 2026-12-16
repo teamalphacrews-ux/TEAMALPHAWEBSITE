@@ -44,13 +44,13 @@ function createSessionVerifier({ Session = require('../models/AdminSession'), ge
     return row;
   };
 }
-async function openSession(user, req, sign, secret) {
+async function openSession(user, req, sign, secret, { credentialVersion } = {}) {
   const Session = require('../models/AdminSession'), mongoose = require('mongoose');
   const saved = await require('../models/User').findById(user._id || user.id).select('+sessionVersion');
   if (!saved || saved.accountDisabled || saved.role !== 'admin' || saved.password !== user.password) throw fail('Account access has changed. Sign in again.', 401);
   const config = await securityConfig(), now = new Date(), id = new mongoose.Types.ObjectId();
   const token = sign({ user: { id: String(user._id || user.id), role: user.role }, sid: String(id) }, secret, { expiresIn: config.absoluteSessionHours * 3600 });
-  await Session.create({ _id: id, tokenHash: tokenHash(token), user: user._id || user.id, version: saved.sessionVersion || 0, userAgent: String(req.headers?.['user-agent'] || 'Unknown browser').slice(0, 300), createdAt: now, lastSeenAt: now, expiresAt: new Date(now.getTime() + config.absoluteSessionHours * 3600000) });
+  await Session.create({ _id: id, ...(credentialVersion !== undefined && { credentialVersion }), tokenHash: tokenHash(token), user: user._id || user.id, version: saved.sessionVersion || 0, userAgent: String(req.headers?.['user-agent'] || 'Unknown browser').slice(0, 300), createdAt: now, lastSeenAt: now, expiresAt: new Date(now.getTime() + config.absoluteSessionHours * 3600000) });
   return token;
 }
 module.exports = { assertOwner, isOwner, assertPermission, requirePermission, securityConfig, sessionExpired, createSessionVerifier, openSession, tokenHash, fail };

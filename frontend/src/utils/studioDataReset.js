@@ -16,6 +16,9 @@ export function readStudioResetStatus(value, studioId) {
     typeof value.eligible !== 'boolean' || !phases.has(value.phase)) {
     throw new Error('Reset status could not be verified for this studio. Check again before continuing.');
   }
+  if (value.maintenance && value.maintenance.state !== 'ready') {
+    return { ...value, eligible: false };
+  }
   if (value.code === uncertainReaders || value.code === 'WORKSPACE_BUSY') return { ...value, eligible: false };
   return value;
 }
@@ -28,6 +31,16 @@ export function canDownloadStudioBackup(status) {
 // Use client-safe explanations for known server failures. A delayed response
 // alone cannot establish whether the studio data has already been cleared.
 export function studioResetIssue(issue, phase) {
+  switch (issue?.maintenance?.state) {
+    case 'recovering':
+      return 'An earlier operation has finished. Studio X OS is releasing the lock and will check again automatically.';
+    case 'unconfirmed':
+      return 'An earlier operation may still be running. Studio X OS will check again before making reset available.';
+    case 'support_required':
+      return 'An earlier operation could not be confirmed. Contact Studio X OS support with the reference below. Reset will stay locked until the studio is safe to clear.';
+    case 'busy':
+      return 'Another studio operation is in progress. Studio X OS will check again automatically.';
+  }
   switch (issue?.code) {
     case uncertainReaders:
       return (phase === 'cleanup' ? 'Reset cleanup is blocked.' : 'Studio reset is blocked.') +
@@ -51,6 +64,7 @@ export function studioResetIssue(issue, phase) {
 
 export function canConfirmStudioReset({ status, confirmation, busy }) {
   return status?.eligible === true && phases.has(status.phase) &&
+    (!status.maintenance || status.maintenance.state === 'ready') &&
     validRevision(status.revision) && confirmation === STUDIO_RESET_CONFIRMATION && !busy;
 }
 

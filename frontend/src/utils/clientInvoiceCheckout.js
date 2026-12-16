@@ -1,13 +1,26 @@
 // Keep the signed checkout response in memory so a delayed confirmation can be
 // checked again without opening another order or persisting public-link data.
+const recheckDelays = [2000, 5000, 10000];
+
 export function createInvoiceCheckout({ endpoint, payee, loadCheckout, post, onState, onVerified }) {
   let active = true, busy = false, finished = false, checkout, receipt, amount;
+  let timer, rechecks = 0;
   const update = status => {
     if (active) onState({ status, amountPaise: amount });
+  };
+  const pending = () => {
+    if (!active) return;
+    update('pending');
+    if (rechecks < recheckDelays.length) {
+      timer = setTimeout(() => {
+        if (receipt) run(amount);
+      }, recheckDelays[rechecks++]);
+    }
   };
 
   async function run(amountPaise) {
     if (!active || busy || finished) return;
+    clearTimeout(timer);
     busy = true;
     try {
       if (!receipt) {
@@ -54,7 +67,7 @@ export function createInvoiceCheckout({ endpoint, payee, loadCheckout, post, onS
       update('verifying');
       const result = await post(endpoint + '/payments/verify', receipt);
       if (!active) return;
-      if (result?.status === 'pending') { update('pending'); return; }
+      if (result?.status === 'pending') { pending(); return; }
       finished = true;
       receipt = null;
       if (result?.status !== 'verified') { update('unverified'); return; }
@@ -64,9 +77,8 @@ export function createInvoiceCheckout({ endpoint, payee, loadCheckout, post, onS
         finished = true;
         receipt = null;
         update('unverified');
-      } else {
-        update(receipt ? 'pending' : 'failed');
-      }
+      } else if (receipt) pending();
+      else update('failed');
       return;
     } finally {
       checkout = null;
@@ -79,6 +91,6 @@ export function createInvoiceCheckout({ endpoint, payee, loadCheckout, post, onS
     run,
     get busy() { return busy; },
     get open() { return Boolean(checkout); },
-    dispose() { active = false; checkout?.close?.(); },
+    dispose() { active = false; clearTimeout(timer); receipt = null; checkout?.close?.(); },
   };
 }

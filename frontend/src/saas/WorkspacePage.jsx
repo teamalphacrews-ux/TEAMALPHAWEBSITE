@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { WorkspaceDialog, WorkspaceEmpty, WorkspaceError, WorkspaceHeader } from '../admin/components/operations/WorkspaceUI';
 import { loadRazorpayCheckout, planPrice, roleLabel, saasRequest, safeDate, statusLabel, trialDaysLeft, workspaceId } from './api';
 import { createWorkspacePreview } from './previewData';
+import { PRODUCT_HELP_LINKS } from './productLinks';
 import './saas.css';
 import './studioTeamDesk.css';
 import { IS_COMMERCIAL_DEPLOYMENT } from './release';
@@ -21,6 +22,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const previewMode = import.meta.env.DEV && user?.isPreview === true && !user?.workspace && params.get('preview') === 'saas';
   const [previewData] = useState(createWorkspacePreview);
   const [liveData, setData] = useState(null), [loading, setLoading] = useState(Boolean(user?.workspace)), [error, setError] = useState('');
+  const [awaitingActivation, setAwaitingActivation] = useState(false);
   const [busy, setBusy] = useState(''), [dialog, setDialog] = useState(null), [inviteForm, setInviteForm] = useState(emptyInvite), [formError, setFormError] = useState(''), [invitationLink, setInvitationLink] = useState('');
   const mounted = useRef(true), checkout = useRef(null), actionLock = useRef(false);
   const currentTab = tabs.some(tab => tab.id === params.get('tab')) ? params.get('tab') : initialTab;
@@ -30,7 +32,11 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
     if (previewMode || !activeWorkspace) return;
     return saasRequest('/workspace', { signal }).then(result => {
       if (!result.workspace || !Array.isArray(result.members)) throw new Error('Your studio details could not be confirmed. Please retry.');
-      if (!signal?.aborted && mounted.current) { setData(result); setError(''); }
+      if (!signal?.aborted && mounted.current) {
+        setData(result);
+        if (result.billing?.checkout?.status !== 'pending') setAwaitingActivation(false);
+        setError('');
+      }
     }).catch(failure => { if (failure.name !== 'AbortError' && mounted.current) setError(failure.message); })
       .finally(() => { if (!signal?.aborted && mounted.current) setLoading(false); });
   }, [activeWorkspace, previewMode]);
@@ -74,11 +80,20 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
     try { await navigator.clipboard.writeText(invitationLink); toast.success('Invitation link copied'); }
     catch { toast.error('Copy is unavailable. Select the link and copy it manually.'); }
   };
+  const workspace = data?.workspace;
+  const owner = data?.role === 'owner';
   const billingMode = data?.billing?.mode;
   const testBilling = billingMode === 'test';
-  const checkoutEnabled = !previewMode && data?.role === 'owner' && data.billing?.configured && (testBilling || billingMode === 'live');
+  const checkoutInfo = data?.billing?.checkout;
+  const activePlan = workspace?.subscriptionStatus === 'active';
+  const pendingPlan = !awaitingActivation && checkoutInfo?.status === 'pending' && data?.plans?.find(item => item.id === checkoutInfo.planId);
+  const requiresSupport = awaitingActivation || !['trial', 'trialing', 'cancelled', 'expired'].includes(workspace?.subscriptionStatus) ||
+    Boolean(checkoutInfo && !pendingPlan);
+  const canSubscribe = plan => owner && !previewMode && !loading && !requiresSupport &&
+    (!pendingPlan || pendingPlan.id === plan.id) && data.billing?.configured && (testBilling || billingMode === 'live') &&
+    plan.configured && Boolean(planPrice(plan));
   const subscribe = async plan => {
-    if (!checkoutEnabled || actionLock.current || !plan.configured || !planPrice(plan)) return;
+    if (!canSubscribe(plan) || actionLock.current) return;
     actionLock.current = true; setBusy('checkout:' + plan.id); setError('');
     const finish = () => { actionLock.current = false; if (mounted.current) setBusy(''); };
     try {
@@ -101,8 +116,11 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
         description: (testBilling ? 'Test mode · ' : '') + plan.name + ' subscription',
         prefill: { name: memberName(user), email: user.email || '' }, theme: { color: '#272e23' },
         handler: async response => {
+          if (!mounted.current || verifying || checkout.current !== payment) return;
           verifying = true;
+          setAwaitingActivation(true);
           try {
+            if (response?.razorpay_subscription_id !== subscription.subscriptionId) throw new Error('The checkout does not match your subscription. Refresh your plan before continuing.');
             const result = await saasRequest('/billing/verify', { method: 'POST', body: { razorpay_subscription_id: response.razorpay_subscription_id, razorpay_payment_id: response.razorpay_payment_id, razorpay_signature: response.razorpay_signature } });
             if (result.status !== 'verified') throw new Error('The payment has not been confirmed yet. Refresh your subscription status shortly.');
             if (mounted.current) {
@@ -113,16 +131,23 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
           } catch (failure) { if (mounted.current) setError(failure.message); }
           finally { checkout.current = null; finish(); }
         },
-        modal: { ondismiss: () => { if (!verifying) { checkout.current = null; finish(); } } },
+        modal: { ondismiss: async () => {
+          if (verifying || checkout.current !== payment) return;
+          checkout.current = null;
+          if (mounted.current) await load();
+          finish();
+        } },
       });
       payment.on('payment.failed', response => { if (mounted.current) setError(response?.error?.description || 'Your payment was not completed. Please retry from the checkout.'); });
       checkout.current = payment; payment.open();
-    } catch (failure) { if (mounted.current) setError(failure.message); finish(); }
+    } catch (failure) {
+      if (mounted.current && failure.status === 409) await load();
+      if (mounted.current) setError(failure.message);
+      finish();
+    }
   };
 
   if (!activeWorkspace) return <div className="saas-workspace-page"><WorkspaceHeader eyebrow="Studio X OS for teams" title="Your studio, ready to grow." description="Manage separate studio workspaces, people and subscriptions in one place." /><section className="studio-card saas-legacy-state"><span className="saas-workspace-emblem"><StudioProductBrand compact /></span><h2>Your current studio remains available.</h2><p>This account uses your existing Studio X OS. New multi-studio accounts are available when SaaS registration is configured. Your existing clients and projects stay in your current studio.</p><div><Link className="studio-button primary" to="/admin">Open your overview<ArrowRight size={15} /></Link><Link className="studio-button" to="/signup">Create a separate studio<ArrowUpRight size={15} /></Link></div></section></div>;
-  const workspace = data?.workspace;
-  const owner = data?.role === 'owner';
   const members = data?.members || [], invitations = data?.invitations || [], plans = data?.plans || [];
   const plan = plans.find(item => item.id === workspace?.planId);
   const daysLeft = trialDaysLeft(workspace?.trialEndsAt);
@@ -183,12 +208,35 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
         {currentTab === 'subscription' && <>
           {testBilling && <aside className="saas-preview-notice" role="note"><ShieldCheck size={20} aria-hidden="true" /><div><strong>Razorpay test mode</strong><p>Use test payment details only. No money will be charged.</p></div></aside>}
           <section className="studio-card saas-subscription-summary"><div><span className="saas-kicker">YOUR CURRENT SUBSCRIPTION</span><h2>{plan?.name || workspace.planId || 'No plan selected'}</h2><p>{subscriptionDetail}</p></div><div><strong>{seatsUsed}<span> / {seatLimit || '—'} seats</span></strong><small>Manage your team as your studio grows.</small></div></section>
-          <div className="saas-plan-heading"><h2>Room for every stage.</h2><p>Choose the capacity that fits your studio.</p></div>
+          {owner && (requiresSupport || pendingPlan) && <aside className="saas-preview-notice" role="note">
+            <CreditCard size={20} aria-hidden="true" />
+            <div>
+              <strong>{activePlan ? 'Change your plan' : pendingPlan ? pendingPlan.name + ' checkout pending' : 'Check your subscription'}</strong>
+              <p>{activePlan ? 'To switch plans, contact support with your studio name and preferred plan. You do not need another subscription.'
+                : awaitingActivation ? 'Checkout is awaiting confirmation. Refresh to check activation before making another payment.'
+                : pendingPlan ? 'If you already paid, refresh this page to check activation. Only resume checkout if you did not finish it. Contact support to change plans.'
+                : checkoutInfo?.status === 'preparing' ? 'Checkout is being prepared. Refresh shortly to check its status.'
+                : 'Refresh your subscription status or contact support before making another payment.'}</p>
+            </div>
+            <a className="studio-button small" href={PRODUCT_HELP_LINKS.support} target="_blank" rel="noopener noreferrer">Contact support<ArrowUpRight size={14} /></a>
+          </aside>}
+          <div className="saas-plan-heading"><h2>Compare plans</h2><p>Review the features and seats included in each plan.</p></div>
           <div className="saas-plan-grid">{plans.map(item => {
-            const price = planPrice(item), current = item.id === workspace.planId, available = checkoutEnabled && item.configured && price;
-            return <article className={'studio-card saas-plan' + (current ? ' is-current' : '')} key={item.id}><header><span className="saas-kicker">{item.name}</span>{current && <span className="saas-plan-current">Current plan</span>}</header><div className="saas-plan-price">{price ? <><strong>{price}</strong><span> / month</span></> : <strong className="saas-price-pending">Pricing coming soon</strong>}</div><p>Up to {item.seatLimit} studio seats</p><ul>{(Array.isArray(item.features) ? item.features : []).map(feature => <li key={feature}><Check size={15} />{feature}</li>)}</ul><button type="button" className={'studio-button' + (current ? ' primary' : '')} disabled={!available || Boolean(busy) || current && workspace.subscriptionStatus === 'active'} onClick={() => subscribe(item)}>{busy === 'checkout:' + item.id ? 'Opening checkout…' : current && workspace.subscriptionStatus === 'active' ? 'Your current plan' : !price ? 'Pricing coming soon' : testBilling ? 'Test ' + item.name : current && isTrial ? 'Activate this plan' : 'Choose ' + item.name}<ArrowRight size={14} /></button></article>;
+            const price = planPrice(item), current = item.id === workspace.planId;
+            const showAction = !requiresSupport && (!pendingPlan || pendingPlan.id === item.id);
+            return <article className={'studio-card saas-plan' + (current ? ' is-current' : '')} key={item.id}>
+              <header><span className="saas-kicker">{item.name}</span>{current && <span className="saas-plan-current">Current plan</span>}</header>
+              <div className="saas-plan-price">{price ? <><strong>{price}</strong><span> / month</span></> : <strong className="saas-price-pending">Pricing coming soon</strong>}</div>
+              <p>Up to {item.seatLimit} studio seats</p>
+              <ul>{(Array.isArray(item.features) ? item.features : []).map(feature => <li key={feature}><Check size={15} />{feature}</li>)}</ul>
+              {showAction && <button type="button" className={'studio-button' + (current ? ' primary' : '')}
+                disabled={!canSubscribe(item) || Boolean(busy)} onClick={() => subscribe(item)}>
+                {busy === 'checkout:' + item.id ? 'Opening checkout…' : !price ? 'Pricing coming soon' : pendingPlan ? 'Resume checkout' : testBilling ? 'Test ' + item.name : current && isTrial ? 'Activate this plan' : 'Choose ' + item.name}
+                <ArrowRight size={14} />
+              </button>}
+            </article>;
           })}</div>
-          {!data.billing?.configured && <p className="saas-help"><CreditCard size={16} />Paid subscriptions are not enabled yet. Your current status is shown above; no payment has been requested.</p>}{!owner && <p className="saas-help">The studio owner manages the subscription.</p>}<p className="saas-billing-note">Client invoices and payment schedules are managed separately in Finance and Settings → Billing & payments.</p>
+          {!data.billing?.configured && !requiresSupport && !pendingPlan && <p className="saas-help"><CreditCard size={16} />Paid subscriptions are not enabled yet. Your current status is shown above. No payment has been requested.</p>}{!owner && <p className="saas-help">The studio owner manages the subscription.</p>}<p className="saas-billing-note">Client invoices and payment schedules are managed separately in Finance and Settings → Billing & payments.</p>
         </>}
       </section>
     </>}

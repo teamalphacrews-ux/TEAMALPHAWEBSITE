@@ -51,7 +51,8 @@ async function deliverNotificationUnlocked(note){
   try{
    const[user,session]=await Promise.all([User.findById(device.userId).select('role email studioOwner moduleAccess accountDisabled studioPreferences +sessionVersion'),Session.findById(device.sessionId)]);
    if(!user||user.accountDisabled||!require('../utils/moduleAccess').hasFullAccess(user)||!session||String(session.user)!==device.userId||session.version!==(user.sessionVersion||0)||require('./studioSecurity').sessionExpired(session,security,now.getTime())){await Device.updateOne({_id:device._id,sessionId:device.sessionId},{$set:{enabled:false}});continue;}
-   if(workspace){const registry=require('../saas/models');const member=await registry.Membership.findOne({workspaceId:workspace._id,localUserId:device.userId,state:'active'});if(!member||!await registry.Account.exists({_id:member.accountId,state:'active'}))continue;}
+   if(workspace){const registry=require('../saas/models');const member=await registry.Membership.findOne({workspaceId:workspace._id,localUserId:device.userId,state:'active'});const account=member&&await registry.Account.findOne({_id:member.accountId,state:'active'});
+    if(!account||(session.credentialVersion??0)!==(account.credentialVersion??0))continue;}
    const prefs=user.studioPreferences||{};if((Array.isArray(prefs.notificationCategories)&&!prefs.notificationCategories.includes(notificationCategory(note)))||quietNow(prefs,now,config?.timezone))continue;
    const claimed=await Device.updateOne({_id:device._id,enabled:true,sessionId:device.sessionId,lastNotificationId:{$ne:String(note._id)}},{$set:{lastNotificationId:String(note._id)}});if(!claimed.modifiedCount)continue;
    const result=await sendAPNs(unsealToken(device.encryptedToken),payloadFor(note,device,prefs));

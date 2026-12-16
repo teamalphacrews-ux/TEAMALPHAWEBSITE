@@ -20,11 +20,16 @@ const enabled = (req, res, next) => process.env.SAAS_ENABLED === 'true' ? next()
 const owner = (req, res, next) => req.saas?.membership.role === 'owner' ? next() : res.status(403).json({ msg: 'Only the studio owner can manage team access and the subscription.' });
 // Bound memory and throttle credential guessing. Production ingress should also enforce a shared rate limit.
 const attempts = new Map();
-function authLimit(req, res, next, emailAddress = req.body?.email) {
+const recovery = require('./passwordRecovery').createPasswordRecovery();
+const emailCode = require('./emailCode').createEmailCode();
+function authLimit(req, res, next, emailAddress = req.body?.email, recoveryScope = null) {
   const trustedProxy = /^[12]$/.test(process.env.SAAS_TRUST_PROXY_HOPS || '');
   const source = trustedProxy ? req.ip : req.socket.remoteAddress || 'unknown', now = Date.now();
   const email = service.emailOf(emailAddress);
-  const keys = [[`source:${source}`, 3000], ...(email ? [[`account:${digest(email)}`, 20]] : [])];
+  // Recovery attempts must not lock the owner out of normal sign-in.
+  const keys = recoveryScope
+    ? [[`recovery:${recoveryScope}:${source}`, 60], ...(email ? [[`recovery:${recoveryScope}:email:${digest(email)}`, 5]] : [])]
+    : [[`source:${source}`, 3000], ...(email ? [[`account:${digest(email)}`, 20]] : [])];
   for (const [key, limit] of keys) {
     const row = attempts.get(key);
     if (row && row.until > now && row.count >= limit) { res.set('Retry-After', String(Math.ceil((row.until - now) / 1000))); return res.status(429).json({ msg: 'Too many attempts. Please try again in a few minutes.' }); }
@@ -37,6 +42,7 @@ router.use('/oauth', require('./socialRoutes').createSocialRouter({ authLimit })
 router.get('/config', (_req, res) => {
   const signupMode = registrationMode();
   res.json({ authEnabled: process.env.SAAS_ENABLED === 'true', enabled: signupMode !== 'closed',
+    passwordRecoveryEnabled: recovery.available(), emailCodeEnabled: emailCode.available(),
     signupMode, oauth: publicProviderStatus(), trialDays: TRIAL_DAYS, billingProvider: 'razorpay', plans: plans() });
 });
 router.post('/signup', enabled, authLimit, guarded(async (req, res) => {
@@ -53,6 +59,9 @@ async function login(req, res, next, { legacyFallback = false } = {}) {
   const { email } = service.credentials(req.body || {});
   if (legacyFallback && !await models.Account.exists({ email })) return next();
   const account = await service.authenticateAccount(req.body);
+  return openStudio(account, req, res);
+}
+async function openStudio(account, req, res) {
   const filter = { accountId: account._id, state: 'active' };
   if (req.body.workspaceId !== undefined) { if (!validId(req.body.workspaceId)) throw failure(400, 'Choose a valid studio.'); filter.workspaceId = req.body.workspaceId; }
   const memberships = await models.Membership.find(filter).sort({ createdAt: 1 });
@@ -63,6 +72,20 @@ async function login(req, res, next, { legacyFallback = false } = {}) {
   throw failure(403, 'No active studio is available for this account. Ask your studio owner for an invitation.');
 }
 router.post('/login', enabled, authLimit, guarded((req, res, next) => login(req, res, next)));
+const recoveryLimit = scope => (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  authLimit(req, res, next, scope === 'request' ? req.body?.email : '', scope);
+};
+router.post('/password/forgot', enabled, recoveryLimit('request'), guarded(recovery.request));
+router.post('/password/reset', enabled, recoveryLimit('reset'), guarded(recovery.reset));
+router.use('/email-code', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+router.post('/email-code/request', enabled, (req, res, next) => {
+  const scope = req.body?.purpose === 'login' ? 'send-login' : 'send-recovery';
+  authLimit(req, res, next, req.body?.email, scope);
+}, guarded(emailCode.request));
+router.post('/email-code/login', enabled, recoveryLimit('verify-login'),
+  guarded(async (req, res) => openStudio(await emailCode.login(req), req, res)));
+router.post('/email-code/reset', enabled, recoveryLimit('verify-recovery'), guarded(emailCode.reset));
 
 const validInvite = token => typeof token === 'string' && /^[a-f\d]{64}$/.test(token);
 router.get('/invitations/:token', enabled, guarded(async (req, res) => {
@@ -81,6 +104,7 @@ router.post('/invitations/:token/accept', enabled, authLimit, guarded(async (req
   // The invitation supplies the email. A caller cannot change the recipient.
   const account = await service.authenticateAccount({ ...req.body, email: invite.email }, { create: true });
   const membership = await runInWorkspace(workspace, () => archiveGate.withShared(() => mongoose.connection.transaction(async session => {
+    await service.lockWorkspaceOwnership(account._id, session);
     const existing = await models.Membership.exists({ workspaceId: workspace._id, accountId: account._id, state: 'active' }).session(session);
     if (existing) throw failure(409, 'You already belong to this studio. Sign in to continue.');
     const claimed = await models.Invitation.findOneAndUpdate(
@@ -122,6 +146,11 @@ router.post('/billing/webhook', enabled, guarded(async (req, res) => {
 }));
 
 router.use(enabled, auth, (req, res, next) => req.saas ? next() : res.status(409).json({ msg: 'This is the existing Team Alpha account. Create a separate SaaS studio to use workspace management; existing records remain in the original studio.' }));
+router.use('/account', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+router.get('/account', guarded(async (req, res) => res.json(await require('./account').getAccount(req))));
+router.patch('/account', guarded(async (req, res) => res.json(await require('./account').saveAccount(req))));
+router.post('/account/delete', (req, res, next) => authLimit(req, res, next, req.saas.account.email),
+  guarded(async (req, res) => res.json(await require('./account').deleteAccount(req))));
 router.use('/setup', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 router.get('/setup', guarded(async (req, res) => res.json(await require('./workspaceSetup').getSetup(req.saas))));
 router.post('/setup/restart', guarded(async (req, res) => res.json(await require('./workspaceSetup').restartSetup(req.saas, req.body))));
@@ -134,10 +163,35 @@ router.get('/workspace/reset', guarded(async (req, res) => {
 router.get('/workspace/reset/backup', guarded(async (req, res) => {
   // Owner verification still applies while destructive maintenance is blocked.
   require('./workspaceReset').getStatus(req.saas, req.user.id, req.sessionId);
-  const backup = await require('./workspaceResetBackup').createResetBackup();
-  const date = new Date().toISOString().slice(0, 10);
-  res.set('Content-Disposition', `attachment; filename="studio-data-${date}.json"`);
-  res.type('json').send(backup);
+  const { pipeline } = require('node:stream/promises');
+  const { withResetBackup } = require('./workspaceResetBackup');
+  if (res.destroyed || req.aborted) return;
+  const controller = new AbortController();
+  const cancel = () => { if (!res.writableFinished) controller.abort(); };
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]);
+  res.once('close', cancel);
+  try {
+    await withResetBackup({ estimate: req.query.estimate === '1', signal }, (summary, file) => {
+      if (!file) return res.json(summary);
+      const date = new Date().toISOString().slice(0, 10);
+      const headers = {
+        'X-Backup-SHA256': file.sha256, 'X-Backup-Bytes': String(summary.bytes),
+        'X-Backup-Records': String(summary.records), 'X-Backup-Workspace': summary.workspaceId,
+        'X-Backup-Revision': String(summary.revision),
+      };
+      res.set(headers).append('Access-Control-Expose-Headers', Object.keys(headers).join(', '));
+      res.set('Content-Disposition', `attachment; filename="studio-data-${date}.json"`);
+      res.set('Cache-Control', 'private, no-store, no-transform');
+      res.set('Content-Length', String(summary.bytes)).type('json');
+      return pipeline(file.read(), res, { signal });
+    });
+  } catch (error) {
+    if (res.destroyed || res.headersSent) return;
+    if (error.status) throw error;
+    res.status(503).json({ msg: 'The data copy could not be verified. Try again before resetting.' });
+  } finally {
+    res.off('close', cancel);
+  }
 }));
 router.post('/workspace/reset', (req, res, next) => authLimit(req, res, next, req.saas.account.email), async (req, res) => {
   try {
@@ -176,6 +230,18 @@ router.post('/workspaces/:id/switch', guarded(async (req, res) => {
   if (!workspace) throw failure(404, 'Studio unavailable.');
   res.json(await service.issueSession(req.saas.account, workspace, membership, req));
 }));
+// Share only the intended plan and next step with owners, never a provider ID.
+function subscriptionCheckout(workspace) {
+  if (workspace.subscriptionStatus === 'active') return { status: 'active' };
+  if (!['trialing', 'cancelled', 'expired'].includes(workspace.subscriptionStatus)) return { status: 'review' };
+  if (workspace.checkoutState === 'creating') return { status: 'preparing' };
+  if (workspace.checkoutState === 'reconcile') return { status: 'review' };
+  if (workspace.pendingSubscriptionId && workspace.pendingPlanId) {
+    return { status: 'pending', planId: workspace.pendingPlanId };
+  }
+  if (workspace.checkoutState || workspace.pendingSubscriptionId || workspace.pendingPlanId) return { status: 'review' };
+  return null;
+}
 router.get('/workspace', guarded(async (req, res) => {
   const { workspace, membership } = req.saas;
   await service.expireInvitations(workspace._id);
@@ -183,11 +249,13 @@ router.get('/workspace', guarded(async (req, res) => {
   const accounts = await models.Account.find({ _id: { $in: members.map(item => item.accountId) } });
   const invitations = membership.role === 'owner' ? await models.Invitation.find({ workspaceId: workspace._id, state: 'pending', expiresAt: { $gt: new Date() } }) : [];
   const catalog = plans();
+  const checkout = membership.role === 'owner' && subscriptionCheckout(workspace);
   res.json({ workspace: service.workspaceView(workspace, membership), role: membership.role,
     members: members.map(member => { const account = accounts.find(item => String(item._id) === String(member.accountId)); return { id: String(member._id), email: account?.email, firstName: account?.firstName, lastName: account?.lastName, role: member.role }; }),
     invitations: invitations.map(item => ({ id: String(item._id), email: item.email, role: item.role, expiresAt: item.expiresAt })),
     seats: { used: members.length, reserved: invitations.length, limit: workspace.seatLimit }, plans: catalog,
-    billing: { provider: 'razorpay', mode: subscriptionBilling().mode, configured: catalog.some(item => item.configured) } });
+    billing: { provider: 'razorpay', mode: subscriptionBilling().mode, configured: catalog.some(item => item.configured),
+      ...(checkout ? { checkout } : {}) } });
 }));
 router.post('/invitations', owner, guarded(async (req, res) => {
   const { workspace, account } = req.saas, email = service.emailOf(req.body.email), role = req.body.role;
@@ -240,7 +308,11 @@ router.post('/billing/checkout', owner, guarded(async (req, res) => {
   if (!checkoutReady) throw failure(503, 'Razorpay subscription checkout is not configured.');
   const { planId, mode: expectedMode, monthlyAmount } = req.body || {};
   if (expectedMode !== undefined && expectedMode !== mode) throw failure(409, 'The checkout mode changed. Refresh your plan before continuing.');
-  if (workspace.pendingSubscriptionId && workspace.pendingPlanId !== planId) {
+  const checkout = subscriptionCheckout(workspace);
+  if (checkout?.status === 'active') throw failure(409, 'Your subscription is already active. Contact support to change plans.');
+  if (checkout?.status === 'preparing') throw failure(409, 'A subscription checkout is being prepared. Refresh your plan shortly.');
+  if (checkout?.status === 'review') throw failure(409, 'Contact support to check your subscription before starting another payment.');
+  if (checkout?.status === 'pending' && checkout.planId !== planId) {
     throw failure(409, 'Complete or cancel your existing pending subscription before choosing another plan.');
   }
   const plan = await billing.approvedPlan(planId, process.env, billing.pendingPlanApproval(workspace));
@@ -260,10 +332,14 @@ router.post('/billing/checkout', owner, guarded(async (req, res) => {
       await models.Workspace.updateOne({ _id: workspace._id, pendingSubscriptionId: subscription.id }, { $unset: billing.pendingCheckoutFields });
       throw failure(409, 'The previous checkout has ended and was cleared. Choose your plan again.');
     }
-    if (!['created', 'authenticated'].includes(subscription.status)) throw failure(409, 'Your previous checkout is being processed. Refresh your subscription status before retrying.');
+    if (subscription.status !== 'created') throw failure(409, 'Your previous checkout is being processed. Refresh your subscription status before retrying.');
   } else {
     // Atomic lease protects repeated/concurrent checkout requests; no unbounded duplicate mandates.
-    const leased = await models.Workspace.findOneAndUpdate({ _id: workspace._id, razorpaySubscriptionId: workspace.razorpaySubscriptionId || { $exists: false }, pendingSubscriptionId: { $exists: false }, checkoutState: { $exists: false } }, { $set: { checkoutState: 'creating', checkoutRequestedAt: new Date() } }, { new: true });
+    const leased = await models.Workspace.findOneAndUpdate({
+      _id: workspace._id, subscriptionStatus: workspace.subscriptionStatus,
+      razorpaySubscriptionId: workspace.razorpaySubscriptionId || { $exists: false },
+      pendingSubscriptionId: { $exists: false }, checkoutState: { $exists: false },
+    }, { $set: { checkoutState: 'creating', checkoutRequestedAt: new Date() } }, { new: true });
     if (!leased) throw failure(409, 'A subscription checkout is already being prepared. Please retry shortly.');
     try {
       subscription = await billing.razorpay('subscriptions', { method: 'POST', body: { plan_id: plan.providerId, total_count: 120, quantity: 1, customer_notify: 1, notes: { workspaceId: String(workspace._id), planId: plan.id } } });

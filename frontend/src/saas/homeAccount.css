@@ -51,6 +51,24 @@
 }
 .xh-account .saas-auth-divider::before, .xh-account .saas-auth-divider::after { content: ''; flex: 1; height: 1px; background: #dedee2; }
 .xh-account .saas-auth-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 18px; min-width: 0; }
+.xh-account .xh-auth-method {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px;
+  background: var(--paper); border-radius: 28px; margin-bottom: 18px;
+}
+.xh-account .xh-auth-method button {
+  min-height: 44px; padding: 6px 10px; font-size: 15px; font-weight: 550;
+  color: var(--soft); border-radius: 24px;
+}
+.xh-auth-method button[aria-pressed="true"] {
+  color: var(--ink); background: white; box-shadow: 0 1px 5px #18181a1f, inset 0 0 0 1px #18181a14;
+}
+.xh-account .xh-code-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; }
+.xh-account .xh-code-actions button { min-height: 44px; font-size: 14px; font-weight: 550; color: var(--blue); }
+.xh-account .xh-code-actions button:disabled { color: var(--soft); font-variant-numeric: tabular-nums; opacity: 1; }
+.xh-account .xh-code-actions button:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
+.xh-account .saas-field input[autocomplete="one-time-code"] {
+  font-size: 20px; letter-spacing: .35em; font-variant-numeric: tabular-nums; text-align: center;
+}
 .xh-account .saas-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
 .xh-account .saas-field { display: grid; gap: 7px; min-width: 0; color: var(--ink); font-size: 15px; font-weight: 550; }
 .xh-account .saas-field input {
@@ -64,7 +82,8 @@
 .xh-account .saas-password button { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; }
 .xh-account .saas-auth-existing { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 20px; }
 .xh-account .saas-error, .xh-account .saas-field-error { color: #a22133; font-size: 15px; margin-block: 6px; }
-.xh-account .saas-restart-auth { margin-top: 14px; }
+.xh-account .saas-restart-auth { min-height: 44px; margin-top: 6px; }
+.xh-account .saas-auth-existing a { min-height: 44px; }
 @media (prefers-reduced-motion: no-preference) {
   .xh-account .saas-auth-spinner { animation: xh-status 1s linear infinite; }
   @keyframes xh-status { to { transform: rotate(360deg); } }
@@ -82,7 +101,7 @@
   .xh-account .xh-account-back { display: none; }
   .xh .xh-account-main { padding-block: 32px; gap: 24px; }
   .xh-account .xh-intro p { margin-top: -12px; }
-  .xh-account .xh-ensemble { max-width: 280px; }
+  .xh-account .xh-ensemble { display: none; }
 }
 @media (max-width: 365px) {
   .xh-account .saas-form-grid { grid-template-columns: minmax(0,1fr); }

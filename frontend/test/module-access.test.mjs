@@ -34,3 +34,12 @@ test('team managers cannot edit themselves, the owner or members beyond own gran
   assert.equal(canEditTeamMember(manager, member(['team'], 'manager')), false);
   assert.equal(canEditTeamMember(member(null, 'admin'), { ...member(null), studioOwner: true }), false);
 });
+
+test('account access does not grant permission to edit studio settings', () => {
+  const user = { ...member([]), workspace: { id: 'studio' }, accountId: 'self' };
+  assert.equal(canAccessStudioPath(user, '/admin/account'), true);
+  assert.equal(canAccessStudioPath(user, '/admin/settings?section=account'), false);
+  assert.equal(canAccessStudioPath(user, '/admin/account/other'), false);
+  assert.equal(canAccessStudioPath({ ...user, isPreview: true }, '/admin/account'), false);
+  assert.equal(canAccessStudioPath(member(null), '/admin/account'), false);
+});

@@ -14,10 +14,13 @@ function text(value, name, max = 120) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > max || /[\u0000-\u001f]/.test(value)) throw failure(400, `Enter a valid ${name}.`);
   return value.trim();
 }
-function credentials(body, { fresh = false } = {}) {
+function validatePassword(password, { fresh = false } = {}) {
+  if (typeof password !== 'string' || !password || Buffer.byteLength(password) > 72 || (fresh && password.length < 12)) throw failure(400, fresh ? 'Use a password of 12 characters or more, up to 72 bytes.' : 'Enter your Studio OS password.');
+}
+function credentials(body, options) {
   const email = emailOf(body.email), password = body.password;
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw failure(400, 'Enter a valid email address.');
-  if (typeof password !== 'string' || !password || Buffer.byteLength(password) > 72 || (fresh && password.length < 12)) throw failure(400, fresh ? 'Use a password of 12 characters or more, up to 72 bytes.' : 'Enter your Studio OS password.');
+  validatePassword(password, options);
   return { email, password };
 }
 async function authenticateAccount(body, { create = false } = {}) {
@@ -114,9 +117,10 @@ async function issueSession(account, workspace, membership, req, { accountAuthen
   return runInWorkspace(workspace, () => archiveGate.withShared(async () => {
     const user = await require('../models/User').findById(membership.localUserId);
     if (!user) throw failure(403, 'Your team account is not available.');
-    const sign = (payload, secret, options) => jwt.sign({ ...payload, accountId, workspaceId: String(workspace._id),
+    const credentialVersion = account.credentialVersion ?? 0;
+    const sign = (payload, secret, options) => jwt.sign({ ...payload, accountId, credentialVersion, workspaceId: String(workspace._id),
       ...(Number.isSafeInteger(verifiedAt) && verifiedAt > 0 && { accountAuthenticatedAt: verifiedAt }) }, secret, options);
-    const token = await require('../services/studioSecurity').openSession(user, req, sign, process.env.JWT_SECRET);
+    const token = await require('../services/studioSecurity').openSession(user, req, sign, process.env.JWT_SECRET, { credentialVersion });
     return { token, user: { id: String(user._id), accountId, firstName: user.firstName, lastName: user.lastName,
       email: account.email, role: 'admin', workspaceDataVersion: user.workspaceDataVersion || 0,
       ...require('../utils/moduleAccess').accessPayload(user), workspaceRole: membership.role, workspace: workspaceView(workspace, membership) } };
@@ -151,4 +155,4 @@ async function expireInvitations(workspaceId) {
     await change(() => releaseInvitation({ _id: row._id, workspaceId, state: 'pending', expiresAt: { $lte: new Date() } }, 'expired'));
   }
 }
-module.exports = { emailOf, text, credentials, authenticateAccount, workspaceView, defaultStudioProfile, localMember, provisionWorkspace, issueSession, expireInvitations, releaseInvitation, releaseSeat };
+module.exports = { emailOf, text, validatePassword, credentials, authenticateAccount, workspaceView, defaultStudioProfile, localMember, lockWorkspaceOwnership, provisionWorkspace, issueSession, expireInvitations, releaseInvitation, releaseSeat };

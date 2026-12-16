@@ -5,6 +5,7 @@ import {disconnectNativeDevice} from '../native/deviceFeatures';
 import API from '../utils/apiConfig';
 import { notifyNativeWorkspaceChanged } from '../native/nativeCapabilities';
 import { reconcileWorkspaceDataEpoch } from '../utils/workspaceDataEpoch';
+import { clearAccountStorage, confirmedDeletionScopes } from '../utils/accountCleanup';
 import { cleanSessionToken as cleanToken, draftScopeToPurge, isCurrentSession, sessionIdentity, shouldRedirectExpiredSession, verifyStoredSession } from '../utils/authSession';
 
 const AuthContext = createContext();
@@ -72,6 +73,23 @@ export const AuthProvider = ({ children }) => {
     if (previousScope) await clearLocalDrafts(previousScope);
     await disconnectNativeDevice(token);
   }, [navigate, replaceSession]);
+  const completeAccountDeletion = useCallback(async (expectedToken, result) => {
+    const scopes = confirmedDeletionScopes(expectedToken, result, currentSession.current, localStorage);
+    if (!scopes) return false;
+    // The server has already revoked sessions and device registrations. Drop
+    // this login synchronously, before waiting on encrypted device storage.
+    const cleanup = clearAccountStorage(scopes, localStorage);
+    window.dispatchEvent(new Event('studio-device-disconnect'));
+    notifyNativeWorkspaceChanged();
+    lastDraftScope.current = '';
+    const signedOut = { user: null, token: null, accountDeleted: true };
+    replaceSession(signedOut);
+    navigate('/studio-os/login', { replace: true });
+    if (!await cleanup && currentSession.current === signedOut) {
+      replaceSession({ ...signedOut, deviceCleanupFailed: true });
+    }
+    return true;
+  }, [navigate, replaceSession]);
   useEffect(()=>{
     const changed = event => {
       if (event.key !== 'user' && event.key !== 'token') return;
@@ -133,7 +151,8 @@ export const AuthProvider = ({ children }) => {
   }, [identity, replaceSession]);
   const loading = Boolean(session.token && session.user?.isPreview !== true && verification.identity !== identity);
   const sessionError = verification.identity === identity && verification.status === 'unavailable' ? 'Your studio connection is temporarily unavailable. Your sign-in and local drafts have been kept.' : '';
-  const value = useMemo(() => ({ ...session, loading, sessionError, login, logout, updateUser }), [session, loading, sessionError, login, logout, updateUser]);
+  const value = useMemo(() => ({ ...session, loading, sessionError, login, logout, updateUser, completeAccountDeletion }),
+    [session, loading, sessionError, login, logout, updateUser, completeAccountDeletion]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 // eslint-disable-next-line react-refresh/only-export-components -- Preserve the existing provider and consumer-hook import API.

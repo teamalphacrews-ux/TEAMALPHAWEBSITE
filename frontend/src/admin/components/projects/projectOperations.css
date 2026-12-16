@@ -8,7 +8,12 @@
   }
 
   & .sx-project-contact-actions > .studio-button,
-  & .sx-project-schedule .project-hub-actions > .studio-button,
+  & .sx-project-schedule .project-hub-actions > .studio-button {
+    background: var(--studio-button-surface);
+    border-color: transparent;
+    box-shadow: none;
+  }
+
   & .project-hub-crew-actions > :is(.studio-icon-button,.project-hub-crew-remove),
   & .project-delivery-panel :is(.project-task-toggle,.project-task-advanced) {
     background: transparent;
@@ -77,9 +82,18 @@
     & .sx-project-contact-actions:has(> .studio-button:nth-child(4)) {
       grid-template-columns: repeat(2,minmax(0,1fr));
     }
-    & .sx-project-contact-actions > .studio-button {
+    /* Three shortcuts share one row. Reserve a little more room for the link label. */
+    & .sx-project-contact-actions:has(> .studio-button:nth-child(3):last-child) {
+      grid-template-columns: minmax(0,1.3fr) repeat(2,minmax(0,1fr));
+    }
+    & .sx-project-contact-actions:has(> .studio-button:nth-child(3):last-child) > .studio-button {
+      flex-direction: column;
+      justify-content: flex-start;
       gap: 5px;
-      padding-inline: 6px;
+      padding: 10px 4px;
+      border-radius: var(--studio-radius-control);
+      overflow-wrap: anywhere;
+      & svg { order: -1; }
     }
     & .project-delivery-panel .project-hub-task-add {
       grid-template-columns: repeat(2,minmax(0,1fr));

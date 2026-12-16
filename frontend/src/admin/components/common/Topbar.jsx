@@ -87,7 +87,7 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
   const notificationLogout = useRef(logout);
   const accountId = user?._id || user?.id || user?.email || 'current';
   const searchShortcut = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
-  const active = destinations.find(item => item[1] !== '/admin' && (item[1] === location.pathname || location.pathname.startsWith(item[1] + '/')))?.[0] || ({ '/admin/templates': workspacePageNames.templates, '/admin/subscription': 'Subscription' }[location.pathname] || 'Overview');
+  const active = destinations.find(item => item[1] !== '/admin' && (item[1] === location.pathname || location.pathname.startsWith(item[1] + '/')))?.[0] || ({ '/admin/templates': workspacePageNames.templates, '/admin/subscription': 'Subscription', '/admin/account': 'Account' }[location.pathname] || 'Overview');
   const now = new Date();
   const guide = IS_COMMERCIAL_DEPLOYMENT && canAccessStudioPath(user, location.pathname) && workspaceGuideTarget(location.pathname, location.search, IS_COMMERCIAL_DEPLOYMENT);
   const pageTitle = <strong lang={preferences.language} dir="auto"><span className="studio-topbar-full-title">{t(active)}</span><span className="studio-topbar-phone-title">{t(active === 'Crew & scheduling' ? 'Crew' : active)}</span></strong>;

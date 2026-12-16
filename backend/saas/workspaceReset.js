@@ -43,13 +43,17 @@ function getStatus(identity, actorId, sessionId) {
 
 async function getReviewStatus(identity, actorId, sessionId) {
   const status = getStatus(identity, actorId, sessionId);
-  const code = status.eligible && await gate.maintenanceBlock();
-  if (code) {
-    return { ...status, eligible: false, code,
-      msg: code === 'WORKSPACE_BUSY' ? 'Studio maintenance is in progress. Check status again shortly.'
-        : 'An earlier operation is unconfirmed. Check reset status again shortly. Contact support if it stays blocked.' };
-  }
-  return status;
+  if (!status.eligible) return status;
+  const { code, ...review } = await gate.maintenanceReview();
+  const maintenance = { ...review, supportReference: status.workspaceId + '/' + status.revision };
+  if (!code) return { ...status, maintenance };
+  const messages = {
+    busy: 'Studio maintenance is in progress. Check status again shortly.',
+    recovering: 'The studio is finishing an earlier operation. Check status again shortly.',
+    unconfirmed: 'An earlier operation may still be running. Check status again shortly.',
+    support_required: 'Contact Studio X OS support with the reference below to verify an earlier operation.',
+  };
+  return { ...status, maintenance, eligible: false, code, msg: messages[review.state] };
 }
 
 function verifyConfirmation(body) {
@@ -68,7 +72,12 @@ function completed(workspaceId, revision, untrackedHostedAssets) {
 
 async function verifyActiveOwner({ identity, database, actorId, sessionId, session }) {
   const { workspace, account, membership } = identity;
-  const activeAccount = await models.Account.exists({ _id: account._id, state: 'active' }).session(session);
+  const activeAccount = await models.Account.findOne({ _id: account._id, state: 'active' },
+    { credentialVersion: 1 }).session(session).lean();
+  // The password may have changed while waiting for exclusive admission.
+  if (activeAccount && (activeAccount.credentialVersion ?? 0) !== (identity.decoded?.credentialVersion ?? 0)) {
+    throw fail(401, 'Sign in again before resetting studio data.', 'WORKSPACE_RESET_SESSION_REQUIRED');
+  }
   const activeMembership = await models.Membership.exists({
     _id: membership._id, workspaceId: workspace._id, accountId: account._id,
     localUserId: actorId, role: 'owner', state: 'active',
@@ -146,6 +155,7 @@ async function finishAssetCleanup({ workspace, account }, revision) {
       if (updated.matchedCount !== 1 || state.matchedCount !== 1) throw cleanupPending();
     });
   } catch {
+    gate.reportUploadCleanup(revision);
     throw cleanupPending();
   }
 }
@@ -206,6 +216,8 @@ async function resetWorkspace(identity, actorId, sessionId, body) {
       }, { $set: { dataVersion: nextRevision, resetCleanupPending: hasAssets, integrationsPaused: false } }, { session });
       if (versioned.matchedCount !== 1) throw stale();
     });
+    // A delayed release alert should match the owner's post-commit status.
+    lease.committedRevision = nextRevision;
     if (hasAssets) await finishAssetCleanup(identity, nextRevision);
     return completed(workspace._id, nextRevision, untrackedHostedAssets);
   }, { allowResetCleanup: phase === 'cleanup', waitForReaders: true });

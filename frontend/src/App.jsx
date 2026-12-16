@@ -64,6 +64,7 @@ const ProductHome = IS_COMMERCIAL_DEPLOYMENT && import.meta.env.PROD
   ? OpenCommercialHome : SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/ProductHome')) : null;
 const ProductDocs = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/ProductDocs')) : null;
 const ProductLoginPage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/SocialAuth').then(module => ({ default: module.ProductLoginPage }))) : null;
+const PasswordRecoveryPage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/PasswordRecoveryPage')) : null;
 const SocialCallbackPage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/SocialAuth').then(module => ({ default: module.SocialCallbackPage }))) : null;
 const StudioSetupRoute = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/StudioSetupRoute')) : null;
 const WorkspacePage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/WorkspacePage')) : null;
@@ -87,6 +88,7 @@ const InvoiceWorkspace = lazy(() => import("./admin/pages/InvoiceWorkspace"));
 const PublicInvoice = lazy(() => import("./pages/PublicInvoice"));
 const AdminQuotations = lazy(() => import("./admin/pages/Quotations"));
 const AdminDataManagement = lazy(() => import("./admin/pages/DataManagement"));
+const AccountDetails = SAAS_RELEASE_ENABLED ? lazy(() => import("./admin/components/settings/AccountDetails")) : null;
 const AdminSettings = lazy(() => import("./admin/pages/Settings"));
 const AdminIntegrations = lazy(() => import("./admin/pages/Integrations"));
 const AdminEmail = lazy(() => import("./admin/pages/GmailInbox"));
@@ -113,7 +115,7 @@ function App() {
   const workspaceOwner = user && (user._id || user.id || user.email || '') + '/' + workspaceId(user.workspace);
   const isDocsPage = /^\/(?:studio-os\/)?docs(?:\/|$)/.test(location.pathname);
   const isAccountPage = (IS_COMMERCIAL_DEPLOYMENT && /^\/auth\/?$/i.test(location.pathname)) ||
-    (SAAS_RELEASE_ENABLED && /^\/(?:studio-os\/(?:login|auth\/callback)|signup|(?:join|invite)\/[^/]+)\/?$/i.test(location.pathname));
+    (SAAS_RELEASE_ENABLED && /^\/(?:studio-os\/(?:login|forgot-password|reset-password|auth\/callback)|signup|(?:join|invite)\/[^/]+)\/?$/i.test(location.pathname));
   const darkLoading = isDocsPage || isAccountPage;
   const isStudioPage = IS_COMMERCIAL_DEPLOYMENT || location.pathname.startsWith("/studio-os") || location.pathname === "/auth" || location.pathname === '/signup' || /^\/(?:join|invite)\//.test(location.pathname) || location.pathname === "/admin" || location.pathname.startsWith("/admin/");
 
@@ -170,6 +172,8 @@ function App() {
             <Route path="/studio-os/docs/:slug" element={<ProductDocs />} />
             {IS_COMMERCIAL_DEPLOYMENT && <><Route path="/docs" element={<ProductDocs />} /><Route path="/docs/:slug" element={<ProductDocs />} /></>}
             <Route path="/studio-os/login" element={<ProductLoginPage />} />
+            <Route path="/studio-os/forgot-password" element={<PasswordRecoveryPage key="request" />} />
+            <Route path="/studio-os/reset-password" element={<PasswordRecoveryPage key="reset" reset />} />
             <Route path="/studio-os/auth/callback" element={<SocialCallbackPage />} />
             <Route path="/join/:token" element={<AcceptInvitationPage />} />
             <Route path="/invite/:token" element={<AcceptInvitationPage />} /></>}
@@ -207,6 +211,12 @@ function App() {
                   element={<Navigate to="/admin/contacts" replace />}
                 />
                 <Route path="data" element={<AdminDataManagement />} />
+                {SAAS_RELEASE_ENABLED && <Route path="account" element={
+                  <section className="studio-page account-page">
+                    <header className="studio-page-heading"><div><h1>Account details</h1></div></header>
+                    <AccountDetails />
+                  </section>
+                } />}
                 <Route path="settings" element={<AdminSettings />} />
                 <Route path="integrations" element={<AdminIntegrations />} />
                 <Route path="email" element={<AdminEmail />} />

@@ -3,7 +3,8 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  min-width: 0;
+  min-width: 44px;
+  justify-content: center;
   max-width: 100%;
   padding: 0 5px;
   background: transparent;
@@ -29,4 +30,30 @@
 @media (max-width: 850px) {
   .sx-page-guide-trigger .sx-guide-label { display: none; }
   .sx-page-guide-trigger strong { margin-inline-end: 0; white-space: nowrap; }
+}
+/* Keep the guide identifiable when the phone toolbar has five actions.
+   Its accessible name includes the current page at every width. */
+@media (360px <= width <= 768px) {
+  #sx-workspace-shell .studio-topbar .studio-topbar-context {
+    container: guide-space / inline-size;
+  }
+  @container guide-space (width < 120px) {
+    #sx-workspace-shell .studio-topbar .studio-topbar-context .sx-page-guide-trigger {
+      width: 44px;
+      border-radius: 50%;
+      background: var(--desk-panel);
+      border: 1px solid var(--desk-line);
+    }
+    #sx-workspace-shell .studio-topbar .sx-page-guide-trigger strong { display: none; }
+  }
+}
+@media (480px < width <= 1100px) {
+  #sx-workspace-shell .studio-topbar .studio-topbar-context .sx-page-guide-trigger svg { display: block; }
+}
+@media (768px < width <= 1100px) {
+  /* The adjacent search control already adapts to the remaining width. */
+  #sx-workspace-shell .studio-topbar .studio-topbar-context:has(.sx-page-guide-trigger) {
+    flex-shrink: 0;
+    max-width: min(25vw, 200px);
+  }
 }

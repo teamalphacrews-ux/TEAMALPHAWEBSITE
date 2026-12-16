@@ -50,7 +50,7 @@ export function deletionBlock(kind, record) {
 export function deletionError(error) {
   const data = error?.response?.data;
   if (data?.code === "WORKSPACE_UNCERTAIN_READERS") {
-    return "An earlier studio operation may still be running. Try again shortly. If deletion stays blocked, contact Studio X OS support.";
+    return "An earlier studio operation may still be running. Try again shortly. If deletion stays blocked, ask the owner to check reset status in Settings → Data management and share the reference with Studio X OS support. No reset is needed.";
   }
   return [data?.error, data?.message, data?.msg].find(value => typeof value === "string" && value.trim()) ||
     "Deletion could not be confirmed. Refresh the list before trying again.";

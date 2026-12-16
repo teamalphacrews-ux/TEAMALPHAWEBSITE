@@ -1,3 +1,4 @@
+import { useLoginWelcome } from '../../saas/useLoginWelcome';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { hasFullModuleAccess, canAccessStudioPath } from '../../utils/moduleAccess';
 import { workspacePrimaryItems, workspaceNavigationGroups } from '../components/common/workspaceNavigation';
@@ -42,12 +43,13 @@ const initials = name => name?.split(/\s+/).filter(part => /[a-zA-Z0-9]/.test(pa
 
 export default function Dashboard() {
   const { user, token } = useAuth();
-  if (hasFullModuleAccess(user)) return <FullDashboard key={IS_COMMERCIAL_DEPLOYMENT ? workspaceId(user?.workspace) + ':' + token : 'personal'} />;
+  const loginWelcome = useLoginWelcome();
+  if (hasFullModuleAccess(user)) return <FullDashboard loginWelcome={loginWelcome} key={IS_COMMERCIAL_DEPLOYMENT ? workspaceId(user?.workspace) + ':' + token : 'personal'} />;
   const links = [...workspacePrimaryItems, ...workspaceNavigationGroups.flatMap(group => group.items), { name: 'Invoices', path: '/admin/invoices', icon: FileText }, { name: 'Settings', path: '/admin/settings', icon: Folder }].filter((item, index, items) => item.path !== '/admin' && canAccessStudioPath(user, item.path) && items.findIndex(other => other.path === item.path) === index);
   const action = IS_COMMERCIAL_DEPLOYMENT ? assignedOverviewAction(links) : null;
   const otherLinks = links.filter(item => item.path !== action?.path);
   return <div>
-    <div className="studio-page-heading"><div><span className="studio-eyebrow">YOUR WORKSPACE</span><WorkspaceMotionTitle>Welcome{user?.firstName ? ', ' + user.firstName : ''}</WorkspaceMotionTitle><p className="studio-muted">Open an area assigned to your account.</p></div></div>
+    <div className="studio-page-heading"><div><span className="studio-eyebrow">YOUR WORKSPACE</span><WorkspaceMotionTitle>{loginWelcome || (user?.firstName ? 'Welcome, ' + user.firstName : 'Welcome')}</WorkspaceMotionTitle><p className="studio-muted">Open an area assigned to your account.</p></div></div>
     {action && <section className="studio-card sx-up-next" aria-labelledby="assigned-start-title">
       <h2 id="assigned-start-title">Where to start</h2>
       <p className="sx-up-next-meta">{action.detail}</p>
@@ -56,7 +58,7 @@ export default function Dashboard() {
     {(otherLinks.length > 0 || !links.length) && <section className="studio-card"><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>{otherLinks.map(item => <Link key={item.path} className="studio-button" to={item.path}><item.icon size={18} />{item.name}<ArrowUpRight size={15} /></Link>)}</div>{!links.length && <p className="studio-muted">No modules have been assigned yet. Ask a team administrator to update your access.</p>}</section>}
   </div>;
 }
-function FullDashboard() {
+function FullDashboard({ loginWelcome }) {
   const { user, logout } = useAuth();
   const { preferences, toggleCard, resetCards, update } = useStudioPreferences();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -286,10 +288,10 @@ function FullDashboard() {
   const deskHasCards = preferences.visibleCards.some(id => !['activityMap', 'enquiryPipeline', 'bookingMomentum'].includes(id));
   return (
     <div className={'studio-overview studio-overview-modern overview-organized studio-overview-reference overview-phone-refined' + (IS_COMMERCIAL_DEPLOYMENT ? ' sx-studio-desk' : '')}>
-      {IS_COMMERCIAL_DEPLOYMENT ? <WorkdeskHeader greeting={greeting} name={user?.firstName || identity?.name || 'your studio'} today={studioDayKey(today, timezone)} date={dateFormat} todayMode={todayMode}
+      {IS_COMMERCIAL_DEPLOYMENT ? <WorkdeskHeader loginWelcome={loginWelcome} greeting={greeting} name={user?.firstName || identity?.name || 'your studio'} today={studioDayKey(today, timezone)} date={dateFormat} todayMode={todayMode}
         context={overview && todayMode ? `${formatWorkspaceNumber(summary.pendingTasks, preferences)} ${summary.pendingTasks === 1 ? 'task' : 'tasks'} on your list, ${work.todayEvents} ${work.todayEvents === 1 ? 'session' : 'sessions'} remaining today.` : null}
         chooseView={chooseView} onCustomize={() => setCustomizing(true)} canCreateTask={canWriteWorkspaceModule(user, 'production')} />
-        : <div className="ov-page-toolbar"><div><span className="ov-page-eyebrow">YOUR CREATIVE WORKSPACE</span><WorkspaceMotionTitle>Studio overview</WorkspaceMotionTitle><p className="ov-page-context">{overviewContext}</p></div></div>}
+        : <div className="ov-page-toolbar"><div><span className="ov-page-eyebrow">YOUR CREATIVE WORKSPACE</span><WorkspaceMotionTitle>{loginWelcome || 'Studio overview'}</WorkspaceMotionTitle><p className="ov-page-context">{overviewContext}</p></div></div>}
       {IS_COMMERCIAL_DEPLOYMENT && <StudioResetNotice />}
       {error && <div className="studio-error" role="alert"><span>{error}</span><button className="studio-button small" onClick={() => setRefreshKey(value => value + 1)}><RefreshCw size={14} />Retry</button></div>}
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="ov-view-controls"><div role="group" aria-label="Overview view"><button type="button" aria-pressed={todayMode} onClick={()=>chooseView('today')}>Today</button><button type="button" aria-pressed={!todayMode} onClick={()=>chooseView('insights')}>Insights</button></div><div className="ov-view-tools">{!todayMode && visibleOrder.includes('actionQueue') && <a className="ov-phone-work-link" href="#overview-work">Jump to work<ArrowDown size={14} aria-hidden="true" /></a>}<Link className="studio-button ov-shoot-day-link" to="/admin/shoot-day" aria-label="Open Shoot day" title="Shoot day"><CalendarDays size={15}/><span>Shoot day</span></Link><button type="button" className="studio-button ov-customize-button" aria-label="Customize overview" title="Customize overview" onClick={() => setCustomizing(true)}><GripVertical size={17}/><span>Customize</span></button></div></div>}

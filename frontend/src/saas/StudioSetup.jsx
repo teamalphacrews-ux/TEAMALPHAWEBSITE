@@ -1,6 +1,7 @@
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ImagePlus, LogOut, RotateCcw } from 'lucide-react';
+import { useLoginWelcome } from './useLoginWelcome';
 import { useAuth } from '../context/AuthContext';
 import { normalizeOverviewPreferences } from '../utils/overviewPreferences';
 import StudioProductBrand from '../components/StudioProductBrand';
@@ -78,6 +79,7 @@ function setupTheme(storageKey, media) {
 
 export function StudioSetupFrame({ children, onSignOut, workspacePicker }) {
   const { user } = useAuth();
+  const loginWelcome = useLoginWelcome();
   const memberId = user?._id || user?.id || user?.email || 'current';
   const epoch = user?.workspaceDataVersion > 0 ? ':epoch-' + user.workspaceDataVersion : '';
   const storageKey = 'teamalpha-studio-preferences:' + memberId + epoch;
@@ -107,7 +109,10 @@ export function StudioSetupFrame({ children, onSignOut, workspacePicker }) {
         {onSignOut && <button type="button" className="studio-setup-signout" onClick={onSignOut}><LogOut size={16} aria-hidden="true" />Sign out</button>}
       </div>
     </header>
-    <main className="studio-setup-main">{children}</main>
+    <main className="studio-setup-main">
+      {loginWelcome && <p className="studio-setup-welcome" dir="auto">{loginWelcome}</p>}
+      {children}
+    </main>
   </div>;
 }
 

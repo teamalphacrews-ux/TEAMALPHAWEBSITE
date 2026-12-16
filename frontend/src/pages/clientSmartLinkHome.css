@@ -62,6 +62,14 @@
       -webkit-backdrop-filter: none;
     }
 
+    /* Keep the light text readable even over a white cover photo. */
+    & .cp-welcome::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgb(0 0 0 / 60%);
+    }
+
     & .cp-welcome-content {
       position: relative;
       width: 100%;

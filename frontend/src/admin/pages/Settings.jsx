@@ -2,9 +2,14 @@ import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { hasFullModuleAccess } from '../../utils/moduleAccess';
 import { canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import StudioButton from '../components/common/StudioButton';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { Save, Search, X, ArrowLeft, ChevronRight, RotateCcw, SlidersHorizontal, Building2, Palette, Wallet, Bell, Mail, Workflow, Eye, ShieldCheck, Database, Plug, Languages, Volume2, Smartphone, ListChecks } from 'lucide-react';
+import {
+  Save, Search, X, ArrowLeft, ChevronRight, RotateCcw, UserRound, UsersRound, CircleUserRound,
+  SlidersHorizontal, Languages, Globe, Volume2, Smartphone, Building2, Camera,
+  Palette, Wallet, Bell, BellRing, Mail, ListChecks, FilePenLine, Workflow,
+  Clapperboard, Eye, Link2, Plug, PlugZap, ShieldCheck, Database,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import axios from 'axios';
 import { WorkspaceError, WorkspaceEmpty } from '../components/operations/WorkspaceUI';
@@ -17,9 +22,9 @@ import { useAuth } from '../../context/AuthContext';
 import StudioAppIcon from '../components/common/StudioAppIcon';
 import SettingsEditor from '../components/settings/SettingsEditor';
 import DocumentAutomationSummary from '../components/settings/DocumentAutomationSummary';
-import { saasRequest, workspaceId } from '../../saas/api';
+import { isWorkspaceSession, saasRequest, workspaceId } from '../../saas/api';
 import { canReviewStudioSetup, STUDIO_SETUP_REVIEW_PATH } from '../../saas/studioSetupAccess';
-import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
+import { IS_COMMERCIAL_DEPLOYMENT, SAAS_RELEASE_ENABLED } from '../../saas/release';
 import { SettingsDisclosures } from '../components/settings/SettingsDisclosures';
 import WorkspacePreferences from '../components/settings/WorkspacePreferences';
 import LocalePreferences from '../components/settings/LocalePreferences';
@@ -30,6 +35,7 @@ import { formatWorkspaceTime } from '../../utils/workspaceLocale';
 import NativeDeviceSettings from '../../native/NativeDeviceSettings';
 import SecurityRecoveryPanel from '../components/settings/SecurityRecoveryPanel';
 import StudioStartFresh from '../components/settings/StudioStartFresh';
+import AccountDetails from '../components/settings/AccountDetails';
 import { canResetStudioData, resetCompletionNotice, studioResetNoticeKey } from '../../utils/studioDataReset';
 import { settingsWithDefaults, changedSettingsSections, settingsSectionKeys, restoreSettingsSection } from '../../utils/settingsEditorState';
 import { changedQuotePresetLists, quotePresetGroups, quotePresetListError } from '../../utils/quotePresets';
@@ -38,9 +44,40 @@ import './studioSettings.css';
 import './settingsGrouped.css';
 
 const groupNames = ['Personal', 'Studio', 'Workflow', 'Workspace management'];
-const personalSectionIds = ['workspace', 'language', 'notifications', 'device'];
+const personalSectionIds = ['account', 'workspace', 'language', 'notifications', 'device'];
+
+// Keep the fuller descriptions in the editor and searchable from the directory.
+const directoryHints = {
+  account: 'Name, sign-in and account deletion',
+  workspace: 'Appearance, text size and layout',
+  language: 'Language, dates and time zone',
+  notifications: 'Sounds, banners and quiet hours',
+  device: 'Privacy lock, push alerts and drafts',
+  profile: 'Business name and contact details',
+  branding: 'Logo, colours and document styles',
+  billing: 'UPI, bank details and payment plans',
+  automation: 'Client reminders and team alerts',
+  communication: 'Sender details and message defaults',
+  'quote-presets': 'Items, digital copies and albums',
+  production: 'Checklists and delivery stages',
+  client: 'What clients can see in shared links',
+  connections: 'Email, calendar and connected apps',
+  security: 'Permissions and signed-in devices',
+  backups: 'Restore records or reset your studio',
+};
+
+const studioSymbols = {
+  language: Globe,
+  profile: Camera,
+  automation: BellRing,
+  'quote-presets': FilePenLine,
+  production: Clapperboard,
+  client: Link2,
+  connections: PlugZap,
+};
 
 const sections = [
+  ['account', 'Account details', 'Manage your name and review your sign-in and studio access.', CircleUserRound, 'indigo', 'Personal', 'email first last name profile password Google Apple membership delete account permanently close remove'],
   ['workspace', 'My workspace', 'Appearance, text size, layout and overview.', SlidersHorizontal, 'violet', 'Personal', 'dark light daylight system theme color colour palette font text size slider overall view small default big spacing density animations reduced motion homepage landing dashboard cards order reset'],
   ['language', 'Language & region', 'Choose your language, date formats and time zone.', Languages, 'blue', 'Personal', 'Indian Hindi Bengali Marathi Telugu Tamil Gujarati Urdu Kannada Odia Malayalam English country region locale timezone date time numbers'],
   ['notifications', 'Sound & notifications', 'Your in-app sounds, banners and quiet hours.', Volume2, 'rose', 'Personal', 'sound volume tone chime bell notification badge banner quiet hours do not disturb alerts mute'],
@@ -58,7 +95,15 @@ const sections = [
   ['backups', IS_COMMERCIAL_DEPLOYMENT ? 'Data management' : 'Backups & recovery',
     IS_COMMERCIAL_DEPLOYMENT ? 'Restore deleted records or reset your studio.' : 'Back up, restore or reset your studio data.',
     Database, 'blue', 'Workspace management', IS_COMMERCIAL_DEPLOYMENT ? 'reset start fresh delete remove all workspace data recovery bin restore' : 'master reset delete all data backup restore export download retention bin trash'],
-].map(([id, title, description, icon, tone, group, keywords]) => ({ id, title, description, icon, tone, group, keywords }));
+].map(([id, title, description, icon, tone, group, keywords]) => ({
+  id, title, description, tone, group, keywords,
+  icon: IS_COMMERCIAL_DEPLOYMENT ? studioSymbols[id] || icon : icon,
+  hint: IS_COMMERCIAL_DEPLOYMENT ? directoryHints[id] || description : description,
+}));
+
+function SettingsIcon({ section, size }) {
+  return <StudioAppIcon icon={section.icon} tone={section.tone} size={size} className={`settings-icon-${section.id}`} />;
+}
 
 export default function Settings() {
   const { data, loading, error, reload } = useWorkspaceData(['/api/studio/settings']);
@@ -66,8 +111,10 @@ export default function Settings() {
   const fullAccess = hasFullModuleAccess(user);
   const canManageSettings = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'settings');
   const canManageQuotePresets = fullAccess && canManageSettings;
+  const hasAccount = SAAS_RELEASE_ENABLED && !user?.isPreview && user?.accountId && (user._id || user.id) && isWorkspaceSession({ user, token });
   const managedSections = sections.filter(section =>
-    (section.id !== 'backups' || !IS_COMMERCIAL_DEPLOYMENT || canResetStudioData(user))
+    (section.id !== 'account' || hasAccount)
+    && (section.id !== 'backups' || !IS_COMMERCIAL_DEPLOYMENT || canResetStudioData(user))
     && (section.id !== 'quote-presets' || canManageQuotePresets));
   const availableSections = fullAccess ? managedSections : managedSections.filter(section => personalSectionIds.includes(section.id) || ['profile', 'branding', 'connections', 'security'].includes(section.id));
   const { preferences, resolvedTheme } = useStudioPreferences();
@@ -81,6 +128,7 @@ export default function Settings() {
   const [photoUploading, setPhotoUploading] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [confirmation, setConfirmation] = useState(null), [savedAt, setSavedAt] = useState(null);
+  const saveBar = useRef(null);
   const saveLock = useRef(false), heading = useRef(null), pageTop = useRef(null), searchInput = useRef(null);
   const actionGate = useRef(createSettingsActionGate());
   const reviewRequest = useRef(null);
@@ -119,7 +167,7 @@ export default function Settings() {
   const showSetupAction = IS_COMMERCIAL_DEPLOYMENT && canReviewStudioSetup(user);
   const matching = availableSections.filter(section => {
     const setupKeywords = showSetupAction && section.id === 'profile' ? 'restart studio setup' : '';
-    const text = [section.title, t(section.title), section.description, section.keywords, setupKeywords].join(' ').toLocaleLowerCase();
+    const text = [section.title, t(section.title), section.description, section.hint, section.keywords, setupKeywords].join(' ').toLocaleLowerCase();
     return words.every(word => text.includes(word));
   });
   const edit = updateValues => {
@@ -142,13 +190,37 @@ export default function Settings() {
     else next.delete('section');
     return { pathname: '/admin/settings', search: next.toString() };
   };
-  const focusSection = event => {
-    if (event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey || event?.button > 0) return;
-    requestAnimationFrame(() => {
-      heading.current?.focus({ preventScroll: true });
-      pageTop.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
-    });
-  };
+  // Wait for the destination to mount. A frame scheduled by the click can
+  // still see the outgoing page during a router transition.
+  const visibleSection = browsing ? null : tab;
+  const previousSection = useRef(visibleSection);
+  useLayoutEffect(() => {
+    if (visibleSection === previousSection.current) return;
+    previousSection.current = visibleSection;
+    heading.current?.focus({ preventScroll: true });
+    pageTop.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [visibleSection]);
+  // The first edit adds a sticky footer after the browser has focused the field.
+  // Recheck on focus and when the list of unsaved sections changes height.
+  useLayoutEffect(() => {
+    const footer = saveBar.current;
+    const page = pageTop.current;
+    if (!IS_COMMERCIAL_DEPLOYMENT || !footer || !page) return;
+    const revealField = () => {
+      const field = document.activeElement;
+      if (!page.contains(field) || !field.matches('input, textarea, select')) return;
+      if (field.getBoundingClientRect().bottom + 12 > footer.getBoundingClientRect().top) {
+        field.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    };
+    const observer = new ResizeObserver(revealField);
+    observer.observe(footer);
+    page.addEventListener('focusin', revealField);
+    return () => {
+      observer.disconnect();
+      page.removeEventListener('focusin', revealField);
+    };
+  }, [dirty, canManageSettings]);
   const updateSearch = value => {
     const next = new URLSearchParams(params);
     if (value) next.set('search', value);
@@ -260,20 +332,31 @@ export default function Settings() {
     workspace: preferences.theme === 'system' ? 'Device setting' : resolvedTheme === 'dark' ? 'Dark mode' : 'Daylight',
     notifications: preferences.notificationSound ? 'Sound on' : 'Silent',
   };
-  const sectionLink = (section, compact = false) => (
-    <Link key={section.id} to={sectionLocation(section.id)} onClick={focusSection}
-      className={'settings-directory-link' + (compact ? ' is-compact' : '') + (!browsing && tab === section.id ? ' is-current' : '')}
-      aria-current={!browsing && tab === section.id ? 'page' : undefined}>
-      {!compact && <StudioAppIcon icon={section.icon} tone={section.tone} size={32} />}
-      <span className="settings-row-label">
-        <strong lang={preferences.language} dir="auto">{t(section.title)}</strong>
-        {!compact && <small>{section.description}</small>}
-      </span>
-      {!compact && rowValues[section.id] && <span className="settings-row-value">{rowValues[section.id]}</span>}
-      {changed.includes(section.id) && <span className="settings-unsaved-dot" role="img" aria-label="Unsaved changes" />}
-      {!compact && <ChevronRight size={15} aria-hidden="true" />}
-    </Link>
-  );
+  const ScopeIcon = personalSection ? UserRound : UsersRound;
+  const scopeNote = <span className="settings-scope-note">
+    {IS_COMMERCIAL_DEPLOYMENT && <ScopeIcon size={16} aria-hidden="true" />}
+    {personalSection ? 'Applies to you' : 'Shared with your studio'}
+  </span>;
+  const sectionLink = (section, compact = false) => {
+    const value = !compact && rowValues[section.id] && <span className="settings-row-value">{rowValues[section.id]}</span>;
+    return (
+      <Link key={section.id} to={sectionLocation(section.id)}
+        className={'settings-directory-link' + (compact ? ' is-compact' : '') + (!browsing && tab === section.id ? ' is-current' : '')}
+        aria-current={!browsing && tab === section.id ? 'page' : undefined}>
+        {(!compact || IS_COMMERCIAL_DEPLOYMENT) && (
+          <SettingsIcon section={section} size={compact ? 28 : IS_COMMERCIAL_DEPLOYMENT ? 36 : 32} />
+        )}
+        <span className="settings-row-label">
+          <strong lang={preferences.language} dir="auto">{t(section.title)}</strong>
+          {IS_COMMERCIAL_DEPLOYMENT && value}
+          {!compact && <small>{section.hint}</small>}
+        </span>
+        {!IS_COMMERCIAL_DEPLOYMENT && value}
+        {changed.includes(section.id) && <span className="settings-unsaved-dot" role="img" aria-label="Unsaved changes" />}
+        {!compact && <ChevronRight size={15} aria-hidden="true" />}
+      </Link>
+    );
+  };
   const saveAll = () => {
     const activeForm = document.getElementById('studio-settings-form');
     if (activeForm && !activeForm.reportValidity()) return;
@@ -282,6 +365,9 @@ export default function Settings() {
     }
     saveSettings().catch(() => {});
   };
+  const unsavedLabel = changed.length === 1
+    ? (IS_COMMERCIAL_DEPLOYMENT ? 'Unsaved changes' : '1 section with unsaved changes')
+    : changed.length + ' sections with unsaved changes';
   const sectionStatus = changed.includes(tab)
     ? 'Unsaved changes in this section'
     : savedAt && values ? 'Saved at ' + formatWorkspaceTime(savedAt, preferences, values.timezone) : 'Changes apply after saving';
@@ -296,7 +382,6 @@ export default function Settings() {
         event.preventDefault();
         if (searching && matching.length === 1) {
           navigate(sectionLocation(matching[0].id));
-          focusSection();
         }
       }}>
         <div className="settings-search">
@@ -335,7 +420,8 @@ export default function Settings() {
       </section>
     </> : <>
       <div className="settings-detail-toolbar">
-        <Link className="settings-back-button" to={sectionLocation()} onClick={focusSection}><ArrowLeft size={17} aria-hidden="true" />{t('All settings')}</Link>
+        <Link className="settings-back-button" to={sectionLocation()}><ArrowLeft size={17} aria-hidden="true" />{t('All settings')}</Link>
+        {IS_COMMERCIAL_DEPLOYMENT && scopeNote}
       </div>
       <div className="settings-layout">
         <aside className="settings-rail">
@@ -346,15 +432,15 @@ export default function Settings() {
         </aside>
         <div className="settings-content">
           <header className="settings-section-heading">
-            <StudioAppIcon icon={current.icon} tone={current.tone} size={40} />
+            <SettingsIcon section={current} size={IS_COMMERCIAL_DEPLOYMENT ? 44 : 40} />
             <div>
               <h1 tabIndex={-1} ref={heading} lang={preferences.language} dir="auto">{t(current.title)}</h1>
               <p>{current.description}</p>
             </div>
-            <span className="settings-scope-note">{personalSection ? 'Applies to you' : 'Shared with your studio'}</span>
+            {!IS_COMMERCIAL_DEPLOYMENT && scopeNote}
           </header>
           {!personalSection && !commercialData && <WorkspaceError error={error} retry={reload} />}
-          {personalSection ? <SettingsDisclosures key={tab}>
+          {tab === 'account' ? <AccountDetails disabled={busy || photoUploading} /> : personalSection ? <SettingsDisclosures key={tab}>
             {tab === 'device' ? <NativeDeviceSettings /> :
               tab === 'workspace' ? <WorkspacePreferences /> :
                 tab === 'language' ? <LocalePreferences studioTimezone={values?.timezone} /> : <NotificationPreferences />}
@@ -403,11 +489,11 @@ export default function Settings() {
       </div>
     </>}
     {dirty && canManageSettings && (
-      <footer className="settings-save-bar has-changes">
+      <footer ref={saveBar} className="settings-save-bar has-changes">
         <div className="settings-save-status" role="status">
           <span className="settings-unsaved-dot" aria-hidden="true" />
           <span>
-            <strong>{busy ? 'Saving studio settings…' : photoUploading ? 'Uploading photo…' : changed.length === 1 ? '1 section with unsaved changes' : changed.length + ' sections with unsaved changes'}</strong>
+            <strong>{busy ? 'Saving studio settings…' : photoUploading ? 'Uploading photo…' : unsavedLabel}</strong>
             <small>{changed.map(id => availableSections.find(section => section.id === id)?.title).filter(Boolean).join(' · ')}</small>
           </span>
         </div>

@@ -3,6 +3,7 @@ import { Download, RefreshCw, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { saasRequest, workspaceId } from '../../../saas/api';
 import API from '../../../utils/apiConfig';
+import { checkCopyEstimate, describeCopy, verifyDataCopy } from '../../../utils/studioDataCopy';
 import {
   assertStudioResetSession, canConfirmStudioReset, canDownloadStudioBackup, canResetStudioData,
   readStudioResetStatus, resetRevisionCompleted, STUDIO_RESET_CONFIRMATION, studioResetIssue, verifyStudioResetResult,
@@ -39,7 +40,8 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [operation, setOperation] = useState('');
-  const [downloaded, setDownloaded] = useState(false);
+  const [downloaded, setDownloaded] = useState(null);
+  const [estimate, setEstimate] = useState(null);
   const [needsCheck, setNeedsCheck] = useState(false);
   const pending = useRef(null), attemptedReset = useRef(null), notice = useRef(null);
   const context = { token, studioId };
@@ -55,6 +57,8 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
         onComplete({ ...status, success: true, setupRequired: false });
         return;
       }
+      setEstimate(last => last?.revision === status.revision ? last : null);
+      setDownloaded(last => last?.revision === status.revision ? last : null);
       setReview({ status });
       setNeedsCheck(false);
     }).catch(failure => {
@@ -76,6 +80,18 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
   const blocked = status?.eligible === false;
   const showCheck = blocked || Boolean(review?.error) || needsCheck;
   const showBackup = canDownloadStudioBackup(status) && !needsCheck;
+  // Retry only the read-only status request. Never repeat a destructive POST.
+  const retry = status?.maintenance?.retryAfterSeconds;
+  useEffect(() => {
+    if (!blocked || busy || needsCheck || !Number.isFinite(retry) || retry <= 0 ||
+        !['busy', 'recovering', 'unconfirmed'].includes(status.maintenance.state)) return;
+    const timer = window.setTimeout(() => {
+      if (!pending.current) setAttempt(previous => previous + 1);
+    }, Math.max(5, retry) * 1000);
+    return () => window.clearTimeout(timer);
+  }, [blocked, busy, needsCheck, status, retry]);
+
+  const checking = blocked && ['busy', 'recovering', 'unconfirmed'].includes(status.maintenance?.state);
   const problem = review?.error || (blocked ? studioResetIssue(status, status.phase) : '');
   // On phones the submit button remains fixed while the contents scroll.
   // Reveal the outcome even if the owner was at the bottom of the form.
@@ -87,26 +103,33 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
 
   const checkAgain = () => {
     if (pending.current) return;
-    setReview(null); setError(''); setConfirmation(''); setNeedsCheck(false);
+    setReview(null); setEstimate(null); setDownloaded(null); setError(''); setConfirmation(''); setNeedsCheck(false);
     setAttempt(previous => previous + 1);
   };
 
-  const download = async () => {
+  const prepareCopy = async estimateOnly => {
     if (pending.current || !showBackup) return;
     const controller = new AbortController();
     pending.current = controller;
-    setOperation('download'); setError('');
-    const timer = window.setTimeout(() => controller.abort(), 60000);
+    setOperation(estimateOnly ? 'estimate' : 'download'); setError('');
+    setDownloaded(null);
+    const timer = window.setTimeout(() => controller.abort(), 180000);
     try {
       assertStudioResetSession(context, localStorage);
+      if (estimateOnly) {
+        const result = await saasRequest(resetPath + '/backup?estimate=1', { expectedToken: token, signal: controller.signal });
+        if (pending.current !== controller || controller.signal.aborted) return;
+        assertStudioResetSession(context, localStorage);
+        setEstimate({ ...checkCopyEstimate(result, status), revision: status.revision });
+        return;
+      }
       const nativeContext = captureWorkspaceContext();
       const response = await fetch(API + '/api/saas' + resetPath + '/backup', { signal: controller.signal, headers: { Authorization: 'Bearer ' + token } });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
         throw new Error(result.msg || result.error || 'The data copy could not be prepared. Try again, or continue without a download.');
       }
-      if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('The server did not return a valid data file. Try the download again.');
-      const blob = await response.blob();
+      const { blob, records, bytes } = await verifyDataCopy(response, status);
       if (pending.current !== controller || controller.signal.aborted) return;
       assertStudioResetSession(context, localStorage);
       const filename = 'studio-x-os-data-' + studioId + '-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -116,9 +139,12 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
         anchor.href = url; anchor.download = filename; document.body.appendChild(anchor); anchor.click(); anchor.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
-      if (pending.current === controller) setDownloaded(true);
+      if (pending.current === controller) {
+        setEstimate(null);
+        setDownloaded({ records, bytes, revision: status.revision });
+      }
     } catch (failure) {
-      if (pending.current === controller) setError(controller.signal.aborted ? 'The download took too long. Try the backup again.' : failure.message);
+      if (pending.current === controller) setError(controller.signal.aborted ? 'The request took too long. Try again before resetting.' : failure.message);
     } finally {
       window.clearTimeout(timer);
       if (pending.current === controller) { pending.current = null; setOperation(''); }
@@ -156,9 +182,18 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
 
   const name = status?.workspaceName || studioName || 'this studio';
   const backup = showBackup && <section className="studio-reset-download" aria-labelledby={formId + '-download'}>
-    <div><h3 id={formId + '-download'}>Download a data copy <span>(optional)</span></h3><p>A JSON copy of business records. Passwords, keys and uploaded file bytes are excluded. Keep originals separately.</p></div>
-    <StudioButton type="button" icon={Download} disabled={busy} loading={operation === 'download'} loadingLabel="Preparing backup" onClick={download}>{downloaded ? 'Download again' : 'Download backup'}</StudioButton>
-    {downloaded && <p role="status">The file download or device save started. Check that your copy is saved before continuing.</p>}
+    <div>
+      <h3 id={formId + '-download'}>Download backup <span>(optional)</span></h3>
+      <p>Keep a JSON copy for your records. It excludes passwords, keys and uploaded files. Save originals separately. This copy can’t restore your studio.</p>
+    </div>
+    <div className="studio-copy-controls">
+      <StudioButton type="button" icon={Download} disabled={busy || estimate?.downloadable === false} loading={operation === 'download'} loadingLabel="Preparing and verifying backup" onClick={() => prepareCopy(false)}>{downloaded ? 'Download again' : 'Download backup'}</StudioButton>
+      <StudioButton type="button" variant="ghost" disabled={busy} loading={operation === 'estimate'} loadingLabel="Checking size" onClick={() => prepareCopy(true)}>{estimate ? 'Recheck size' : 'Check size'}</StudioButton>
+    </div>
+    {estimate && <p role="status">Estimated copy · {describeCopy(estimate)}
+      {!estimate.downloadable && <> · This exceeds the {(estimate.maxBytes / 1024 ** 2).toFixed(0)} MiB limit. Contact support for a larger export before resetting.</>}
+    </p>}
+    {downloaded && <p role="status">Verified · {describeCopy(downloaded)}. Check that the file saved to your device before continuing.</p>}
     {error && <OperationsError>{error}</OperationsError>}
   </section>;
   return <OperationsModal title="Reset studio data" description={`Permanently clear the business data in ${name}. Your sign-in and studio plan stay active.`}
@@ -172,8 +207,10 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
       {(!review || problem || needsCheck || interrupted || operation === 'reset') &&
         <div ref={notice} className="studio-reset-status">
           {!review && <OperationsLoading label="Checking owner access and reset status…" />}
-          {problem && <OperationsError>{problem}</OperationsError>}
-          {status?.code === 'WORKSPACE_UNCERTAIN_READERS' && <p className="studio-reset-reference">
+          {problem && (checking
+            ? <div className="studio-reset-progress" role="status"><RefreshCw size={18} aria-hidden="true" /><p>{problem}</p></div>
+            : <OperationsError>{problem}</OperationsError>)}
+          {!checking && (status?.code === 'WORKSPACE_UNCERTAIN_READERS' || status?.maintenance?.state === 'support_required') && <p className="studio-reset-reference">
             Support reference <code>{status.workspaceId}/{status.revision}</code>
           </p>}
           {needsCheck && <OperationsError>{error}</OperationsError>}

@@ -1,6 +1,10 @@
 import { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Save, ShieldCheck } from 'lucide-react';
+import { X, Save, ShieldCheck, CircleUserRound, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { canAccessStudioPath } from '../../../utils/moduleAccess';
+import { SAAS_RELEASE_ENABLED } from '../../../saas/release';
+import { roleLabel } from '../../../saas/workspaceValues';
 import axios from 'axios';
 import { useAuth } from '../../../context/AuthContext';
 import useStudioDialog from '../studio/useStudioDialog';
@@ -14,6 +18,7 @@ export default function AdminProfileModal({ profile, onClose, onSave }) {
   const savingRef = useRef(false);
   const dialogRef = useStudioDialog(onClose, { canClose: !busy });
   const { logout } = useAuth();
+  const hasAccount = SAAS_RELEASE_ENABLED && canAccessStudioPath(profile, '/admin/account');
   const save = async event => {
     event.preventDefault();
     if (savingRef.current || !name.trim()) return;
@@ -30,7 +35,11 @@ export default function AdminProfileModal({ profile, onClose, onSave }) {
       <form onSubmit={save}>
         {error && <div className="studio-error" role="alert">{error}</div>}
         <label className="studio-field">Display name<input className="studio-input" value={name} onChange={event => setName(event.target.value)} autoComplete="name" maxLength={100} required data-autofocus /></label>
-        <p className="studio-muted studio-profile-identity"><ShieldCheck size={15} />Studio administrator <span style={{ marginLeft: 'auto' }}>{profile?.email}</span></p>
+        <p className="studio-muted studio-profile-identity"><ShieldCheck size={15} />{hasAccount ? roleLabel(profile.workspaceRole) : 'Studio administrator'} <span style={{ marginLeft: 'auto' }}>{profile?.email}</span></p>
+        {hasAccount && !busy && <Link className="studio-button" onClick={onClose}
+          to={canAccessStudioPath(profile, '/admin/settings') ? '/admin/settings?section=account' : '/admin/account'}>
+          <CircleUserRound size={16} aria-hidden="true" />Account details<ChevronRight size={16} aria-hidden="true" />
+        </Link>}
         <div className="studio-modal-footer"><button className="studio-button" type="button" onClick={logout}>Sign out</button><button className="studio-button primary" disabled={busy}><Save size={14} />{busy ? 'Saving…' : 'Save profile'}</button></div>
       </form>
     </section>

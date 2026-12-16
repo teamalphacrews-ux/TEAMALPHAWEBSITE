@@ -69,6 +69,21 @@ test('a later instalment with an identical amount cannot launch checkout for the
   assert.equal(paymentOptions(equal, { ...selection, rowNumber: 2 }).razorpayTest, false);
 });
 
+test('a refreshed schedule disables every method on an already credited or changed row', () => {
+  const selection = { allowCheckout: true, amountPaise: 15000, rowNumber: 1 };
+  const saved = { ...invoice, acceptedPaymentMethods: ['UPI', 'BANKING'], studio: {
+    ...invoice.studio, upiId: 'example@bank', bankDetails: 'Fixture account',
+  } };
+  assert.ok(paymentOptions(saved, selection).upiUrl);
+  for (const advancePaid of [101, 250]) {
+    const options = paymentOptions({ ...saved, advancePaid }, selection);
+    assert.equal(options.reason, 'instalment_changed');
+    assert.equal(options.available, false);
+    assert.equal(options.upiUrl, '');
+    assert.equal(options.bankDetails, '');
+  }
+});
+
 test('iOS app choices and Android chooser share validated UPI fields and owner previews cannot launch', () => {
   const { upiUrl } = paymentOptions({ ...invoice, studio: { name: 'A & B Studio', upiId: 'example@bank' } });
   const query = upiUrl.slice('upi://pay?'.length);
@@ -202,4 +217,42 @@ test('closing a link during script loading cancels checkout before creating an o
   await task;
   assert.equal(requests.length, 0);
   assert.equal(opened.length, 0);
+});
+
+test('automatic capture checks reuse the signed test receipt and stop after verification', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let count = 0;
+  const { gateway, states, requests, refreshed } = harness({ verify: () => {
+    if (++count === 1) throw new Error('offline');
+    return { status: count === 2 ? 'pending' : 'verified' };
+  } });
+  await gateway.run(15000);
+  assert.equal(states.at(-1), 'pending');
+  for (const delay of [2000, 5000, 60000]) {
+    t.mock.timers.tick(delay);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(states.at(-1), 'verified');
+  assert.equal(refreshed.length, 1);
+  assert.equal(requests.length, 4);
+  assert.deepEqual(requests.slice(1), Array(3).fill({ url: publicInvoice + '/payments/verify', body: receipt }));
+});
+
+test('limited retries leave manual recheck available and disposal cancels timers', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const cancel of [true, false]) {
+    const { gateway, requests, refreshed, states } = harness({ verify: () => ({ status: 'pending' }) });
+    await gateway.run(15000);
+    if (cancel) gateway.dispose();
+    for (let index = 0; index < 6; index++) {
+      t.mock.timers.tick(60000);
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    assert.equal(requests.length, cancel ? 2 : 5);
+    await gateway.run(90000);
+    assert.equal(requests.length, cancel ? 2 : 6);
+    assert.deepEqual(requests.at(-1).body, receipt);
+    assert.equal(refreshed.length, 0);
+    assert.equal(states.at(-1), 'pending');
+  }
 });

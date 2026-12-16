@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUpRight, Menu, X } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Maximize2, Menu, X } from 'lucide-react';
 import { PRODUCT_BRAND } from './productBrandAssets';
 import { homeImage } from './homeScreens';
+import { Lightbox } from './HomeGallery';
 
 const chapters = [
   ['sos-main', 'Overview'], ['product-demo', 'Workspace'], ['on-the-go', 'Mobile'],
@@ -71,16 +72,55 @@ export function HomeNav() {
   </>;
 }
 
+const openingScreens = [
+  { key: 'overview', title: 'Overview', alt: 'Today’s tasks, projects and payments', dark: true },
+  { key: 'project', title: 'Projects', alt: 'A booked project, its schedule and delivery checklist', position: 'near-left' },
+  { key: 'finance', title: 'Finance', alt: 'Studio finance and booking payments', position: 'near-right' },
+  { key: 'calendar', title: 'Calendar', alt: 'Studio shoot calendar', position: 'far-left', tablet: true },
+  { key: 'tasks', title: 'Tasks', alt: 'Production tasks and upcoming deadlines', position: 'far-right', tablet: true },
+];
+
+function openingShot(screen) {
+  const device = screen.tablet ? 'tablet' : 'phone';
+  return { device, title: screen.title, src: homeImage(screen.key, device, screen.dark) };
+}
+
 export function HomeScreens({ wide = false }) {
-  return <div className="xh-ensemble">
-    {wide && <img className="xh-print xh-far-left" src={homeImage('calendar', 'tablet')} alt="Studio shoot calendar" loading="lazy" width="820" height="1180" />}
-    <img className="xh-print xh-near-left" src={homeImage('project', 'phone')} alt="A booked project, its schedule and delivery checklist" width="393" height="852" />
-    {wide && <img className="xh-print xh-far-right" src={homeImage('tasks', 'tablet')} alt="Production tasks and upcoming deadlines" loading="lazy" width="820" height="1180" />}
-    <img className="xh-print xh-near-right" src={homeImage('finance', 'phone')} alt="Studio finance and booking payments" width="393" height="852" />
-    <div className="xh-handset">
-      <img className="xh-display" src={homeImage('overview', 'phone', true)} fetchPriority="high" width="393" height="852" alt="Studio X OS Overview showing tasks, projects and payments in a sample studio" />
+  const [phone, setPhone] = useState(() => wide && window.matchMedia('(max-width: 700px)').matches);
+  const [selected, setSelected] = useState(openingScreens[0]);
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (!wide) return;
+    const media = window.matchMedia('(max-width: 700px)');
+    const resize = () => setPhone(media.matches);
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, [wide]);
+
+  const current = phone ? selected : openingScreens[0];
+  const sideScreens = wide ? openingScreens.slice(1) : openingScreens.slice(1, 3);
+  return <>
+    <div className="xh-ensemble">
+      {!phone && sideScreens.map(screen => {
+        const shot = openingShot(screen);
+        const className = 'xh-print xh-' + screen.position;
+        const image = <img key={screen.key} className={wide ? undefined : className} src={shot.src} alt={screen.alt}
+          loading={screen.tablet ? 'lazy' : 'eager'} width={screen.tablet ? 820 : 393} height={screen.tablet ? 1180 : 852} />;
+        return wide ? <button key={screen.key} className={className} type="button" aria-label={'Enlarge ' + screen.title}
+          onClick={() => setPreview(shot)}>{image}</button> : image;
+      })}
+      <div className="xh-handset">
+        <img className="xh-display" src={openingShot(current).src} fetchPriority="high" width="393" height="852" alt={current.alt} />
+        {wide && <button type="button" className="xh-open-shot" aria-label={'Enlarge ' + current.title}
+          onClick={() => setPreview(openingShot(current))}><Maximize2 size={16} aria-hidden="true" /></button>}
+      </div>
     </div>
-  </div>;
+    {phone && <div className="xh-shot-picker" role="group" aria-label="Studio previews">
+      {openingScreens.slice(0, 3).map(screen => <button key={screen.key} type="button" aria-pressed={screen === current}
+        onClick={() => setSelected(screen)}>{screen.title}</button>)}
+    </div>}
+    {preview && <Lightbox {...preview} close={() => setPreview(null)} />}
+  </>;
 }
 
 export function HomeHeadline() {

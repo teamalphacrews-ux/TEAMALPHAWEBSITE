@@ -40,14 +40,14 @@ export function SignupFrame({ title, description, children, signIn = false, show
   </div>;
 }
 
-export function PasswordField({ value, onChange, minLength = 12, label = 'Password', autoComplete = 'new-password', description }) {
+export function PasswordField({ value, onChange, name = 'password', minLength = 12, label = 'Password', autoComplete = 'new-password', description }) {
   const inputId = useId();
   const helpId = description ? inputId + '-help' : undefined;
   const [visible, setVisible] = useState(false);
   return <div className="saas-field">
     <label htmlFor={inputId}>{label}</label>
     <div className="saas-password">
-      <input id={inputId} name="password" type={visible ? 'text' : 'password'} value={value} onChange={onChange} minLength={minLength} maxLength={256} required autoComplete={autoComplete} aria-describedby={helpId} />
+      <input id={inputId} name={name} type={visible ? 'text' : 'password'} value={value} onChange={onChange} minLength={minLength} maxLength={256} required autoComplete={autoComplete} aria-describedby={helpId} />
       <button type="button" onClick={() => setVisible(previous => !previous)} aria-label={visible ? 'Hide password' : 'Show password'}>{visible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button>
     </div>
     {description && <p id={helpId} className="saas-form-help">{description}</p>}

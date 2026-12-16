@@ -80,6 +80,11 @@ html:has(.xh), body:has(.xh) { margin: 0; background: #fff; color-scheme: light;
 .xh-near-left { left: 20.8%; }
 .xh-near-right { right: 20.8%; }
 .xh-handset { position: absolute; height: 100%; aspect-ratio: 389 / 800; inset: 0; margin: auto; border-radius: 18% / 9%; box-shadow: 0 14px 35px #20160e30; background: black; }
+.xh-hero .xh-print { aspect-ratio: 393 / 852; overflow: hidden; cursor: zoom-in; }
+.xh-hero :is(.xh-far-left,.xh-far-right) { aspect-ratio: 820 / 1180; }
+.xh-hero .xh-print img { width: 100%; height: 100%; object-fit: contain; }
+.xh .xh-open-shot { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: zoom-in; }
+.xh-open-shot svg { display: none; }
 .xh-handset::after { content: ''; position: absolute; inset: 0; background: url('/assets/studio-x-os/devices/iphone-18-pro-2026.png') center / contain no-repeat; }
 .xh-handset .xh-display { position: absolute; inset: 7% 4.37% 3.5%; width: 91.26%; height: 89.5%; object-fit: contain; }
 @media (prefers-reduced-motion: no-preference) {
@@ -96,6 +101,7 @@ html:has(.xh), body:has(.xh) { margin: 0; background: #fff; color-scheme: light;
 }
 @media (max-width: 700px) {
   .xh { --gutter: max(18px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .xh .xh-head :is(.xh-brand, .xh-btn) { min-height: 44px; }
   .xh .xh-head { height: calc(62px + env(safe-area-inset-top)); gap: 13px; }
   .xh .xh-brand { font-size: 18px; gap: 4px; }
   .xh-brand img { width: 31px; height: 31px; }
@@ -104,12 +110,17 @@ html:has(.xh), body:has(.xh) { margin: 0; background: #fff; color-scheme: light;
   .xh-head nav[data-open=true] { display: grid; gap: 0; position: absolute; inset: 100% 0 auto; border-radius: 18px; padding: 12px 22px; background: #fff; box-shadow: 0 12px 48px #1112; }
   .xh .xh-head .xh-btn { font-size: 13px; padding: 8px 12px; gap: 4px; }
   .xh-bar { padding: 5px 9px; gap: clamp(3px,1.3vw,10px); }
-  .xh .xh-bar a { font-size: clamp(12px, 3.1vw, 14px); min-height: 42px; padding: 6px clamp(5px, 2vw, 14px); }
-  .xh-hero { padding: 38px 0 56px; }
+  .xh .xh-bar a { font-size: clamp(12px, 3.1vw, 14px); min-height: 44px; padding: 6px clamp(5px, 2vw, 14px); }
+  .xh-hero { padding: 30px 0 56px; }
   .xh-hero h1 { font-size: clamp(24px, 7.9vw, 43px); line-height: 1.1; }
   .xh-hero p { font-size: clamp(15px, 3.7vw, 18px); margin-top: 12px; padding: 0 18px; }
   .xh-ensemble { width: min(100%, 510px); aspect-ratio: 1.08; margin: 32px auto; }
-  .xh .xh-far-left,.xh .xh-far-right { display: none; }
+  .xh-hero .xh-ensemble { height: clamp(322px, min(49svh, 117vw), 550px); aspect-ratio: auto; margin: 24px auto 18px; }
+  .xh-open-shot svg { display: block; position: absolute; right: -46px; bottom: 0; width: 44px; height: 44px; padding: 13px; color: var(--soft); background: var(--paper); border-radius: 50%; }
+  .xh-shot-picker { display: inline-flex; background: var(--paper); padding: 3px; border-radius: 999px; margin: 0 auto 18px; }
+  .xh-shot-picker button { min-height: 44px; border-radius: 999px; padding: 0 clamp(12px, 4vw, 22px); font-size: 14px; font-weight: 550; color: var(--soft); }
+  .xh-shot-picker button[aria-pressed=true] { color: var(--ink); background: white; box-shadow: 0 1px 5px #14141a24; }
+  .xh .xh-hero .xh-big { display: flex; width: fit-content; margin: auto; }
   .xh-near-left, .xh-near-right { width: auto; height: 60%; top: 20%; }
   .xh-near-left { left: 2%; }
   .xh-near-right { right: 2%; }

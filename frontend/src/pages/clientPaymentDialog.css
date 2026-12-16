@@ -118,6 +118,9 @@
   line-height: 1.5;
 }
 .cmp-payment-direct { margin: 23px 0 13px; }
+.cmp-payment-direct .cmp-payment-action { margin-top: 12px; }
+.cmp-payment-review { display: grid; gap: 12px; }
+.cmp-payment-review p { margin: 0; font-size: max(13px, calc(15px * var(--sx-screen-type-scale, 1))); }
 .cmp-payment-direct h3 { color: inherit; font-family: inherit; font-size: max(14px, calc(16px * var(--sx-screen-type-scale, 1))); font-weight: 600; line-height: 1.45; margin: 0; }
 .cmp-payment-direct p { color: inherit; font-size: max(13px, calc(15px * var(--sx-screen-type-scale, 1))); margin: 4px 0 0; }
 .cmp-payment-overlay .cmp-payment-dialog .cmp-payment-checkout .cmp-payment-action:not(:disabled) {

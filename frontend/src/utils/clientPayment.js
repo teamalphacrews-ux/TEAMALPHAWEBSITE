@@ -36,11 +36,17 @@ export function paymentOptions(invoice, { amountPaise, rowNumber, allowCheckout 
   if (!Number.isSafeInteger(balancePaise) || balancePaise < 0) return { ...result, reason: 'balance_unavailable' };
   result.balancePaise = balancePaise;
   if (!balancePaise) return { ...result, reason: 'paid_in_full' };
-  const next = clientPaymentRows(invoice).find(row => row.remaining > 0);
+  const rows = clientPaymentRows(invoice);
+  const next = rows.find(row => row.remaining > 0);
   const nextPaise = next?.remaining ?? balancePaise;
   const selected = amountPaise === undefined ? (fullBalance ? balancePaise : nextPaise) : amountPaise;
   if (!Number.isSafeInteger(selected) || selected <= 0) return { ...result, reason: 'invalid_amount' };
   if (selected > balancePaise) return { ...result, reason: 'amount_exceeds_balance' };
+  // A Smart Link refresh can settle the selected row while the payment dialog
+  // is open. The same amount might still fit the overall balance.
+  if (rowNumber !== undefined && !rows.some(row => row.number === rowNumber && row.remaining === selected)) {
+    return { ...result, reason: 'instalment_changed' };
+  }
   result.amountPaise = selected;
   result.reference = referenceText(invoice.documentNumber);
   result.payee = text(invoice.studio?.name, 120);

@@ -19,6 +19,8 @@ function createWorkspaceRealtime(io) {
             const user = await require('../models/User').findById(current.membership.localUserId).select('+sessionVersion');
             if (!user || user.accountDisabled || !require('../utils/moduleAccess').hasFullAccess(user)) throw new Error('Workspace account unavailable');
             const row = await require('../services/studioSecurity').createSessionVerifier()({ token, decoded: current.decoded, user, touch: false });
+            socket.accountId = current.decoded.accountId;
+            socket.credentialVersion = current.decoded.credentialVersion ?? 0;
             socket.sessionId = String(row._id); socket.user = { id: String(user._id) };
           });
         };
@@ -33,7 +35,17 @@ function createWorkspaceRealtime(io) {
     });
     return namespace;
   }
+  // Disconnect stale connections on this instance immediately. Other API
+  // instances re-check the global version on the regular verification timer.
+  function disconnectAccountSessions(accountId, version) {
+    for (const name of initialized) {
+      for (const socket of io.of(name).sockets.values()) {
+        if (socket.accountId === accountId && socket.credentialVersion < version) socket.disconnect(true);
+      }
+    }
+  }
   const scoped = new Proxy(io, { get(target, key) {
+    if (key === 'disconnectAccountSessions') return disconnectAccountSessions;
     const workspace = currentWorkspace(), selected = workspace ? ensureWorkspace(workspace) : target;
     if (key === 'sockets' && workspace) return { sockets: selected.sockets };
     const value = Reflect.get(selected, key, selected);

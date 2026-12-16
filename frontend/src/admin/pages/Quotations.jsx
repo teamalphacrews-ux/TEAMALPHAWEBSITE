@@ -637,7 +637,7 @@ export default function Quotations() {
       if (generation === generationRef.current) setBusy(false);
     }
   };
-  const preview = async () => {
+  const preview = () => {
     const generation = generationRef.current;
     let tab = null;
     // Open while the click still grants browser activation, before saving.
@@ -652,29 +652,30 @@ export default function Quotations() {
       tab?.close();
       tab = null;
     }
-    let q;
-    try {
-      q = dirty || !currentRef.current ? await saveDraft() : currentRef.current;
-    } catch {
+    const openPreview = q => {
+      if (!q || generation !== generationRef.current) {
+        tab?.close();
+        return;
+      }
+      const path = `/quote-preview/${encodeURIComponent(q._id)}`;
+      if (tab?.closed) return;
+      if (tab) {
+        try {
+          tab.location.replace(window.location.origin + path);
+          return;
+        } catch {
+          tab.close();
+        }
+      }
+      navigate(path, { state: { returnToQuote: true, registerSearch: quoteLink(q._id).search } });
+    };
+    // A saved quote opens synchronously. Entering the loading state here
+    // would disable the button and lose keyboard focus in the original tab.
+    if (!dirty && currentRef.current) return openPreview(currentRef.current);
+    return saveDraft().then(openPreview, () => {
       // The editor already shows save errors.
       tab?.close();
-      return;
-    }
-    if (!q || generation !== generationRef.current) {
-      tab?.close();
-      return;
-    }
-    const path = `/quote-preview/${encodeURIComponent(q._id)}`;
-    if (tab?.closed) return;
-    if (tab) {
-      try {
-        tab.location.replace(window.location.origin + path);
-        return;
-      } catch {
-        tab.close();
-      }
-    }
-    navigate(path, { state: { returnToQuote: true, registerSearch: quoteLink(q._id).search } });
+    });
   };
   const prepareSend = async () => {
     if (!fullAccess) return;

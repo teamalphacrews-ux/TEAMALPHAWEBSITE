@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Maximize2, Moon, Monitor, Smartphone, Sun, Tablet, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { homeImage, screenGroups, screens } from './homeScreens';
 import './homeGallery.css';
@@ -26,13 +26,17 @@ function Capture({ src, title, device }) {
     draggable={false} onError={() => setFailed(true)} />;
 }
 
-function Lightbox({ close, ...shot }) {
+export function Lightbox({ close, ...shot }) {
   const dialog = useRef(null);
   const [large, setLarge] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dialog.current;
+    const opener = document.activeElement;
     el.showModal();
-    return () => el.close();
+    return () => {
+      el.close();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
   }, []);
   return <dialog className="xh-viewer" aria-label={shot.title} ref={dialog} onCancel={close}
     onClick={event => { if (event.target === dialog.current) close(); }}>

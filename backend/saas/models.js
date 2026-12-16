@@ -2,10 +2,22 @@ const mongoose = require('mongoose');
 const { Schema } = mongoose;
 // The account directory is global; operational models live in separate studio databases.
 const globalModel = (name, schema) => mongoose.connection.models[name] || mongoose.connection.model(name, schema);
+// Keep the challenge on the account so verification and password changes
+// can consume it atomically. Expiry is checked at use, never via an account TTL.
+const emailCode = new Schema({
+  hash: String, nonce: String, requestedAt: Date, expiresAt: Date, remaining: Number,
+}, { _id: false });
 const account = new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   firstName: { type: String, required: true }, lastName: { type: String, default: '' },
   passwordHash: { type: String, required: true, select: false },
+  // An atomic password change invalidates sessions in every member studio.
+  credentialVersion: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+  resetTokenHash: { type: String, select: false, unique: true, sparse: true },
+  resetExpiresAt: { type: Date, select: false },
+  resetRequestedAt: { type: Date, select: false },
+  loginCode: { type: emailCode, select: false },
+  recoveryCode: { type: emailCode, select: false },
   // Stable provider subjects identify social accounts; email is never an account-linking credential.
   oauthProvider: { type: String, enum: ['google', 'apple'], immutable: true },
   oauthSubject: { type: String, maxlength: 255, immutable: true },

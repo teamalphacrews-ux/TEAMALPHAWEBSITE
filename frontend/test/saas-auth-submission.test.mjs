@@ -9,7 +9,7 @@ import * as providerConfig from '../src/saas/publicAuthConfig.js';
 import * as signupIntent from '../src/saas/signupIntent.js';
 
 const require = createRequire(import.meta.url);
-const compiled = Object.fromEntries(['SocialAuth', 'AuthPages'].map(name => [name, transformSync(readFileSync(new URL('../src/saas/' + name + '.jsx', import.meta.url), 'utf8'), { loader: 'jsx', jsx: 'automatic', format: 'cjs' }).code]));
+const compiled = Object.fromEntries(['SocialAuth', 'AuthPages', 'PasswordRecoveryPage'].map(name => [name, transformSync(readFileSync(new URL('../src/saas/' + name + '.jsx', import.meta.url), 'utf8'), { loader: 'jsx', jsx: 'automatic', format: 'cjs' }).code]));
 const ready = { authEnabled: true, enabled: true, oauth: { google: { enabled: true }, apple: { enabled: true } } };
 const component = name => Object.defineProperty(() => null, 'name', { value: name });
 function find(node, predicate) {
@@ -17,33 +17,63 @@ function find(node, predicate) {
   if (predicate(node)) return node;
   for (const child of [node.props?.children].flat(Infinity)) { const found = find(child, predicate); if (found) return found; }
 }
-function harness({ config = ready, loading = false, error = '', request = async () => { throw new Error('unavailable'); } } = {}) {
-  const requests = [], storage = new Map(), navigations = [], listeners = new Map(), cleanups = [];
+function harness({ config = ready, loading = false, error = '', hash = '', request = async () => { throw new Error('unavailable'); } } = {}) {
+  const requests = [], sessions = [], storage = new Map(), navigations = [], listeners = new Map(), cleanups = [];
   const hooks = { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useRef: initial => ({ current: initial }), useCallback: callback => callback, useId: () => 'test-id', useEffect: callback => { cleanups.push(callback()); } };
-  const window = { setTimeout: () => 1, clearTimeout() {}, addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name), location: { assign: value => navigations.push(value) } };
+  const window = { setTimeout: () => 1, clearTimeout() {}, addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name), location: { hash, assign: value => navigations.push(value) } };
   const mocks = {
     react: hooks, 'react/jsx-runtime': require('react/jsx-runtime'),
-    'react-router-dom': { Link: component('Link'), Navigate: component('Navigate'), useParams: () => ({}) },
+    'react-router-dom': { Link: component('Link'), Navigate: component('Navigate'), useParams: () => ({}), useNavigate: () => (path, options) => { navigations.push({ path, replace: options?.replace }); window.location.hash = ''; } },
     'lucide-react': Object.fromEntries(['ArrowRight', 'LoaderCircle', 'LockKeyhole', 'ShieldCheck'].map(name => [name, component(name)])),
     '../context/AuthContext': { useAuth: () => ({}) },
     './AuthFrame': { SignupFrame: component('SignupFrame'), PasswordField: component('PasswordField') },
-    './api': { saasRequest: (path, options) => { requests.push({ path, ...options }); return request(path, options); }, isWorkspaceSession: value => Boolean(value?.token && value?.user?.workspace), openWorkspaceSession: async () => {}, roleLabel() {}, safeDate() {} },
+    './EmailCodeForm': { AuthMethodSwitch: component('AuthMethodSwitch'), EmailCodeForm: component('EmailCodeForm') },
+    './api': { saasRequest: (path, options) => { requests.push({ path, ...options }); return request(path, options); }, isWorkspaceSession: value => Boolean(value?.token && value?.user?.workspace), openWorkspaceSession: async (value, options) => { sessions.push({ value, options }); }, roleLabel() {}, safeDate() {} },
     './socialAuthFlow': socialFlow, './publicAuthConfig': providerConfig, './signupIntent': signupIntent,
     './usePublicConfig': { usePublicConfig: () => ({ config, loading, error, retry() {} }) },
+    './productLinks': { PRODUCT_HELP_LINKS: { support: 'https://example.test/support' } },
     './PublicConfigStatus': { default: component('PublicConfigStatus') }, './useSignupPlan': { useSignupPlan: () => 'scale' }, './release': { IS_COMMERCIAL_DEPLOYMENT: true }, './saas.css': {},
   };
   const load = name => {
     const module = { exports: {} };
-    runInNewContext(compiled[name], { module, exports: module.exports, require: name => { assert.ok(Object.hasOwn(mocks, name), 'unexpected import: ' + name); return mocks[name]; }, window, sessionStorage: { setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, AbortController, URL, URLSearchParams });
+    runInNewContext(compiled[name], { module, exports: module.exports, require: name => { assert.ok(Object.hasOwn(mocks, name), 'unexpected import: ' + name); return mocks[name]; }, window, sessionStorage: { setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, AbortController, URL, URLSearchParams, TextEncoder });
     return module.exports;
   };
   const social = load('SocialAuth'); mocks['./SocialAuth'] = social;
-  return { ...social, ...load('AuthPages'), requests, storage, navigations, listeners, cleanup: () => cleanups.forEach(cleanup => cleanup?.()) };
+  const recovery = load('PasswordRecoveryPage').default;
+  const pages = new Map();
+  function render(page, props) {
+    if (!pages.has(page)) pages.set(page, { state: [], refs: [] });
+    const { state, refs } = pages.get(page);
+    let i = 0;
+    hooks.useState = initial => {
+      const index = i++;
+      if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial;
+      return [state[index], value => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
+    };
+    hooks.useRef = initial => refs[i++] ??= { current: initial };
+    return page(props);
+  }
+  const renderRecovery = (reset = false) => render(recovery, { reset });
+  const renderLogin = () => render(social.ProductLoginPage);
+  return { ...social, ...load('AuthPages'), renderLogin, renderRecovery, requests, sessions, storage, navigations, listeners, cleanup: () => cleanups.forEach(cleanup => cleanup?.()) };
 }
 const submitEvent = () => ({ preventDefault() {} });
 const googleSignup = { ...ready, signupMode: 'google' };
 const textContent = node => typeof node === 'string' || typeof node === 'number'
   ? String(node) : [node?.props?.children].flat(Infinity).filter(Boolean).map(textContent).join('');
+
+test('only returning members get the login greeting when opening a workspace', async () => {
+  const result = { token: 'test', user: { workspace: { id: 'sample' } } };
+  for (const page of ['ProductLoginPage', 'SignupPage']) {
+    const h = harness({ request: async () => result });
+    await find(h[page](), node => node.type === 'form').props.onSubmit(submitEvent());
+    assert.equal(h.sessions.length, 1);
+    assert.equal(h.sessions[0].value, result);
+    assert.equal(h.sessions[0].options?.signIn === true, page === 'ProductLoginPage');
+    h.cleanup();
+  }
+});
 
 test('Google registration offers only Google and the Starter trial even when Apple is configured', async () => {
   const h = harness({ config: googleSignup });
@@ -198,4 +228,142 @@ test('the registration form shows only the providers configured for signup', () 
   assert.equal(find(buttons, node => node.props?.className?.includes('is-google')).props.disabled, false);
   assert.equal(find(buttons, node => node.props?.className?.includes('is-apple')), undefined);
   h.cleanup();
+});
+
+const recoveryReady = { ...googleSignup, passwordRecoveryEnabled: true };
+const codeMethod = tree => find(tree, node => node.type?.name === 'AuthMethodSwitch')?.props;
+const codeForm = tree => find(tree, node => node.type?.name === 'EmailCodeForm')?.props;
+
+test('email codes require explicit public capabilities and never open password registration', () => {
+  const config = { ...recoveryReady, emailCodeEnabled: true };
+  for (const options of [{ config: null }, { config: recoveryReady }, { config, loading: true }, { config, error: 'offline' },
+    { config: { ...config, emailCodeEnabled: 'true' } }, { config: { ...config, authEnabled: false } }]) {
+    const h = harness(options);
+    for (const tree of [h.renderLogin(), h.renderRecovery()]) {
+      assert.equal(codeMethod(tree), undefined);
+      assert.equal(codeForm(tree), undefined);
+    }
+    assert.equal(h.requests.length, 0);
+    h.cleanup();
+  }
+  const h = harness({ config });
+  const signup = h.SignupPage();
+  assert.ok(find(signup, node => node.type === h.SocialAuthButtons));
+  assert.equal(find(signup, node => node.type === 'form'), undefined);
+  assert.equal(codeMethod(signup), undefined);
+  assert.equal(codeForm(signup), undefined);
+  h.cleanup();
+});
+
+test('returning members can switch to a code without submitting their password, even with registration closed', () => {
+  const h = harness({ config: { ...recoveryReady, enabled: false, emailCodeEnabled: true } });
+  const login = h.renderLogin();
+  const password = tree => find(tree, node => node.type?.name === 'PasswordField')?.props;
+  password(login).onChange({ target: { value: 'unsent password' } });
+  find(login, node => node.type === 'input' && node.props.type === 'email').props.onChange({ target: { value: 'member@example.test' } });
+  codeMethod(login).onChange(true);
+  const switched = h.renderLogin(), form = codeForm(switched);
+  assert.equal(form.purpose, 'login');
+  assert.equal(form.email, 'member@example.test');
+  assert.equal(password(switched), undefined);
+  assert.equal(form.onStart(), true);
+  assert.equal(find(switched, node => node.type === h.SocialAuthButtons).props.onStart(), false);
+  form.onFinish();
+  assert.equal(h.requests.length, 0);
+  codeMethod(switched).onChange(false);
+  assert.equal(password(h.renderLogin()).value, '');
+  h.cleanup();
+});
+
+test('forgot password offers code recovery and still allows choosing a private reset link', async () => {
+  const h = harness({ config: { ...recoveryReady, emailCodeEnabled: true }, request: async () => ({ accepted: true }) });
+  const page = h.renderRecovery();
+  assert.equal(codeForm(page).purpose, 'recovery');
+  codeForm(page).onEmailChange('member@example.test');
+  codeMethod(page).onChange(false);
+  const link = h.renderRecovery();
+  assert.equal(codeForm(link), undefined);
+  await find(link, node => node.type === 'form').props.onSubmit(submitEvent());
+  assert.deepEqual(h.requests.map(r => [r.path, r.body.email]), [['/password/forgot', 'member@example.test']]);
+  assert.equal(h.sessions.length, 0);
+  h.cleanup();
+});
+
+test('code recovery completes at sign-in and leaves existing reset links usable', () => {
+  const config = { ...recoveryReady, emailCodeEnabled: true };
+  const h = harness({ config });
+  codeForm(h.renderRecovery()).onRecovered();
+  const success = h.renderRecovery();
+  assert.match(textContent(success), /signed out of all your studios/i);
+  assert.ok(find(success, node => node.props?.href === '/studio-os/login'));
+  assert.equal(h.sessions.length, 0);
+  h.cleanup();
+  const link = harness({ config, hash: '#token=' + 'a'.repeat(64) });
+  const page = link.renderRecovery(true);
+  assert.equal(codeForm(page), undefined);
+  assert.ok(find(page, node => node.props?.label === 'New password'));
+  link.cleanup();
+});
+
+test('existing password users can request a private link without logging in or opening password registration', async () => {
+  const h = harness({ config: recoveryReady, request: async () => ({ accepted: true }) });
+  assert.ok(find(h.ProductLoginPage(), node => node.props?.to === '/studio-os/forgot-password'));
+  assert.equal(find(h.SignupPage(), node => node.type === 'form'), undefined);
+  const input = find(h.renderRecovery(), node => node.type === 'input' && node.props.type === 'email');
+  input.props.onChange({ target: { value: ' owner@example.test ' } });
+  const form = find(h.renderRecovery(), node => node.type === 'form');
+  await Promise.all([form.props.onSubmit(submitEvent()), form.props.onSubmit(submitEvent())]);
+  assert.deepEqual(h.requests.map(r => [r.method, r.path, r.publicRequest, r.body.email]),
+    [['POST', '/password/forgot', true, 'owner@example.test']]);
+  assert.match(textContent(h.renderRecovery()), /If this address belongs to a password account/);
+  assert.equal(h.storage.size, 0);
+  assert.equal(h.sessions.length, 0);
+  h.cleanup();
+});
+
+test('recovery without a sender or a valid fragment offers help and sends no credentials', () => {
+  const unavailable = harness({ config: googleSignup });
+  assert.match(textContent(unavailable.renderRecovery()), /Contact support/);
+  assert.equal(find(unavailable.renderRecovery(), node => node.type === 'form'), undefined);
+  for (const hash of ['', '#token=short', '#token=' + 'a'.repeat(64) + '&token=duplicate']) {
+    const h = harness({ config: recoveryReady, hash });
+    const page = h.renderRecovery(true);
+    assert.ok(find(page, node => node.props?.to === '/studio-os/forgot-password'));
+    assert.equal(find(page, node => node.type === 'form'), undefined);
+    assert.equal(h.requests.length, 0);
+    h.cleanup();
+  }
+  unavailable.cleanup();
+});
+
+test('a reset link clears browser history, checks confirmation and submits only once without persisting the token', async () => {
+  const token = 'a'.repeat(64), password = 'long-enough-example';
+  for (const expired of [true, false]) {
+    const h = harness({ config: recoveryReady, hash: '#token=' + token, request: async () => {
+      if (expired) throw Object.assign(new Error('invalid'), { status: 410 });
+      return { changed: true };
+    } });
+    const page = h.renderRecovery(true);
+    assert.deepEqual(h.navigations, [{ path: '/studio-os/reset-password', replace: true }]);
+    assert.equal(h.requests.length, 0);
+    const change = (label, value) => find(page, node => node.props?.label === label).props.onChange({ target: { value } });
+    const form = () => find(h.renderRecovery(true), node => node.type === 'form');
+    change('New password', password);
+    change('Confirm new password', password + 'x');
+    let focused;
+    await form().props.onSubmit({ preventDefault() {}, currentTarget: { elements: { namedItem: name => ({ focus: () => { focused = name; } }) } } });
+    assert.equal(focused, 'confirmation');
+    assert.equal(h.requests.length, 0);
+    change('Confirm new password', password);
+    const submit = form().props.onSubmit;
+    await Promise.all([submit(submitEvent()), submit(submitEvent())]);
+    assert.deepEqual(h.requests.map(r => [r.path, r.method, r.publicRequest, r.body.token, r.body.password]),
+      [['/password/reset', 'POST', true, token, password]]);
+    const result = h.renderRecovery(true);
+    assert.match(textContent(result), expired ? /invalid or has expired/ : /signed out of all your studios/);
+    assert.equal(find(result, node => node.type === 'form'), undefined);
+    assert.equal(h.storage.size, 0);
+    assert.equal(h.sessions.length, 0);
+    h.cleanup();
+  }
 });

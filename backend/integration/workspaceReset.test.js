@@ -144,6 +144,8 @@ test('commercial reset preserves two-studio access, removes scoped business data
   const resetPath = '/saas/workspace/reset';
   const { data: readiness, headers } = await call('GET', resetPath, a.token);
   assert.equal(readiness.eligible, true); assert.equal(readiness.phase, 'idle'); assert.equal(readiness.workspaceId, String(aId));
+  const supportReference = String(aId) + '/' + readiness.revision;
+  assert.deepEqual(readiness.maintenance, { state: 'ready', unconfirmedOperations: 0, supportReference });
   assert.match(headers.get('cache-control'), /no-store/);
   const confirmation = { revision: readiness.revision, confirmation: 'RESET' };
   await t.test('only the owner can inspect, back up or reset; confirmation is exact and cannot retarget a tenant', async () => {
@@ -171,6 +173,8 @@ test('commercial reset preserves two-studio access, removes scoped business data
       const status = (await call('GET', resetPath, a.token)).data;
       assert.equal(status.eligible, false);
       assert.equal(status.code, 'WORKSPACE_BUSY');
+      assert.deepEqual(status.maintenance, { state: 'busy', unconfirmedOperations: 0, retryAfterSeconds: 5, supportReference });
+      assert.doesNotMatch(JSON.stringify(status), /in-progress|maintenanceToken/);
       assert.equal((await call('GET', resetPath, b.token)).data.eligible, true);
     } finally {
       await states.updateOne({ ...scope, maintenanceToken: 'in-progress' }, { $unset: { maintenanceToken: 1, maintenanceUntil: 1 } });
@@ -197,8 +201,12 @@ test('commercial reset preserves two-studio access, removes scoped business data
     const status = (await call('GET', resetPath, a.token)).data;
     assert.equal(status.eligible, false);
     assert.equal(status.code, 'WORKSPACE_UNCERTAIN_READERS');
+    assert.deepEqual(status.maintenance, { state: 'support_required', unconfirmedOperations: 1, supportReference });
+    assert.doesNotMatch(JSON.stringify(status), /stopped-worker|stopped-list|readers|maintenanceToken/);
     assert.deepEqual(await states.findOne(scope), before, 'status must be read only');
-    assert.equal((await call('GET', resetPath, b.token)).data.eligible, true);
+    const otherStatus = (await call('GET', resetPath, b.token)).data;
+    assert.equal(otherStatus.eligible, true);
+    assert.equal(otherStatus.maintenance.supportReference, String(bId) + '/' + otherStatus.revision);
     const blocked = await call('POST', resetPath, a.token, confirmation, 409);
     assert.equal(blocked.data.code, 'WORKSPACE_UNCERTAIN_READERS');
     assert.equal((await states.findOne(scope)).uncertainReaders, true);
@@ -307,5 +315,46 @@ test('commercial reset preserves two-studio access, removes scoped business data
     assert.equal(completed.phase, 'complete'); assert.equal(completed.revision, pending.revision);
     assert.equal(await bDB.collection('leads').countDocuments({ fixture: retained.fixture }), 1);
     assert.equal(await aDB.collection('leads').countDocuments({ fixture: 'AFTER-COMMIT-' + nonce }), 1);
+  });
+  await t.test('large owner copy matches the size estimate, sanitized content and checksum for this studio only', async () => {
+    const backupPath = resetPath + '/backup';
+    await call('GET', backupPath + '?estimate=1', staff.token, undefined, 403);
+    const contacts = aDB.collection('studiocontacts');
+    await contacts.insertMany(Array.from({ length: 5001 }, (_, index) => ({
+      firstName: 'Sample ' + index, email: 'sample-' + index + '@example.test', note: '₹'.repeat(600),
+      apiKey: 'fixture-api-key', password: 'fixture-password', nested: { authToken: 'fixture-auth-token' },
+      thumbnail: 'data:image/png;base64,Zml4dHVyZQ==',
+    })));
+    const { data: estimate } = await call('GET', backupPath + '?estimate=1&workspaceId=' + bId, a.token);
+    assert.equal(estimate.workspaceId, String(aId));
+    assert.equal(estimate.revision, readiness.revision + 1);
+    assert.equal(estimate.counts.StudioContact, 5001);
+    assert.ok(estimate.records > 5000 && estimate.bytes > 8 * 1024 * 1024);
+    assert.equal(estimate.downloadable, true);
+    assert.equal(estimate.restorable, false);
+    assert.equal(estimate.includesFileContents, false);
+    assert.ok(estimate.exclusions.length);
+    const response = await fetch(origin + '/api' + backupPath, { headers: { Authorization: 'Bearer ' + a.token } });
+    assert.equal(response.status, 200);
+    const body = Buffer.from(await response.arrayBuffer());
+    assert.equal(body.length, estimate.bytes);
+    assert.equal(response.headers.get('x-backup-sha256'), require('node:crypto').createHash('sha256').update(body).digest('hex'));
+    assert.match(response.headers.get('access-control-expose-headers'), /x-backup-sha256/i);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.equal(response.headers.get('x-backup-workspace'), String(aId));
+    assert.equal(response.headers.get('x-backup-revision'), String(estimate.revision));
+    assert.equal(response.headers.get('x-backup-bytes'), String(body.length));
+    assert.equal(response.headers.get('x-backup-records'), String(estimate.records));
+    const copy = JSON.parse(body);
+    assert.equal(copy.version, 1);
+    assert.equal(copy.format, 'studio-x-os-business-backup');
+    assert.equal(copy.workspace.id, String(aId));
+    assert.equal(copy.includesFileContents, false);
+    assert.equal(copy.collections.StudioContact.length, 5001);
+    assert.equal(copy.collections.StudioContact[0].note, '₹'.repeat(600));
+    assert.equal(Object.values(copy.collections).reduce((sum, rows) => sum + rows.length, 0), estimate.records);
+    for (const excluded of ['fixture-api-key', 'fixture-password', 'fixture-auth-token', 'Zml4dHVyZQ==', 'SOUTH-AFTER-COMMIT-'])
+      assert.equal(body.includes(excluded), false, excluded);
+    assert.equal(await contacts.countDocuments(), 5001);
   });
 });

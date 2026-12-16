@@ -32,6 +32,7 @@ import {
 import { InvoiceDocument } from "./PublicInvoice";
 import ClientFeatureCard from './ClientFeatureCard';
 import ClientPaymentDialog from './ClientPaymentDialog';
+import useClientPayment from './useClientPayment';
 import { paymentOptions } from '../utils/clientPayment';
 import { clientDashboardSummary, clientPaymentRows } from '../utils/clientDashboardData';
 import "./clientProjectWorkspace.css";
@@ -137,8 +138,6 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
     );
   const [refreshKey, setRefreshKey] = useState(0);
   const refreshProject = useCallback(() => setRefreshKey(key => key + 1), []);
-  const [paymentRequest, setPaymentRequest] = useState(null);
-  const closePayment = useCallback(() => setPaymentRequest(null), []);
   const [appearance, setAppearance] = useState(() => { try { return localStorage.getItem('teamalpha-client-appearance') === 'dark' ? 'dark' : 'daylight'; } catch { return 'daylight'; } });
   useEffect(() => { try { localStorage.setItem('teamalpha-client-appearance', appearance); } catch { /* Appearance still works for this visit. */ } }, [appearance]);
   useLayoutEffect(() => {
@@ -374,8 +373,9 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
   const invoiceStatus = approved ? 'Issued' : summary.invoice.state === 'cancelled' ? 'Cancelled' : summary.invoice.state === 'hidden' ? 'Studio-managed' : waiting;
   const paymentStatus = summary.payments.available ? summary.payments.balance === 0 ? 'Paid in full' : !summary.payments.scheduleKnown ? 'Schedule pending' : summary.payments.next?.state === 'Awaiting date' ? 'Date to confirm' : summary.payments.dueNow > 0 ? 'Payment due' : 'Scheduled' : invoiceStatus;
   const options = paymentOptions(invoice, { allowCheckout: true });
-  const paymentAction = options.available ? "Make payment" : "Payment details";
-  const paymentGuidance = !options.available
+  const payment = useClientPayment(invoice, endpoint, refreshProject);
+  const paymentAction = payment.review ? "Check payment status" : options.available ? "Make payment" : "Payment details";
+  const paymentGuidance = payment.review ? "Check the payment status before making another payment." : !options.available
     ? "Contact your studio to arrange payment."
     : options.razorpayTest || options.canChooseBalance
       ? "Review your options, including Razorpay in test mode."
@@ -424,7 +424,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
             onClickCapture={() => selectPrintDocument("invoice")}
           >
             <summary>View full invoice <ChevronDown size={17} /></summary>
-            <div className="cp-embedded-invoice"><InvoiceDocument invoice={invoice} paymentLabel={paymentAction} onMakePayment={() => setPaymentRequest({})} /></div>
+            <div className="cp-embedded-invoice"><InvoiceDocument invoice={invoice} paymentLabel={paymentAction} onMakePayment={() => payment.open()} /></div>
           </details>
         </>
       ) : (
@@ -441,10 +441,10 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
           {summary.payments.balance > 0 && (
             <div className="cp-payment-action">
               <div>
-                <h3>{options.available ? "Ready for your next payment?" : "Arranging your payment"}</h3>
+                <h3>{payment.review ? 'Review your payment' : options.available ? "Ready for your next payment?" : "Arranging your payment"}</h3>
                 <p>{paymentGuidance}</p>
               </div>
-              <button type="button" className="cp-button" onClick={() => setPaymentRequest({})}>
+              <button type="button" className="cp-button" onClick={() => payment.open()}>
                 <Wallet size={16} /> {paymentAction}
               </button>
             </div>
@@ -489,9 +489,9 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
                     <dd>{money(row.remaining / 100)}</dd>
                   </div>
                 </dl>
-                {row.remaining > 0 && (
+                {row.remaining > 0 && !payment.review && (
                   <button type="button" className="cp-button secondary"
-                    onClick={() => setPaymentRequest({ amountPaise: row.remaining, rowNumber: row.number })}>
+                    onClick={() => payment.open({ amountPaise: row.remaining, rowNumber: row.number })}>
                     {openPayment === row.number && paymentOptions(invoice, { amountPaise: row.remaining, rowNumber: row.number, allowCheckout: true }).available
                       ? "Make payment" : "Payment details"} · {money(row.remaining / 100)}
                     <ArrowUpRight size={15} />
@@ -702,7 +702,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
             />
           ))}
         </section>
-        {summary.payments.available && summary.payments.balance > 0 && <section className="cp-payment-action cp-next-action" aria-label="Your next payment"><div><span className="cp-eyebrow">{summary.payments.next ? 'NEXT PAYMENT' : 'REMAINING BALANCE'}</span><h2>{money(summary.payments.next?.amount ?? summary.payments.balance)} <span>{summary.payments.next ? `${summary.payments.next.state} · ${date(summary.payments.next.dueDate)}` : 'Contact your studio for the schedule'}</span></h2><p>{summary.invoice.number} · Updated after your studio confirms receipt.</p></div><button type="button" className="cp-button" onClick={() => setPaymentRequest({})}><Wallet size={17} /> {paymentAction}<ArrowUpRight size={15} /></button></section>}
+        {summary.payments.available && summary.payments.balance > 0 && <section className="cp-payment-action cp-next-action" aria-label="Your next payment"><div><span className="cp-eyebrow">{summary.payments.next ? 'NEXT PAYMENT' : 'REMAINING BALANCE'}</span><h2>{money(summary.payments.next?.amount ?? summary.payments.balance)} <span>{summary.payments.next ? `${summary.payments.next.state} · ${date(summary.payments.next.dueDate)}` : 'Contact your studio for the schedule'}</span></h2><p>{summary.invoice.number} · Updated after your studio confirms receipt.</p></div><button type="button" className="cp-button" onClick={() => payment.open()}><Wallet size={17} /> {paymentAction}<ArrowUpRight size={15} /></button></section>}
         {visibility.showProgress !== false && <section
           className="cp-journey-card"
           aria-labelledby="client-journey-title"
@@ -828,7 +828,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
           )}
         </ProjectSection>}
       </main>
-      {paymentRequest && invoice && <ClientPaymentDialog invoice={invoice} theme={appearance} amountPaise={paymentRequest.amountPaise} rowNumber={paymentRequest.rowNumber} onClose={closePayment} endpoint={endpoint} onVerified={refreshProject} />}
+      {payment.dialog && invoice && <ClientPaymentDialog {...payment.dialog} theme={appearance} />}
       {chatEnabled && <>
       <button
         type="button"

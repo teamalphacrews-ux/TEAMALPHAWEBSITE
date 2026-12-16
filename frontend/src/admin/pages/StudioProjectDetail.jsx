@@ -402,7 +402,7 @@ function ContactMethod({value,href}) {
 function ProjectSummary({ detail, user, onTab }) {
   const checklist = projectChecklistSummary(detail.production?.tasks);
   const facts = [];
-  if (hasModuleAccess(user, 'production')) facts.push({ label: checklist.label, value: checklist.value, tab: 'delivery' });
+  if (hasModuleAccess(user, 'production')) facts.push({ ...checklist, tab: 'delivery', emptyChecklist: !detail.production?.tasks?.length });
   if (hasModuleAccess(user, 'crew')) facts.push({ label: 'Assigned crew', value: detail.production?.crew?.length || 0, tab: 'crew' });
   if (hasModuleAccess(user, 'quotations') || hasModuleAccess(user, 'invoices')) {
     const quotes = hasModuleAccess(user, 'quotations') ? detail.quotations?.length || 0 : 0;
@@ -412,7 +412,7 @@ function ProjectSummary({ detail, user, onTab }) {
   if (!facts.length) return null;
   return <dl className="project-profile-summary" aria-label="Project summary">{facts.map(fact =>
     <div key={fact.label}><dt>{fact.label}</dt><dd>
-      <button type="button" onClick={() => onTab(fact.tab)} aria-label={fact.label + ': ' + fact.value}>
+      <button type="button" className={fact.emptyChecklist ? 'is-label' : undefined} onClick={() => onTab(fact.tab)} aria-label={fact.label + ': ' + fact.value}>
         {fact.value}<ArrowUpRight aria-hidden="true" size={15} />
       </button></dd></div>)}</dl>;
 }

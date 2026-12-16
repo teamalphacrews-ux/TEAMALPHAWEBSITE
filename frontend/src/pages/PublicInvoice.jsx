@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import axios from "axios";
 import { Printer, Download } from "lucide-react";
 import ClientPaymentDialog from "./ClientPaymentDialog";
+import useClientPayment from "./useClientPayment";
 import { paymentOptions } from "../utils/clientPayment";
 import { API_BASE_URL } from "../utils/apiConfig";
 import { resolveStudioImage } from '../utils/settingsDefaults';
@@ -27,13 +28,12 @@ import {
 
 export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onPaymentVerified, onMakePayment, paymentLabel }) {
   const DocumentBody = onMakePayment || preview ? "section" : "main";
-  const actionLabel = preview ? "Payment instructions" : paymentLabel || (
+  const payment = useClientPayment(invoice, paymentEndpoint, onPaymentVerified, preview);
+  const actionLabel = preview ? "Payment instructions" : payment.review ? "Check payment status" : paymentLabel || (
     paymentOptions(invoice, { allowCheckout: Boolean(paymentEndpoint) && typeof onPaymentVerified === "function" }).available
       ? "Make payment" : "Payment details"
   );
-  const [payment, setPayment] = useState(false),
-    [pdfError, setPdfError] = useState("");
-  const closePayment = useCallback(() => setPayment(false), []);
+  const [pdfError, setPdfError] = useState("");
   const i = invoice,
     items = rows(i),
     paid = i.status === "Paid" ? Number(i.total) : Number(i.advancePaid || 0),
@@ -154,7 +154,7 @@ export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onP
           {!cancelled && outstanding > 0 && (
             <div className="invoice-payment-callout">
               <div><span>Amount due</span><strong>{money(outstanding)}</strong></div>
-              <button type="button" className="invoice-pay-now" onClick={onMakePayment || (() => setPayment(true))}>
+              <button type="button" className="invoice-pay-now" onClick={onMakePayment || (() => payment.open())}>
                 {actionLabel}
               </button>
             </div>
@@ -281,7 +281,7 @@ export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onP
           )}
         </footer>
       </DocumentBody>
-      {payment && <ClientPaymentDialog invoice={invoice} onClose={closePayment} preview={preview} endpoint={paymentEndpoint} onVerified={onPaymentVerified} />}
+      {payment.dialog && <ClientPaymentDialog {...payment.dialog} />}
     </div>
   );
 }

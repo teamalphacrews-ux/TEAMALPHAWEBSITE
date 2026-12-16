@@ -66,6 +66,8 @@
   padding-block: 16px;
   border-block: 1px solid var(--studio-border);
 }
+.studio-copy-controls { display: grid; gap: 6px; }
+.studio-copy-controls .studio-button { min-height: 44px; }
 .studio-reset-download h3 span { color: var(--studio-muted); font-weight: 450; }
 .studio-reset-download > :is(p, .ops-error) { grid-column: 1 / -1; }
 .studio-reset-progress { display: flex; gap: 10px; align-items: flex-start; color: var(--studio-text); line-height: 1.55; }

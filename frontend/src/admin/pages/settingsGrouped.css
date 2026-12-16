@@ -324,6 +324,172 @@
   .settings-grouped .settings-directory-link > .settings-row-value { display: none; }
 }
 
+/* Keep the commercial directory, search results and editor on the same scale. */
+#sx-workspace-shell .settings-grouped {
+  --settings-inset: 16px;
+  --settings-icon-size: 36px;
+  --settings-icon-gap: 12px;
+
+  @media (min-width: 900px) {
+    &.is-browsing {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(260px, 36%);
+      align-items: center;
+      gap: calc(1.5 * var(--settings-page-gap));
+    }
+    & :is(.settings-page-title, .settings-search-row) { margin: 0; }
+    & :is(.settings-directory, .settings-save-bar) { grid-column: 1 / -1; }
+  }
+  & .settings-page-title p { margin-top: 4px; }
+  & .settings-search {
+    width: 100%;
+    min-width: 0;
+    border-color: transparent;
+    gap: 8px;
+  }
+  & .settings-search input::placeholder { color: var(--studio-muted); opacity: 1; }
+  & .settings-search button { border-radius: 50%; }
+  & .settings-directory-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(1.5 * var(--settings-page-gap));
+  }
+  & :is(.settings-grouped-rows, .settings-results-list) { container: settings-rows / inline-size; }
+  /* Let groups of different lengths flow vertically without blank grid cells. */
+  @container settings-directory (min-width: 760px) {
+    & .settings-directory-grid { display: block; columns: 2; }
+    & .settings-category {
+      break-inside: avoid;
+      margin-block-end: calc(1.5 * var(--settings-page-gap));
+    }
+  }
+  & :is(.settings-category h2, .settings-results h2) {
+    font-size: 17px !important;
+    letter-spacing: -.02em;
+  }
+  & :is(.settings-grouped-rows, .settings-results-list, .settings-rail) {
+    border: 0;
+    border-radius: 16px;
+    box-shadow: none;
+    background: var(--settings-row-surface);
+  }
+  & :is(.settings-directory-link, .settings-disclosure-heading button, .settings-back-button):focus-visible {
+    outline-offset: -3px;
+  }
+  & .settings-directory-link {
+    scroll-margin-block: calc(var(--studio-topbar-height, 76px) + 8px) calc(var(--workspace-dock-height, 0px) + 12px);
+  }
+  & .settings-directory-link:not(.is-compact) {
+    padding: 12px var(--settings-inset);
+    min-height: max(60px, calc(72px * var(--sx-view-density, 1)));
+    gap: var(--settings-icon-gap);
+    & + .settings-directory-link::before {
+      inset-inline: calc(var(--settings-inset) + var(--settings-icon-size) + var(--settings-icon-gap)) var(--settings-inset);
+    }
+    & strong { font-weight: 650; }
+    & small { margin-top: 2px; line-height: 1.4; }
+    & .settings-row-value { color: var(--studio-muted); font-size: 13px; line-height: 1.4; }
+  }
+  /* If the title and status cannot fit together, wrap the status as a unit. */
+  & .settings-row-label:has(.settings-row-value) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    & small { flex-basis: 100%; }
+    @container settings-rows (min-width: 500px) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      & .settings-row-value { grid-area: 1 / 2 / 3; align-self: center; }
+    }
+  }
+  /* Use a square grid track. An intrinsic track scales a percentage SVG twice. */
+  & :is(.settings-directory-link, .settings-section-heading) > .studio-app-icon {
+    grid-template: 100% / 100%;
+    width: var(--app-icon-size) !important;
+    height: var(--app-icon-size) !important;
+    flex: 0 0 var(--app-icon-size) !important;
+    /* Section colours stay consistent across search, navigation and headings. */
+    --symbol-base: color-mix(in srgb, var(--symbol-top) 81%, black);
+    --symbol-ink: white;
+    &.settings-icon-workspace { --symbol-top: #9b55df; }
+    &.settings-icon-language { --symbol-top: #00887e; }
+    &.settings-icon-notifications { --symbol-top: #e23658; }
+    &.settings-icon-device { --symbol-top: #374365; }
+    &.settings-icon-profile { --symbol-top: #2676ec; }
+    &.settings-icon-branding { --symbol-top: #cc3ca3; }
+    &.settings-icon-billing { --symbol-top: #169852; }
+    &.settings-icon-automation {
+      --symbol-top: #ffd75c;
+      --symbol-base: #f7ab17;
+      --symbol-ink: #482c02;
+    }
+    &.settings-icon-communication { --symbol-top: #0795bf; }
+    &.settings-icon-quote-presets { --symbol-top: #dc6017; }
+    &.settings-icon-production { --symbol-top: #5441c6; }
+    &.settings-icon-client { --symbol-top: #9e1c56; }
+    &.settings-icon-connections { --symbol-top: #77920a; }
+    &.settings-icon-security { --symbol-top: #768194; }
+    &.settings-icon-backups { --symbol-top: #9f6340; }
+    & > svg {
+      width: var(--studio-icon-size) !important;
+      height: var(--studio-icon-size) !important;
+      stroke-width: 2;
+    }
+  }
+
+  & .settings-layout { grid-template-columns: minmax(210px, 242px) minmax(0, 1fr); gap: 24px; }
+  & .settings-rail-title { color: var(--studio-text); font-weight: 650; }
+  & .settings-directory-link.is-compact {
+    gap: 10px;
+    &.is-current {
+      background: color-mix(in srgb, var(--studio-accent) 16%, var(--studio-surface));
+    }
+  }
+  & .settings-detail-toolbar { margin-bottom: 12px; }
+  & .settings-scope-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: none;
+    text-align: end;
+    font-size: 13px;
+    & svg { flex: none; }
+  }
+  & .settings-section-heading {
+    grid-template-columns: auto minmax(0, 1fr);
+    border: 0;
+    padding: 0;
+    margin-block-end: calc(1.25 * var(--settings-page-gap));
+  }
+  & .settings-section-heading p { margin-top: 3px; }
+  & .settings-group.settings-disclosure {
+    background: var(--studio-surface);
+    box-shadow: none;
+    border: 0;
+    border-radius: 16px;
+    margin-bottom: var(--settings-page-gap);
+  }
+  & .settings-disclosure-heading button { gap: 12px; }
+  & .settings-disclosure-heading strong { font-size: 16px; font-weight: 650; }
+  & .settings-disclosure-heading small { margin-top: 2px; line-height: 1.45; }
+  & .settings-disclosure-heading button[aria-expanded=true] .settings-disclosure-chevron { color: var(--studio-focus); }
+
+  @media (max-width: 600px) {
+    --settings-inset: 12px;
+    --settings-icon-gap: 10px;
+    & .settings-category h2 { font-size: 16px !important; }
+    & .settings-detail-toolbar { gap: 8px; flex-wrap: wrap; }
+    & .settings-section-heading h1 { line-height: 1.2; }
+    & .settings-directory-link:not(.is-compact) {
+      min-height: max(58px, calc(68px * var(--sx-view-density, 1)));
+      padding-block: 10px;
+      & strong { font-size: 15px; }
+      & small { font-size: 13px; }
+    }
+  }
+}
+
 #sx-workspace-shell .studio-settings-page .studio-switch-control > .studio-switch-track {
   width: 42px;
   min-width: 42px;

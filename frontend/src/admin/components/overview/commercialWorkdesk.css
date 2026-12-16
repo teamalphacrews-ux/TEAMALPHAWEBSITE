@@ -350,8 +350,8 @@ html[data-studio-appearance="dark"] #sx-workspace-shell .sx-desk-account > butto
   #sx-workspace-shell .sx-studio-desk .sx-desk-account :is(dl > div, header a, .sx-desk-account-link) { background: var(--desk-well); }
   #sx-workspace-shell .sx-studio-desk .sx-desk-account-link { border-radius: 12px; font-size: 14px; padding-inline: 12px; }
   #sx-workspace-shell .sx-studio-desk .sx-desk-tools :is(.sx-desk-new, .studio-control-button) {
-    border-radius: 12px;
-    font: 600 14px/1.4 var(--studio-font);
+    border-radius: var(--studio-button-radius);
+    font: var(--studio-button-weight) 14px/1.4 var(--studio-font);
   }
   #sx-workspace-shell .sx-studio-desk .sx-desk-tools .sx-desk-options > button {
     border: 1px solid var(--desk-line);

@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
+import * as copy from '../src/utils/studioDataCopy.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,6 +15,14 @@ const owner = { role: 'admin', workspaceRole: 'owner', workspace: { id: 'studio-
 const ready = { workspaceId: 'studio-one', revision: 0, eligible: true, phase: 'idle' };
 const complete = { success: true, workspaceId: 'studio-one', revision: 1, phase: 'complete', setupRequired: false };
 const tick = () => new Promise(resolve => setImmediate(resolve));
+function validDownload(overrides = {}) {
+  const body = JSON.stringify({ format: 'studio-x-os-business-backup', workspace: { id: ready.workspaceId }, collections: {} });
+  return new Response(body, { headers: {
+    'content-type': 'application/json', 'x-backup-workspace': ready.workspaceId, 'x-backup-revision': String(ready.revision),
+    'x-backup-records': '0', 'x-backup-bytes': String(Buffer.byteLength(body)),
+    'x-backup-sha256': createHash('sha256').update(body).digest('hex'), ...overrides,
+  } });
+}
 function find(node, predicate) {
   if (!node || typeof node !== 'object') return undefined;
   if (predicate(node)) return node;
@@ -21,6 +31,7 @@ function find(node, predicate) {
 function harness({ user = owner, request = async (_path, options) => options.method === 'POST' ? complete : ready, download = async () => { throw new Error('Download unavailable'); } } = {}) {
   const slots = [], effects = [], requests = [], completions = [], fetches = [], downloads = [];
   let cursor = 0, tree;
+  const timers = new Map();
   const storage = new Map([['token', 'owner-token'], ['user', JSON.stringify(user)]]);
   const hooks = {
     useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; },
@@ -32,19 +43,19 @@ function harness({ user = owner, request = async (_path, options) => options.met
     react: hooks, 'react/jsx-runtime': require('react/jsx-runtime'), 'lucide-react': Object.fromEntries(['Download', 'RefreshCw', 'Trash2'].map(name => [name, component(name)])),
     '../../../context/AuthContext': { useAuth: () => ({ user, token: 'owner-token' }) },
     '../../../saas/api': { workspaceId, saasRequest: (path, options) => { requests.push({ path, ...options }); return Promise.resolve().then(() => request(path, options)); } },
-    '../../../utils/apiConfig': 'https://studio.test', '../../../utils/studioDataReset': reset,
+    '../../../utils/apiConfig': 'https://studio.test', '../../../utils/studioDataReset': reset, '../../../utils/studioDataCopy': copy,
     '../../../native/nativeCapabilities': { captureWorkspaceContext: () => 0, saveNativeWorkspaceFile: async () => false }, '../common/StudioButton': Button,
     '../operations/OperationsUI': Object.fromEntries(['OperationsError', 'OperationsLoading', 'OperationsModal'].map(name => [name, component(name)])), './studioStartFresh.css': {},
   };
   const module = { exports: {} };
-  runInNewContext(compiled, { module, exports: module.exports, require: name => { assert.ok(name in mocks, name); return mocks[name]; }, window: { setTimeout: () => 1, clearTimeout() {} }, AbortController,
+  runInNewContext(compiled, { module, exports: module.exports, require: name => { assert.ok(name in mocks, name); return mocks[name]; }, window: { setTimeout(fn, delay) { timers.set(fn, delay); return fn; }, clearTimeout(fn) { timers.delete(fn); } }, AbortController,
     localStorage: { getItem: key => storage.get(key) ?? null }, fetch: (...args) => { fetches.push(args); return download(...args); }, Blob,
     URL: { createObjectURL: () => 'blob:download', revokeObjectURL() {} }, document: { createElement: () => ({ click() { downloads.push(this.download); }, remove() {} }), body: { appendChild() {} } },
   });
   const props = { token: 'owner-token', studioId: 'studio-one', studioName: 'North Studio', onClose() {}, onComplete: value => completions.push(value) };
   const render = (entry = false) => { cursor = 0; tree = entry ? module.exports.default({ onComplete: props.onComplete }) : module.exports.StudioResetReview(props); while (effects.length) effects.shift()(); return tree; };
   const button = label => find(tree, node => node.type === Button && node.props.children === label), form = () => find(tree, node => node.type === 'form'), input = () => find(tree, node => node.type === 'input');
-  return { render, button, input, requests, completions, fetches, downloads, storage,
+  return { render, button, input, timers, requests, completions, fetches, downloads, storage,
     type: phrase => { input().props.onChange({ target: { value: phrase } }); render(); }, submit: () => form().props.onSubmit({ preventDefault() {} }), cleanup: () => slots.forEach(slot => slot?.cleanup?.()) };
 }
 
@@ -59,7 +70,7 @@ test('blocked owners can download a copy and recheck from the fixed footer witho
   let blocked = true;
   const h = harness({
     request: async () => blocked ? { ...ready, eligible: false, code: 'WORKSPACE_UNCERTAIN_READERS', msg: 'Internal detail' } : ready,
-    download: async () => ({ ok: true, headers: new Map([['content-type', 'application/json']]), blob: async () => new Blob(['{}']) }),
+    download: async () => validDownload(),
   });
   h.render(); await tick();
   const dialog = h.render();
@@ -179,11 +190,43 @@ test('failed optional backup leaves reset available and never submits reset', as
   const h = harness(); h.render(); await tick(); h.render(); await h.button('Download backup').props.onClick(); h.render(); h.type('RESET'); assert.equal(h.fetches.length, 1); assert.equal(h.requests.length, 1); assert.equal(h.button('Reset studio data').props.disabled, false); h.cleanup();
 });
 test('successful backup starts a file save with no implicit deletion', async () => {
-  const h = harness({ download: async () => ({ ok: true, headers: new Map([['content-type', 'application/json']]), blob: async () => new Blob(['{}'], { type: 'application/json' }) }) });
+  const h = harness({ download: async () => validDownload() });
   h.render(); await tick(); h.render(); await h.button('Download backup').props.onClick(); h.render(); assert.equal(h.downloads.length, 1); assert.match(h.downloads[0], /^studio-x-os-data-studio-one-.*\.json$/); assert.equal(h.requests.length, 1); assert.equal(h.completions.length, 0); h.cleanup();
 });
 test('unmount aborts pending reset and ignores an eventual response', async () => {
   let resolvePost;
   const h = harness({ request: async (_path, options) => options.method === 'POST' ? new Promise(resolve => { resolvePost = resolve; }) : ready });
   h.render(); await tick(); h.render(); h.type('RESET'); const post = h.submit(); await tick(); const signal = h.requests.at(-1).signal; h.cleanup(); assert.equal(signal.aborted, true); resolvePost(complete); await post; assert.equal(h.completions.length, 0);
+});
+test('an invalid or mismatched data copy never reaches the save dialog', async () => {
+  for (const header of [{ sha256: '0'.repeat(64) }, { bytes: '8' }, { workspace: 'other' }, { revision: '2' }, { records: 'NaN' }]) {
+    const [key, value] = Object.entries(header)[0];
+    const h = harness({ download: async () => validDownload({ ['x-backup-' + key]: value }) });
+    h.render(); await tick(); h.render(); await h.button('Download backup').props.onClick(); h.render();
+    assert.equal(h.downloads.length, 0); assert.equal(h.requests.length, 1);
+    assert.ok(h.button('Download backup')); h.cleanup();
+  }
+});
+test('size check is optional, scoped and read-only, including exports above the byte limit', async () => {
+  const maxBytes = 128 * 1024 ** 2;
+  const estimate = { ...ready, records: 5001, bytes: maxBytes + 1, maxBytes, downloadable: false, includesFileContents: false, restorable: false };
+  const h = harness({ request: async path => path.endsWith('/backup?estimate=1') ? estimate : ready });
+  h.render(); await tick(); h.render(); await h.button('Check size').props.onClick(); h.render();
+  assert.equal(h.button('Download backup').props.disabled, true);
+  estimate.bytes = 9 * 1024 ** 2; estimate.downloadable = true;
+  await h.button('Recheck size').props.onClick(); h.render();
+  assert.equal(h.button('Download backup').props.disabled, false);
+  assert.match(copy.describeCopy(estimate), /records · 9.0 MiB/);
+  assert.throws(() => copy.checkCopyEstimate({ ...estimate, revision: 3 }, ready));
+  assert.equal(h.fetches.length, 0); assert.deepEqual(h.requests.map(row => row.method), [undefined, undefined, undefined]); h.cleanup();
+});
+test('recovery polls only status and never carries a confirmation across the block', async () => {
+  let status = { ...ready, maintenance: { state: 'recovering', retryAfterSeconds: 5 } };
+  const h = harness({ request: async () => status });
+  h.render(); await tick(); h.render(); assert.equal(h.input(), undefined);
+  const [poll] = [...h.timers].find(([, delay]) => delay === 5000);
+  status = ready; poll(); h.render(); await tick(); h.render();
+  assert.equal(h.input().props.value, ''); assert.equal(h.button('Reset studio data').props.disabled, true);
+  assert.deepEqual(h.requests.map(row => row.method), [undefined, undefined]); h.cleanup();
+  assert.equal(h.timers.size, 0);
 });

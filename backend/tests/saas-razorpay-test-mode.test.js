@@ -134,6 +134,29 @@ test('the owner cannot open checkout when the studio did not save the subscripti
   assert.equal(result.data.subscriptionId, undefined);
 });
 
+test('active, unresolved and incomplete billing records cannot start a second subscription', async t => {
+  const { request, fetch, workspace } = fixture(t);
+  const trial = { ...workspace };
+  for (const [record, status] of [
+    [{ subscriptionStatus: 'active' }, 'active'],
+    [{ subscriptionStatus: 'active', razorpaySubscriptionId: subscriptionId }, 'active'],
+    [{ subscriptionStatus: 'past_due' }, 'review'],
+    [{ subscriptionStatus: 'pending' }, 'review'],
+    [{ checkoutState: 'creating' }, 'preparing'],
+    [{ checkoutState: 'reconcile' }, 'review'],
+    [{ checkoutState: 'pending' }, 'review'],
+    [{ pendingSubscriptionId: subscriptionId }, 'review'],
+  ]) {
+    for (const key of Object.keys(workspace)) delete workspace[key];
+    Object.assign(workspace, trial, record);
+    assert.deepEqual((await request('/workspace')).data.billing.checkout, { status });
+    const result = await request('/billing/checkout', checkout);
+    assert.equal(result.status, 409);
+    assert.equal(result.data.subscriptionId, undefined);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 test('a test checkout reuses its subscription, verifies the receipt and waits for provider activation', async t => {
   const { request, webhook, provider, events, workspace, fetch } = fixture(t);
   const view = await request('/workspace');
@@ -145,11 +168,18 @@ test('a test checkout reuses its subscription, verifies the receipt and waits fo
   assert.equal(first.data.keyId, env.RAZORPAY_KEY_ID);
   assert.equal(first.data.subscriptionId, subscriptionId);
   assert.equal(first.data.monthlyAmount, checkout.monthlyAmount);
+  const pending = (await request('/workspace')).data;
+  assert.deepEqual(pending.billing.checkout, { status: 'pending', planId: 'studio' });
+  assert.ok(!JSON.stringify(pending).includes(subscriptionId));
+  assert.equal((await request('/workspace', null, 'staff')).data.billing.checkout, undefined);
+  assert.equal((await request('/billing/checkout', { ...checkout, planId: 'scale' })).status, 409);
   assert.equal(first.data.currency, 'INR');
   for (const secret of [env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET]) assert.ok(!JSON.stringify([view, first]).includes(secret));
   assert.deepEqual(await request('/billing/checkout', checkout), first);
   assert.equal(fetch.mock.calls.filter(call => call.arguments[1].method === 'POST').length, 1);
   provider.status = 'authenticated';
+  assert.equal((await request('/billing/checkout', checkout)).status, 409);
+  assert.equal(fetch.mock.calls.filter(call => call.arguments[1].method === 'POST').length, 1);
   const result = await request('/billing/verify', receipt());
   assert.deepEqual(result.data, { status: 'verified', subscriptionStatus: 'trialing' });
   assert.equal(workspace.pendingSubscriptionId, subscriptionId);

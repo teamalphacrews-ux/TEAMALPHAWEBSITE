@@ -20,6 +20,10 @@ export function moduleForStudioPath(path) {
   return routeModules[pathname.match(/^\/admin\/([^/]+)/)?.[1]] || null;
 }
 export function canAccessStudioPath(user, path) {
+  // A team member can manage their own login without access to studio settings.
+  if (String(path || '').split(/[?#]/)[0].replace(/\/$/, '') === '/admin/account') {
+    return Boolean(user?.accountId && user?.workspace && user.role === 'admin' && !user.isPreview);
+  }
   if (String(path || '').split(/[?#]/)[0].replace(/\/$/, '') === '/admin') return Boolean(user);
   if (String(path || '').split(/[?#]/)[0].replace(/\/$/, '') === '/admin/projects') return hasModuleAccess(user, 'projects') && hasModuleAccess(user, 'enquiries');
   const module = moduleForStudioPath(path);

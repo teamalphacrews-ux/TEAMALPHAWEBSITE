@@ -15,12 +15,13 @@ import RestartPreviewLink from '../../../saas/RestartPreviewLink';
 import { taskGroups, taskBreakdown, projectBreakdown, enquiryBreakdown, sessionBreakdown, workBuckets } from './workdeskStats';
 import './commercialWorkdesk.css';
 
-export function WorkdeskHeader({ greeting, name, today, date, context, todayMode, chooseView, onCustomize, canCreateTask }) {
+export function WorkdeskHeader({ loginWelcome, greeting, name, today, date, context, todayMode, chooseView, onCustomize, canCreateTask }) {
   const navigate = useNavigate();
-  const title = todayMode ? greeting + ', ' + name : 'Studio insights';
+  const title = todayMode ? (loginWelcome || greeting + ', ' + name) : 'Studio insights';
+  const subtitle = todayMode ? context : loginWelcome;
   return <header className="sx-desk-header">
     <div className="sx-desk-intro"><time dateTime={today}>{date(today, { weekday: 'long', day: 'numeric', month: 'long' })}</time>
-      <WorkspaceMotionTitle>{title}</WorkspaceMotionTitle>{context && <p>{context}</p>}</div>
+      <WorkspaceMotionTitle>{title}</WorkspaceMotionTitle>{subtitle && <p>{subtitle}</p>}</div>
     <div className="sx-desk-tools">
       <RestartPreviewLink className="studio-control-button" />
       <WorkspaceActionMenu label={<><SlidersHorizontal size={15} /> View options</>} ariaLabel="Overview options" hideChevron className="sx-desk-options">

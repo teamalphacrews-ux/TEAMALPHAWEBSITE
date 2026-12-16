@@ -15,7 +15,8 @@ router.get('/access', wrap(async (req, res) => {
 }));
 router.get('/sessions', wrap(async (req, res) => {
   const rows = await Session.find({ user: req.user.id, revokedAt: null, expiresAt: { $gt: new Date() } }).sort({ lastSeenAt: -1 }).lean(), config = await security.securityConfig();
-  res.json(rows.filter(row => !security.sessionExpired(row, config)).map(row => ({ id: String(row._id), current: String(row._id) === req.sessionId, userAgent: row.userAgent, createdAt: row.createdAt, lastSeenAt: row.lastSeenAt, expiresAt: row.expiresAt })));
+  res.json(rows.filter(row => !security.sessionExpired(row, config) &&
+    (!req.saas || (row.credentialVersion ?? 0) === (req.saas.account.credentialVersion ?? 0))).map(row => ({ id: String(row._id), current: String(row._id) === req.sessionId, userAgent: row.userAgent, createdAt: row.createdAt, lastSeenAt: row.lastSeenAt, expiresAt: row.expiresAt })));
 }));
 // Explicit user-activity heartbeat: background polling must not keep an idle
 // administrator signed in indefinitely.

@@ -1,6 +1,7 @@
 import {clearLocalDrafts,draftScope} from '../offline/draftVault';
 import {disconnectNativeDevice} from '../native/deviceFeatures';
 import API from '../utils/apiConfig';
+import { queueLoginWelcome } from './loginWelcome';
 import { isWorkspaceSession } from './workspaceValues';
 import { requiresStudioSetup, STUDIO_SETUP_PATH } from './studioSetupAccess';
 import { notifyNativeWorkspaceChanged } from '../native/nativeCapabilities';
@@ -15,7 +16,7 @@ export async function saasRequest(path, { method = 'GET', body, signal, publicRe
   if (!data || typeof data !== 'object') throw new Error('The server returned an unexpected response. Please retry.');
   return data;
 }
-export async function openWorkspaceSession(value) {
+export async function openWorkspaceSession(value, { signIn = false } = {}) {
   if (!isWorkspaceSession(value)) throw new Error('The studio session could not be confirmed. Please sign in again.');
   let previous;try{previous=JSON.parse(localStorage.getItem('user')||'null');}catch{/* Invalid old session. */}
   const previousToken=localStorage.getItem('token');
@@ -23,6 +24,7 @@ export async function openWorkspaceSession(value) {
   localStorage.setItem('token', value.token);
   localStorage.setItem('user', JSON.stringify(value.user));
   notifyNativeWorkspaceChanged();
+  queueLoginWelcome(signIn ? value.user : null);
   // Discard all requests, records and branding from the previous studio.
   window.location.assign(requiresStudioSetup(value.user) ? STUDIO_SETUP_PATH : '/admin');
 }

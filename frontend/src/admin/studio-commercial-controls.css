@@ -1,7 +1,9 @@
 /* Shared commercial control contract. The existing material/semantic tokens own
    appearance; this layer owns geometry, glyph scale and state feedback. */
-html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-crm-overlay) {
+html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > :is(.studio-crm-overlay, .workspace-backup-overlay)) {
   --studio-control-height: 44px;
+  --studio-button-radius: calc(var(--studio-control-height) / 2);
+  --studio-button-weight: 650;
   --studio-control-icon-size: 18px;
   --studio-navigation-icon-size: 20px;
   --studio-control-gap: 8px;
@@ -47,10 +49,10 @@ html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.
   min-height: var(--studio-control-height);
   gap: var(--studio-control-gap);
   padding: 9px 16px;
-  border-radius: 12px;
+  border-radius: var(--studio-button-radius);
   font-size: 14px !important;
   line-height: 1.4;
-  font-weight: 600;
+  font-weight: var(--studio-button-weight);
   text-decoration: none;
   vertical-align: middle;
 }
@@ -64,7 +66,7 @@ html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.stud
   min-height: var(--studio-control-height);
   flex: 0 0 var(--studio-control-height);
   padding: 0;
-  border-radius: 14px;
+  border-radius: 50%;
 }
 html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass .sx-project-view-control > button { min-height: var(--studio-control-height); font-size: 14px; }
 /* Clear older compact picker overrides without changing personal workspaces. */
@@ -102,20 +104,11 @@ html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.stud
 }
 html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.studio-button,.reference-button,.ops-button,.qw-button,.qw-primary,.invoice-primary,.invoice-btn,.invoice-btn-secondary,.studio-icon-button,.reference-icon-button,.ops-icon-button,.qw-icon-button,.sx-task-icon):not(:disabled):not([aria-disabled=true]):hover { filter: none; translate: none; scale: 1; transform: none; }
 html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.studio-button,.reference-button,.ops-button,.qw-button,.qw-primary,.invoice-primary,.studio-icon-button,.reference-icon-button,.ops-icon-button,.qw-icon-button,.sx-task-icon):disabled { opacity: 1; cursor: not-allowed; translate: none; scale: 1; transform: none; }
-/* Preserve label and glyph contrast on unavailable secondary actions.
-   The subdued fill, border and flat surface distinguish them from active controls. */
-html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.studio-button,.studio-icon-button,.reference-icon-button,.ops-icon-button,.qw-icon-button,.sx-task-icon,.invoice-btn-secondary):disabled:not(:is(.primary,.danger,.is-success,[data-variant=primary],[data-variant=destructive])) {
-  color: var(--studio-muted);
-  -webkit-text-fill-color: currentColor;
-  background: var(--studio-surface-2) !important;
-  border-color: var(--studio-border) !important;
-  box-shadow: none;
-}
-html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(.studio-button.danger,.studio-icon-button.danger,.reference-button.danger,.ops-button.danger,.ops-icon-button.danger,.studio-control-button[data-variant=destructive],.sx-task-icon[aria-label^="Delete"],.qw-primary.qw-primary[data-document-intent=destructive]) {
-  color: var(--studio-danger-ink) !important;
-  -webkit-text-fill-color: var(--studio-danger-ink) !important;
-  background: var(--studio-danger-surface) !important;
-  border-color: var(--studio-danger-border) !important;
+/* Legacy task icons predate StudioButton. */
+#sx-workspace-shell .sx-task-icon[aria-label^="Delete"] {
+  color: var(--studio-danger-ink);
+  background: var(--studio-danger-surface);
+  border-color: var(--studio-danger-border);
 }
 #sx-workspace-shell :is(.reference-text-button,.qw-text-button,.invoice-text-action,.settings-text-button):disabled {
   opacity: 1;
@@ -123,7 +116,40 @@ html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.stud
   -webkit-text-fill-color: currentColor;
   cursor: not-allowed;
 }
-html .studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 3px; }
+html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass,
+         body.studio-commercial-workspace > :is(.studio-crm-overlay, .workspace-backup-overlay)) {
+  & :is(button, a, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--studio-focus, var(--control-focus));
+    outline-offset: 3px;
+  }
+  & .studio-control-button.is-loading:disabled {
+    cursor: progress;
+  }
+  & .studio-button-content {
+    gap: var(--studio-control-gap);
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+}
+/* The moving selection follows the measured width of each calendar option. */
+#sx-workspace-shell .workspace-view-tabs {
+  background: var(--studio-button-surface);
+  border-color: transparent;
+  border-radius: calc(var(--studio-button-radius) + 4px);
+  & > button {
+    min-height: var(--studio-control-height);
+    border-radius: var(--studio-button-radius);
+    font-weight: 600;
+    outline-offset: -3px;
+  }
+  & > .sx-section-selection {
+    background: var(--studio-canvas);
+    box-shadow: 0 1px 3px var(--studio-button-shadow-color);
+  }
+  @media (max-width: 768px) {
+    & > button { flex: 1 1 0; padding-inline: 4px; }
+  }
+}
 
 /* Native checkboxes retain their semantics and full hit target. The switch
    input overlays the track, instead of drifting to the end of the On/Off text. */

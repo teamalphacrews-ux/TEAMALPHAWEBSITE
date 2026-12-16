@@ -20,6 +20,8 @@ async function resolveSession(token, { models = require('./models'), env = proce
     models.Membership.findOne({ workspaceId: decoded.workspaceId, accountId: decoded.accountId, state: 'active', localUserId: decoded.user.id }),
   ]);
   if (!account || !workspace || !membership) throw failure(401, 'Your access to this studio has ended.');
+  // Existing JWTs predate this field. They are valid only until the first reset.
+  if ((decoded.credentialVersion ?? 0) !== (account.credentialVersion ?? 0)) throw failure(401, 'Your password changed. Please sign in again.');
   return { account, workspace, membership, decoded };
 }
 const isRead = method => ['GET', 'HEAD', 'OPTIONS'].includes(method);
