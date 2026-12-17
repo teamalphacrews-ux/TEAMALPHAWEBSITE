@@ -66,8 +66,12 @@ module.exports = async function legacyGalleryJourney(t, port, secret, request) {
         const concurrent = await Promise.all([update({ [key]: true }), update({ [key]: true })]);
         assert.ok(concurrent.every(item => item[key] === true));
         await update({ [key]: 'false' }, 400);
+        await update({ [key]: { $not: true } }, 400);
         assert.equal((await Gallery.findById(photo._id))[key], true);
         assert.equal((await update({}))[key], false);
+        assert.equal((await update({}))[key], true);
+        assert.equal((await Gallery.findById(photo._id))[key], true);
+        assert.equal((await update({ [key]: false }))[key], false);
       }
     });
     await t.test('repeated and simultaneous cover changes retain one cover in the folder', async () => {

@@ -108,7 +108,11 @@ function updateGalleryFlag(field) {
             const update = toggle
                 ? [{ $set: { [field]: { $not: [{ $ifNull: ['$' + field, false] }] } } }]
                 : { $set: { [field]: body[field] } };
-            const item = await Gallery.findByIdAndUpdate(req.params.id, update, { new: true });
+            const item = await Gallery.findByIdAndUpdate(req.params.id, update, {
+                returnDocument: 'after',
+                // Mongoose 9 requires opt-in for the server-built legacy toggle pipeline.
+                updatePipeline: toggle
+            });
             if (!item) return res.status(404).json({ error: 'Item not found' });
             res.json(item);
         } catch {
