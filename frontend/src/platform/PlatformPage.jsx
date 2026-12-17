@@ -23,8 +23,9 @@ import {
   Pause,
 } from 'lucide-react';
 import API from '../utils/apiConfig';
+import { PlanName } from '../saas/PlanEmblem';
 import { safeAuthorizationUrl, validSocialCode, callbackParameters } from '../saas/socialAuthFlow';
-import PlatformSupport from './PlatformSupport';
+import SupportConsole from './SupportConsole';
 import './platform.css';
 
 const proofKey = 'sx-platform-google-proof';
@@ -549,7 +550,7 @@ function Details({ person, request, close }) {
                 <div className="between">
                   <b>{s.name}</b>
                   <small>
-                    {s.planId} · {s.subscriptionStatus}
+                    <PlanName planId={s.planId} /> · {s.subscriptionStatus}
                   </small>
                 </div>
                 {s.queuedDays > 0 && <small>{s.queuedDays} extra days queued</small>}
@@ -998,7 +999,7 @@ function Dashboard({ request, clear }) {
         )}
         {!data && !error && <p role="status">Loading platform data…</p>}
         {section !== 'overview' && (
-          <PlatformSupport key={section} section={section} request={request} refresh={refresh} onChanged={reload} />
+          <SupportConsole key={section} section={section} request={request} refresh={refresh} onChanged={reload} />
         )}
         {section === 'overview' && data && (
           <>

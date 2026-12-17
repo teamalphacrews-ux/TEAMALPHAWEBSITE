@@ -276,6 +276,7 @@ export default function Settings() {
       const payload = { ...values, quotationValidityDays: Number(values.quotationValidityDays) };
       for (const key of ['upiId', 'bankDetails', 'paymentInstructions']) delete payload[key];
       Object.assign(payload, payment.changes);
+      if (!changed.includes('production')) delete payload.productionDefaults;
       if (Object.keys(presetChanges).length) payload.quotePresets = presetChanges;
       else delete payload.quotePresets;
       if (!fullAccess) { const allowed = [...settingsSectionKeys.profile, ...settingsSectionKeys.branding]; Object.keys(payload).forEach(key => { if (!allowed.includes(key)) delete payload[key]; }); }

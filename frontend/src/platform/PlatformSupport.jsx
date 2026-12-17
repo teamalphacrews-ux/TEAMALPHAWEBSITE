@@ -14,6 +14,12 @@ function Status({ label }) {
   return <span className="psStatus" data-state={label}>{label}</span>;
 }
 
+export function PriorityBadge() {
+  return <span className="psStatus psProSupport" title="Pro tickets appear first among issues of equal severity.">
+    Pro priority support
+  </span>;
+}
+
 function SupportDialog({ title, busy, close, children }) {
   const modal = useRef(null);
   const heading = useRef(null);
@@ -106,6 +112,7 @@ function SupportDetail({ item, request, close, onSuccess }) {
   return <SupportDialog title={title} busy={busy} close={close}>
     {isTicket && <>
       <h3>{item.subject}</h3>
+      {item.prioritySupport && <PriorityBadge/>}
       <small>{[item.name, item.studio].filter(Boolean).join(' · ')}</small>
       <small>{item.email}</small>
       <div className="psMessage"><small>Opened {when(item.createdAt)}</small><p>{item.description}</p></div>
@@ -204,6 +211,7 @@ function SupportList({ tickets, request, refresh, onChanged }) {
             {!tickets && <span className="eventIcon"><Icon size={18}/></span>}
             <span className="psText">
               <b>{tickets ? item.subject : item.title}</b>
+              {tickets && item.prioritySupport && <PriorityBadge/>}
               <small>{tickets ? [item.name || item.email, item.studio].filter(Boolean).join(' · ') : kinds[item.kind]}</small>
             </span>
             <Status label={tickets ? filters[item.status] : stateOf(item)}/>

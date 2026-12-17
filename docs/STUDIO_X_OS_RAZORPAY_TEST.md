@@ -37,7 +37,15 @@ The server uses [orders](https://razorpay.com/docs/api/orders/create/) in paise.
 
 Use a separate platform test merchant. In the same isolated backend set `SAAS_ENABLED=true`, `SAAS_RAZORPAY_MODE=test`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and a distinct `RAZORPAY_WEBHOOK_SECRET`. The key ID must start with `rzp_test_`. Configure the test webhook at `https://<test-api>/api/saas/billing/webhook` for subscription lifecycle events.
 
-For each test plan, set `SAAS_<TIER>_MONTHLY_INR` and `RAZORPAY_<TIER>_PLAN_ID`. Replace `<TIER>` with `STARTER`, `STUDIO` or `SCALE`. Use an approved whole-rupee amount and a matching monthly Razorpay test plan. Missing prices keep checkout disabled. See the [subscription setup](STUDIO_OS_SAAS.md#monthly-subscriptions) and [Razorpay integration guide](https://razorpay.com/docs/payments/subscriptions/integration-guide/).
+For each test plan, set `SAAS_<TIER>_MONTHLY_INR` and `RAZORPAY_<TIER>_PLAN_ID`. Use the existing tier keys with these monthly test amounts.
+
+| Plan | Tier key | Environment value in INR | Razorpay amount in paise |
+| --- | --- | ---: | ---: |
+| Studio X Starter | `STARTER` | 199 | 19900 |
+| Studio X Plus | `STUDIO` | 399 | 39900 |
+| Studio X Pro | `SCALE` | 699 | 69900 |
+
+Check that a missing or mismatched monthly price blocks a new checkout and that a previously verified mandate retains its recorded amount. See the [subscription setup](STUDIO_OS_SAAS.md#monthly-subscriptions) and [Razorpay integration guide](https://razorpay.com/docs/payments/subscriptions/integration-guide/).
 
 Open **Workspace & plan** as the test owner. Check for **Razorpay test mode** and choose a test plan. The server verifies the saved subscription and checks its provider status before granting active access.
 

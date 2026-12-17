@@ -1,0 +1,98 @@
+.sxPlatform .psConsole .psTabs { margin: 0 0 18px; }
+.sxPlatform .psConsole .switch { background: #eaeaee; }
+.sxPlatform .psConsole .switch button { color: #53545b; gap: 7px; }
+.sxPlatform .psConsole .switch button[aria-pressed=true] { color: var(--ink); }
+.sxPlatform .psConsole .psToolbar input { max-width: 340px; flex: 1; }
+.sxPlatform .psConsole .psToolbar p { font-size: 14px; }
+.sxPlatform .psConsole .psSuggestions { margin-top: 16px; }
+.sxPlatform .psConsole .psSuggest { color: #77500d; }
+.sxPlatform .psConsole .psControls {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+}
+.sxPlatform .psConsole .psFilters { padding: 18px 24px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sxPlatform .psConsole .psControls label { margin: 0; font-size: 13px; }
+.sxPlatform .psConsole .psControls select { font-size: 14px; }
+.sxPlatform .psConsole .psWhen { text-align: right; }
+.sxPlatform .psConsole .psTags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sxPlatform .psConsole .psStatus { flex: none; }
+.sxPlatform .psConsole .psStatus[data-state="urgent"] { background: #ffebe9; color: #932536; }
+.sxPlatform .psConsole .psStatus[data-state="high"] { background: #fff1d7; color: #875108; }
+.sxPlatform .psConsole .psStatus[data-state="In progress"],
+.sxPlatform .psConsole .psStatus[data-state="Reviewed"] { background: #eaf2ff; color: #244f88; }
+.sxPlatform .psConsole .psStatus[data-state="Waiting for user"] { background: #f4ebff; color: #6d3899; }
+.sxPlatform .psConsole .psInboxRow .psText b { margin: 3px 0 0; }
+.sxPlatform .psConsole .psMeasure { padding: 24px; }
+.sxPlatform .psConsole .psRates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
+.sxPlatform .psConsole .psRates > div { font-weight: 560; }
+.sxPlatform .psConsole .psRates > div + div { padding-left: 24px; border-left: 1px solid var(--line); }
+.sxPlatform .psConsole .psRates strong { display: block; font-size: 34px; letter-spacing: -.045em; }
+.sxPlatform .psConsole .psMeasure p { font-size: 14px; max-width: 78ch; margin-top: 18px; }
+.sxPlatform .psConsole .psMeasure dl {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 24px 0 0; column-gap: 24px;
+}
+.sxPlatform .psConsole .psMeasure dl div { border-top: 1px solid var(--line); padding: 15px 0; }
+.sxPlatform .psConsole .psMeasure dt { color: var(--muted); }
+.sxPlatform .psConsole .psMeasure dd { font-size: 20px; font-weight: 620; margin: 5px 0 0; }
+.sxPlatform .psConsole dialog { max-width: min(652px, 100% - 36px); }
+.sxPlatform .psConsole .psDialogHeader {
+  position: sticky; top: 0; background: white; padding: 10px 14px 10px 24px; z-index: 1;
+  border-bottom: 1px solid var(--line);
+}
+.sxPlatform .psConsole .dialog { padding-top: 6px; }
+.sxPlatform .psConsole .dialog fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.sxPlatform .psConsole .dialog form { margin-top: 20px; }
+.sxPlatform .psConsole .dialog .switch { margin-top: 16px; }
+.sxPlatform .psConsole .dialog .switch button { flex: 1; }
+.sxPlatform .psConsole .dialog :is(input, textarea, button, select, summary) { scroll-margin-block: 82px 24px; }
+.sxPlatform .psConsole .dialog :is(input, textarea, select) { font-size: 16px; }
+.sxPlatform .psConsole .dialog input[type=file] { font-size: 14px; }
+.sxPlatform .psConsole .dialog p { color: #373940; }
+.sxPlatform .psConsole .dialog p[role=alert] { color: #922535; }
+.sxPlatform .psConsole .dialog :is(h3, small, p) { overflow-wrap: anywhere; }
+.sxPlatform .psConsole .psMessage b { font-weight: 630; }
+.sxPlatform .psConsole .dialog summary { cursor: pointer; padding-block: 12px; font-weight: 570; }
+.sxPlatform .psConsole .dialog summary svg { display: inline; vertical-align: middle; }
+.sxPlatform .psConsole .psHistory { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; padding: 8px 0; }
+.sxPlatform .psConsole .psPrivate { padding: 0 15px; border-radius: 12px; background: #fff7e7; color: #714607; }
+.sxPlatform .psConsole label.psPrivate { padding-block: 14px; }
+.sxPlatform .psConsole .psPrivate .psMessage { padding: 8px 0 14px; background: none; margin: 0; }
+.sxPlatform .psConsole .psPrivate small { color: #77500d; }
+.sxPlatform .psConsole .psArticle { margin-top: 12px; }
+.sxPlatform .psConsole .psArticle p { white-space: pre-wrap; }
+.sxPlatform .psConsole .psArticle ol { list-style: decimal; padding-left: 20px; margin: 8px 0 16px; }
+.sxPlatform .psConsole .psArticle li + li { margin-top: 6px; }
+
+@media (max-width: 780px) {
+  .sxPlatform .psConsole .psInboxRow {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; padding: 16px;
+  }
+  .sxPlatform .psConsole .psInboxRow .psText { grid-column: 1; }
+  .sxPlatform .psConsole .psInboxRow .psArrow { grid-column: 2; grid-row: 1/4; align-self: center; }
+  .sxPlatform .psConsole .psWhen { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; text-align: left; }
+  .sxPlatform .psConsole .psInboxRow time { width: auto; font-size: 12px; }
+  .sxPlatform .psConsole .psInboxRow small { font-size: 12px; }
+  .sxPlatform .psConsole .psMeasure dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .sxPlatform .psConsole dialog {
+    width: 100%; max-width: none; height: 100%; max-height: none; height: 100dvh; border-radius: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .sxPlatform .psConsole .psDialogHeader { top: 0; padding: calc(8px + env(safe-area-inset-top)) 14px 8px 17px; }
+  .sxPlatform .psConsole .psTabs { gap: 6px; margin-bottom: 12px; }
+  .sxPlatform .psConsole .psTabs .switch { flex: 1; }
+  .sxPlatform .psConsole .psTabs .switch button { padding-inline: 5px; flex: 1; font-size: 13px; }
+  .sxPlatform .psConsole .psTabs .switch svg { display: none; }
+  .sxPlatform .psConsole .psToolbar { flex-direction: column-reverse; align-items: stretch; }
+  .sxPlatform .psConsole .psToolbar input { max-width: none; margin-top: 6px; }
+  .sxPlatform .psConsole .psControls { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .sxPlatform .psConsole .psControls select { font-size: 16px; padding: 8px; }
+  .sxPlatform .psConsole .psFilters { padding: 14px 16px; }
+  .sxPlatform .psConsole .psControls label { grid-template-columns: minmax(86px, 32%) 1fr; align-items: center; }
+  .sxPlatform .psConsole .psMeasure { padding: 18px 16px; }
+  .sxPlatform .psConsole .psRates { font-size: 13px; }
+  .sxPlatform .psConsole .psRates small { font-size: 12px; }
+  .sxPlatform .psConsole .psRates strong { font-size: 28px; }
+  .sxPlatform .psConsole .psRates > div + div { padding-left: 12px; }
+  .sxPlatform .psConsole .psMeasure dl { column-gap: 12px; font-size: 13px; }
+}

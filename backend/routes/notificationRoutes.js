@@ -2,6 +2,7 @@ const express = require('express');
 const Notification = require('../models/Notification');
 const auth = require('../middleware/auth');
 const requireAdmin = require('../middleware/requireAdmin');
+const { assertFeature } = require('../saas/entitlements');
 
 const router = express.Router();
 
@@ -17,13 +18,26 @@ function notificationForMember(row, req) {
     return value;
 }
 
-router.get('/', async (req, res) => {
+async function listNotifications(req, res, limit) {
     try {
-        const notifications = await Notification.find(req.saas ? { hiddenBy: { $ne: req.user.id } } : {}).sort({ createdAt: -1 }).limit(20);
+        const notifications = await Notification.find(req.saas ? { hiddenBy: { $ne: req.user.id } } : {}).sort({ createdAt: -1 }).limit(limit);
         res.json(notifications.map(row => notificationForMember(row, req)));
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
+}
+
+// Keep the bell feed available to every plan. Clients cannot raise its limit.
+router.get('/', (req, res) => listNotifications(req, res, 20));
+
+router.get('/history', (req, res) => {
+    if (!req.saas?.workspace) return res.status(404).json({ msg: 'History requires a studio workspace.' });
+    try {
+        assertFeature(req.saas.workspace, 'activityHistory');
+    } catch (error) {
+        return res.status(error.status).json({ msg: error.message, code: error.code, feature: error.feature, requiredPlan: error.requiredPlan });
+    }
+    return listNotifications(req, res, 100);
 });
 
 router.patch('/:id/read', async (req, res) => {

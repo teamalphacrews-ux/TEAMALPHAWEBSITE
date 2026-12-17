@@ -40,6 +40,7 @@ router.post('/:id/project', async (req, res) => {
         const id = identifier(req.params.id, 'Enquiry');
         res.json(await require('../services/enquiryProject').projectForEnquiry(id));
     } catch (error) {
+        if (require('../saas/recordLimits').sendLimit(res, error)) return;
         res.status(error.status || 503).json({ error: error.status ? error.message : 'The enquiry project could not be prepared. Please retry.' });
     }
 });

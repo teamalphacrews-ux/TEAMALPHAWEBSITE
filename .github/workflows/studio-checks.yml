@@ -46,6 +46,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: node --check server.js
+      - name: Check support guides against shipped routes, controls and errors
+        run: node scripts/checkSupportKnowledge.js
       - name: Start a disposable single-node replica set for transaction tests
         run: |
           set -eu

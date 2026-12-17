@@ -53,3 +53,28 @@ test('leaving the login page cancels the request without a later successful sess
   complete(response(account));
   await assert.rejects(requestStudioLogin('', credentials, { signal: controller.signal, fetcher: () => assert.fail('must not submit after cancellation') }), { name: 'AbortError' });
 });
+
+test('a browser profile reuses its random device ID and regenerates invalid stored IDs', async t => {
+  const initial = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => {
+    if (initial) Object.defineProperty(globalThis, 'localStorage', initial);
+    else delete globalThis.localStorage;
+  });
+  const values = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+  } });
+  const headers = [];
+  const login = () => requestStudioLogin('', credentials, { fetcher: async (_, options) => {
+    headers.push(options.headers['X-Studio-Device']);
+    return response(account);
+  } });
+  await login();
+  await login();
+  assert.match(headers[0], /^[a-f0-9]{32}$/);
+  assert.equal(headers[0], headers[1]);
+  values.set('studio-x-os-device', 'invalid');
+  await login();
+  assert.match(headers[2], /^[a-f0-9]{32}$/);
+  assert.notEqual(headers[0], headers[2]);
+});

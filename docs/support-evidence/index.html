@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Studio X OS · Support verification</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #19191d;
+      background: #fafafa;
+      font:
+        16px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+    }
+    main,
+    header,
+    footer {
+      max-width: 1140px;
+      margin: auto;
+      padding: 0 24px;
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 4px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 26px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid #ddd;
+      font-size: 14px;
+    }
+    strong {
+      letter-spacing: -0.04em;
+      font-size: 18px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(38px, 6vw, 72px);
+      letter-spacing: -0.06em;
+      line-height: 1.05;
+      margin: 48px 0 18px;
+    }
+    h2 {
+      font-size: clamp(22px, 3vw, 34px);
+      line-height: 1.15;
+      letter-spacing: -0.035em;
+    }
+    p {
+      max-width: 730px;
+      color: #51515a;
+      margin-top: 10px;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 28px 0 44px;
+    }
+    nav a {
+      background: #eaeaed;
+      text-decoration: none;
+      padding: 12px 18px;
+      border-radius: 30px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    nav a:first-child {
+      background: #ffbc48;
+    }
+    section {
+      border-top: 1px solid #ddd;
+      padding: 32px 0 44px;
+      scroll-margin-top: 10px;
+    }
+    small {
+      font-size: 13px;
+      color: #595963;
+      display: block;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .shots {
+      display: grid;
+      grid-template-columns: minmax(0, 3.17fr) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+      margin-top: 26px;
+    }
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      box-shadow: 0 3px 22px #2424260a;
+      outline: 1px solid #dfdfe2;
+    }
+    figure {
+      margin: 0;
+      min-width: 0;
+    }
+    figcaption,
+    aside {
+      font-size: 14px;
+      color: #53535d;
+      margin-top: 12px;
+    }
+    aside {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    aside a {
+      padding: 10px 0;
+    }
+    footer {
+      padding-bottom: 56px;
+    }
+    a:focus-visible {
+      outline: 3px solid #946000;
+      outline-offset: 4px;
+    }
+    @media (max-width: 680px) {
+      header,
+      main,
+      footer {
+        padding-inline: 18px;
+      }
+      .shots {
+        display: flex;
+        flex-direction: column-reverse;
+        align-items: center;
+      }
+      figure:last-child {
+        max-width: 330px;
+      }
+      nav a {
+        padding: 12px;
+      }
+      h1 {
+        margin-top: 32px;
+      }
+    }
+  </style>
+  <header id="top"><strong>Studio X OS</strong><span>Local verification · Two test studios</span></header>
+  <main>
+    <h1>Help &amp; Support</h1>
+    <p>
+      36 screenshots from the running commercial build. Each column follows a different test studio. Select any
+      screenshot to open the original at full size.
+    </p>
+    <nav>
+      <a href="#recovery">Verified fix</a><a href="#urgent">Ticket journey</a><a href="#shortcuts">Member help</a
+      ><a href="#metrics">Metrics</a><a href="test-summary.txt">Test output</a
+      ><a href="ui-results.json">Browser results</a>
+    </nav>
+    <section id="recovery">
+      <small>01 / 17</small>
+      <h2>A seat becomes available</h2>
+      <p>
+        The app rechecked the expired invitation. Reserved seats fell from two to one. The active member kept
+        access.
+      </p>
+      <div class="shots">
+        <figure>
+          <a href="recovery-1360.png"
+            ><img src="recovery-1360.png" alt="A seat becomes available at 1360 pixels" width="1360" height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="recovery-393.png"
+            ><img src="recovery-393.png" alt="A seat becomes available at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="recovery-360.png">Compact phone · 360 × 740</a><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="urgent">
+      <small>02 / 17</small>
+      <h2>A member reports a privacy concern</h2>
+      <p>
+        A fictional report of cross-studio access opened an urgent escalation option. The assistant stopped
+        troubleshooting.
+      </p>
+      <div class="shots">
+        <figure>
+          <a href="urgent-1360.png"
+            ><img
+              src="urgent-1360.png"
+              alt="A member reports a privacy concern at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="urgent-393.png"
+            ><img
+              src="urgent-393.png"
+              alt="A member reports a privacy concern at 393 pixels"
+              width="393"
+              height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="preview">
+      <small>03 / 17</small>
+      <h2>The member controls what to send</h2>
+      <p>The draft can be edited. There are still zero tickets in this studio.</p>
+      <div class="shots">
+        <figure>
+          <a href="preview-1360.png"
+            ><img
+              src="preview-1360.png"
+              alt="The member controls what to send at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="preview-393.png"
+            ><img
+              src="preview-393.png"
+              alt="The member controls what to send at 393 pixels"
+              width="393"
+              height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="attachment">
+      <small>04 / 17</small>
+      <h2>The attachment is optional</h2>
+      <p>The member can review and remove the private text attachment before submitting.</p>
+      <div class="shots">
+        <figure>
+          <a href="attachment-1360.png"
+            ><img
+              src="attachment-1360.png"
+              alt="The attachment is optional at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="attachment-393.png"
+            ><img src="attachment-393.png" alt="The attachment is optional at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="submitted">
+      <small>05 / 17</small>
+      <h2>One submission, one case</h2>
+      <p>
+        The test replayed the same HTTP request after a single click. Both responses returned the same stored case.
+      </p>
+      <div class="shots">
+        <figure>
+          <a href="submitted-1360.png"
+            ><img src="submitted-1360.png" alt="One submission, one case at 1360 pixels" width="1360" height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="submitted-393.png"
+            ><img src="submitted-393.png" alt="One submission, one case at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="inbox">
+      <small>06 / 17</small>
+      <h2>An operator finds the case</h2>
+      <p>The restricted platform inbox shows status, priority and assignment.</p>
+      <div class="shots">
+        <figure>
+          <a href="inbox-1360.png"
+            ><img src="inbox-1360.png" alt="An operator finds the case at 1360 pixels" width="1360" height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="inbox-393.png"
+            ><img src="inbox-393.png" alt="An operator finds the case at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="private-note">
+      <small>07 / 17</small>
+      <h2>The operator adds a private note</h2>
+      <p>The test verified that the private note never appeared in the member response.</p>
+      <div class="shots">
+        <figure>
+          <a href="private-note-1360.png"
+            ><img
+              src="private-note-1360.png"
+              alt="The operator adds a private note at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="private-note-393.png"
+            ><img
+              src="private-note-393.png"
+              alt="The operator adds a private note at 393 pixels"
+              width="393"
+              height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="operator-reply">
+      <small>08 / 17</small>
+      <h2>The operator writes a separate reply</h2>
+      <p>The operator must give a visible explanation to resolve the ticket.</p>
+      <div class="shots">
+        <figure>
+          <a href="operator-reply-1360.png"
+            ><img
+              src="operator-reply-1360.png"
+              alt="The operator writes a separate reply at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="operator-reply-393.png"
+            ><img
+              src="operator-reply-393.png"
+              alt="The operator writes a separate reply at 393 pixels"
+              width="393"
+              height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="resolved">
+      <small>09 / 17</small>
+      <h2>The member receives the resolution</h2>
+      <p>This view shows the public reply. The private note stays with the support team.</p>
+      <div class="shots">
+        <figure>
+          <a href="resolved-1360.png"
+            ><img
+              src="resolved-1360.png"
+              alt="The member receives the resolution at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="resolved-393.png"
+            ><img
+              src="resolved-393.png"
+              alt="The member receives the resolution at 393 pixels"
+              width="393"
+              height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="reopened">
+      <small>10 / 17</small>
+      <h2>The issue persists</h2>
+      <p>The member reopens the original ticket and adds a reply. The ticket count stays at one.</p>
+      <div class="shots">
+        <figure>
+          <a href="reopened-1360.png"
+            ><img src="reopened-1360.png" alt="The issue persists at 1360 pixels" width="1360" height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="reopened-393.png"
+            ><img src="reopened-393.png" alt="The issue persists at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="shortcuts">
+      <small>11 / 17</small>
+      <h2>Get help without leaving the editor</h2>
+      <p>The invoice workspace opens the signed-in help panel with relevant shortcuts.</p>
+      <div class="shots">
+        <figure>
+          <a href="shortcuts-1360.png"
+            ><img
+              src="shortcuts-1360.png"
+              alt="Get help without leaving the editor at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="shortcuts-393.png"
+            ><img
+              src="shortcuts-393.png"
+              alt="Get help without leaving the editor at 393 pixels"
+              width="393"
+              height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="shortcuts-360.png">Compact phone · 360 × 740</a><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="invoice-question">
+      <small>12 / 17</small>
+      <h2>One missing detail</h2>
+      <p>The assistant asks for the invoice reference it needs to check the record.</p>
+      <div class="shots">
+        <figure>
+          <a href="invoice-question-1360.png"
+            ><img src="invoice-question-1360.png" alt="One missing detail at 1360 pixels" width="1360" height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="invoice-question-393.png"
+            ><img src="invoice-question-393.png" alt="One missing detail at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="help-search">
+      <small>13 / 17</small>
+      <h2>Search the product guides</h2>
+      <p>The reviewed quotation guide links directly to Quotations.</p>
+      <div class="shots">
+        <figure>
+          <a href="help-search-1360.png"
+            ><img
+              src="help-search-1360.png"
+              alt="Search the product guides at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="help-search-393.png"
+            ><img src="help-search-393.png" alt="Search the product guides at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="quote">
+      <small>14 / 17</small>
+      <h2>Share a quotation</h2>
+      <p>The guide explains how to preview and share. The user controls sending.</p>
+      <div class="shots">
+        <figure>
+          <a href="quote-1360.png"
+            ><img src="quote-1360.png" alt="Share a quotation at 1360 pixels" width="1360" height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="quote-393.png"
+            ><img src="quote-393.png" alt="Share a quotation at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="history">
+      <small>15 / 17</small>
+      <h2>Resume an earlier conversation</h2>
+      <p>The member can revisit the confirmed answer or start a different issue.</p>
+      <div class="shots">
+        <figure>
+          <a href="history-1360.png"
+            ><img
+              src="history-1360.png"
+              alt="Resume an earlier conversation at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="history-393.png"
+            ><img src="history-393.png" alt="Resume an earlier conversation at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="upload">
+      <small>16 / 17</small>
+      <h2>An unavailable check stays unresolved</h2>
+      <p>The commercial studio cannot inspect a gallery processing job. The member can escalate immediately.</p>
+      <div class="shots">
+        <figure>
+          <a href="upload-1360.png"
+            ><img
+              src="upload-1360.png"
+              alt="An unavailable check stays unresolved at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="upload-393.png"
+            ><img
+              src="upload-393.png"
+              alt="An unavailable check stays unresolved at 393 pixels"
+              width="393"
+              height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+    <section id="metrics">
+      <small>17 / 17</small>
+      <h2>Measure every routine session</h2>
+      <p>
+        The desktop was tested first. The phone report includes both studios and counts four of eight routine
+        sessions as resolved.
+      </p>
+      <div class="shots">
+        <figure>
+          <a href="metrics-1360.png"
+            ><img
+              src="metrics-1360.png"
+              alt="Measure every routine session at 1360 pixels"
+              width="1360"
+              height="930"
+          /></a>
+          <figcaption>Daybreak Studio · 1360 × 930</figcaption>
+        </figure>
+        <figure>
+          <a href="metrics-393.png"
+            ><img src="metrics-393.png" alt="Measure every routine session at 393 pixels" width="393" height="852"
+          /></a>
+          <figcaption>Evening Studio · 393 × 852</figcaption>
+        </figure>
+      </div>
+      <aside><a href="#top">Back to top ↑</a></aside>
+    </section>
+  </main>
+  <footer>Synthetic data only. External providers were disabled.</footer>
+</html>

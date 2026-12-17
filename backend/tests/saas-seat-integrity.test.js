@@ -5,12 +5,9 @@ const { once } = require('node:events');
 
 // Opt in with a disposable loopback replica set. All records go into fresh databases.
 test('SaaS onboarding, seat changes and subscription webhooks preserve committed state on retries', {
-  skip: !process.env.STUDIO_AUDIT_MONGO_PORT && 'Requires a disposable local Mongo replica set',
+  skip: !process.env.STUDIO_AUDIT_MONGOD && !process.env.STUDIO_AUDIT_MONGO_PORT && 'Requires a disposable local Mongo replica set',
 }, async t => {
-  const port = Number(process.env.STUDIO_AUDIT_MONGO_PORT);
-  assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
   const mongoose = require('mongoose');
-  const controlDatabase = 'audit_seats_' + crypto.randomBytes(8).toString('hex');
   const express = require('express');
   Object.assign(process.env, { SAAS_ENABLED: 'true', SAAS_SIGNUP_ENABLED: 'true',
     FRONTEND_URL: 'http://localhost', JWT_SECRET: crypto.randomBytes(32).toString('hex') });
@@ -22,13 +19,21 @@ test('SaaS onboarding, seat changes and subscription webhooks preserve committed
   const app = express();
   app.use(express.json({ verify: (req, _res, bytes) => { req.rawBody = bytes; } }), createWorkspaceMiddleware({ models }));
   app.use('/api/saas', routes);
-  await mongoose.connect('mongodb://127.0.0.1:' + port + '/' + controlDatabase,
-    { directConnection: true, serverSelectionTimeoutMS: 3000 });
+  if (process.env.STUDIO_AUDIT_MONGOD) {
+    await require('./platformRegistry').startRegistry(t);
+  } else {
+    const port = Number(process.env.STUDIO_AUDIT_MONGO_PORT);
+    assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
+    const controlDatabase = 'audit_seats_' + crypto.randomBytes(8).toString('hex');
+    await mongoose.connect('mongodb://127.0.0.1:' + port + '/' + controlDatabase,
+      { directConnection: true, serverSelectionTimeoutMS: 3000 });
+  }
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   let tenant;
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
+    if (process.env.STUDIO_AUDIT_MONGOD) return; // startRegistry owns the disposable data directory.
     if (tenant) await mongoose.connection.useDb(tenant, { useCache: true }).dropDatabase();
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
@@ -54,43 +59,21 @@ test('SaaS onboarding, seat changes and subscription webhooks preserve committed
   }
   const finished = await api('setup/complete', 'POST', { details: {} }, token);
   assert.equal(finished.status, 200, finished.data.msg);
-  await models.Workspace.updateOne({ _id: workspaceId }, { $set: { seatLimit: 2 } });
   const seats = async () => (await models.Workspace.findById(workspaceId)).seatsReserved;
   const invite = email => api('invitations', 'POST', { email, role: 'staff' }, token);
-  const pair = await Promise.all([invite('one@example.test'), invite('two@example.test')]);
-  assert.deepEqual(pair.map(r => r.status).sort(), [201, 409]);
-  assert.equal(await seats(), 2);
-  const id = pair.find(r => r.status === 201).data.invitation.id;
-  const cancel = () => api('invitations/' + id, 'DELETE', undefined, token);
-  const release = t.mock.method(models.Workspace, 'updateOne', async () => { throw new Error('Synthetic storage failure'); });
-  const failed = await cancel();
-  release.mock.restore();
-  assert.equal(failed.status, 503);
-  assert.equal((await models.Invitation.findById(id)).state, 'pending');
-  assert.equal(await seats(), 2);
-  assert.equal((await cancel()).status, 200);
-  assert.equal((await cancel()).status, 404);
+  const starter = await models.Workspace.findById(workspaceId);
+  assert.equal(starter.planId, 'starter');
+  assert.equal(starter.seatLimit, 1);
+  assert.equal((await invite('blocked@example.test')).status, 409);
+  // Previously provisioned Starter studios stored five seats. Both the displayed
+  // limit and the atomic invitation check must use the current one-seat cap.
+  await models.Workspace.updateOne({ _id: workspaceId }, { $set: { seatLimit: 5 } });
+  assert.equal((await api('workspace', 'GET', undefined, token)).data.seats.limit, 1);
+  assert.equal((await invite('legacy@example.test')).status, 409);
   assert.equal(await seats(), 1);
-  const stale = await invite('expired@example.test');
-  assert.equal(stale.status, 201, stale.data.msg);
-  await models.Invitation.updateOne({ _id: stale.data.invitation.id }, { $set: { expiresAt: new Date(0) } });
-  await Promise.all([service.expireInvitations(workspaceId), service.expireInvitations(workspaceId)]);
-  assert.equal(await seats(), 1);
-  const joining = await invite('staff@example.test');
-  assert.equal(joining.status, 201, joining.data.msg);
-  const inviteToken = new URL(joining.data.acceptUrl).pathname.split('/').at(-1);
-  const join = await api('invitations/' + inviteToken + '/accept', 'POST', { firstName: 'Test', lastName: 'Staff', password: 'fixture-password-staff' });
-  assert.equal(join.status, 200, join.data.msg);
-  assert.equal((await models.Invitation.findById(joining.data.invitation.id)).state, 'accepted');
-  assert.equal(await seats(), 2);
-  const member = await models.Membership.findOne({ workspaceId, role: 'staff' });
-  const removed = await api('members/' + member._id, 'PATCH', { role: 'removed' }, token);
-  assert.equal(removed.status, 200, removed.data.msg);
-  assert.equal(await seats(), 1);
-  assert.equal((await api('workspace', 'GET', undefined, join.data.token)).status, 401);
 
   const subscriptionId = 'sub_Fixture', planId = 'plan_Fixture';
-  Object.assign(process.env, { SAAS_STUDIO_MONTHLY_INR: '2500', RAZORPAY_STUDIO_PLAN_ID: planId,
+  Object.assign(process.env, { SAAS_STUDIO_MONTHLY_INR: '399', RAZORPAY_STUDIO_PLAN_ID: planId,
     SAAS_RAZORPAY_MODE: 'test', RAZORPAY_KEY_ID: 'rzp_test_fixture', RAZORPAY_KEY_SECRET: 'fixture-only', RAZORPAY_WEBHOOK_SECRET: 'fixture-webhook' });
   const originalFetch = global.fetch;
   let providerStatus = 'created', providerReads = 0, providerCreations = 0;
@@ -110,7 +93,7 @@ test('SaaS onboarding, seat changes and subscription webhooks preserve committed
       return Response.json({ id: subscriptionId, status: providerStatus, plan_id: planId, notes: { workspaceId } });
     }
     assert.equal(url, 'https://api.razorpay.com/v1/plans/' + planId);
-    return Response.json({ id: planId, period: 'monthly', interval: 1, item: { currency: 'INR', amount: 250000 } });
+    return Response.json({ id: planId, period: 'monthly', interval: 1, item: { currency: 'INR', amount: 39900 } });
   });
   const event = (eventId, reportedStatus) => {
     const body = JSON.stringify({ payload: { subscription: { entity: { id: subscriptionId, status: reportedStatus, notes: { workspaceId } } } } });
@@ -126,27 +109,73 @@ test('SaaS onboarding, seat changes and subscription webhooks preserve committed
   assert.equal(providerReads, 0);
   await models.Workspace.updateOne({ _id: workspaceId }, { $unset: { checkoutState: 1 } });
   const checkout = () => api('billing/checkout', 'POST', { planId: 'studio' }, token);
-  assert.equal((await checkout()).data.monthlyAmount, 2500);
+  assert.equal((await checkout()).data.monthlyAmount, 399);
   let synced = await models.Workspace.findById(workspaceId);
   assert.equal(synced.pendingRazorpayPlanId, planId);
-  assert.equal(synced.pendingRazorpayPlanAmountPaise, 250000);
+  assert.equal(synced.pendingRazorpayPlanAmountPaise, 39900);
   Object.assign(process.env, { RAZORPAY_STUDIO_PLAN_ID: 'plan_Replacement', SAAS_STUDIO_MONTHLY_INR: '3000' });
   const resumed = await checkout();
   assert.equal(resumed.status, 200);
-  assert.equal(resumed.data.monthlyAmount, 2500);
+  assert.equal(resumed.data.monthlyAmount, 399);
   assert.equal(resumed.data.subscriptionId, subscriptionId);
   assert.equal(providerCreations, 1);
   providerStatus = 'active';
   assert.equal((await event('fixture-first', 'paused')).status, 200);
   synced = await models.Workspace.findById(workspaceId);
   assert.equal(synced.subscriptionStatus, 'active');
-  assert.equal(synced.seatLimit, 15);
+  assert.equal(synced.seatLimit, 3);
   assert.equal(synced.razorpayPlanId, planId);
-  assert.equal(synced.razorpayPlanAmountPaise, 250000);
+  assert.equal(synced.razorpayPlanAmountPaise, 39900);
   assert.equal(synced.pendingRazorpayPlanId, undefined);
   const reads = providerReads;
   assert.equal((await event('fixture-first', 'paused')).status, 200);
   assert.equal(providerReads, reads);
+
+  // One seat is held by the owner. Reserve one more, then race for the last.
+  const held = await invite('held@example.test');
+  assert.equal(held.status, 201, held.data.msg);
+  const pair = await Promise.all([invite('one@example.test'), invite('two@example.test')]);
+  assert.deepEqual(pair.map(r => r.status).sort(), [201, 409]);
+  assert.equal(await seats(), 3);
+  const id = pair.find(r => r.status === 201).data.invitation.id;
+  const cancel = () => api('invitations/' + id, 'DELETE', undefined, token);
+  const release = t.mock.method(models.Workspace, 'updateOne', async () => { throw new Error('Synthetic storage failure'); });
+  const failed = await cancel();
+  release.mock.restore();
+  assert.equal(failed.status, 503);
+  assert.equal((await models.Invitation.findById(id)).state, 'pending');
+  assert.equal(await seats(), 3);
+  assert.equal((await cancel()).status, 200);
+  assert.equal((await cancel()).status, 404);
+  assert.equal(await seats(), 2);
+  assert.equal((await api('invitations/' + held.data.invitation.id, 'DELETE', undefined, token)).status, 200);
+  assert.equal(await seats(), 1);
+  const stale = await invite('expired@example.test');
+  assert.equal(stale.status, 201, stale.data.msg);
+  await models.Invitation.updateOne({ _id: stale.data.invitation.id }, { $set: { expiresAt: new Date(0) } });
+  await Promise.all([service.expireInvitations(workspaceId), service.expireInvitations(workspaceId)]);
+  assert.equal(await seats(), 1);
+  const joining = await invite('staff@example.test');
+  assert.equal(joining.status, 201, joining.data.msg);
+  const inviteToken = new URL(joining.data.acceptUrl).pathname.split('/').at(-1);
+  const accept = () => api('invitations/' + inviteToken + '/accept', 'POST', { firstName: 'Test', lastName: 'Staff', password: 'fixture-password-staff' });
+  // A pending invitation created before the limits changed cannot exceed today's cap.
+  await models.Workspace.updateOne({ _id: workspaceId }, { $set: { planId: 'starter', seatLimit: 5 } });
+  assert.equal((await accept()).status, 409);
+  assert.equal(await models.Account.exists({ email: 'staff@example.test' }), null);
+  assert.equal((await models.Invitation.findById(joining.data.invitation.id)).state, 'pending');
+  assert.equal(await seats(), 2);
+  await models.Workspace.updateOne({ _id: workspaceId }, { $set: { planId: 'studio', seatLimit: 3 } });
+  const join = await accept();
+  assert.equal(join.status, 200, join.data.msg);
+  assert.equal((await models.Invitation.findById(joining.data.invitation.id)).state, 'accepted');
+  assert.equal(await seats(), 2);
+  const member = await models.Membership.findOne({ workspaceId, role: 'staff' });
+  const removed = await api('members/' + member._id, 'PATCH', { role: 'removed' }, token);
+  assert.equal(removed.status, 200, removed.data.msg);
+  assert.equal(await seats(), 1);
+  assert.equal((await api('workspace', 'GET', undefined, join.data.token)).status, 401);
+
   providerStatus = 'cancelled';
   assert.equal((await event('fixture-delayed', 'active')).status, 200);
   synced = await models.Workspace.findById(workspaceId);

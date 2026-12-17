@@ -123,5 +123,5 @@ test('only active owners receive days once and only for their selected studio', 
   const original = await Workspace.findById(paid);
   assert.equal(original.razorpaySubscriptionId, 'sub_Fake');
   assert.equal(original.razorpayPlanId, 'plan_Fake');
-  assert.equal(original.seatLimit, 5);
+  assert.equal(original.seatLimit, 1);
 });

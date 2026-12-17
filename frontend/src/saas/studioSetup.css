@@ -157,3 +157,46 @@
   .studio-setup-account:has(a) { justify-content:flex-start; }
   .studio-setup-account a, .studio-setup-account .studio-setup-signout { padding-inline:8px; }
 }
+
+/* The wizard uses its own theme before workspace preferences become available. */
+.studio-setup-header button.studio-setup-help { min-width: 44px; }
+@media (max-width: 620px) {
+  .studio-setup-header button.studio-setup-help span { display: none; }
+}
+#sx-support-layer.studio-setup {
+  --studio-text: var(--setup-ink);
+  --studio-canvas: var(--setup-surface);
+  --studio-surface: var(--setup-soft);
+  --studio-surface-2: var(--setup-bg);
+  --studio-border: var(--setup-line);
+  --studio-muted: var(--setup-muted);
+  --studio-danger-ink: var(--setup-error);
+}
+#sx-support-layer.studio-setup .studio-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--setup-soft);
+  border: 0;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+}
+#sx-support-layer.studio-setup .studio-button-content { display: flex; gap: 7px; align-items: center; }
+#sx-support-layer.studio-setup .studio-button.is-loading .studio-button-content { display: none; }
+#sx-support-layer.studio-setup .studio-button.is-full-width { width: 100%; }
+#sx-support-layer.studio-setup .studio-button.primary { background: var(--setup-action); color: #251708; }
+#sx-support-layer.studio-setup .studio-button.is-icon-only { border-radius: 50%; }
+#sx-support-layer.studio-setup .studio-button[aria-pressed=true] { background: var(--setup-active-bg); }
+#sx-support-layer.studio-setup .studio-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--setup-field-line);
+  border-radius: 12px;
+  background: var(--setup-soft);
+  font-size: 16px;
+}

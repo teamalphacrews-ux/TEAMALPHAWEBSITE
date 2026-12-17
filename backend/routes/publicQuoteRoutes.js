@@ -21,7 +21,10 @@ require('./invoicePayments').register(router, { fromProject: true });
 const wrap = (fn) => async (req, res) => {
   try {
     await fn(req, res);
-  } catch {
+  } catch (error) {
+    if (error?.feature === 'records') return res.status(403).json({
+      error: 'Please contact the studio to complete this quotation.',
+    });
     res
       .status(503)
       .json({ error: "Unable to complete this request. Please retry." });
@@ -45,16 +48,16 @@ async function ensureInvoice(q) {
     invoiceId: q.invoiceId,
     studio,
     date: q.acceptedAt,
-    persist: async documentNumber => {
+    persist: async (documentNumber, session) => {
       const now = new Date();
       try {
         return await Invoice.findOneAndUpdate(
           { _id: q.invoiceId },
           { $setOnInsert: { ...values, documentNumber, createdAt: now, updatedAt: now } },
-          { upsert: true, new: true, runValidators: true, timestamps: false },
+          { upsert: true, new: true, runValidators: true, timestamps: false, ...(session && { session }) },
         );
       } catch (error) {
-        if (error.code === 11000) {
+        if (!session && error.code === 11000) {
           const existing = await Invoice.findById(q.invoiceId);
           if (existing) return existing;
         }
@@ -94,6 +97,7 @@ router.post(
       return res
         .status(404)
         .json({ error: "This quotation link is unavailable." });
+    let linkedEnquiry;
     if (q.status !== "Accepted") {
       if (expired(q))
         return res.status(410).json({
@@ -109,7 +113,7 @@ router.post(
         ? productionTemplates.savedTemplate(await StudioConfig.findOne({ key: 'studio' }))
         : undefined;
       const now = new Date();
-      const claimed = await Quotation.findOneAndUpdate(
+      const claim = session => Quotation.findOneAndUpdate(
         {
           _id: q._id,
           status: "Sent",
@@ -139,8 +143,28 @@ router.post(
             },
           },
         },
-        { new: true, runValidators: true },
+        { new: true, runValidators: true, ...(session && { session }) },
       );
+      // A full invoice or enquiry allowance must not leave the client with
+      // an accepted quote but no invoice. Keep legacy retry handling below.
+      const claimed = require('../saas/tenantContext').currentWorkspace()
+        ? await Quotation.db.transaction(async session => {
+            const accepted = await claim(session);
+            if (!accepted) { linkedEnquiry = undefined; return null; }
+            linkedEnquiry = await require('../services/enquiryPipeline').syncQuote(accepted, session);
+            if (accepted.autoCreateInvoice === false) return accepted;
+            const studio = await StudioConfig.findOne({ key: 'studio' }, null, { session }) || {};
+            const documentNumber = await require('../services/documentNumbering').nextDocumentNumber(
+              'invoice', studio, accepted.acceptedAt, Invoice, session,
+            );
+            await Invoice.create([{
+              ...invoiceFromQuote(accepted, studio), _id: accepted.invoiceId, documentNumber,
+            }], { session });
+            return Quotation.findOneAndUpdate(
+              { _id: accepted._id }, { $set: { invoiceGeneratedAt: new Date() } }, { new: true, session },
+            );
+          })
+        : await claim();
       q = claimed || (await find(req.params.token));
       if (!q || q.status !== "Accepted")
         return res.status(409).json({
@@ -152,7 +176,7 @@ router.post(
       return res.status(409).json({
         error: "Please contact the studio about this accepted quotation.",
       });
-    const linkedEnquiry = await require("../services/enquiryPipeline").syncQuote(q);
+    if (linkedEnquiry === undefined) linkedEnquiry = await require("../services/enquiryPipeline").syncQuote(q);
     if (q.pendingProductionTemplate) {
       if (!linkedEnquiry?._id) throw new Error('Production setup is missing its linked enquiry.');
       await productionTemplates.finishAcceptedProduction(q._id, linkedEnquiry._id);

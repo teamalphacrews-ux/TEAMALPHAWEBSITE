@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSignupPlan, retainSignupPlan, signupHref, signupPlanId, SIGNUP_PLAN_KEY } from '../src/saas/signupIntent.js';
+import { readSignupPlan, retainSignupPlan, signupHref, signupPlanId, signupPlanSummary, SIGNUP_PLAN_KEY, SIGNUP_PLAN_NAMES, STUDIO_PLANS } from '../src/saas/signupIntent.js';
 import { readSocialFlow, socialCallbackState } from '../src/saas/socialAuthFlow.js';
+
+test('public prices and user and device allowances follow the existing signup IDs', () => {
+  assert.deepEqual(STUDIO_PLANS.map(({ id, name }) => {
+    assert.equal(SIGNUP_PLAN_NAMES[id], name);
+    return [signupHref(id), name, signupPlanSummary(id)];
+  }), [
+    ['/signup?plan=starter', 'Studio X Starter', '₹199/month · 1 user · 1 device'],
+    ['/signup?plan=studio', 'Studio X Plus', '₹399/month · 3 users · 6 devices'],
+    ['/signup?plan=scale', 'Studio X Pro', '₹699/month · 20 users · 30 devices'],
+  ]);
+  assert.equal(signupPlanSummary('constructor'), '');
+});
 
 test('each advertised plan reaches signup and survives a same-tab reload', () => {
   const storage = new Map();

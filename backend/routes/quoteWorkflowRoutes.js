@@ -12,6 +12,9 @@ const requireAdmin = require("../middleware/requireAdmin");
 const validate = require("../utils/studioRecords");
 const { publicQuote } = require("../utils/quoteLifecycle");
 const workflow = require("../services/quoteWorkflow");
+const { protectQuoteReminders } = require('../saas/reminderAccess');
+const { currentWorkspace } = require('../saas/tenantContext');
+const { hasFeature } = require('../saas/entitlements');
 const router = express.Router();
 router.use("/quotations/:id/client-link", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -25,6 +28,7 @@ const wrap = (fn) => async (req, res) => {
   try {
     await fn(req, res);
   } catch (error) {
+    if (require('../saas/recordLimits').sendLimit(res, error)) return;
     res
       .status(
         error.status ||
@@ -35,6 +39,7 @@ const wrap = (fn) => async (req, res) => {
               : 500),
       )
       .json({
+        ...(error.code === 'PLAN_UPGRADE_REQUIRED' && { code: error.code, feature: error.feature, requiredPlan: error.requiredPlan }),
         ...(error.status === 409 && typeof error.code === "string" && error.code.startsWith("WORKSPACE_") && { code: error.code }),
         error: error.status
           ? error.message
@@ -263,41 +268,25 @@ router.post(
     const id = new mongoose.Types.ObjectId();
     const studio = await StudioConfig.findOne({ key: 'studio' }) || {};
     if (q.discountPaise > 0) await require('../services/studioSecurity').assertPermission(req.user.id, 'discounts');
-    const documentNumber = await require('../services/documentNumbering').nextDocumentNumber('quotation', studio, require('../utils/documentDefaults').quoteDefaults(studio).issueDate, Quotation);
-    const values = validate.quotation(
-      valuesFromQuote(q, {
-        status: "Draft",
-        documentNumber,
-        issueDate: require('../utils/documentDefaults').quoteDefaults(studio).issueDate,
-        validUntil: require('../utils/documentDefaults').quoteDefaults(studio).validUntil,
-      }),
-    );
-    res
-      .status(201)
-      .json(
-        await Quotation.create({
-          _id: id,
-          ...values,
-          issuer: q.issuer || require('../utils/invoiceBranding').invoiceIssuer(studio),
-          clientLinkOptions: require('../utils/documentDefaults').clientLinkOptions(studio),
-          revision: 1,
-          history: [
-            {
-              revision: 1,
-              status: "Draft",
-              totalPaise: values.totalPaise,
-              changedAt: new Date(),
-            },
-          ],
-          timeline: [
-            {
-              kind: "created",
-              message: "Draft quotation duplicated.",
-              at: new Date(),
-            },
-          ],
-        }),
-      );
+    const { nextDocumentNumber, withDocumentWrite } = require('../services/documentNumbering');
+    const { quoteDefaults, clientLinkOptions } = require('../utils/documentDefaults');
+    const { issueDate, validUntil } = quoteDefaults(studio);
+    const copy = await withDocumentWrite(Quotation, async session => {
+      const documentNumber = await nextDocumentNumber('quotation', studio, issueDate, Quotation, session);
+      const values = validate.quotation(valuesFromQuote(q, { status: 'Draft', documentNumber, issueDate, validUntil }));
+      if (!hasFeature(currentWorkspace(), 'quoteReminders')) values.remindersEnabled = false;
+      const draft = {
+        _id: id,
+        ...values,
+        issuer: q.issuer || require('../utils/invoiceBranding').invoiceIssuer(studio),
+        clientLinkOptions: clientLinkOptions(studio),
+        revision: 1,
+        history: [{ revision: 1, status: 'Draft', totalPaise: values.totalPaise, changedAt: new Date() }],
+        timeline: [{ kind: 'created', message: 'Draft quotation duplicated.', at: new Date() }],
+      };
+      return session ? (await Quotation.create([draft], { session }))[0] : Quotation.create(draft);
+    });
+    res.status(201).json(copy);
   }),
 );
 router.delete(
@@ -442,11 +431,12 @@ router.put(
   wrap(async (req, res) => {
     const q = await getQuote(req.params.id);
     const values = validate.quoteMetadata(valuesFromQuote(q, req.body));
+    protectQuoteReminders(values, q);
     await references(values);
     res.json(await editMetadata(q, values, "Quotation settings updated."));
   }),
 );
-function templateValues(body) {
+function templateValues(body, previous) {
   if (
     typeof body?.name !== "string" ||
     !body.name.trim() ||
@@ -482,7 +472,7 @@ function templateValues(body) {
     remindersEnabled,
     reminderDays,
   } = q;
-  return {
+  const values = {
     name: body.name.trim(),
     validityDays,
     title,
@@ -501,6 +491,8 @@ function templateValues(body) {
     remindersEnabled,
     reminderDays,
   };
+  protectQuoteReminders(values, previous);
+  return values;
 }
 router.post(
   "/quote-templates",
@@ -517,9 +509,12 @@ router.get(
 router.put(
   "/quote-templates/:id",
   wrap(async (req, res) => {
+    const previous = !hasFeature(currentWorkspace(), 'quoteReminders') && req.body.remindersEnabled
+      ? await QuoteTemplate.findOne({ _id: req.params.id, archived: false }, 'remindersEnabled')
+      : null;
     const q = await QuoteTemplate.findOneAndUpdate(
       { _id: req.params.id, archived: false },
-      { $set: templateValues(req.body) },
+      { $set: templateValues(req.body, previous) },
       { new: true, runValidators: true },
     );
     if (!q) throw fail("Template not found.", 404);

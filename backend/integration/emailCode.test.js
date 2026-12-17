@@ -52,10 +52,11 @@ test('Studio X OS email sign-in and password recovery codes', {
   await Account.init();
   const origin = 'http://127.0.0.1:' + server.address().port + '/api/saas/';
 
+  const device = randomBytes(16).toString('hex');
   async function call(path, body, status = 200, token) {
     const res = await fetch(origin + path, {
       method: body ? 'POST' : 'GET', body: JSON.stringify(body),
-      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+      headers: { 'X-Studio-Device': device, 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
     });
     const data = await res.json();
     if (path.startsWith('email-code/')) assert.match(res.headers.get('cache-control'), /no-store/);

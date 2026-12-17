@@ -1,3 +1,4 @@
+import { hasFeature } from "../../../saas/planAccess.js";
 import { canWriteWorkspaceModule } from '../../../utils/workspaceActions.js';
 import { hasModuleAccess } from '../../../utils/moduleAccess.js';
 import { quotationStatus } from '../../../utils/quotationStatus.js';
@@ -14,7 +15,7 @@ export function projectReadinessActions(detail, user) {
   });
   // Crew and checklist creation require the project's existing linked enquiry.
   // Avoid offering a write path while that production connection is unavailable.
-  if (production.lead && hasModuleAccess(user, 'crew') && !(production.crew || []).length) actions.push({
+  if (production.lead && hasModuleAccess(user, 'crew') && hasFeature(user?.workspace, 'crew') && !(production.crew || []).length) actions.push({
     key: 'crew', label: 'Crew not assigned', action: 'Assign crew', tab: 'crew',
   });
   if (production.lead && hasModuleAccess(user, 'production') && !(production.tasks || []).length) actions.push({

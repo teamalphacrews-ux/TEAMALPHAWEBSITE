@@ -120,6 +120,38 @@ test('quotation delivery suppresses overlapping runs only within the same studio
   }
 });
 
+test('a Starter downgrade pauses existing and queued reminders without pausing manual delivery', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  t.mock.method(mailer, 'mailerReady', () => true);
+  const active = { _id: 'open', revision: 1, expiryEnabled: false, sharedAt: shareDate, remindersEnabled: true, reminderDays: [7] };
+  t.mock.method(Quotation, 'find', () => query([active], { _id: 1 }));
+  t.mock.method(QuoteDelivery, 'exists', async () => null);
+  const queued = t.mock.method(QuoteDelivery, 'updateOne', async () => {});
+  const quoteScan = t.mock.method(QuoteDelivery, 'find', () => query([], { dueAt: 1, _id: 1 }));
+  const claim = t.mock.method(QuoteDelivery, 'findOneAndUpdate', async () => null);
+  t.mock.method(QuoteDelivery, 'findById', async () => null);
+  t.mock.method(Invoice, 'exists', async () => null);
+  const invoices = t.mock.method(Invoice, 'find', filter => query([], filter.paymentReminders
+    ? { _id: 1 } : { 'scheduledDelivery.at': 1, _id: 1 }));
+  for (const planId of ['starter', 'studio', 'scale']) {
+    const paused = planId === 'starter';
+    const count = queued.mock.callCount();
+    const scans = invoices.mock.callCount();
+    await runInWorkspace({ ...studio('c'.repeat(24)), planId }, async () => {
+      await runQuoteDeliveryJobs();
+      await require('../services/quoteWorkflow').processDelivery('previously-queued');
+      await runInvoiceDeliveryJobs();
+      if (paused) await assert.rejects(require('../services/invoiceDelivery').sendInvoiceEmail({}, { channel: 'reminder' }),
+        { code: 'PLAN_UPGRADE_REQUIRED', status: 403 });
+    });
+    assert.equal(queued.mock.callCount() - count, paused ? 0 : 1);
+    for (const op of [quoteScan, claim]) {
+      assert.deepEqual(op.mock.calls.at(-1).arguments[0].kind, paused ? { $ne: 'reminder' } : undefined);
+    }
+    assert.deepEqual(invoices.mock.calls.slice(scans).map(c => c.arguments[0].paymentReminders), paused ? [undefined] : [undefined, true]);
+  }
+});
+
 test('invoice reminder scan reaches due invoices past the old limit', async t => {
   enableFixtureMail(t);
   t.mock.timers.enable({ apis: ['Date'], now });

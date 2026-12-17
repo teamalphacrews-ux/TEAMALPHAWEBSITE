@@ -21,10 +21,14 @@ export default function usePlatformUpdates(user, token) {
       if (checking || document.hidden) return;
       checking = true;
       try {
-        const { bulletins } = await saasRequest('/help/bulletins?page=1', { expectedToken: token, signal: controller.signal });
+        const { bulletins, ticketUpdateAt } = await saasRequest('/help/bulletins?page=1', { expectedToken: token, signal: controller.signal });
         if (controller.signal.aborted) return;
         const latest = Date.parse(bulletins[0]?.createdAt) || 0;
-        setMarker(previous => ({ scope, latest, read: previous?.scope === scope ? previous.read : lastRead(scope) }));
+        setMarker(previous => ({
+          scope, latest, latestReply: Date.parse(ticketUpdateAt) || 0,
+          read: previous?.scope === scope ? previous.read : lastRead(scope),
+          ticketsRead: previous?.scope === scope ? previous.ticketsRead : lastRead(scope + '/tickets'),
+        }));
       } catch { /* A background check must never interrupt workspace use. The panel provides retry. */ }
       finally { checking = false; }
     };
@@ -45,5 +49,17 @@ export default function usePlatformUpdates(user, token) {
     setMarker(previous => previous?.scope === scope ? { ...previous, read } : { scope, latest: read, read });
   }, [scope]);
 
-  return { scope, hasUpdates: Boolean(scope && marker?.scope === scope && marker.latest > marker.read), markRead };
+  const markTicketsRead = useCallback(time => {
+    const read = Date.parse(time);
+    if (!read || !scope) return;
+    try { sessionStorage.setItem(scope + '/tickets', String(read)); } catch { /* Current session only. */ }
+    setMarker(previous => previous?.scope === scope ? { ...previous, ticketsRead: read } : previous);
+  }, [scope]);
+
+  const current = Boolean(scope && marker?.scope === scope);
+  return {
+    scope, markRead, markTicketsRead,
+    hasUpdates: current && marker.latest > marker.read,
+    hasTicketUpdates: current && marker.latestReply > (marker.ticketsRead || 0),
+  };
 }

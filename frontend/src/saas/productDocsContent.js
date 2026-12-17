@@ -905,12 +905,13 @@ export const DOC_GUIDES = [
         "id": "views",
         "title": "Choose the correct financial view",
         "paragraphs": [
-          "Received on bookings reflects CRM payment records. Booking balances reflects confirmed enquiry balances. Paid expenses comes from the cash ledger. Due now focuses on issued INR invoices due today or overdue. These are related views, not interchangeable totals."
+          "Check Received on bookings for payments recorded in the CRM and Booking balances for amounts clients still owe. Paid ledger expenses covers costs you entered in the ledger. Due now lists issued INR invoices due today or overdue.",
+          "Every plan includes the registers and totals your role can access. Studio X Pro adds a six-month cash flow chart, expenses by category and business insights. Changing plans keeps your financial records intact."
         ],
         "steps": [
           {
             "title": "Choose a register",
-            "body": "Switch between Booking payments, Due now, Invoices and Cash ledger as available to your account."
+            "body": "Switch between Bookings, Due now, Invoices and Ledger as available to your account."
           },
           {
             "title": "Read the explanation",
@@ -982,8 +983,8 @@ export const DOC_GUIDES = [
         "id": "plan",
         "title": "Review your subscription",
         "steps": [
-          { "title": "Check the current plan", "body": "Review its status, seat usage and trial end date if one is shown." },
-          { "title": "Compare capacity", "body": "Compare the available plans against the people who need access. The studio owner manages plan changes when billing is available." }
+          { "title": "Check the current plan", "body": "Review the plan, seats and trial date. The owner manages plan changes. Starter includes 2 quote templates and 2 production templates. Plus has 10 of each and Pro has unlimited templates." },
+          { "title": "Compare capacity", "body": "Check Created this month for enquiries, clients, projects, quotations and invoices. Each has its own allowance of 20 on Starter, 60 on Plus or unlimited on Pro. Counts reset on the first of each month in your studio’s time zone. Existing records stay available. Deleting records does not restore slots." }
         ]
       },
       {
@@ -1349,7 +1350,7 @@ export const DOC_GUIDES = [
         "id": "readiness",
         "title": "Read connection status first",
         "paragraphs": [
-          "Studio owners can connect ChatGPT or Claude in Integrations when secure key storage is available. Gmail, Google Calendar, Drive and outgoing document mail each have their own setup and permissions."
+          "On Studio X Pro, the studio owner can connect ChatGPT or Claude in Integrations when secure key storage is available. After changing to Starter or Plus, the owner can still review and disconnect saved connections. Gmail, Google Calendar, Drive and outgoing document mail each have their own setup and permissions."
         ],
         "steps": [
           {
@@ -1535,7 +1536,7 @@ export const DOC_GUIDES = [
         "id": "activity",
         "title": "Read activity as notifications",
         "paragraphs": [
-          "Studio activity shows the latest 20 shared notifications for full workspace administrators. It is useful for reminders and recent updates, but it is not a complete immutable audit of every action or a replacement for the underlying record."
+          "Full workspace administrators can use the notification bell on every plan to see up to 20 recent updates. Studio X Pro adds Activity with up to 100 notifications and a daily breakdown. Open the related record for the full details."
         ],
         "steps": [
           {
@@ -1548,12 +1549,12 @@ export const DOC_GUIDES = [
           },
           {
             "title": "Clear only intentionally",
-            "body": "Clear activity removes notifications for the team; enquiries, projects, documents and payments remain."
+            "body": "Clear activity hides all notifications from your own workspace view. Your teammates’ notifications, enquiries, projects, documents and payments stay in place."
           }
         ],
         "screenshot": {
           "id": "activity",
-          "caption": "Activity is a shared notification list, so read and clear actions affect team attention.",
+          "caption": "Each team member has their own read and cleared notification history.",
           "alt": "Studio activity with unread notifications and management actions."
         },
         "tips": []

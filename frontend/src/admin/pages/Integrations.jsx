@@ -1,3 +1,6 @@
+import { PlanLock } from "../../saas/PlanLock";
+import { hasFeature } from "../../saas/planAccess.js";
+import HelpWithError from '../components/common/HelpWithError';
 import useWorkspacePageName from '../components/common/useWorkspacePageName';
 import { hasModuleAccess } from '../../utils/moduleAccess';
 import { useState, useEffect } from 'react';
@@ -57,9 +60,9 @@ export default function Integrations() {
       <DriveBackupConnection />
       {hasModuleAccess(user, 'email') && <GmailConnectionCard />}
       {hasModuleAccess(user, 'whatsapp') && <WhatsAppConnectionCard />}
-      {hasModuleAccess(user, 'calendar') && <section className="studio-card studio-gmail-card"><IntegrationLogo brand="google-calendar" size={47} /><div><h2>Google Calendar</h2><p>Connect your studio calendar and manage event synchronization.</p><small>Your Calendar connection is managed from the Calendar workspace.</small></div><Link className="studio-button" to="/admin/calendar">Open calendar <ArrowRight size={15} /></Link></section>}
+      {hasModuleAccess(user, 'calendar') && <section className="studio-card studio-gmail-card"><IntegrationLogo brand="google-calendar" size={47} /><div><h2>Google Calendar</h2><p>Connect your studio calendar and manage event synchronization.</p><small>Your Calendar connection is managed from the Calendar workspace.</small></div>{hasFeature(user?.workspace, 'googleCalendar') ? <Link className="studio-button" to="/admin/calendar">Open calendar <ArrowRight size={15} /></Link> : <PlanLock feature="googleCalendar">Sync Google Calendar</PlanLock>}</section>}
     </div>
-    {error && <div className="studio-error" role="alert">{error}<StudioButton type="button" size="sm" icon={RefreshCw} onClick={() => setRefresh(value => value + 1)}>Retry</StudioButton></div>}
+    {error && <div className="studio-error" role="alert">{error}<HelpWithError /><StudioButton type="button" size="sm" icon={RefreshCw} onClick={() => setRefresh(value => value + 1)}>Retry</StudioButton></div>}
     <section className="studio-card studio-webhook-intro"><span className="studio-webhook-icon"><Webhook size={25} strokeWidth={1.3} /></span><div><h2>Website enquiries</h2><p>Connect a form or automation to create new leads in Team Alpha CRM.</p></div><span className={'studio-badge ' + (status?.configured ? 'green' : 'gold')}>{preview ? 'Preview only' : status ? status.configured ? 'Configured' : 'Setup needed' : error ? 'Status unavailable' : 'Checking configuration…'}</span></section>
     <div className="studio-integration-grid">
       <section className="studio-card"><div className="studio-card-heading"><div><h2>Connect your enquiry source</h2><p className="studio-card-subtitle">Send requests from your trusted server or automation.</p></div></div>

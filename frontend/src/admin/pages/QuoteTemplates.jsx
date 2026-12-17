@@ -1,4 +1,7 @@
 import useWorkspacePageName from '../components/common/useWorkspacePageName';
+import { useAuth } from '../../context/AuthContext';
+import { hasFeature, templateLimit } from '../../saas/planAccess';
+import { PlanLock } from '../../saas/PlanLock';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import RecordArchiveDialog from '../components/operations/RecordArchiveDialog';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
@@ -25,7 +28,9 @@ import {
   rupees,
 } from "../components/operations/workspaceData";
 import "./referenceContacts.css";
-function TemplateEditor({ template, presets, onClose, onSaved }) {
+function TemplateEditor({ template, presets, onClose, onSaved, onLimitReached }) {
+  const { user } = useAuth();
+  const canRemind = hasFeature(user?.workspace, 'quoteReminders');
   const [form, setForm] = useState({
     name: "",
     title: "Photography collection",
@@ -96,6 +101,8 @@ function TemplateEditor({ template, presets, onClose, onSaved }) {
         "/api/studio/quote-templates" + (template ? "/" + template._id : ""),
         {
           ...form,
+          remindersEnabled: canRemind ? form.remindersEnabled : undefined,
+          reminderDays: canRemind ? form.reminderDays : undefined,
           validityDays: Number(form.validityDays),
           discountValue: Number(form.discountValue),
         },
@@ -103,6 +110,7 @@ function TemplateEditor({ template, presets, onClose, onSaved }) {
       toast.success(template ? "Template updated" : "Template saved");
       onSaved();
     } catch (err) {
+      if (err.response?.data?.feature === 'quoteTemplates') onLimitReached();
       setError(recordError(err));
     } finally {
       setBusy(false);
@@ -303,7 +311,7 @@ function TemplateEditor({ template, presets, onClose, onSaved }) {
               "Create invoice automatically after client acceptance",
             ],
             ["expiryEnabled", "Enable document expiry"],
-            ["remindersEnabled", "Enable quotation reminders"],
+            ...(canRemind ? [["remindersEnabled", "Enable quotation reminders"]] : []),
           ].map(([key, label]) => (
             <label key={key}>
               <input
@@ -315,7 +323,8 @@ function TemplateEditor({ template, presets, onClose, onSaved }) {
             </label>
           ))}
         </div>
-        {form.remindersEnabled && (
+        {!canRemind && <PlanLock feature="quoteReminders">Quote follow-ups</PlanLock>}
+        {canRemind && form.remindersEnabled && (
           <fieldset className="reference-additional-clients workspace-wide">
             <legend>Reminder days after sending</legend>
             {[...new Set([1, 3, 7, 14, 21, 30, ...form.reminderDays])]
@@ -383,6 +392,8 @@ function TemplateEditor({ template, presets, onClose, onSaved }) {
   );
 }
 export default function QuoteTemplates() {
+  const { user } = useAuth();
+  const limit = templateLimit(user?.workspace);
   const pageName = useWorkspacePageName('templates', 'Templates');
   const { data, loading, error, reload } = useWorkspaceData([
       "/api/studio/quote-templates",
@@ -439,14 +450,25 @@ export default function QuoteTemplates() {
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>}
-        <button className="reference-button" onClick={() => setEditing(null)}>
-          <Plus size={16} aria-hidden="true" /> New template
-        </button>
+        {templates.length >= limit ? (
+          <PlanLock feature="quoteTemplates" detail={{ used: templates.length }}>New template</PlanLock>
+        ) : (
+          <button className="reference-button" onClick={() => setEditing(null)}>
+            <Plus size={16} aria-hidden="true" /> New template
+          </button>
+        )}
       </div>
       {!IS_COMMERCIAL_DEPLOYMENT && (
         <div className="reference-tabs">
           <button className="active">Quote Templates</button>
         </div>
+      )}
+      {!loading && !error && Number.isFinite(limit) && (
+        <p className="studio-muted" role="status">
+          {templates.length > limit
+            ? `Your plan includes ${limit} quote templates. You can still use and edit all ${templates.length} saved templates.`
+            : `${templates.length} of ${limit} quote templates used.`}
+        </p>
       )}
       <WorkspaceError error={error} retry={reload} />
       {visible.length ? (
@@ -510,6 +532,7 @@ export default function QuoteTemplates() {
       {editing !== undefined && (
         <TemplateEditor
           template={editing}
+          onLimitReached={reload}
           presets={quotePresetsWithDefaults(settings.quotePresets)}
           onClose={() => setEditing(undefined)}
           onSaved={() => {

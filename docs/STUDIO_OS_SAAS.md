@@ -28,17 +28,27 @@ The original public Team Alpha photography website remains a single studio websi
 
 ## Monthly subscriptions
 
-Razorpay Subscriptions is the selected provider. Starter's five-seat limit is the chosen initial tier; monthly prices have not been approved or populated in this implementation.
+Every new studio starts with a free 14-day Studio X Starter trial. The choice made during signup records the preferred plan. Paid access requires a verified Razorpay subscription. Existing signup links and subscriptions keep their original plan IDs.
 
-| Plan ID | Team seats | Initial trial |
-| --- | ---: | --- |
-| `starter` | 5 | 14 days for a new studio |
-| `studio` | 15 | No separate trial |
-| `scale` | 50 | No separate trial |
+| Plan | Plan ID | Monthly price | Users | Devices |
+| --- | --- | ---: | ---: | ---: |
+| Studio X Starter | `starter` | ₹199 | 1 | 1 |
+| Studio X Plus | `studio` | ₹399 | 3 | 6 |
+| Studio X Pro | `scale` | ₹699 | 20 | 30 |
 
-The owner counts as a seat. Pending invitations reserve seats. Database-side comparisons prevent a concurrent invite from exceeding the current seat limit, and subscription changes check current reserved seats. These tiers currently differ by seats; storage, client, project and request quotas are not implemented.
+The owner uses one seat. Pending invitations reserve seats until accepted, revoked or expired. The database checks capacity when reserving a seat, and plan changes check the total reserved seats. Starter has no spare seat for an invitation.
 
-The checkout endpoint chooses an approved server-configured monthly plan and checks its Razorpay period, interval, currency and amount. It creates or reuses a stored subscription and uses a checkout lease to avoid duplicate mandates. Existing nonterminal mandates require reconciliation before another is created. The current checkout uses 120 monthly billing cycles.
+Each studio shares one device limit across all users. Each signed-in browser profile or app installation counts as a device. Two tabs in the same profile share a slot. Signing out or reaching the session timeout frees the slot.
+
+Each studio shares five independent monthly creation allowances. Enquiries, clients (contact records), projects, quotations and invoices each get 20 on Starter, 60 on Plus and unlimited on Pro. The same limits apply during the Starter trial. A conversion that creates a new record in another module counts there as well. Existing records remain available after the limit is reached. Edits, retries and verified recovery do not spend another slot. Deleting a record or resetting a studio does not refund slots.
+
+Counts reset at midnight on the first day of the calendar month in the studio’s configured time zone, falling back to Asia/Kolkata. The registry preserves that time zone from the first metered operation, including across studio resets. Personal display preferences do not move the quota boundary. No scheduled purge is needed. The registry stores monthly counts by studio and module, including Pro activity, so a mid-month change of plan keeps the current usage. The first metered operation seeds usage from records created in that month. Records deleted before rollout cannot be reconstructed from this baseline. GET `/api/saas/workspace/records` returns only authorized counts, the per-module limit (null for unlimited), time zone and next reset instant.
+
+Quote and production templates have separate stored limits of 2 each on Starter and 10 each on Plus. Pro has no template cap. These limits, seats and devices do not reset monthly.
+
+Plus and Pro include team access, crew management, Shoot Day, Google Calendar sync and automatic quote and payment reminders. Sending requires a configured and authorized mail connection. Pro includes advanced finance reports, monthly analytics, custom staff permissions, AI drafting with an authorized provider, extended activity history and priority support within each severity level. Existing permissions and saved work survive downgrades. Owners can still disconnect provider accounts. Standalone installations are outside these subscription limits.
+
+New checkouts require the matching monthly price, provider plan ID, API keys and webhook secret. The server verifies the Razorpay billing period, interval, currency and amount before creating a subscription. A checkout lease prevents duplicate mandates. Existing verified mandates retain their recorded prices. The server reconciles any unfinished mandate before creating another. The current checkout uses 120 monthly billing cycles.
 
 Browser checkout completion alone does not activate paid access. The server verifies the payment signature and fetches the matching provider subscription. Webhooks validate `X-Razorpay-Signature` against the raw request bytes, deduplicate provider event IDs and reconcile server-side state. A workspace lease and conditional updates serialize billing reconciliation. Ambiguous provider timeouts remain in a reconciliation state instead of creating another mandate. Cancellation, an unresolved checkout and changes to an existing mandate may still require support; a complete self-service billing recovery and cancellation experience is a launch dependency.
 
@@ -56,18 +66,18 @@ Keep secrets in private backend deployment settings. Never put database credenti
 | `MONGO_URI` | Base database connection. The database user must have the required permissions to create and operate the intended studio databases and indexes. The existing Team Alpha database must remain intact. |
 | `JWT_SECRET` | Stable backend session signing secret. |
 | `FRONTEND_URL` | Approved frontend origin for invitation links and existing document links; use HTTPS in production. It is validated before reserving invitation seats. |
-| `SAAS_STARTER_MONTHLY_INR` | Approved whole-rupee Starter monthly price; no approved default. |
-| `SAAS_STUDIO_MONTHLY_INR` | Approved whole-rupee Studio monthly price; no approved default. |
-| `SAAS_SCALE_MONTHLY_INR` | Approved whole-rupee Scale monthly price; no approved default. |
-| `RAZORPAY_STARTER_PLAN_ID` | Matching provider monthly INR Starter plan. |
-| `RAZORPAY_STUDIO_PLAN_ID` | Matching provider monthly INR Studio plan. |
-| `RAZORPAY_SCALE_PLAN_ID` | Matching provider monthly INR Scale plan. |
+| `SAAS_STARTER_MONTHLY_INR` | `199` for Studio X Starter. |
+| `SAAS_STUDIO_MONTHLY_INR` | `399` for Studio X Plus. |
+| `SAAS_SCALE_MONTHLY_INR` | `699` for Studio X Pro. |
+| `RAZORPAY_STARTER_PLAN_ID` | Monthly INR plan for Studio X Starter. |
+| `RAZORPAY_STUDIO_PLAN_ID` | Monthly INR plan for Studio X Plus. |
+| `RAZORPAY_SCALE_PLAN_ID` | Monthly INR plan for Studio X Pro. |
 | `RAZORPAY_KEY_ID` | Provider key ID for the selected test or live environment. |
 | `RAZORPAY_KEY_SECRET` | Private provider API secret; never exposed to the browser. |
 | `RAZORPAY_WEBHOOK_SECRET` | Separate secret for the backend `/api/saas/billing/webhook` endpoint. |
 | `VAULT_SECRET` / `BACKUP_SECRET` | Preserve existing stable recovery keys where the original studio uses vault/recovery features. SaaS sign-in passwords do not use the reversible legacy vault. |
 
-The frontend continues to use `VITE_API_URL` for its backend origin. No frontend Razorpay secret variable is required. A plan with missing pricing or provider configuration displays a configuration dependency and cannot start checkout. Test and live provider credentials and plan IDs must never be mixed.
+The frontend continues to use `VITE_API_URL` for its backend origin. No frontend Razorpay secret variable is required. The public catalog shows prices even when checkout is disabled. Test and live provider credentials and plan IDs must never be mixed.
 
 ## Integrations and launch dependencies
 
@@ -75,7 +85,7 @@ New studios do not inherit Team Alpha's Google, Gmail, WhatsApp, Sheets, Drive, 
 
 Before enabling a public beta or taking subscription payments, complete and verify:
 
-1. Approve monthly prices, configure matching Razorpay test plans and verify checkout, activation, renewal, failed payment, cancellation, duplicate events, reordered events and timeout reconciliation. Configure live keys and the live webhook only after test-mode sign-off.
+1. Configure matching Razorpay test plans and verify checkout, activation, renewal, failed payment, cancellation, duplicate events, reordered events and timeout reconciliation. Configure live keys and the live webhook only after test-mode sign-off.
 2. Implement a verified-email account flow, secure password recovery and an operational transactional email pipeline. Current password sign-in and manual invitations are not a complete commercial identity lifecycle.
 3. Build studio-owned integration credentials/consent and signed, authorized private file paths. Add tenant-specific enquiry intake before advertising website-to-CRM delivery for independent studios.
 4. Verify actual Atlas provisioning permissions and index creation. Run real two-studio tests across CRUD, guessed IDs, populate/aggregate/raw collection calls, public smart links, realtime, queued jobs, backups, restores and concurrent requests. Test membership revocation, workspace switching and expired trials from separate browsers.

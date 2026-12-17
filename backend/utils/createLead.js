@@ -92,6 +92,7 @@ function createLeadHandler({ Lead, User, Notification, bcrypt, allowedLeadFields
             }
             return res.json(lead);
         } catch (error) {
+            if (require('../saas/recordLimits').sendLimit(res, error)) return;
             const status = error.status || (error.name === 'ValidationError' ? 400 : error.code === 11000 ? 409 : 500);
             if (status >= 500) logger.error('Lead creation failed:', error.name);
             return res.status(status).json({

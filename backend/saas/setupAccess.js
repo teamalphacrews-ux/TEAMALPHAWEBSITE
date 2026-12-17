@@ -2,8 +2,7 @@
 // already use the workspace and keep access even if their profile is sparse.
 const requiresSetup = workspace => workspace?.setupStep != null;
 function allowedDuringSetup(method, path, role) {
-  if ((method === 'GET' && ['/api/saas/help/tickets', '/api/saas/help/bulletins'].includes(path)) ||
-      (method === 'POST' && path === '/api/saas/help/tickets')) return true;
+  if (require('./supportAccess').memberPath(method, path)) return true;
   if ((path === '/api/saas/account' && ['GET', 'PATCH'].includes(method)) ||
       (path === '/api/saas/account/delete' && method === 'POST')) return true;
   if (role === 'owner' && ['GET', 'POST'].includes(method) && path === '/api/saas/workspace/reset') return true;

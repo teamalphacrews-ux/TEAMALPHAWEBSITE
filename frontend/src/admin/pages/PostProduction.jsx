@@ -1,3 +1,4 @@
+import { hasFeature } from "../../saas/planAccess.js";
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
 import StudioButton from '../components/common/StudioButton';
@@ -58,7 +59,7 @@ export default function PostProduction() {
   if (!hasModuleAccess(user, 'production')) return null;
   const canWrite = canWriteWorkspaceModule(user, 'production');
   const canDelete = canDeleteWorkspaceModule(user, 'production');
-  const canCrew = hasModuleAccess(user, 'crew');
+  const canCrew = hasModuleAccess(user, 'crew') && hasFeature(user?.workspace, 'crew');
   const canEnquiries = hasModuleAccess(user, 'enquiries');
   const scope = JSON.stringify([
     user._id || user.id, typeof user.workspace === 'string' ? user.workspace : user.workspace?.id || user.workspace?._id,
@@ -657,7 +658,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
       {canWrite && editing !== undefined && <TaskEditorDialog key={editing?._id || 'new-task'} task={editing} form={form} setForm={setForm}
         onClose={() => setEditing(undefined)} onSave={saveTask} saving={saving} error={formError} linkNotice={linkNotice}
         leads={leads} projectLabel={editing ? taskProjectLabel(editing, getProject(editing)) : ''}
-        crew={crew} canCrew={canCrew} projectError={projectError} crewError={crewError}
+        crew={crew} canCrew={canCrew} crewLocked={!canCrew && hasModuleAccess(user, 'crew')} projectError={projectError} crewError={crewError}
         projectsLoading={projectsLoading} crewLoading={crewLoading} retryProjects={retryProjects} retryCrew={retryCrew} />}
       {canDelete && deleting && <TaskDeleteDialog task={deleting} onClose={() => setDeleting(null)} onDelete={deleteTask} saving={saving} error={formError} />}
     </div>

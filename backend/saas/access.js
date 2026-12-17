@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { requirements, hasFeature } = require('./entitlements');
 const { requiresSetup, allowedDuringSetup } = require('./setupAccess');
 const { runInWorkspace } = require('./tenantContext');
 const { accessStatus } = require('./plans');
@@ -40,6 +41,16 @@ function requestAllowed(role, method, path) {
   if (isRead(method)) return true;
   return method !== 'DELETE' && /^\/api\/(?:calendar|tasks|photographers|project-support|notifications)\b/.test(path);
 }
+function requiredFeature(method, path) {
+  if (method === 'GET' || method === 'HEAD') {
+    if (/^\/api\/finance\/(?:overview|allocation)\/?$/i.test(path)) return 'financeReports';
+    if (/^\/api\/finance\/monthly-performance\/?$/i.test(path)) return 'monthlyAnalytics';
+    if (/^\/api\/notifications\/history\/?$/i.test(path)) return 'activityHistory';
+  }
+  if (method === 'POST' && /^\/api\/integrations\/assistants\/(?:openai|claude)\/(?:draft|test|connection)\/?$/i.test(path))
+    return 'aiDrafting';
+}
+
 function createWorkspaceMiddleware({ models, env = process.env, onWorkspace = () => {} } = {}) {
   return async (req, res, next) => {
     if (/^\/api\/(?:quotes|public-invoices)\//.test(req.originalUrl || '')) return next();
@@ -55,11 +66,14 @@ function createWorkspaceMiddleware({ models, env = process.env, onWorkspace = ()
       // Only explicitly tenant-scoped integration operations are available here.
       if (/^\/api\/(?:integrations|google-sheets|media|drive-gallery|gallery|chats|auth\/google)(?:\/|$)/i.test(path) && !workspaceIntegrationAllowed(req.method, path))
         return res.status(409).json({ msg: 'This integration is being prepared for independent studios. Your workspace data remains available.', code: 'SAAS_INTEGRATION_PENDING' });
-      if (path.startsWith('/api/admin-users')) return res.status(409).json({ msg: 'Manage studio members and invitations from Workspace & plan.' });
+      if (/^\/api\/admin-users/i.test(path)) return res.status(409).json({ msg: 'Manage studio members and invitations from Workspace & plan.' });
       if (!requestAllowed(membership.role, req.method, path)) return res.status(403).json({ msg: 'Your studio role does not allow this action.' });
       const status = accessStatus(workspace);
       if (status === 'read_only' && !isRead(req.method) && !/^\/api\/(?:saas|auth|studio\/(?:devices|preferences|security\/(?:activity|logout)))(?:\/|$)/.test(path))
         return res.status(402).json({ msg: 'Your studio is read-only. Ask the owner to renew the monthly subscription.', code: 'SUBSCRIPTION_REQUIRED' });
+      const feature = requiredFeature(req.method, path);
+      if (feature && !hasFeature(workspace, feature))
+        return res.status(403).json({ code: 'PLAN_UPGRADE_REQUIRED', feature, requiredPlan: requirements[feature], msg: 'This feature requires Studio X Pro.' });
       req.saas = session;
       req.workspaceRole = membership.role;
       return runInWorkspace(workspace, () => { onWorkspace(workspace); return next(); });

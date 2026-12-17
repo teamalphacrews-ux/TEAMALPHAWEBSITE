@@ -17,9 +17,15 @@
 .xh-account-body { overflow-wrap: anywhere; width: 100%; font-size: 16px; }
 .xh-account-body a:not(.xh-btn) { display: inline-flex; align-items: center; gap: 5px; color: var(--blue); font-weight: 550; }
 .xh-account-body a:not(.xh-btn):hover { text-decoration: underline; text-underline-offset: 3px; }
-.xh-account-body .xh-choice { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin-bottom: 20px; }
+.xh-account-body .xh-choice { display: grid; align-items: center; grid-template-columns: 1fr auto; column-gap: 10px; margin-bottom: 20px; }
+.xh-choice .sx-plan-emblem { --tier-size: 14px; vertical-align: .12em; }
 .xh-choice strong { font: 800 clamp(20px, 1.6vw, 26px)/1.25 'Studio Display', sans-serif; letter-spacing: -.035em; }
 .xh-choice a { font-size: 14px; min-height: 44px; }
+.xh-account .xh-choice small { grid-column: 1 / -1; color: var(--soft); font-size: 14px; }
+@container (max-width: 296px) {
+  .xh-account-body .xh-choice { grid-template-columns: 1fr; row-gap: 3px; }
+  .xh-choice a { grid-area: 3 / 1; justify-self: start; }
+}
 .xh-account .saas-info, .xh-account .saas-invite-summary, .xh-account .saas-trial-note {
   display: grid; justify-items: start; gap: 10px; border-radius: 20px; background: var(--paper); padding: clamp(18px, 2vw, 30px);
   font-size: 16px; color: var(--soft); line-height: 1.55; margin: 0 0 22px; border: 0;
@@ -28,7 +34,7 @@
 .xh-account .saas-info h2 { font-size: 22px; color: var(--ink); line-height: 1.2; }
 .xh-account .saas-info .xh-btn, .xh-account .saas-info .saas-primary { margin-top: 12px; }
 .xh-account .saas-trial-note, .xh-account .saas-invite-summary { padding: 16px 19px; gap: 5px; }
-.xh-account .saas-invite-summary span, .xh-account .saas-trial-note span, .xh-account .saas-config-status > div {
+.xh-account .saas-invite-summary > span, .xh-account .saas-trial-note span, .xh-account .saas-config-status > div {
   display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 15px; font-weight: 600;
 }
 .xh-account .saas-social-buttons { display: grid; gap: 10px; }

@@ -66,7 +66,7 @@ The final static entry-plus-homepage graph is 561,708 bytes raw / 182,906 bytes 
 
 The charcoal/blue/lavender identity remains. Headings use the locally served Manrope variable font; product demonstrations retain their working-interface typography. Navigation uses the supplied monochrome horizontal lockup, the hero uses the colour X symbol, the integration illustration uses the white X, and the footer closes with the white wordmark. WebP delivery derivatives preserve the source artwork's proportions and colour. Their source is the owner's StudioXOS-Logo-Pack; these homepage treatments do not replace the shared product/account branding component or a customer's logo.
 
-The centered hero and its intentional gap before the dashboard reveal remain. The lower page changes composition through real sample product surfaces, rather than applying one repeated section entrance. Pricing, registration and provider readiness remain preview statements.
+The centered hero and its intentional gap before the dashboard reveal remain. The lower page changes composition through real sample product surfaces, rather than applying one repeated section entrance. The plan comparison displays the monthly catalog. Registration and checkout depend on backend configuration.
 
 ## Arrival and physical optical hero
 
@@ -106,9 +106,9 @@ Where `document.startViewTransition` is available, `ProductHome.jsx` uses a nati
 
 ## Plan selection and conversion
 
-The header and hero offer a direct **Explore plans** link to the existing plans section. `productReactor.css` presents Starter, Studio and Scale as readable comparison rows, with maximum member capacity, features and pricing qualifications beside their actions. **Check Starter status**, **Check Studio status** and **Check Scale status** retain the selected plan through the existing signup link helper; this is selection intent rather than a checkout or subscription purchase. The closing actions lead to the screen captures or the registration-status page, with planned provider availability explained beside them.
+The **Plans** link leads to the [monthly subscription comparison](STUDIO_OS_SAAS.md#monthly-subscriptions). Show all three plans together, including prices and both limits. Keep each **Choose** link associated with its plan name for screen readers.
 
-Monthly INR pricing remains **to be announced**. The page states that pricing will be published before paid subscriptions open, that the 14-day trial is planned, that registration is in preview and that no payment is collected here. There are no approved prices in this implementation, and the conversion treatment does not enable paid launch, bypass registration/provider gates or activate checkout.
+Each link passes its existing plan ID to signup. Choosing a plan records a preference. Every new studio starts with a free 14-day Starter trial for one user on one device. Signup collects no payment. The backend controls registration and checkout separately.
 
 ## Boundaries and verification
 
@@ -126,7 +126,7 @@ Font license: `frontend/public/assets/fonts/Manrope-OFL.txt`. Font and logo asse
 
 **OWN-WORLD:** Retain charcoal, blue and lavender, opal Manrope type and the exact supplied logo variants. Broad optical materials and a receding aperture provide depth; existing product illustrations remain truthful sample data.
 
-**STORY:** Independent photographers and studio teams see one workspace for clients, crew, money and delivery, experience the working preview, and choose Starter, Studio or Scale. Pricing and registration qualifications remain visible.
+**STORY:** Independent photographers and studio teams see one workspace for clients, crew, money and delivery, experience the working preview, and choose Studio X Starter, Studio X Plus or Studio X Pro. Pricing and registration qualifications remain visible.
 
 **FIRST VIEWPORT:** A centered supplied X, 620 px on wide desktop and 350 px on phones, sits within the optical aperture. Four logo fragments cohere, four headline words settle in sequence, and the centered Explore plans action leads to the plan comparison. The secondary action reaches the workspace demo.
 

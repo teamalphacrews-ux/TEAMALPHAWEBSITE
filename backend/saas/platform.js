@@ -40,7 +40,7 @@ function createPlatformRouter({
     const [overview, current, pending, tickets, requests] = await Promise.all([
       metrics.summary(), policy.getPolicy(),
       policy.RegistrationRequest.countDocuments({ status: 'pending', expiresAt: { $gt: now } }),
-      support.PlatformTicket.countDocuments({ status: 'open' }),
+      support.PlatformTicket.countDocuments({ status: { $in: ['open','in_progress','waiting'] } }),
       policy.RegistrationRequest.find({ status: { $in: ['pending', 'approved', 'declined'] }, expiresAt: { $gt: now },
         updatedAt: { $gt: new Date(+now - 86400000) } }).select('name status updatedAt').sort({ updatedAt: -1 }).limit(20).lean(),
     ]);

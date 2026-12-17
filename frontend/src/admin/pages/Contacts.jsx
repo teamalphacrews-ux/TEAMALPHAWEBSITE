@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LayoutGrid, List, Plus, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useRecordCreation } from '../../saas/RecordAllowance';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import StudioButton from '../components/common/StudioButton';
@@ -30,6 +31,7 @@ const views = [
 export default function Contacts() {
   const { user } = useAuth();
   const canEdit = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'contacts');
+  const { meter, guard } = useRecordCreation('clients', canEdit);
   const canDelete = IS_COMMERCIAL_DEPLOYMENT && canDeleteWorkspaceModule(user, 'contacts');
   const { data, loading, error, reload } = useWorkspaceData(['/api/contacts']);
   const [contacts = []] = data;
@@ -86,8 +88,9 @@ export default function Contacts() {
         <WorkspaceMotionTitle>Contacts</WorkspaceMotionTitle>
         <p className="directory-register-count" role="status">{!loading && !error && resultCount}</p>
       </div>
-      {canEdit && <StudioButton type="button" variant="primary" icon={Plus} onClick={() => setEditing(null)}>New contact</StudioButton>}
+      {canEdit && <StudioButton type="button" variant="primary" icon={Plus} onClick={guard(() => setEditing(null))}>New contact</StudioButton>}
     </div>
+    {meter}
     {!useTopbarSearch && <WorkspaceSearch value={query} onChange={setQuery} placeholder="Search contacts" maxLength={512} />}
     <div className="directory-register-toolbar" role="group" aria-label="Contact views and filters">
       {IS_COMMERCIAL_DEPLOYMENT && <RecordViewSwitch value={view} onChange={value => changeParams({ view: value === 'people' ? '' : value })}

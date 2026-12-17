@@ -11,6 +11,7 @@ const { spawn, fork } = require('node:child_process');
 const { once } = require('node:events');
 const { setTimeout: delay } = require('node:timers/promises');
 const { MongoClient, ObjectId } = require('mongoose').mongo;
+const { planLimits } = require('../saas/plans');
 
 async function unusedPort() {
   const server = net.createServer().listen(0, '127.0.0.1');
@@ -107,6 +108,13 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
   await startApp();
   const a = await signUp('North'), b = await signUp('South');
   const token = a.token, tenantDB = db.db('studio_' + a.user.workspace.id);
+  const setPlan = async (studio, planId) => {
+    const { seatLimit } = planLimits({ planId });
+    const result = await db.db('audit_registry').collection('saasworkspaces').updateOne(
+      { _id: new ObjectId(studio.user.workspace.id) }, { $set: { planId, seatLimit } });
+    assert.equal(result.matchedCount, 1);
+  };
+  await Promise.all([setPlan(a, 'scale'), setPlan(b, 'scale')]);
   const invitation = await request('POST', '/saas/invitations', token, { email: 'editor@example.test', role: 'staff' }, 201);
   const inviteCode = new URL(invitation.acceptUrl).pathname.split('/').pop();
   const editor = await request('POST', '/saas/invitations/' + inviteCode + '/accept', null, {
@@ -149,8 +157,16 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
       const result = await request('POST', assistants + '/openai/draft', current, draft);
       assert.equal(result.draft, 'A local draft from ' + model);
     }
-    await request('DELETE', assistants + '/openai/connection', token);
-    assert.equal(openai(await status(token)).configured, false);
+    await setPlan(a, 'studio');
+    try {
+      assert.equal(openai(await status(token)).configured, true);
+      const denied = await request('POST', assistants + '/openai/draft', token, draft, 403);
+      assert.equal(denied.feature, 'aiDrafting');
+      await request('DELETE', assistants + '/openai/connection', token);
+      assert.equal(openai(await status(token)).configured, false);
+    } finally {
+      await setPlan(a, 'scale');
+    }
     assert.equal(openai(await status(b.token)).configured, true);
   });
   await t.test('Gmail uses the existing Google callback with separate scoped browser proof', async () => {
@@ -198,7 +214,13 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
   }, 201);
   await request('PATCH', '/calendar/' + secondSlot._id, token, { start: booking.start }, 409);
   assert.equal((await request('GET', '/calendar', token)).length, 2);
-  await request('POST', '/calendar', b.token, booking, 201);
+  await setPlan(b, 'starter');
+  try {
+    assert.equal((await request('POST', '/calendar', b.token, booking, 403)).feature, 'crew');
+    await request('POST', '/calendar', b.token, { ...booking, teamMembers: [] }, 201);
+  } finally {
+    await setPlan(b, 'scale');
+  }
   const lead = await request('POST', '/leads', token, { name: 'Example Client', email: 'client@example.test', eventType: 'Wedding' });
   assert.equal((await request('GET', '/leads', b.token)).length, 0);
   const prepare = () => request('POST', '/leads/' + lead._id + '/project', token, {});
@@ -322,6 +344,29 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
     assert.equal((await read('pending-payments', 'bookings'))[0].pending, 181.36);
     assert.equal((await read('overview', 'ledger', year - 1)).annualSales, 900);
     assert.equal((await read('overview', 'invoices', year, b.token)).annualSales, 0);
+  });
+  await t.test('a downgrade keeps financial records and the bell available, then restores access to Pro reports and history', async () => {
+    const history = '/notifications/history';
+    const before = await request('GET', '/studio/finance', token);
+    assert.equal(before.entries.length, 4);
+    await setPlan(a, 'studio');
+    try {
+      assert.deepEqual(await request('GET', '/studio/finance', token), before);
+      assert.ok((await inbox(editor.token)).some(row => row._id === acceptedNotice._id));
+      for (const [route, feature] of [[history, 'activityHistory'], ['/finance/overview', 'financeReports'],
+        ['/finance/allocation', 'financeReports'], ['/finance/monthly-performance', 'monthlyAnalytics']]) {
+        const denied = await request('GET', route, token, null, 403);
+        assert.equal(denied.feature, feature);
+        assert.equal(denied.code, 'PLAN_UPGRADE_REQUIRED');
+      }
+      const otherHistory = await request('GET', history, b.token);
+      assert.ok(otherHistory.every(row => row._id !== acceptedNotice._id));
+    } finally {
+      await setPlan(a, 'scale');
+    }
+    assert.deepEqual(await request('GET', '/studio/finance', token), before);
+    assert.ok((await request('GET', history, editor.token)).some(row => row._id === acceptedNotice._id));
+    assert.ok((await request('GET', history, token)).every(row => row._id !== acceptedNotice._id));
   });
   const recovery = '/studio/security/recovery';
   const restore = async (model, recordId) => {

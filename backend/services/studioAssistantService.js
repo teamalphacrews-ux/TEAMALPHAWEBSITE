@@ -232,4 +232,4 @@ function createStudioAssistantService({ env = process.env, fetchImpl = globalThi
     },
   };
 }
-module.exports = { createStudioAssistantService, safeAssistantError, configuration, gatewayUrl, draftInput, MAX_CONTEXT, MAX_RESPONSE_BYTES, REQUEST_TIMEOUT_MS, TASKS, TONES };
+module.exports = { boundedJson, createStudioAssistantService, safeAssistantError, configuration, gatewayUrl, draftInput, MAX_CONTEXT, MAX_RESPONSE_BYTES, REQUEST_TIMEOUT_MS, TASKS, TONES };

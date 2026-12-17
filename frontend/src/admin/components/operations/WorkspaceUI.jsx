@@ -1,3 +1,4 @@
+import HelpWithError from '../common/HelpWithError';
 import WorkspaceMotionTitle from '../common/WorkspaceMotionTitle';
 import StudioButton from '../common/StudioButton';
 import StudioSelect from '../common/StudioSelect';
@@ -37,6 +38,7 @@ export function WorkspaceError({ error, retry }) {
   return error ? (
     <div role="alert" className="studio-error">
       <span>{error}</span>
+      <HelpWithError />
       {retry && (
         <button type="button" className="studio-button small" onClick={retry}>
           <RefreshCw size={13} />

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useRecordCreation } from '../../saas/RecordAllowance';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import StudioButton from '../components/common/StudioButton';
 import StudioSelect from '../components/common/StudioSelect';
@@ -68,6 +69,8 @@ function InvoiceRow({ row, registerState, timezone }) {
 export default function Invoices() {
   const { user } = useAuth();
   const canWrite = canWriteWorkspaceModule(user, 'invoices');
+  const navigate = useNavigate();
+  const { meter, atLimit, guard } = useRecordCreation('invoices', canWrite);
   const { identity, loading: identityLoading } = useStudioIdentity();
   const timezone = studioTimezone(identity?.timezone);
   const { state } = useLocation();
@@ -167,8 +170,10 @@ export default function Invoices() {
         <WorkspaceMotionTitle>Invoices</WorkspaceMotionTitle>
         {ready && <p role="status">{countLabel}{!filtered && overdue > 0 && ' · ' + overdue + ' overdue'}</p>}
       </div>
-      {canWrite && <Link className="studio-button primary" to="/admin/invoices/new" state={registerState}><Plus size={16} aria-hidden="true" />New invoice</Link>}
+      {canWrite && <Link className="studio-button primary" to="/admin/invoices/new" state={registerState}
+        onClick={atLimit ? guard(() => navigate('/admin/invoices/new', { state: registerState })) : undefined}><Plus size={16} aria-hidden="true" />New invoice</Link>}
     </header>
+    {meter}
     <div className="invoice-register-toolbar" role="group" aria-label="Invoice filters">
       {!usesTopbarSearch && <WorkspaceSearch value={query} onChange={value => changeFilters({ query: value })} maxLength={512} placeholder="Find an invoice or client" />}
       <StudioSelect aria-label="Filter invoices" value={filter} onChange={event => changeFilters({ filter: event.target.value })}>

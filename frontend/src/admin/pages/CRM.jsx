@@ -1,7 +1,9 @@
+import HelpWithError from '../components/common/HelpWithError';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import { useAuth } from '../../context/AuthContext';
+import { useRecordCreation } from '../../saas/RecordAllowance';
 import { hasModuleAccess } from '../../utils/moduleAccess';
 import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import StudioSelect from '../components/common/StudioSelect';
@@ -35,6 +37,8 @@ const stageLabel = stage => quickStageLabels[stage] || leadStatusLabel(stage);
 
 export function EnquiriesView({ leads = [], loading = false, error = "", query = "", onQuery = () => {}, status = "All", onStatus = () => {}, sort = "newest", onSort = () => {}, onSelect = () => {}, onCreate, onDelete, onRefresh = () => {}, onClearFilters, timezone, navigation = null }) {
   const { user } = useAuth();
+  const { meter, guard } = useRecordCreation('enquiries', Boolean(onCreate), leads.length);
+  const newEnquiry = guard(onCreate);
   const useTopbarSearch = useWorkspaceModuleSearch({ label: 'Search enquiries', query, onChange: onQuery });
   const reducedMotion = useReducedStudioMotion();
   const [view, setView] = useState(IS_COMMERCIAL_DEPLOYMENT ? 'pipeline' : 'list');
@@ -50,9 +54,10 @@ export function EnquiriesView({ leads = [], loading = false, error = "", query =
       <WorkspaceMotionTitle>Enquiries</WorkspaceMotionTitle>
       <div className="studio-heading-actions workspace-register-actions">
         {hasModuleAccess(user, 'projects') && <Link className="studio-button" to="/admin/studio-projects">View projects <ArrowUpRight size={15} /></Link>}
-        {onCreate && <button type="button" className="studio-button primary" onClick={onCreate}><Plus size={17} />New enquiry</button>}
+        {newEnquiry && <button type="button" className="studio-button primary" onClick={newEnquiry}><Plus size={17} />New enquiry</button>}
       </div>
     </div>
+    {meter}
     {navigation}
     <div className="enquiry-summary" role="group" aria-label="Enquiry summary">
       {summaryFilters.map(stage => <button type="button" className="enquiry-summary-item" key={stage}
@@ -91,8 +96,8 @@ export function EnquiriesView({ leads = [], loading = false, error = "", query =
       </div>
     </div>
     <section className="studio-card studio-crm-table-card enquiry-register-results" aria-label="Enquiry results" aria-busy={loading}>
-      {error ? <div className="studio-error studio-crm-load-error" role="alert"><p>{error}</p><button className="studio-button small" onClick={onRefresh}>Try again</button></div> : loading || !filtered.length ? (
-        <EnquiryResultsState loading={loading} hasLeads={leads.length > 0} onClear={clearFilters} onCreate={onCreate} />
+      {error ? <div className="studio-error studio-crm-load-error" role="alert"><p>{error}</p><HelpWithError /><button className="studio-button small" onClick={onRefresh}>Try again</button></div> : loading || !filtered.length ? (
+        <EnquiryResultsState loading={loading} hasLeads={leads.length > 0} onClear={clearFilters} onCreate={newEnquiry} />
       ) : view === 'pipeline' ? (
         <EnquiryPipeline leads={filtered} finance={finance} followUpFor={followUpFor} onSelect={onSelect} onDelete={onDelete} />
       ) : (

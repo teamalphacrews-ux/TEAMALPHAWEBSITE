@@ -1,3 +1,6 @@
+import { PlanLock } from "../../saas/PlanLock";
+import { hasFeature } from "../../saas/planAccess.js";
+import HelpWithError from '../components/common/HelpWithError';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useWorkspaceModuleSearch, WorkspaceSearchSummary } from '../components/common/WorkspaceModuleSearch';
 import { useAuth } from '../../context/AuthContext';
@@ -12,7 +15,7 @@ import { invoiceForLead, invoiceDestination } from "../components/operations/inv
 import { studioApi, studioAuth, money, displayDate, initials, remainingAmount, populatedTasks, matchesLead, mergeLead, statusClass } from "../components/studio/leadUtils";
 import "../studio-crm.css";
 
-export function ProjectsView({ projects = [], loading = false, error = "", onSelect = () => {}, onRefresh = () => {} }) {
+export function ProjectsView({ crewLocked = false, projects = [], loading = false, error = "", onSelect = () => {}, onRefresh = () => {} }) {
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState(searchParams.get("search") || "");
   const useTopbarSearch = useWorkspaceModuleSearch({ label: 'Search earlier bookings', query, onChange: setQuery });
@@ -35,7 +38,7 @@ export function ProjectsView({ projects = [], loading = false, error = "", onSel
       <div className="studio-crm-project-heading"><div><h2 id="earlier-projects-title">Your projects <span>{projects.length}</span></h2><p className="studio-muted">The team, the timeline, the final collection.</p></div><div className="studio-crm-view-toggle" aria-label="Project display"><button className={view === "grid" ? "active" : ""} aria-label="Show project cards" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={16} /></button><button className={view === "list" ? "active" : ""} aria-label="Show project list" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={17} /></button></div></div>
       {useTopbarSearch && <WorkspaceSearchSummary query={query} onClear={() => setQuery("")} />}
       <div className="studio-toolbar studio-crm-project-toolbar" data-topbar-search={useTopbarSearch || undefined}>{!useTopbarSearch && <label className="studio-search"><Search size={17} /><input aria-label="Search projects" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search client, venue or crew…" /></label>}<div className="studio-crm-toolbar-actions studio-project-filter-actions"><StudioSelect aria-label="Filter project dates" className="studio-input" value={period} onChange={(event) => setPeriod(event.target.value)}><option value="all">All dates</option><option value="upcoming">Upcoming occasions</option><option value="past">Past occasions</option><option value="unscheduled">Date to be confirmed</option></StudioSelect><StudioSelect aria-label="Filter project payment" className="studio-input" value={payment} onChange={(event) => setPayment(event.target.value)}><option value="all">All payments</option><option>Unpaid</option><option>Deposit Paid</option><option>Paid</option></StudioSelect><button className="studio-icon-button" aria-label="Refresh projects" onClick={onRefresh}><RefreshCw size={16} /></button></div></div>
-      {error ? <div className="studio-error studio-crm-load-error" role="alert"><p>{error}</p><button className="studio-button small" onClick={onRefresh}>Try again</button></div> : loading ? <div className="studio-card studio-empty"><RefreshCw size={26} className="studio-crm-spin" /><h3>Gathering your projects…</h3><p>Bringing every booked story into view.</p></div> : !filtered.length ? <div className="studio-card studio-empty"><FolderOpen size={30} /><h3>{projects.length ? "No projects match your filters" : "Your next chapter starts here"}</h3><p>{projects.length ? "Try another name, date or payment status." : "Converted enquiries appear here as booked projects."}</p>{!projects.length && <Link className="studio-button primary" to="/admin/crm">Open enquiries <ArrowUpRight size={16} /></Link>}</div> : view === "grid" ? <div className="studio-crm-project-grid">{filtered.map((project) => {
+      {error ? <div className="studio-error studio-crm-load-error" role="alert"><p>{error}</p><HelpWithError /><button className="studio-button small" onClick={onRefresh}>Try again</button></div> : loading ? <div className="studio-card studio-empty"><RefreshCw size={26} className="studio-crm-spin" /><h3>Gathering your projects…</h3><p>Bringing every booked story into view.</p></div> : !filtered.length ? <div className="studio-card studio-empty"><FolderOpen size={30} /><h3>{projects.length ? "No projects match your filters" : "Your next chapter starts here"}</h3><p>{projects.length ? "Try another name, date or payment status." : "Converted enquiries appear here as booked projects."}</p>{!projects.length && <Link className="studio-button primary" to="/admin/crm">Open enquiries <ArrowUpRight size={16} /></Link>}</div> : view === "grid" ? <div className="studio-crm-project-grid">{filtered.map((project) => {
         const tasks = populatedTasks(project);
         const complete = tasks.filter((task) => task.status === "completed").length;
         const crewCount = project.people?.length || 0;
@@ -54,11 +57,12 @@ export function ProjectsView({ projects = [], loading = false, error = "", onSel
             <p><MapPin size={15} />{project.eventLocation || "Venue to be confirmed"}</p>
           </div>
           <div className="studio-crm-project-crew">
+            {crewLocked ? <PlanLock feature="crew">Assign crew</PlanLock> : <>
             {crewCount > 0 && <div className="studio-crm-crew-avatars">{project.people.slice(0, 3).map(person =>
               <span className="studio-crm-avatar" key={person} title={person}>{initials(person)}</span>)}</div>}
             <button type="button" aria-label={`${crewLabel} for ${project.name}`} onClick={() => onSelect(project, "crew")}>
               {crewLabel}<ArrowUpRight size={13} aria-hidden="true" />
-            </button>
+            </button></>}
           </div>
           <div className="studio-crm-project-progress">
             <div><span>Project checklist</span><strong>{complete} / {tasks.length}</strong></div>
@@ -87,7 +91,7 @@ export function ProjectsView({ projects = [], loading = false, error = "", onSel
               </div>
             </th>
             <td role="cell" data-label="Occasion"><strong>{displayDate(project.eventDate)}</strong><small>{project.eventLocation || "Venue to be confirmed"}</small></td>
-            <td role="cell" data-label="Crew">{project.people?.length || 0} assigned</td>
+            <td role="cell" data-label="Crew">{crewLocked ? <PlanLock feature="crew">Assign crew</PlanLock> : (project.people?.length || 0) + ' assigned'}</td>
             <td role="cell" data-label="Payment"><span className={`studio-badge studio-crm-badge ${statusClass(project.paymentStatus)}`}>{project.paymentStatus || "Unpaid"}</span></td>
             <td role="cell" data-label="Balance due"><strong>{money(remainingAmount(project))}</strong></td>
             <td role="cell" data-label="Workspace">
@@ -105,9 +109,9 @@ export function ProjectsView({ projects = [], loading = false, error = "", onSel
 
 export default function Projects() {
   const { user } = useAuth();
-  return hasFullModuleAccess(user) ? <FullProjects /> : <Navigate to="/admin/studio-projects" replace />;
+  return hasFullModuleAccess(user) ? <FullProjects crewLocked={!hasFeature(user?.workspace, 'crew')} /> : <Navigate to="/admin/studio-projects" replace />;
 }
-function FullProjects() {
+function FullProjects({ crewLocked }) {
   const navigate = useNavigate();
   const [leads, setLeads] = useState([]);
   const [invoices, setInvoices] = useState([]);
@@ -129,5 +133,5 @@ function FullProjects() {
   useEffect(() => { fetchProjects(); fetchInvoices(); }, []);
   const update = (next) => { setLeads((previous) => previous.map((lead) => lead._id === next._id ? mergeLead(lead, next) : lead)); setSelected((previous) => previous?._id === next._id ? mergeLead(previous, next) : previous); };
   const openInvoice = project => navigate(invoiceDestination(invoices, project));
-  return <div className="studio-crm"><ProjectsView projects={leads.filter((lead) => lead.status === "Converted")} loading={loading} error={error} onSelect={openProject} onRefresh={() => { setLoading(true); setError(""); fetchProjects(); }} />{selected && <StudioLeadDetails lead={selected} isProject focusCrew={focusCrew} onClose={() => setSelected(null)} onUpdate={update} onGenerateInvoice={openInvoice} existingInvoice={invoiceForLead(invoices, selected)} />}</div>;
+  return <div className="studio-crm"><ProjectsView crewLocked={crewLocked} projects={leads.filter((lead) => lead.status === "Converted")} loading={loading} error={error} onSelect={openProject} onRefresh={() => { setLoading(true); setError(""); fetchProjects(); }} />{selected && <StudioLeadDetails lead={selected} isProject focusCrew={focusCrew} onClose={() => setSelected(null)} onUpdate={update} onGenerateInvoice={openInvoice} existingInvoice={invoiceForLead(invoices, selected)} />}</div>;
 }

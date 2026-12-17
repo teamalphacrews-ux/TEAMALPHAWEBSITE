@@ -447,7 +447,6 @@
       font-size: var(--document-copy-size);
     }
 
-
     & :is(.document-editor-header, .document-editor-panel, .document-editor-sidebar, .sx-document-next, .studio-offline-compact, .studio-offline-draft)
       :is(.studio-button, .workspace-action-trigger, [data-document-action], .invoice-text-action) {
       /* Workspace action styles set an important font size on these controls. */
@@ -455,10 +454,108 @@
     }
   }
 
-  .document-editor-shell :is(.quote-line-title, .invoice-line-title) {
-    min-height: 44px;
-    line-height: 1.4;
-    resize: none;
+  :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor) {
+    & :is(.qw-paper, .invoice-editor-content) > .sx-document-next {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      flex-wrap: wrap;
+      gap: 0 8px;
+      padding: 0;
+      margin-bottom: calc(12px - var(--document-section-gap));
+      background: transparent;
+    }
+    & .sx-document-next details { flex: 1 1 max-content; min-width: 0; }
+    & .sx-document-next details[open] { flex-basis: 100%; }
+    & .sx-document-next summary {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      color: var(--studio-muted);
+      cursor: pointer;
+      list-style: none;
+    }
+    & .sx-document-next summary::-webkit-details-marker { display: none; }
+    & .sx-document-next summary svg { flex: none; }
+    & .sx-document-next details[open] summary svg:last-child { rotate: 180deg; }
+    & .sx-document-next summary strong {
+      font-size: var(--document-copy-size);
+      font-weight: 550;
+      line-height: 1.35;
+    }
+    & .sx-document-next details p { margin: 0 0 6px 22px; }
+    & .sx-document-next > .studio-button {
+      min-height: 44px;
+      padding-inline: 0;
+      margin-inline-start: auto;
+      color: var(--studio-accent-ink-text, var(--studio-text));
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+
+    & .document-title-panel > :is(.qw-field, .invoice-field) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+    & .document-title-panel > :is(.qw-field, .invoice-field) > span {
+      margin: 0;
+      font-weight: 600;
+      color: var(--studio-muted);
+      line-height: 1.4;
+    }
+    & .document-title-panel .studio-document-textarea {
+      margin: 0;
+      grid-area: 2 / 1;
+      padding: 10px 40px 10px 12px;
+    }
+
+    & :is(.quote-builder-items-heading, .invoice-items-heading) {
+      margin: 0;
+      align-items: center;
+    }
+    & :is(.quote-builder-items-heading, .invoice-items-heading) > button {
+      padding-inline: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+    & :is(.quote-builder-items-heading, .invoice-items-heading) > button .studio-button-content {
+      gap: 4px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--studio-accent) 14%, var(--studio-canvas));
+    }
+
+    & .document-title-edit {
+      grid-area: 2 / 1;
+      place-self: center end;
+      margin-inline-end: 14px;
+      color: var(--studio-muted);
+      pointer-events: none;
+    }
+    & .document-title-panel label:focus-within .document-title-edit {
+      color: var(--studio-accent-ink-text, var(--studio-text));
+    }
+    & :is(.quote-builder-items-heading, .invoice-items-heading) > button:enabled:hover .studio-button-content {
+      background: color-mix(in srgb, var(--studio-accent) 22%, var(--studio-canvas));
+    }
+    & .document-builder-summary > h2,
+    & .document-settings-heading {
+      margin: 0;
+      font-size: var(--document-heading-size);
+    }
+    @media (width > 768px) {
+      --document-section-gap: clamp(24px, 2vw, 28px);
+      --document-heading-size: 1.125rem;
+      & .document-title-panel .studio-document-textarea { font-size: var(--document-heading-size); }
+      & .document-builder-summary { gap: 8px; }
+      & .document-builder-settings { padding-block-start: 0; }
+      & .document-settings-heading { padding-block-start: 8px; }
+      & .document-settings-group { padding-block-start: 4px; }
+      & .document-builder-totals dd { font-weight: 600; }
+    }
   }
 
   @media (min-width: 769px) {
@@ -483,6 +580,7 @@
     }
     :is(#sx-workspace-shell, .studio-app) .document-editor-shell:is(.quote-builder, .invoice-polished-editor) {
       --document-phone-scale: .8;
+      --document-section-gap: 20px;
       --sx-screen-type-scale: calc(var(--sx-default-type-scale, 1) * var(--sx-user-font-scale, 1) * var(--document-phone-scale));
       /* The typography pass applies the scale to these tokens at use time. */
       --document-heading-size: max(1.5rem, calc(16px / var(--sx-screen-type-scale, 1)));
@@ -497,7 +595,7 @@
       --document-panel-padding: calc(var(--sx-view-panel, 14px) * var(--document-phone-scale));
 
       & :is(.qw-editor-scroll > .qw-paper, .invoice-editor-body > .invoice-editor-content) {
-        gap: 20px;
+        gap: var(--document-section-gap);
         padding-top: 0;
       }
 
@@ -516,101 +614,10 @@
       & :is(.invoice-payment-methods label, .invoice-payment-methods legend, .document-builder-total > span) {
         font-size: var(--document-copy-size);
       }
-      & :is(.qw-paper, .invoice-editor-content) > .sx-document-next {
-        display: flex;
-        justify-content: space-between;
-        align-items: start;
-        flex-wrap: wrap;
-        gap: 0 8px;
-        padding: 0;
-        margin-bottom: -8px;
-        background: transparent;
-      }
-      & .sx-document-next details { flex: 1 1 max-content; min-width: 0; }
-      & .sx-document-next details[open] { flex-basis: 100%; }
-      & .sx-document-next summary {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        min-height: 44px;
-        color: var(--studio-muted);
-        cursor: pointer;
-        list-style: none;
-      }
-      & .sx-document-next summary::-webkit-details-marker { display: none; }
-      & .sx-document-next summary svg { flex: none; }
-      & .sx-document-next details[open] summary svg:last-child { rotate: 180deg; }
-      & .sx-document-next summary strong {
-        font-size: var(--document-copy-size);
-        font-weight: 550;
-        line-height: 1.35;
-      }
-      & .sx-document-next details p { margin: 0 0 6px 22px; }
-      & .sx-document-next > .studio-button {
-        min-height: 44px;
-        padding-inline: 0;
-        margin-inline-start: auto;
-        color: var(--studio-accent-ink-text, var(--studio-text));
-        background: transparent;
-        border: 0;
-        box-shadow: none;
-      }
-
-      & .document-title-panel > :is(.qw-field, .invoice-field) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 6px;
-      }
-      & .document-title-panel > :is(.qw-field, .invoice-field) > span {
-        margin: 0;
-        font-weight: 600;
-        color: var(--studio-muted);
-        line-height: 1.4;
-      }
-      & .document-title-panel .studio-document-textarea {
-        margin: 0;
-        padding: 10px 12px;
-      }
-
-      & :is(.quote-builder-items-heading, .invoice-items-heading) {
-        margin: 0;
-        align-items: center;
-      }
-      & :is(.quote-builder-items-heading, .invoice-items-heading) > button {
-        padding-inline: 0;
-        background: transparent;
-        box-shadow: none;
-      }
-      & :is(.quote-builder-items-heading, .invoice-items-heading) > button .studio-button-content {
-        gap: 4px;
-        padding: 7px 12px;
-        border-radius: 10px;
-        background: color-mix(in srgb, var(--studio-accent) 14%, var(--studio-canvas));
-      }
       & .qw-item-count {
         margin-inline-start: 4px;
         padding: 2px 7px;
         font-size: var(--document-party-detail);
-      }
-      & :is(.quote-line-item, .invoice-line-item) {
-        padding-block: 8px 0;
-        row-gap: 10px;
-      }
-      & :is(.quote-line-item, .invoice-line-item) .studio-input {
-        resize: none;
-        padding-inline: 12px;
-        line-height: 1.4;
-      }
-      & :is(.quote-line-item, .invoice-line-item) :is(.quote-line-description, .invoice-line-description) {
-        padding-top: 2px;
-        color: var(--studio-muted);
-      }
-      & :is(.quote-line-actions, .invoice-line-actions) {
-        margin-top: -6px;
-      }
-      & :is(.quote-line-actions, .invoice-line-actions) .studio-button {
-        padding-inline: 4px;
-        color: var(--studio-muted);
       }
       & .qw-editor-notes > summary {
         font-size: var(--document-heading-size);

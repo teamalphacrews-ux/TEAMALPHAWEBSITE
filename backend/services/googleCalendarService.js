@@ -2,6 +2,7 @@ const { google } = require('googleapis');
 const { v4: uuidv4 } = require('uuid');
 const User = require('../models/User');
 const Event = require('../models/Event');
+const { hasFeature, assertFeature } = require('../saas/entitlements');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { activeCalendarOwner, snapshotFilter, withCalendarLease } = require('../saas/calendarConnection');
 const { configuration } = require('../utils/oauthState');
@@ -23,6 +24,7 @@ function eventKeyPrefix(user) {
  * Gets an authenticated Google Calendar API client for a user.
  */
 async function getCalendarClient(user) {
+    assertFeature(currentWorkspace(), 'googleCalendar');
     if (process.env.SAAS_ENABLED === 'true' && !currentWorkspace()) throw new Error('A studio workspace is required.');
     if (!user.googleAccessToken || !user.googleRefreshToken) {
         throw new Error('User not connected to Google Calendar');
@@ -58,6 +60,7 @@ async function getCalendarClient(user) {
  * Registers a webhook (watch channel) for a user's calendar.
  */
 async function setupGoogleWebhook(user) {
+    if (!hasFeature(currentWorkspace(), 'googleCalendar')) return;
     try {
         const calendar = await getCalendarClient(user);
         const calendarId = currentWorkspace() ? 'primary' : user.googleCalendarId || 'primary';
@@ -94,6 +97,7 @@ async function setupGoogleWebhook(user) {
 async function syncToGoogle(event, action, userId) {
     try {
         const workspace = currentWorkspace();
+        if (!hasFeature(workspace, 'googleCalendar')) return;
         if (process.env.SAAS_ENABLED === 'true' && !workspace) return;
         const projection = '+googleAccessToken +googleRefreshToken';
         const user = workspace ? await User.findOne({ studioOwner: true, accountDisabled: { $ne: true } }, projection) : await User.findById(userId, projection);
@@ -173,6 +177,7 @@ async function pollGoogleCalendar(user, io, isFullSync = false) {
     if (!user) return { success: false };
     const workspace = currentWorkspace();
     if (process.env.SAAS_ENABLED === 'true' && !workspace) return { success: false };
+    if (!hasFeature(workspace, 'googleCalendar')) return { success: false, code: 'PLAN_UPGRADE_REQUIRED' };
     const lockId = (workspace?._id || 'personal') + ':' + user._id;
     if (syncingUsers.has(lockId)) {
         console.log("Calendar sync already in progress.");

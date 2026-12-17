@@ -1,3 +1,5 @@
+import { studioDeviceHeader } from './studioDevice.js';
+
 // Bound a fresh sign-in, including response decoding, without retrying credentials.
 export async function requestStudioLogin(api, credentials, { fetcher = globalThis.fetch, signal, timeoutMs = 30000 } = {}) {
   const controller = new AbortController();
@@ -18,7 +20,7 @@ export async function requestStudioLogin(api, credentials, { fetcher = globalThi
     const attempt = async () => {
       if (controller.signal.aborted) throw new DOMException('Sign-in was cancelled.', 'AbortError');
       const result = await fetcher(api + '/api/auth/login', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
+        method: 'POST', headers: { ...studioDeviceHeader(), 'Content-Type': 'application/json' }, signal: controller.signal,
         body: JSON.stringify({ email: credentials.email.trim(), password: credentials.password, role: 'admin' }),
       });
       const data = await result.json().catch(() => ({}));

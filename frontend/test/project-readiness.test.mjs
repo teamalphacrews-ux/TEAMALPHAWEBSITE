@@ -95,3 +95,10 @@ test('expired plans retain record reads, without guiding the user into creation 
   assert.equal(projectNextStep(withTask, expired, clock).href, undefined);
   assert.equal(projectNextStep({ ...booked, invoices: [{ _id: 'i', documentStatus: 'Draft' }] }, expired, clock).href, '/admin/invoices/i');
 });
+
+test('Starter readiness offers scheduling and checklist work, but never sends users to assign crew', () => {
+  const actions = planId => projectReadinessActions(detail, { ...owner, workspace: { planId } }).map(action => action.key);
+  assert.deepEqual(actions('starter'), ['schedule', 'checklist']);
+  for (const plan of ['studio', 'scale']) assert.deepEqual(actions(plan), ['schedule', 'crew', 'checklist']);
+  assert.deepEqual(projectReadinessActions(detail, { ...member('production'), workspace: { planId: 'scale' } }).map(action => action.key), ['checklist']);
+});

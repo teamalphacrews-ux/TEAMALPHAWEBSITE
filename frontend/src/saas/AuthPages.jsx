@@ -1,3 +1,4 @@
+import { PlanName } from './PlanEmblem';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
@@ -9,7 +10,7 @@ import { publicSignupMode, socialProviderState } from './publicAuthConfig';
 import { usePublicConfig } from './usePublicConfig';
 import PublicConfigStatus from './PublicConfigStatus';
 import { useSignupPlan } from './useSignupPlan';
-import { SIGNUP_PLAN_NAMES } from './signupIntent';
+import { signupPlanSummary } from './signupIntent';
 
 const failureMessage = error => error?.message === 'Failed to fetch' ? 'We could not reach Studio OS. Check your connection and try again.' : error?.message || 'Please try again.';
 export function SignupPage() {
@@ -44,8 +45,9 @@ export function SignupPage() {
   return <SignupFrame plan={plan} showOverview={closed} title={closed ? 'Studio registration' : approvalRequired ? 'Request a studio.' : 'Create your studio.'}
     description={closed ? 'From the first enquiry to the final delivery.' : approvalRequired ? 'Verify your Google account, then send your studio details for review.' : 'Keep bookings, payments and delivery in one workspace.'}>
     <div className="xh-choice" aria-label="Selected plan">
-      <strong>{SIGNUP_PLAN_NAMES[plan]} plan</strong>
+      <strong><PlanName planId={plan} /></strong>
       <a href="/studio-os#plans">Compare plans <ArrowRight size={15}/></a>
+      <small>{signupPlanSummary(plan)}</small>
     </div>
     <PublicConfigStatus loading={loading} slow={slow} error={configError} retry={retry} />
     {closed ? <div className="saas-info">
@@ -55,7 +57,7 @@ export function SignupPage() {
     </div> : signupMode !== 'closed' && <>
       <div className="saas-trial-note">
         <span><ShieldCheck size={17}/>{Number(config.trialDays) || 14}-day Starter trial</span>
-        <small>{approvalRequired && 'Your trial starts when you create your studio after approval. '}Start with up to 5 team members. No payment details required.{plan !== 'starter' && ' Your plan choice is saved. No paid plan is activated.'}</small>
+        <small>{approvalRequired && 'Your trial starts when you create your studio after approval. '}Try Starter with 1 user on 1 device. No payment details required.{plan !== 'starter' && ' Your plan choice is saved. No paid plan is activated.'}</small>
       </div>
       {hasProvider && <>
         <SocialAuthButtons config={config} loading={loading} plan={plan} purpose="signup" disabled={busy || providerBusy} onStart={beginProvider} onFinish={finishProvider} />

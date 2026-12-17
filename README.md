@@ -31,6 +31,10 @@ For separate production hosts, set `VITE_API_URL` to the real backend HTTPS orig
 
 Build output and Vite caches are generated locally rather than committed. The original frontend lockfile was unreadable; the replacement is valid JSON and supports `npm ci`. A frontend production host must run `npm ci --include=dev` and `npm run build` before `npm start` so production environment settings do not omit its build tools.
 
+## Commercial Help & Support
+
+The assisted support panel and operator inbox are opt-in for commercial deployments. See the [implementation, local setup and rollback](docs/AI_SUPPORT.md), [coverage](docs/SUPPORT_KNOWLEDGE.md), [tool permissions](docs/SUPPORT_TOOL_MATRIX.md) and [verification report](docs/SUPPORT_VERIFICATION.md). The [screenshot walkthrough](docs/support-evidence/index.html) opens locally in a browser.
+
 ## Incoming enquiry webhook
 
 `POST /api/webhooks/enquiries` creates CRM enquiries using a server-side Bearer secret and a durable idempotency key. Configure a unique random `ENQUIRY_WEBHOOK_SECRET` with at least 32 characters on the backend; leave it unset to disable the endpoint. Admins can inspect configuration and copy the endpoint/payload at `/admin/integrations`.

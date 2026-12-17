@@ -5,7 +5,7 @@ const router = express.Router();
 const models = require('./models');
 const service = require('./service');
 const { publicProviderStatus, publicRegistration } = require('./socialAuth');
-const { plans, TRIAL_DAYS, accessStatus, subscriptionBilling, accessFilter } = require('./plans');
+const { plans, planLimits, ownerPlans, TRIAL_DAYS, accessStatus, subscriptionBilling, accessFilter } = require('./plans');
 const { failure, validId } = require('./access');
 const { runInWorkspace } = require('./tenantContext');
 const billing = require('./billing');
@@ -97,18 +97,28 @@ router.get('/invitations/:token', enabled, guarded(async (req, res) => {
   if (!workspace) throw failure(404, 'This invitation is unavailable or expired.');
   res.json({ studioName: workspace.name, email: invite.email, role: invite.role, expiresAt: invite.expiresAt });
 }));
+// Check before creating an account and again in the membership transaction.
+// A reservation made before a plan change must still fit the current plan.
+function assertInvitationCapacity(workspace) {
+  if (!workspace || workspace.seatsReserved > planLimits(workspace).seatLimit)
+    throw failure(409, 'Ask the studio owner to review the plan and pending invitations before joining.');
+  if (!['active', 'trialing'].includes(accessStatus(workspace)))
+    throw failure(402, 'Ask the studio owner to renew the subscription before joining.');
+}
 router.post('/invitations/:token/accept', enabled, authLimit, guarded(async (req, res) => {
   if (!validInvite(req.params.token)) throw failure(404, 'This invitation is unavailable or expired.');
   const invite = await models.Invitation.findOne({ tokenHash: digest(req.params.token), state: 'pending', expiresAt: { $gt: new Date() } });
   const workspace = invite && await models.Workspace.findOne({ _id: invite.workspaceId, state: 'active' });
   if (!workspace) throw failure(404, 'This invitation is unavailable or expired.');
-  if (!['active', 'trialing'].includes(accessStatus(workspace))) throw failure(402, 'Ask the studio owner to renew the subscription before joining.');
+  assertInvitationCapacity(workspace);
   // The invitation supplies the email. A caller cannot change the recipient.
   const account = await service.authenticateAccount({ ...req.body, email: invite.email }, { create: true });
   const membership = await runInWorkspace(workspace, () => archiveGate.withShared(() => mongoose.connection.transaction(async session => {
     await service.lockWorkspaceOwnership(account._id, session);
     const existing = await models.Membership.exists({ workspaceId: workspace._id, accountId: account._id, state: 'active' }).session(session);
     if (existing) throw failure(409, 'You already belong to this studio. Sign in to continue.');
+    const current = await models.Workspace.findOne({ _id: workspace._id, state: 'active' }).session(session);
+    assertInvitationCapacity(current);
     const claimed = await models.Invitation.findOneAndUpdate(
       { _id: invite._id, state: 'pending', expiresAt: { $gt: new Date() } },
       { $set: { state: 'accepted' } }, { session });
@@ -244,18 +254,22 @@ function subscriptionCheckout(workspace) {
   if (workspace.checkoutState || workspace.pendingSubscriptionId || workspace.pendingPlanId) return { status: 'review' };
   return null;
 }
+router.get('/workspace/records', guarded(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await require('./recordLimits').usage(req));
+}));
 router.get('/workspace', guarded(async (req, res) => {
   const { workspace, membership } = req.saas;
   await service.expireInvitations(workspace._id);
   const members = await models.Membership.find({ workspaceId: workspace._id, state: 'active' });
   const accounts = await models.Account.find({ _id: { $in: members.map(item => item.accountId) } });
   const invitations = membership.role === 'owner' ? await models.Invitation.find({ workspaceId: workspace._id, state: 'pending', expiresAt: { $gt: new Date() } }) : [];
-  const catalog = plans();
   const checkout = membership.role === 'owner' && subscriptionCheckout(workspace);
+  const catalog = checkout ? ownerPlans(workspace, checkout) : plans();
   res.json({ workspace: service.workspaceView(workspace, membership), role: membership.role,
     members: members.map(member => { const account = accounts.find(item => String(item._id) === String(member.accountId)); return { id: String(member._id), email: account?.email, firstName: account?.firstName, lastName: account?.lastName, role: member.role }; }),
     invitations: invitations.map(item => ({ id: String(item._id), email: item.email, role: item.role, expiresAt: item.expiresAt })),
-    seats: { used: members.length, reserved: invitations.length, limit: workspace.seatLimit }, plans: catalog,
+    seats: { used: members.length, reserved: invitations.length, limit: planLimits(workspace).seatLimit }, plans: catalog,
     billing: { provider: 'razorpay', mode: subscriptionBilling().mode, configured: catalog.some(item => item.configured),
       ...(checkout ? { checkout } : {}) } });
 }));
@@ -273,7 +287,8 @@ router.post('/invitations', owner, guarded(async (req, res) => {
     if (memberAccount && await models.Membership.exists({ workspaceId: workspace._id, accountId: memberAccount._id, state: 'active' }).session(session))
       throw failure(409, 'This person is already a member.');
     const reserved = await models.Workspace.findOneAndUpdate(
-      { _id: workspace._id, state: 'active', $or: accessFilter(), $expr: { $lt: ['$seatsReserved', '$seatLimit'] } },
+      { _id: workspace._id, planId: workspace.planId, state: 'active', $or: accessFilter(),
+        seatsReserved: { $lt: planLimits(workspace).seatLimit }, $expr: { $lt: ['$seatsReserved', '$seatLimit'] } },
       { $inc: { seatsReserved: 1 } }, { session });
     if (!reserved) throw failure(409, 'Your plan has no available team seats. Cancel an invitation or check your subscription.');
     const [created] = await models.Invitation.create([{ workspaceId: workspace._id, email, role, tokenHash: digest(token),
@@ -288,6 +303,10 @@ router.delete('/invitations/:id', owner, guarded(async (req, res) => {
   if (!cancelled) throw failure(404, 'Invitation unavailable.');
   res.json({ success: true });
 }));
+router.route('/members/:id/permissions')
+  .all(owner, (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); })
+  .get(guarded(async (req, res) => res.json(await require('./memberPermissions').getPermissions(req))))
+  .patch(guarded(async (req, res) => res.json(await require('./memberPermissions').savePermissions(req))));
 router.patch('/members/:id', owner, guarded(async (req, res) => {
   if (!validId(req.params.id) || !['admin', 'staff', 'removed'].includes(req.body.role)) throw failure(400, 'Choose a valid member and role.');
   const removed = req.body.role === 'removed';

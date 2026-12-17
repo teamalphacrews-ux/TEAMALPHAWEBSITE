@@ -1,9 +1,12 @@
+import HelpWithError from '../components/common/HelpWithError';
 import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import RecordDeleteDialog from "../components/operations/RecordDeleteDialog";
 import { draftScope } from '../../offline/draftVault';
 import { invoiceEditorKey, loadInvoiceRecord } from '../components/operations/invoiceNavigation';
 import { invoiceCreationKey, invoiceEdits, rebaseInvoiceEdits } from '../components/operations/invoiceSave';
 import { useAuth } from '../../context/AuthContext';
+import { hasFeature } from '../../saas/planAccess';
+import { PlanLock } from '../../saas/PlanLock';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import DocumentNextStep from '../components/operations/DocumentNextStep';
 import { documentClientContext, projectIncludesClient, invoiceNextStep } from '../components/operations/documentGuidance';
@@ -15,6 +18,7 @@ import DocumentSettingsPanel, { DocumentSettingsGroup } from '../components/comm
 import DocumentTextarea from '../components/common/DocumentTextarea';
 import DocumentDiscountType from '../components/common/DocumentDiscountType';
 import useDocumentPhone from '../components/common/useDocumentPhone';
+import DocumentBuilderTotals from '../components/common/DocumentBuilderTotals';
 import DocumentRunningTotal from '../components/common/DocumentRunningTotal';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -290,6 +294,7 @@ export default function InvoiceWorkspace() {
 function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages, financeSearch, onPromote }) {
   const phoneEditor = useDocumentPhone();
   const canReadContacts = hasModuleAccess(user, 'contacts');
+  const canRemind = hasFeature(user?.workspace, 'paymentReminders');
   const canReadProjects = hasModuleAccess(user, 'projects');
   const canReadEnquiries = hasModuleAccess(user, 'enquiries');
   const showDeleteInvoice = id && canDeleteWorkspaceModule(user, 'invoices');
@@ -575,6 +580,10 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       const existing = Boolean(savedId.current);
       const base = editBase.current;
       const changes = existing ? invoiceEdits(draft, base) : { ...draft, paymentSchedule: schedule };
+      if (!canRemind) {
+        delete changes.paymentReminders;
+        delete changes.reminderOffsets;
+      }
       if (existing && (Object.hasOwn(changes, "paymentSchedule") ||
           (changes.paymentScheduleEnabled && draft._useDefaultPaymentSchedule))) {
         changes.paymentSchedule = schedule;
@@ -630,7 +639,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       saving.current = false;
       setBusy(false);
     }
-  }, [busy, canEdit, conflict, draft, schedule, id, navigate, onPromote, scope, invoiceSourceState]);
+  }, [busy, canEdit, canRemind, conflict, draft, schedule, id, navigate, onPromote, scope, invoiceSourceState]);
 
   const reviewLatest = async (discard = false) => {
     setBusy(true);
@@ -900,7 +909,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
   }
   if (loadError) {
     return <section className="invoice-editor invoice-workspace-refined" aria-label="Invoice unavailable">
-      <div className="invoice-editor-alert" role="alert"><strong>Couldn’t open this invoice</strong><p>{loadError}</p></div>
+      <div className="invoice-editor-alert" role="alert"><strong>Couldn’t open this invoice</strong><p>{loadError}</p><HelpWithError /></div>
       <div className="invoice-toolbar-actions">
         <StudioButton variant="outline" onClick={() => { setLoadError(""); setLoadAttempt(attempt => attempt + 1); }}>Try again</StudioButton>
         <Link className="studio-button" to={returnPath} state={returnState}>{returnLabel}</Link>
@@ -963,9 +972,6 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
         previewOrigin.current = { trigger: event.currentTarget, scrollTop: scrollsPage ? window.scrollY : null };
         setModal("preview");
       }}>Preview</StudioButton>
-      {shareButton()}
-      {isDraft && <StudioButton type="button" className="document-action-desktop" data-document-action="approve" icon={ShieldCheck} disabled={busy}
-        aria-label="Approve and issue invoice" onClick={() => setModal("approve")}>Approve &amp; issue</StudioButton>}
       <WorkspaceActionMenu label="Actions" triggerVariant="secondary" phoneIcon={Ellipsis} phoneMenuClassName="document-phone-menu" className="invoice-menu document-actions-menu"
         menuClassName="invoice-action-dropdown" open={actions} onOpenChange={setActions} disabled={busy}
         phoneItems={isDraft && <button aria-haspopup="dialog" onClick={() => setModal("approve")}><ShieldCheck size={15} aria-hidden="true" />Approve &amp; issue</button>}>
@@ -1001,6 +1007,9 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             </button>}
         </>
       </WorkspaceActionMenu>
+      {shareButton()}
+      {isDraft && <StudioButton type="button" className="document-action-desktop" data-document-action="approve" icon={ShieldCheck} disabled={busy}
+        aria-label="Approve and issue invoice" onClick={() => setModal("approve")}>Approve &amp; issue</StudioButton>}
       <StudioButton type="button" className="document-action-phone" data-document-action="design" icon={Palette}
         aria-haspopup="dialog" disabled={busy} onClick={() => setModal("design")}>Edit design</StudioButton>
     </div>
@@ -1068,6 +1077,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
           )}
         </DocumentSettingsGroup>
         <DocumentSettingsGroup title="Reminders">
+          {!canRemind ? <PlanLock feature="paymentReminders">Payment reminders</PlanLock> : <>
           <Toggle
             label="Payment reminders"
             checked={draft.paymentReminders}
@@ -1087,6 +1097,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                 onToggle={(value, checked) => changeChoice('reminderOffsets', value, checked)} />
             </details>
           )}
+          </>}
         </DocumentSettingsGroup>
         <DocumentSettingsGroup title="Payment options">
           <fieldset className="invoice-payment-methods">
@@ -1185,6 +1196,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       {error && (
         <div className={conflict ? "invoice-editor-alert invoice-editor-conflict" : "invoice-editor-alert"} role="alert">
           <p>{error}</p>
+          <HelpWithError code={conflict ? 'invoice_edit_conflict' : undefined} />
           {conflict && (
             <StudioButton type="button" variant="outline" size="sm" disabled={busy} onClick={() => reviewLatest(overlap)}>
               {overlap ? "Reload and discard edits" : "Review latest invoice"}
@@ -1203,7 +1215,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       <div className="invoice-editor-body">
         {phoneEditor && editorSettings}
         <div className="invoice-editor-content">
-          {nextStep && <DocumentNextStep step={nextStep} compact={phoneEditor} focusTarget={nextStep.action && 'sx-invoice-' + nextStep.action} />}
+          {nextStep && <DocumentNextStep step={nextStep} compact focusTarget={nextStep.action && 'sx-invoice-' + nextStep.action} />}
           <section className="invoice-editor-section invoice-business invoice-issuer-panel document-editor-panel document-title-panel" aria-label="Invoice details">
             <Field label="Invoice title">
               <DocumentTextarea
@@ -1214,6 +1226,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                 onChange={title => change("title", title)}
                 maxLength={300}
               />
+              <Pencil className="document-title-edit" size={15} aria-hidden="true" />
             </Field>
             <div className="invoice-title-context">
               <div className="invoice-business-identity">
@@ -1224,7 +1237,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                   />
                 )}
                 <div>
-                  {phoneEditor && <span className="invoice-issuer-label">Studio</span>}
+                  <span className="invoice-issuer-label">Studio</span>
                   <h2>{draft.issuer?.name || "Team Alpha"}</h2>
                   <p>{draft.issuer?.address || "Add your studio address"}</p>
                   {(draft.issuer?.email || draft.issuer?.phone) && <p>
@@ -1468,28 +1481,12 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
         <aside className="invoice-editor-settings document-editor-sidebar" aria-label={phoneEditor ? "Invoice summary" : "Invoice summary and settings"}>
           <section className="document-builder-summary" aria-labelledby="invoice-summary-heading">
             <h2 id="invoice-summary-heading" ref={summaryHeading} tabIndex={-1}>Invoice summary</h2>
-            <dl className="document-builder-totals">
-              <dt>Subtotal</dt>
-              <dd>{money(subtotal / 100)}</dd>
-              <dt>
-                <button type="button" onClick={() => setModal("discount")}>
-                  {discount ? <Pencil size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                  {discount ? "Discount" : "Add discount"}
-                </button>
-              </dt>
-              <dd>{discount ? `−${money(discount / 100)}` : "—"}</dd>
-              <dt>
-                <button type="button" onClick={() => setModal("tax")}>
-                  {tax ? <Pencil size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                  {tax ? `Tax (${draft.taxRateBps / 100}%)` : "Add tax"}
-                </button>
-              </dt>
-              <dd>{tax ? money(tax / 100) : "—"}</dd>
-            </dl>
-            <div className="document-builder-total">
-              <span>Total{tax > 0 && <small>Includes tax</small>}</span>
-              <output aria-label="Invoice total">{money(totalPaise / 100)}</output>
-            </div>
+            <DocumentBuilderTotals
+              documentName="Invoice" formatMoney={money}
+              subtotal={subtotal} discount={discount} tax={tax} taxRateBps={draft.taxRateBps} total={totalPaise}
+              onDiscount={() => setModal("discount")}
+              onTax={() => setModal("tax")}
+            />
             <div className="invoice-builder-balance">
               <span>Balance due</span>
               <strong>{draft.documentStatus === 'Cancelled' ? '—' : money(balanceDue)}</strong>

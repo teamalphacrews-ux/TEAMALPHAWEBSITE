@@ -1,8 +1,12 @@
+import { LockedPage, UpgradeDialog } from '../../../saas/PlanLock';
+import { hasFeature, pathFeature } from '../../../saas/planAccess';
 import { useState, useRef, useEffect, useLayoutEffect, Suspense, lazy } from 'react';
 import { Outlet, Link, useLocation, useNavigationType } from 'react-router-dom';
 import { workspacePageNames } from './workspaceNavigation';
 import { studioText } from '../../../utils/studioTranslations';
 import Sidebar from './Sidebar';
+import SupportProvider from './SupportProvider';
+import HelpWithError from './HelpWithError';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
 import { isWorkspaceSubscriptionReadOnly } from '../../../utils/workspaceActions';
 import Topbar from './Topbar';
@@ -210,6 +214,7 @@ function StudioLayout() {
     if (IS_COMMERCIAL_DEPLOYMENT && mainRef.current) return followPrimaryAction(mainRef.current);
   }, []);
   const { user, sessionError } = useAuth();
+  const feature = pathFeature(location.pathname);
   const outletKey = [user?._id || user?.id || user?.email, workspaceId(user?.workspace), user?.workspaceDataVersion, user?.workspaceRole].join('/');
   const nativePhoneNavigation = useIPhoneAppNavigation(user, { allowMobileWeb: !IS_COMMERCIAL_DEPLOYMENT });
   const iPhoneNavigation = nativePhoneNavigation || (IS_COMMERCIAL_DEPLOYMENT && smallScreen);
@@ -262,6 +267,7 @@ function StudioLayout() {
   };
 
   return <div id={IS_COMMERCIAL_DEPLOYMENT ? 'sx-workspace-shell' : undefined} data-studio-text-size={preferences.textSize} data-studio-theme={preferences.theme} className={'studio-app studio-personal-workspace' + (IS_COMMERCIAL_DEPLOYMENT ? ' studio-commercial-glass studio-marlo-workspace' : '') + (iPhoneNavigation ? ' studio-native-phone' : '') + (location.pathname.replace(/\/$/, '') === '/admin' ? ' studio-overview-shell' : '') + (compact ? ' studio-sidebar-compact' : '') + (isFocusMode ? ' studio-focus-mode' : '')}>
+    <UpgradeDialog key={user?.workspace?.id} user={user} />
     <NativeDeviceBridge />
     <a className="studio-skip-link" href="#studio-main">Skip to content</a>
     {!isFocusMode && !iPhoneNavigation && <>
@@ -271,7 +277,7 @@ function StudioLayout() {
     {/* The dialog hook owns background isolation, including its cleanup. */}
     <div className="studio-workspace">
       {!isFocusMode && <Topbar nativeNavigation={iPhoneNavigation} navOpen={drawerOpen} onMenuClick={openSidebar} />}
-      {sessionError && <div className="studio-session-warning" role="status"><span>{sessionError}</span><button className="studio-button small" type="button" onClick={() => window.location.reload()}>Retry connection</button></div>}
+      {sessionError && <div className="studio-session-warning" role="status"><span>{sessionError}</span><HelpWithError /><button className="studio-button small" type="button" onClick={() => window.location.reload()}>Retry connection</button></div>}
       {showSubscriptionNotice && <div className="studio-session-warning studio-subscription-notice" role="status">
         <span>This studio is read-only. An active subscription is required to create records.</span>
         {canAccessStudioPath(user, '/admin/subscription') && <Link className="studio-button small" to="/admin/subscription">View subscription</Link>}
@@ -279,7 +285,9 @@ function StudioLayout() {
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="studio-preview-label" hidden={!user?.isPreview}>DESIGN PREVIEW · SAMPLE DATA · Changes in this local preview are temporary.</div>}
         <main ref={mainRef} id="studio-main" className={"studio-main" + (["/admin/users", "/admin/activity-log"].includes(location.pathname) ? " studio-legacy-page" : "")} tabIndex={-1}>
         <Suspense fallback={<div className="studio-loading" role="status"><span className="studio-loader" /> Opening your workspace…</div>}>
-          {!canAccessStudioPath(user, location.pathname) ? <section className="studio-card studio-empty" role="status"><h1>Module unavailable</h1><p>Your account has not been assigned access to this area.</p><Link className="studio-button" to="/admin">Open your workspace</Link></section> : StudioControlReview && new URLSearchParams(location.search).get('controls') === 'review' ? <StudioControlReview /> : <StudioOutlet key={outletKey} setIsFocusMode={setIsFocusMode} />}
+          {!canAccessStudioPath(user, location.pathname) ? <section className="studio-card studio-empty" role="status"><h1>Module unavailable</h1><p>Your account has not been assigned access to this area.</p><HelpWithError /><Link className="studio-button" to="/admin">Open your workspace</Link></section> :
+            feature && !hasFeature(user?.workspace, feature) ? <LockedPage feature={feature} /> :
+            StudioControlReview && new URLSearchParams(location.search).get('controls') === 'review' ? <StudioControlReview /> : <StudioOutlet key={outletKey} setIsFocusMode={setIsFocusMode} />}
         </Suspense>
       </main>
       {!isFocusMode && <footer className="studio-footer"><span className="studio-product-footer-identity"><StudioProductBrand /><span>{user?.workspace?.name || 'Team Alpha'}</span></span>{IS_COMMERCIAL_DEPLOYMENT && user?.isPreview ? <span className="studio-preview-label">Sample workspace · Changes in this preview are temporary.</span> : <span>Made for the stories you create.</span>}</footer>}
@@ -290,7 +298,12 @@ function StudioLayout() {
 export default function Layout() {
   return <StudioPreferencesProvider>
     <OfflineDraftsProvider>
-      <WorkspaceModuleSearchProvider><StudioLayout /></WorkspaceModuleSearchProvider>
+      <WorkspaceModuleSearchProvider><StudioHelpLayout /></WorkspaceModuleSearchProvider>
     </OfflineDraftsProvider>
   </StudioPreferencesProvider>;
+}
+
+function StudioHelpLayout() {
+  const { preferences } = useStudioPreferences();
+  return <SupportProvider language={preferences.language}><StudioLayout /></SupportProvider>;
 }

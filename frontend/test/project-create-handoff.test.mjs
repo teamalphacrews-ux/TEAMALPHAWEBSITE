@@ -23,6 +23,7 @@ test('switching the requested client remounts the draft, while unrelated query o
     '../../utils/moduleAccess': moduleAccess,
     '../../utils/workspaceActions': workspaceActions,
     '../../saas/release': { IS_COMMERCIAL_DEPLOYMENT: true },
+    '../../saas/RecordAllowance': { useRecordCreation: () => ({ meter: null, guard: create => create }) },
     '../components/common/WorkspaceModuleSearch': { useWorkspaceModuleSearch: () => true },
     '../components/projects/projectDirectoryData': projectDirectory,
     '../components/operations/OperationsUI': { OperationsModal: 'OperationsModal' },

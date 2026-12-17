@@ -7,6 +7,12 @@
 :is(#sx-workspace-shell,.studio-app.studio-personal-workspace) .finance-ledger-report {
   padding: clamp(14px, 2.2vw, 20px);
 }
+.finance-report-upgrades {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
 .finance-ledger-report h2,
 .finance-report-panels h2 {
   margin: 0;

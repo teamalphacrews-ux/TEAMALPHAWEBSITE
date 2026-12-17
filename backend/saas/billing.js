@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const { failure } = require('./access');
-const { plans, subscriptionBilling } = require('./plans');
+const { plans, configuredAmount, subscriptionBilling } = require('./plans');
 const { validSignature, requestRazorpay } = require('../utils/razorpay');
 function paymentSignature(paymentId, subscriptionId, secret) {
   return crypto.createHmac('sha256', secret).update(paymentId + '|' + subscriptionId).digest('hex');
@@ -10,13 +10,16 @@ async function razorpay(path, { method = 'GET', body, env = process.env, fetchIm
   if (!(method === 'GET' ? config.apiReady : config.checkoutReady)) throw failure(503, 'Razorpay subscriptions have not been configured.');
   return requestRazorpay(path, { method, body, fetchImpl, keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET });
 }
-async function approvedPlan(planId, env = process.env, recorded = {}) {
+async function approvedPlan(planId, env = process.env, recorded = {}, { reconciling = false } = {}) {
   const plan = plans(env).find(item => item.id === planId);
-  // Existing subscriptions can still reconcile during webhook secret rotation.
-  if (!plan || (!recorded.providerId && !plan.monthlyAmount)) throw failure(503, 'Monthly pricing is awaiting configuration and approval.');
+  // Reconciliation can use a legacy deployment price. New checkouts must match the public catalog.
+  const amountInr = plan && configuredAmount(plan.id, env);
+  const priceApproved = amountInr && (reconciling || amountInr === plan.monthlyAmount);
+  if (!plan || (!recorded.providerId && !priceApproved))
+    throw failure(503, 'Monthly pricing is awaiting configuration and approval.');
   const providerId = recorded.providerId || env[`RAZORPAY_${plan.id.toUpperCase()}_PLAN_ID`];
   if (!/^plan_[A-Za-z0-9]+$/.test(providerId || '')) throw failure(503, 'The saved Razorpay plan requires review.');
-  const expectedPaise = recorded.providerId ? recorded.amountPaise : plan.monthlyAmount * 100;
+  const expectedPaise = recorded.providerId ? recorded.amountPaise : amountInr * 100;
   const remote = await razorpay('plans/' + encodeURIComponent(providerId), { env });
   const amount = remote.item?.amount;
   // Older active subscriptions stored the verified plan ID only. Razorpay plans are immutable.
@@ -50,7 +53,7 @@ async function reconcileSubscription(workspace, subscriptionId, { models, env, l
   const planId = isPending ? workspace.pendingPlanId : workspace.planId;
   const recorded = isPending ? pendingPlanApproval(workspace)
     : { providerId: workspace.razorpayPlanId, amountPaise: workspace.razorpayPlanAmountPaise };
-  const plan = await approvedPlan(planId, env, recorded);
+  const plan = await approvedPlan(planId, env, recorded, { reconciling: true });
   if (!matchesSubscription(subscription, subscriptionId, plan.providerId, workspace._id)) throw failure(403, 'The subscription could not be matched to this studio.');
   const active = subscription.status === 'active';
   const ended = ['cancelled', 'completed', 'expired'].includes(subscription.status);

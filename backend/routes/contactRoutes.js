@@ -22,6 +22,7 @@ const wrap = (fn) => async (req, res) => {
   try {
     await fn(req, res);
   } catch (err) {
+    if (require('../saas/recordLimits').sendLimit(res, err)) return;
     res
       .status(
         err.status ||

@@ -1,7 +1,7 @@
 const { currentWorkspace } = require('./tenantContext');
 
 const installations = new WeakMap();
-const GLOBAL_MODELS = new Set(['SaaSAccount', 'SaaSWorkspace', 'SaaSMembership', 'SaaSInvitation', 'SaaSBillingEvent', 'SaaSOAuthFlow', 'SaaSPlatformSession', 'SaaSPlatformHistory', 'SaaSPlatformTicket', 'SaaSPlatformBulletin', 'SaaSRegistrationPolicy', 'SaaSRegistrationRequest', 'SaaSCalendarBinding', 'SaaSResetAsset', 'StudioPushDevice', 'StudioArchiveState']);
+const GLOBAL_MODELS = new Set(['SaaSAccount', 'SaaSWorkspace', 'SaaSMembership', 'SaaSInvitation', 'SaaSBillingEvent', 'SaaSOAuthFlow', 'SaaSPlatformSession', 'SaaSPlatformHistory', 'SaaSSupportIssue', 'SaaSSupportAudit', 'SaaSSupportArticle', 'SaaSPlatformTicket', 'SaaSPlatformBulletin', 'SaaSRegistrationPolicy', 'SaaSRegistrationRequest', 'SaaSCalendarBinding', 'SaaSResetAsset', 'StudioPushDevice', 'StudioArchiveState']);
 
 /**
  * Queries and documents use a real Mongoose connection for their workspace.
@@ -20,7 +20,9 @@ function installTenantModels(mongoose = require('mongoose')) {
     // must resolve all references on the same database connection.
     for (const [name, model] of Object.entries(legacyModels)) {
       if (GLOBAL_MODELS.has(name) || !model?.schema || connection.models[name]) continue;
-      connection.model(name, model.schema, model.collection.name);
+      const tenantModel = connection.model(name, model.schema, model.collection.name);
+      require('./recordLimits').installRecordLimits(tenantModel);
+      require('./templateLimits').installTemplateLimits(tenantModel);
     }
   }
 

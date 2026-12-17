@@ -1,3 +1,6 @@
+import { PlanEmblem } from '../../../saas/PlanEmblem';
+import { PlanBadge } from '../../../saas/PlanLock';
+import { hasFeature, pathFeature, requestUpgrade } from '../../../saas/planAccess';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation } from 'react-router-dom';
@@ -16,9 +19,11 @@ import StudioIcon from './StudioIcon';
 import SidebarOrganizer from './SidebarOrganizer';
 import { sortSidebarItems } from '../../../utils/sidebarOrder';
 import MobileNavigation from './MobileNavigation';
+import { useSupport } from './useSupport';
 import { commercialNavSections, workspaceMobileTabs, workspaceNavTarget, workspacePrimaryItems as allPrimaryItems, workspaceNavigationGroups as allNavigationGroups, workspaceIconTones } from './workspaceNavigation';
 
 export default function IPhoneMoreMenu({ onClose, leaving = false }) {
+  const support = useSupport();
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const workspacePrimaryItems = allPrimaryItems.filter(item => canAccessStudioPath(user, item.path));
@@ -38,10 +43,22 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
   const selectedGroup = workspaceNavigationGroups.find(group => group.id === groupId);
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.name || 'Your profile';
   const initials = [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join('') || 'ST';
-  const renderShortcut = item => <NavLink key={item.path} to={workspaceNavTarget(item.path, pathname)} end={item.exact} onClick={onClose} className={({ isActive }) => 'studio-more-shortcut' + (isActive ? ' is-active' : '')}>
-    {IS_COMMERCIAL_DEPLOYMENT ? <StudioIcon icon={item.icon} size={18} decorative /> : <StudioAppIcon icon={item.icon} tone={workspaceIconTones[item.path]} size={34} />}
-    <span lang={preferences.language} dir="auto">{t(item.name)}</span>
-  </NavLink>;
+  const renderShortcut = item => {
+    const feature = pathFeature(item.path);
+    const locked = feature && !hasFeature(user?.workspace, feature);
+    return (
+      <NavLink key={item.path} to={workspaceNavTarget(item.path, pathname)} end={item.exact} data-plan-locked={locked || undefined}
+        onClick={event => {
+          if (locked) { event.preventDefault(); requestUpgrade(feature); }
+          onClose();
+        }}
+        className={({ isActive }) => 'studio-more-shortcut' + (isActive ? ' is-active' : '')}>
+        {IS_COMMERCIAL_DEPLOYMENT ? <StudioIcon icon={item.icon} size={18} decorative /> : <StudioAppIcon icon={item.icon} tone={workspaceIconTones[item.path]} size={34} />}
+        <span lang={preferences.language} dir="auto">{t(item.name)}</span>
+        {locked && <PlanBadge feature={feature} />}
+      </NavLink>
+    );
+  };
   const groupButton = group => group && <button type="button" key={group.id} aria-expanded={groupId === group.id} aria-controls="studio-more-group-pages" onClick={() => setGroupId(current => current === group.id ? null : group.id)} className={'studio-more-group-button' + (groupId === group.id ? ' is-selected' : '')}>
     <group.icon size={18} aria-hidden="true" />
     <span>{group.id === 'communication' ? 'Connections' : t(group.label)}</span>
@@ -89,11 +106,22 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
             <nav className="sx-more-utilities" aria-label="More options">
               {settingsLink}
               <SidebarOrganizer sections={sections} mobile />
-              <NavLink to="/studio-os/docs" className="studio-more-settings" onClick={onClose}><CircleHelp size={18} aria-hidden="true" /><span>{t('Help')}</span><ChevronRight size={17} aria-hidden="true" /></NavLink>
+              {support.enabled
+                ? <button type="button" className="studio-more-settings" aria-haspopup="dialog" onClick={event => {
+                  event.currentTarget.focus({ preventScroll: true }); support.open();
+                }}><CircleHelp size={18} aria-hidden="true" /><span>Help &amp; Support</span><ChevronRight size={17} aria-hidden="true" /></button>
+                : <NavLink to="/studio-os/docs" className="studio-more-settings" onClick={onClose}><CircleHelp size={18} aria-hidden="true" /><span>{t('Help')}</span><ChevronRight size={17} aria-hidden="true" /></NavLink>}
             </nav>
             {workspaceSwitcher}
           </> : <>{workspaceSwitcher}{settingsLink}</>}
-          <div className="studio-more-account"><NavLink to={canAccessStudioPath(user, "/admin/settings") ? "/admin/settings?section=workspace" : "/admin"} onClick={onClose} className="studio-more-profile" aria-label="Your workspace preferences"><span className="studio-more-avatar">{initials}</span><span><strong>{fullName}</strong><small>My workspace</small></span></NavLink><button type="button" className="studio-more-signout" onClick={() => { onClose(); logout(); }}><LogOut size={19} aria-hidden="true" /><span>{t('Sign out')}</span></button></div>
+          <div className="studio-more-account">
+            <NavLink to={canAccessStudioPath(user, "/admin/settings") ? "/admin/settings?section=workspace" : "/admin"} onClick={onClose} className="studio-more-profile" aria-label="Your workspace preferences">
+              <span className="studio-more-avatar">{initials}</span>
+              <span><strong>{fullName}</strong><small>My workspace</small></span>
+            </NavLink>
+            {IS_COMMERCIAL_DEPLOYMENT && <PlanEmblem planId={user?.workspace?.planId} />}
+            <button type="button" className="studio-more-signout" onClick={() => { onClose(); logout(); }}><LogOut size={19} aria-hidden="true" /><span>{t('Sign out')}</span></button>
+          </div>
         </div>
       </div>
       <MobileNavigation appMenu menuOpen onMenuClick={onClose} onNavigate={onClose} controlsId="studio-iphone-more" />

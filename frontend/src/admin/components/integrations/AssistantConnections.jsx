@@ -4,6 +4,8 @@ import { ArrowUpRight, Check, ChevronDown, Cloud, Copy, FileText, RefreshCw, Shi
 import axios from 'axios';
 import { useAuth } from '../../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
+import { hasFeature } from '../../../saas/planAccess';
+import { PlanLock } from '../../../saas/PlanLock';
 import API from '../../../utils/apiConfig';
 import { assertWorkspaceContext, captureWorkspaceContext } from '../../../native/nativeCapabilities';
 import StudioButton from '../common/StudioButton';
@@ -93,7 +95,7 @@ function connectionError(error) {
 export default function AssistantConnections() {
   const { user, token, loading, sessionError } = useAuth();
   const sessionVerified = Boolean(token && !loading && !sessionError);
-  const identity = [user?._id || user?.id, user?.workspace?._id || user?.workspace?.id || 'personal', user?.workspaceRole, token, sessionVerified].join(':');
+  const identity = [user?._id || user?.id, user?.workspace?._id || user?.workspace?.id || 'personal', user?.workspace?.planId, user?.workspaceRole, token, sessionVerified].join(':');
   return <AssistantWorkspace key={identity} user={user} token={token} sessionVerified={sessionVerified} />;
 }
 function AssistantWorkspace({ user, token, sessionVerified }) {
@@ -101,6 +103,7 @@ function AssistantWorkspace({ user, token, sessionVerified }) {
   const commercial = IS_COMMERCIAL_DEPLOYMENT || Boolean(user?.workspace);
   const owner = commercial ? Boolean((user?.workspace?.id || user?.workspace?._id) && user.workspace.role === 'owner' && user.workspaceRole === 'owner') : user?.studioOwner === true || user?.owner === true;
   const enabled = owner && !preview && sessionVerified;
+  const canDraft = hasFeature(user?.workspace, 'aiDrafting');
   const availableProviders = commercial ? providers.filter(item => item.id !== 'openclaw') : providers;
   const call = useConnectionRequest(token);
   const [status, setStatus] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(enabled);
@@ -121,14 +124,16 @@ function AssistantWorkspace({ user, token, sessionVerified }) {
   const providerStatus = id => status?.providers?.find(item => item.id === id);
   const active = enabled && !loading && status?.preview !== true && (!commercial || status?.connectionStorageAvailable === true);
   const canManage = commercial && active;
-  const ready = active && providerStatus(provider)?.configured === true && providerStatus(provider)?.draftSupported !== false && provider !== 'openclaw';
+  // A studio can still inspect and remove its own provider keys after a downgrade.
+  const visibleProviders = availableProviders.filter(item => canDraft || providerStatus(item.id)?.configured);
+  const ready = canDraft && active && providerStatus(provider)?.configured === true && providerStatus(provider)?.draftSupported !== false && provider !== 'openclaw';
   const openDialog = (provider, disconnect = false) => {
-    if (!canManage || lock.current) return;
+    if (!canManage || (!canDraft && !disconnect) || lock.current) return;
     setSetupError('');
     setDialog({ provider, model: providerStatus(provider.id)?.model || '', disconnect });
   };
   const updateConnection = async (id, body) => {
-    if (!canManage || lock.current) return;
+    if (!canManage || (!canDraft && body) || lock.current) return;
     if (body && (!assistantModel.test(body.model) || body.model.includes(body.apiKey) || body.apiKey.length < 8 || /\s/.test(body.apiKey))) {
       setSetupError('Enter a valid API key and model ID, then try again.');
       return;
@@ -148,7 +153,7 @@ function AssistantWorkspace({ user, token, sessionVerified }) {
     } finally { lock.current = false; if (mounted.current) setBusy(''); }
   };
   const test = async id => {
-    if (!active || !providerStatus(id)?.configured || lock.current) return;
+    if (!canDraft || !active || !providerStatus(id)?.configured || lock.current) return;
     lock.current = true; setBusy(id); setTestErrors(value => ({ ...value, [id]: '' }));
     try { const data = await call(`${assistantApi}/${id}/test`, {}); if (typeof data?.message !== 'string') throw new Error(); if (mounted.current) setVerified(value => ({ ...value, [id]: data.message })); }
     catch (failure) { if (mounted.current && !axios.isCancel(failure)) { setVerified(value => ({ ...value, [id]: '' })); setTestErrors(value => ({ ...value, [id]: messageFor(failure) })); } }
@@ -167,8 +172,9 @@ function AssistantWorkspace({ user, token, sessionVerified }) {
   return <section className="assistant-connections" id="assistants" aria-labelledby="assistant-title" tabIndex={-1}>
     <header className="connections-section-heading"><div><span className="connections-eyebrow">Writing assistants</span><h2 id="assistant-title">A clearer message. A little less admin.</h2><p>Draft client replies, quotation wording and project updates, then review every word.</p></div>{enabled && <StudioButton type="button" icon={RefreshCw} size="sm" onClick={refresh} disabled={loading || Boolean(busy)} loading={loading}>Refresh status</StudioButton>}</header>
     {(preview || !owner || !sessionVerified || status?.preview || (enabled && commercial && status && !status.connectionStorageAvailable)) && <p className="connections-notice" role="note"><ShieldCheck size={18} aria-hidden="true" />{preview || status?.preview ? 'Preview only. Connections and AI requests are disabled for sample records.' : !owner ? 'The studio owner manages assistant connections and API usage.' : !sessionVerified ? 'Reconnect to your studio to manage assistant connections.' : 'Secure key storage is unavailable. Contact your Studio X OS administrator to enable assistant setup.'}</p>}
-    {commercial && enabled && !status?.preview && <p className="assistant-connection-copy">Connect your own API account. Testing sends a sample prompt, and API usage may be billed by your provider.</p>}
-    <div className="assistant-provider-list">{availableProviders.map(item => {
+    {canDraft && commercial && enabled && !status?.preview && <p className="assistant-connection-copy">Connect your own API account. Testing sends a sample prompt, and API usage may be billed by your provider.</p>}
+    {!canDraft && <PlanLock feature="aiDrafting">Draft with ChatGPT or Claude</PlanLock>}
+    {visibleProviders.length > 0 && <div className="assistant-provider-list">{visibleProviders.map(item => {
       const row = providerStatus(item.id), checked = verified[item.id];
       const label = preview || status?.preview ? 'Preview' : !owner ? 'Owner setup' : loading ? 'Checking…' : !status ? 'Unavailable' : commercial && !canManage ? 'Setup unavailable' : checked ? 'Verified this session' : row?.configured ? 'Configured' : 'Setup needed';
       return <article className="assistant-provider" key={item.id}>
@@ -178,26 +184,26 @@ function AssistantWorkspace({ user, token, sessionVerified }) {
           <span className={'connection-status' + (checked ? ' is-verified' : '')} role="status">{label}</span>
         </div>
         {(active && row?.configured || canManage || !commercial) && <div className="assistant-provider-actions" data-api-setup={commercial || undefined}>
-          {canManage && <StudioButton type="button" size="sm" onClick={() => openDialog(item)} disabled={Boolean(busy)}>{row?.configured ? `Update ${item.name}` : `Connect ${item.name}`}</StudioButton>}
+          {canDraft && canManage && <StudioButton type="button" size="sm" onClick={() => openDialog(item)} disabled={Boolean(busy)}>{row?.configured ? `Update ${item.name}` : `Connect ${item.name}`}</StudioButton>}
           {!commercial && <details><summary>Setup details <ChevronDown size={15} aria-hidden="true" /></summary><div className="assistant-setup"><p>{item.note}</p><p>Add these values in the backend’s private environment settings and restart the service:</p><ul>{item.keys.map(key => <li key={key}><code>{key}</code></li>)}</ul><p>Select a supported model for your API account. API usage may be billed by the provider.</p><a href={item.url} target="_blank" rel="noopener noreferrer">Provider documentation <ArrowUpRight size={14} aria-hidden="true" /></a></div></details>}
-          {(!commercial || row?.configured) && <StudioButton type="button" size="sm" onClick={() => test(item.id)} disabled={!active || !row?.configured || Boolean(busy)} loading={busy === item.id} icon={ShieldCheck}>Test connection</StudioButton>}
+          {canDraft && (!commercial || row?.configured) && <StudioButton type="button" size="sm" onClick={() => test(item.id)} disabled={!active || !row?.configured || Boolean(busy)} loading={busy === item.id} icon={ShieldCheck}>Test connection</StudioButton>}
           {canManage && row?.configured && <StudioButton type="button" variant="ghost" size="sm" onClick={() => openDialog(item, true)} disabled={Boolean(busy)}>Disconnect {item.name}</StudioButton>}
         </div>}
         {(checked || testErrors[item.id]) && <p className={'connection-feedback' + (testErrors[item.id] ? ' is-error' : '')} role={testErrors[item.id] ? 'alert' : 'status'}>{testErrors[item.id] || checked}</p>}
       </article>;
-    })}</div>
-    {canManage && dialog && <AssistantConnectionDialog dialog={dialog} busy={busy === 'connection'} error={setupError}
+    })}</div>}
+    {canManage && dialog && (canDraft || dialog.disconnect) && <AssistantConnectionDialog dialog={dialog} busy={busy === 'connection'} error={setupError}
       onClose={() => setDialog(null)} onSave={(id, apiKey, model) => updateConnection(id, { apiKey, model })} onDisconnect={id => updateConnection(id)} />}
-    <div className="assistant-draft-workspace"><div className="assistant-draft-intro"><FileText size={20} /><div><h3>Draft with your assistant</h3><p>Only the text you enter below is sent. Your studio records are not attached automatically.</p></div></div>
+    {canDraft && <div className="assistant-draft-workspace"><div className="assistant-draft-intro"><FileText size={20} /><div><h3>Draft with your assistant</h3><p>Only the text you enter below is sent. Your studio records are not attached automatically.</p></div></div>
       <form onSubmit={generate} className="assistant-draft-form">
         <div className="assistant-draft-options"><label><span>Assistant</span><StudioSelect title="Assistant" className="studio-input" value={provider} disabled={!active || Boolean(busy)} onChange={event => { setProvider(event.target.value); setConsent(false); }}>{availableProviders.map(item => <option key={item.id} value={item.id} disabled={item.id === 'openclaw'}>{item.name}{item.id === 'openclaw' ? ' — connection only' : ''}</option>)}</StudioSelect></label><label><span>Write a</span><StudioSelect title="Draft type" className="studio-input" value={task} disabled={!active || Boolean(busy)} onChange={event => { setTask(event.target.value); setConsent(false); }}>{tasks.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</StudioSelect></label><label><span>Tone</span><StudioSelect title="Writing tone" className="studio-input" value={tone} disabled={!active || Boolean(busy)} onChange={event => { setTone(event.target.value); setConsent(false); }}><option value="professional">Professional</option><option value="warm">Warm</option><option value="concise">Concise</option></StudioSelect></label></div>
         <label className="assistant-context"><span>What should it include?</span><textarea className="studio-input" value={context} disabled={!active || Boolean(busy)} minLength={10} maxLength={draftLimit} required rows={5} placeholder={purpose.placeholder} aria-describedby="assistant-context-help" onChange={event => { setContext(event.target.value); setConsent(false); }} /><small id="assistant-context-help">{purpose.hint} · {context.length.toLocaleString()} / {draftLimit.toLocaleString()}</small></label>
         <label className="assistant-consent"><input type="checkbox" checked={consent} disabled={!ready || Boolean(busy)} onChange={event => setConsent(event.target.checked)} /><span>Send this text to {selected.name} to generate a draft. I have reviewed the details I’m sharing.</span></label>
         <div className="assistant-draft-footer"><p>{preview ? 'This sample preview does not connect to providers or generate drafts.' : !ready ? 'Connect and configure an assistant above to enable drafting.' : 'Review the result before using it. No messages or documents are sent.'}</p><StudioButton type="submit" variant="primary" icon={Sparkles} loading={busy === 'draft'} disabled={!ready || !consent || context.trim().length < 10 || Boolean(busy)} loadingLabel="Generating your draft">Generate draft</StudioButton></div>
       </form>
-      {error && <p className="connections-notice is-error" role="alert">{error}{!status && enabled && <StudioButton type="button" size="sm" icon={RefreshCw} onClick={refresh} disabled={loading}>Retry</StudioButton>}</p>}
       {result && <section className="assistant-result" ref={output} tabIndex={-1} aria-label="Generated draft"><div><h4>Your draft</h4><span>{result.provider}{result.model ? ' · ' + result.model : ''}</span></div><textarea className="studio-input" aria-label="Review and edit generated draft" rows={9} value={result.text} onChange={event => { setResult(value => ({ ...value, text: event.target.value })); setCopied(false); }} /><footer><small>Check facts, prices and commitments before sending.</small><StudioButton type="button" size="sm" icon={copied ? Check : Copy} onClick={async () => { try { await navigator.clipboard.writeText(result.text); setCopied(true); } catch { setError('Copy is unavailable here. Select the draft text and copy it manually.'); } }}>{copied ? 'Copied' : 'Copy draft'}</StudioButton><StudioButton type="button" size="sm" variant="ghost" onClick={() => { setResult(null); setContext(''); setConsent(false); }}>Clear draft</StudioButton></footer></section>}
-    </div>
+    </div>}
+    {error && <p className="connections-notice is-error" role="alert">{error}{!status && enabled && <StudioButton type="button" size="sm" icon={RefreshCw} onClick={refresh} disabled={loading}>Retry</StudioButton>}</p>}
   </section>;
 }
 

@@ -5,6 +5,7 @@ const StudioConfig = require("../models/StudioConfig");
 const Notification = require("../models/Notification");
 const { expired, tokenHash } = require("../utils/quoteLifecycle");
 const { currentWorkspace } = require("../saas/tenantContext");
+const { hasFeature } = require("../saas/entitlements");
 const { deliveryCandidates } = require("./deliveryCandidates");
 const mailer = require("./studioMailer");
 const pipeline = require("./enquiryPipeline");
@@ -184,9 +185,14 @@ async function queueConfirmation(quote) {
     return "failed";
   }
 }
+// Apply the same filter when scanning and claiming queued jobs. A paused
+// reminder must never crowd out scheduled emails or acceptance confirmations.
+function eligibleDeliveries() {
+  return hasFeature(currentWorkspace(), 'quoteReminders') ? {} : { kind: { $ne: 'reminder' } };
+}
 async function processDelivery(id) {
   const job = await QuoteDelivery.findOneAndUpdate(
-    { _id: id, status: "queued", dueAt: { $lte: new Date() } },
+    { _id: id, status: "queued", dueAt: { $lte: new Date() }, ...eligibleDeliveries() },
     { $set: { status: "processing", startedAt: new Date() } },
     { new: true },
   );
@@ -197,6 +203,7 @@ async function processDelivery(id) {
     );
     const valid =
       quote &&
+      (job.kind !== "reminder" || (quote.status === "Sent" && quote.remindersEnabled)) &&
       require('../utils/documentDefaults').linkIsActive(quote) &&
       quote.revision === job.revision &&
       (job.kind === "confirmation"
@@ -339,7 +346,7 @@ async function runQuoteDeliveryJobs() {
           });
         continue;
       }
-      if (!require('../utils/documentDefaults').linkIsActive(quote) || !mailer.mailerReady() || !quote.remindersEnabled) continue;
+      if (!hasFeature(currentWorkspace(), 'quoteReminders') || !require('../utils/documentDefaults').linkIsActive(quote) || !mailer.mailerReady() || !quote.remindersEnabled) continue;
       // After downtime or a newly configured mailer, send the latest due reminder
       // once rather than delivering every missed reminder in a burst.
       const day = (quote.reminderDays || [])
@@ -395,6 +402,7 @@ async function runQuoteDeliveryJobs() {
       const jobs = await QuoteDelivery.find({
         status: "queued",
         dueAt: { $lte: new Date() },
+        ...eligibleDeliveries(),
       })
         .sort({ dueAt: 1, _id: 1 })
         .limit(25);

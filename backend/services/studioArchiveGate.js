@@ -27,7 +27,7 @@ const resetNavigationPaths = new Set(['/api/auth/me', '/api/saas/setup', '/api/s
 // links) have effects outside the write hooks. The invitation check on
 // /saas/workspace explicitly promotes before updating registry records.
 const passiveReads = new Set([
-  'auth/me', 'saas/setup', 'saas/help/bulletins', 'saas/help/tickets', 'saas/workspace', 'saas/workspaces', 'saas/workspace/reset/backup', 'studio/preferences',
+  'auth/me', 'saas/setup', 'saas/help/bulletins', 'saas/help/tickets', 'saas/workspace', 'saas/workspaces', 'saas/workspace/records', 'saas/workspace/reset/backup', 'studio/preferences',
   'studio/settings', 'studio/finance', 'studio/quotations', 'studio/clients',
   'dashboard/studio-overview', 'dashboard/stats', 'dashboard/recent-activity',
   'dashboard/upcoming-events', 'contacts', 'studio-projects', 'invoices',

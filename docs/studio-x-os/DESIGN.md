@@ -156,7 +156,7 @@ The display voice is broad, smooth and closely set. Inter keeps supporting expla
 
 The principal content container is capped at 1320px with 56px side gutters on wide screens, changing to 32px at 1100px and 20px at 600px. The floating header has its own 1400px cap and contained padding. Chapter spacing is deliberately generous: common dark chapters use 132px vertical padding, while phone chapters reduce toward 75–80px. These are observed defaults, not a mandate to add empty space inside controls.
 
-Desktop layouts use unequal columns to let product surfaces and editorial copy alternate in emphasis. At 850px, major pairings become single-column. At 600px, tabs and actions reflow for touch instead of shrinking the desktop composition. Plan comparison rows move from four columns to a three-column arrangement with a shared action row, then to a compact two-column identity/seats arrangement with full-width details and actions.
+Desktop layouts use unequal columns to let product surfaces and editorial copy alternate in emphasis. At 850px, major pairings become single-column. At 600px, tabs and actions reflow for touch instead of shrinking the desktop composition. The three plan cards sit side by side on desktop and stack on phones. Keep all three available without switching tabs.
 
 The project table and workbench pin only when the viewport is wider than 850px and taller than 760px, with normal motion preferences. Short, narrow and reduced-motion viewports use ordinary document flow or direct stage selection; the compact workbench shows one selected capability through its four tabs. The hero's scroll runway additionally requires enough height for its measured message, actions and scroll cue below the fixed header. Expanded text or a narrow viewport switches to normal flow when that content cannot fit. Keep the approved empty interval before the dashboard reveal; reducing it changes the intended pacing.
 
@@ -172,7 +172,7 @@ Observed shadows include the primary action's shallow ambient lift (`0 6px 20px 
 
 ## Shapes
 
-Controls have gently curved corners using the control radius; screenshot frames use the preview radius, while the opal client preview uses its larger client radius. Editorial plan comparisons and audience tabs are open rows with dividers rather than another layer of equal-sized cards. Pills belong to small status labels, not paragraph containers.
+Controls have gently curved corners using the control radius; screenshot frames use the preview radius, while the opal client preview uses its larger client radius. Keep audience tabs in an open row with dividers. Pills belong to small status labels, not paragraph containers.
 
 The X, horizontal lockup and footer wordmark come from the supplied logo variants. Preserve their proportions and colour. The optical aperture is a separate physical material around the symbol; it is not a substitute logo. Canvas masks fade bloom and discharge before their rectangular bounds so the light does not reveal a hard box.
 
@@ -202,7 +202,7 @@ The opal preview preserves one sample project across quotation, invoice, payment
 
 ### Plans and readiness
 
-Starter, Studio and Scale are comparison rows with maximum member capacity, included capabilities and direct status-check links. Checking a plan preserves intent through signup; it does not collect payment. The commercial preview notice sits beside the hero actions, and the closing actions reach the real screen captures or registration status rather than imply immediate provider access. Pricing remains to be announced, the trial remains planned and registration remains controlled by backend readiness gates. Android/iOS and commercial AI connections retain their visible coming-soon status. These are product-truth boundaries, not decorative status chips to remove for conversion.
+Show Studio X Starter, Studio X Plus and Studio X Pro in the same order at every width. Each card pairs the [monthly INR price](../STUDIO_OS_SAAS.md#monthly-subscriptions) with user and device limits and a **Choose** link. Include the full plan name in the link’s accessible label. Explain the free 14-day Starter trial once, below the comparison. The choice carries through signup without collecting payment. Registration and checkout follow the backend availability settings. Android/iOS and commercial AI connections retain their visible coming-soon status.
 
 ### Signature optical identity
 

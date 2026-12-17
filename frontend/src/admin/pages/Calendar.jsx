@@ -1,3 +1,5 @@
+import { PlanLock } from "../../saas/PlanLock";
+import { hasFeature } from "../../saas/planAccess.js";
 import { hasModuleAccess, hasFullModuleAccess } from '../../utils/moduleAccess';
 import { canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import StudioButton from '../components/common/StudioButton';
@@ -83,7 +85,8 @@ export default function Calendar() {
   const eventTime = event => eventScheduleLabel(event, timezone, { date: dateLabel, time });
   const isPreview = user?.isPreview === true;
   const [sessionParams, setSessionParams]=useSearchParams();
-  const canReadCrew = hasModuleAccess(user, 'crew');
+  const canReadCrew = hasModuleAccess(user, 'crew') && hasFeature(user?.workspace, 'crew');
+  const canSyncGoogle = hasFeature(user?.workspace, 'googleCalendar');
   const canReadEnquiries = hasModuleAccess(user, 'enquiries');
   const { data, loading, error, reload } = useWorkspaceData(['/api/calendar']);
   const crewSource = useWorkspaceData([canReadCrew ? '/api/photographers' : null]);
@@ -137,8 +140,10 @@ export default function Calendar() {
   const editDraft = creationRequest?.event ?? editingState;
   const editing = editDraft && !editDraft.start ? { ...editDraft, start: studioDateTimeToISO(`${selected}T10:00`, timezone), end: studioDateTimeToISO(`${selected}T11:00`, timezone) } : editDraft;
   const detail = linkedEvent || detailState;
-  const setupMessage = isPreview ? GOOGLE_PREVIEW_MESSAGE : sync.setupMessage || "";
-  const googleStatus = isPreview ? 'Sample preview' : connection.loading ? 'Checking connection…' : connection.error ? 'Connection unavailable' : sync.configured === false ? 'Setup required' : sync.isSynced ? sync.syncError ? 'Sync needs attention' : 'Connected' : 'Not connected';
+  const setupMessage = !canSyncGoogle
+    ? 'Local scheduling stays available. Upgrade to sync studio events with Google.'
+    : isPreview ? GOOGLE_PREVIEW_MESSAGE : sync.setupMessage || "";
+  const googleStatus = !canSyncGoogle ? (sync.isSynced ? 'Sync paused' : 'Local only') : isPreview ? 'Sample preview' : connection.loading ? 'Checking connection…' : connection.error ? 'Connection unavailable' : sync.configured === false ? 'Setup required' : sync.isSynced ? sync.syncError ? 'Sync needs attention' : 'Connected' : 'Not connected';
   useEffect(() => {
     if (isPreview || !hasFullModuleAccess(user)) return;
     let socket, cancelled = false;
@@ -302,10 +307,10 @@ export default function Calendar() {
       <section className="scheduling-connection" aria-label="Google Calendar connection">
         <div className="scheduling-connection-copy">
           <CalendarDays size={19} aria-hidden="true" />
-          <div><strong>Google Calendar <span className={'scheduling-status' + (sync.isSynced && !sync.syncError && !isPreview ? ' is-connected' : '')}>{googleStatus}</span></strong><p id="google-calendar-setup">{setupMessage || (sync.isSynced ? `${sync.email || 'Your Google account'} · Studio times use ${timezone}.` : !ownerAccess ? 'The studio owner manages this calendar connection.' : IS_COMMERCIAL_DEPLOYMENT ? 'Choose a Google account dedicated to this studio. Its primary calendar events will be visible to your team. New studio events sync back to Google.' : 'Connect your Google account to keep studio events in sync.' )}</p></div>
+          <div><strong>Google Calendar <span className={'scheduling-status' + (canSyncGoogle && sync.isSynced && !sync.syncError && !isPreview ? ' is-connected' : '')}>{googleStatus}</span></strong><p id="google-calendar-setup">{setupMessage || (sync.isSynced ? `${sync.email || 'Your Google account'} · Studio times use ${timezone}.` : !ownerAccess ? 'The studio owner manages this calendar connection.' : IS_COMMERCIAL_DEPLOYMENT ? 'Choose a Google account dedicated to this studio. Its primary calendar events will be visible to your team. New studio events sync back to Google.' : 'Connect your Google account to keep studio events in sync.' )}</p></div>
         </div>
-        {ownerAccess && !isPreview && sync.configured !== false && <div className="scheduling-connection-actions">
-        <StudioButton type="button" icon={RefreshCw}
+        {ownerAccess && !isPreview && (!canSyncGoogle || sync.configured !== false) && <div className="scheduling-connection-actions">
+        {!canSyncGoogle ? <PlanLock feature="googleCalendar">Sync Google Calendar</PlanLock> : <StudioButton type="button" icon={RefreshCw}
           onClick={connection.error ? reloadConnection : sync.isSynced && !needsReconnect ? syncNow : connect}
           disabled={syncBusy || connection.loading}
           aria-describedby={setupMessage ? "google-calendar-setup" : undefined}
@@ -315,7 +320,7 @@ export default function Calendar() {
             : sync.isSynced
               ? needsReconnect ? "Reconnect Google" : "Sync Google"
               : "Connect Google"}
-        </StudioButton>
+        </StudioButton>}
         {IS_COMMERCIAL_DEPLOYMENT && sync.isSynced && <StudioButton type="button" variant="ghost" disabled={syncBusy} onClick={() => setDisconnecting(true)}>Disconnect</StudioButton>}
         </div>}
       </section>
@@ -324,7 +329,7 @@ export default function Calendar() {
         <p>Events already in your studio stay here. Future changes will stop syncing with Google.</p>
       </WorkspaceDialog>}
       <WorkspaceError error={connectionError || (callbackResult === "calendar_in_use" ? "This Google calendar is connected to another studio. Use a dedicated account or disconnect it from that studio first." : callbackResult === "calendar_changed" ? "The connection changed or a sync is running. Disconnect the current calendar before choosing another account." : callbackResult === "error" ? "Google authorization was not completed. Please connect again and approve the calendar permissions." : "")} />
-      {callbackResult === "success" && sync.isSynced && !sync.syncError && <p className="workspace-info" role="status">Google Calendar is connected. Your events will synchronize with the studio calendar.</p>}
+      {canSyncGoogle && callbackResult === "success" && sync.isSynced && !sync.syncError && <p className="workspace-info" role="status">Google Calendar is connected. Your events will synchronize with the studio calendar.</p>}
   </>;
   return (
     <div className="studio-calendar-page scheduling-workspace scheduling-calendar calendar-register" data-calendar-view={view}>
@@ -392,7 +397,7 @@ export default function Calendar() {
       <CalendarInsights key={month + timezone} monthLoad={monthLoad} dayLabels={dayLabels} onSelect={openDayAgenda}
         loading={loading} error={error} upcomingCount={schedule.upcomingEvents.length} conflictCount={schedule.conflicts.length} canReviewCrew={canReadCrew} />
       {googleConnection}
-      {sync.syncError && <WorkspaceError error={'Google sync: ' + sync.syncError} />}
+      {canSyncGoogle && sync.syncError && <WorkspaceError error={'Google sync: ' + sync.syncError} />}
       <p className="calendar-time-note">Times shown in {timezone}.{sync.lastSyncAt && ' Last Google sync ' + dateLabel(sync.lastSyncAt)}</p>
       {canSchedule && editing !== undefined && !identityLoading && (
         <CalendarEventEditor
@@ -410,7 +415,7 @@ export default function Calendar() {
         />
       )}{" "}
       {detail && <CalendarEventDetails event={detail} timezone={timezone} dateLabel={dateLabel} eventTime={eventTime}
-        showCrew={hasModuleAccess(user, 'crew')} onClose={closeDetail}
+        showCrew={canReadCrew} shootDayLocked={!hasFeature(user?.workspace, 'shootDay')} onClose={closeDetail}
         onEdit={canSchedule && !detail.isReadOnly ? () => { setEditing(detail); closeDetail(); setSaveError(''); } : undefined}
         onRemove={canRemove && !detail.isReadOnly ? () => { setDeleting(detail); closeDetail(); setSaveError(''); } : undefined}
       />}

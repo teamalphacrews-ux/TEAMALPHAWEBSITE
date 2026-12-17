@@ -34,6 +34,8 @@ import API from '../../utils/apiConfig';
 import { BookingPaymentDialog, FinanceEntryDialog, RemoveExpenseDialog } from '../components/finance/FinanceDialogs';
 import {useAuth} from '../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
+import { hasFeature } from '../../saas/planAccess';
+import { PlanLock } from '../../saas/PlanLock';
 import AccountCashFlow from '../components/finance/AccountCashFlow';
 import FinanceAccountSummary from '../components/finance/FinanceAccountSummary';
 import FinanceRecords from './FinanceRecords';
@@ -50,6 +52,8 @@ export default function Finance() {
 }
 
 function FinanceWorkspace({ user, token }) {
+  const reportsEnabled = hasFeature(user?.workspace, 'financeReports');
+  const monthlyEnabled = hasFeature(user?.workspace, 'monthlyAnalytics');
   const canViewBookings = hasModuleAccess(user, 'enquiries');
   const canViewInvoices = hasModuleAccess(user, 'invoices');
   const canReadProjects = hasModuleAccess(user, 'projects');
@@ -293,7 +297,7 @@ function FinanceWorkspace({ user, token }) {
           canViewBookings={canViewBookings} canViewInvoices={canViewInvoices} loading={financeLoading} unavailable={financeUnavailable}
           invoicesLoading={invoicesSource.loading && !invoicesSource.data.length}
           invoicesUnavailable={Boolean(invoicesSource.error && !invoicesSource.data.length)} />
-        {IS_COMMERCIAL_DEPLOYMENT && <AccountCashFlow entries={entries} timezone={timezone} now={now}
+        {IS_COMMERCIAL_DEPLOYMENT && monthlyEnabled && <AccountCashFlow entries={entries} timezone={timezone} now={now}
           loading={financeLoading} unavailable={financeUnavailable} />}
       </div>
       {registerSource !== invoicesSource && canViewInvoices && invoicesSource.error && (
@@ -338,14 +342,20 @@ function FinanceWorkspace({ user, token }) {
               onRemoveLedger={row => { setDeleting(row); setSaveError(''); }} />
           )}
         </section>
-        {tab !== 'due' && <ExpenseBreakdown entries={entries} loading={financeSource.loading} unavailable={Boolean(financeSource.error)}
+        {tab !== 'due' && <ExpenseBreakdown entries={entries} showBreakdown={reportsEnabled} loading={financeSource.loading} unavailable={Boolean(financeSource.error)}
           onCategory={category => {
             changeView('ledger', category, 'expense');
             document.querySelector('.finance-view-navigation')?.scrollIntoView({ block: 'start' });
           }} />}
       </div>
-      {tab !== 'due' && <FinanceAnalysis entries={entries} leads={leads} showBookings={canViewBookings} timezone={timezone} now={now}
+      {tab !== 'due' && reportsEnabled && <FinanceAnalysis entries={entries} leads={leads} showBookings={canViewBookings} timezone={timezone} now={now}
         loading={financeSource.loading} unavailable={Boolean(financeSource.error)} />}
+      {tab !== 'due' && (!reportsEnabled || !monthlyEnabled) && (
+        <div className="finance-report-upgrades" role="group" aria-label="Advanced reports">
+          {!reportsEnabled && <PlanLock feature="financeReports">Business insights and expense reports</PlanLock>}
+          {IS_COMMERCIAL_DEPLOYMENT && !monthlyEnabled && <PlanLock feature="monthlyAnalytics">Monthly cash flow</PlanLock>}
+        </div>
+      )}
       <details className="finance-balance-explainer">
         <summary><Wallet size={16} aria-hidden="true" />How balances work</summary>
         <p>Booking payments, invoice balances, and cash ledger entries are recorded separately. Recording a booking payment updates the enquiry. Add a ledger entry to include it in cash flow.</p>

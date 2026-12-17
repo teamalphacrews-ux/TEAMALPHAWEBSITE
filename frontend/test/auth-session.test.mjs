@@ -44,9 +44,9 @@ test('invalid or ended sessions expire but transient failures preserve the saved
 });
 
 test('verified subscription changes update record creation access after a reload', async () => {
-  const expired = { ...session.user.workspace, state: 'active', subscriptionStatus: 'trialing', status: 'trialing', trialEndsAt: '2000-01-01T00:00:00.000Z' };
+  const expired = { ...session.user.workspace, planId: 'starter', state: 'active', subscriptionStatus: 'trialing', status: 'trialing', trialEndsAt: '2000-01-01T00:00:00.000Z' };
   const cached = { ...session, user: { ...session.user, workspaceRole: 'owner', workspace: expired } };
-  const profile = { id, role: 'admin', workspaceRole: 'owner', workspace: { ...expired, setupRequired: false, subscriptionStatus: 'active', status: 'active' } };
+  const profile = { id, role: 'admin', workspaceRole: 'owner', workspace: { ...expired, setupRequired: false, planId: 'scale', subscriptionStatus: 'active', status: 'active' } };
   assert.equal(isWorkspaceSubscriptionReadOnly(cached.user.workspace), true);
   assert.equal(canWriteWorkspaceModule(cached.user, 'contacts'), false);
 

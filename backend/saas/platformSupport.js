@@ -5,6 +5,10 @@ const { currentWorkspace } = require('./tenantContext');
 const { failure, validId } = require('./access');
 const { lockWorkspaceOwnership } = require('./service');
 
+const { enabled, purge, redact, respond: respondSupport } = require('./supportCore');
+const { createTicketService, extendTicket, statuses, operatorQueue } = require('./supportTickets');
+const { accessStatus } = require('./plans');
+const { hasFeature } = require('./entitlements');
 const { Schema, connection } = mongoose;
 const DAY = 86_400_000, RETENTION = 90 * DAY, PAGE_SIZE = 10;
 const ticket = new Schema({
@@ -13,10 +17,11 @@ const ticket = new Schema({
   requestId: { type: String, required: true },
   subject: { type: String, required: true, maxlength: 100 },
   description: { type: String, required: true, maxlength: 4000 },
-  status: { type: String, enum: ['open', 'resolved'], default: 'open' },
+  status: { type: String, enum: statuses, default: 'open' },
   reply: { type: String, maxlength: 4000 },
   resolvedAt: Date, resolvedBy: String, purgeAt: Date,
 }, { timestamps: true });
+extendTicket(ticket);
 ticket.index({ accountId: 1, workspaceId: 1, requestId: 1 }, { unique: true });
 ticket.index({ accountId: 1, createdAt: -1 });
 ticket.index({ workspaceId: 1 });
@@ -40,6 +45,7 @@ const PlatformBulletin = connection.models.SaaSPlatformBulletin || connection.mo
 
 async function purgeAccount(accountId, session, owned = []) {
   if (!session?.inTransaction() || !validId(String(accountId))) throw failure(409, 'Review the account again.');
+  await purge(accountId, session, owned);
   await PlatformTicket.deleteMany({ $or: [{ accountId }, { workspaceId: { $in: owned } }] }, { session });
 }
 
@@ -66,20 +72,25 @@ function pageOf(query) {
     throw failure(400, 'Choose a valid page.');
   return Number(query.page);
 }
+// A rollback to the original help panel must keep assisted tickets reachable.
+const legacyStatuses = { open: ['open', 'in_progress', 'waiting'], resolved: ['resolved', 'closed'] };
 function ticketView(row) {
   const { subject, description, status, reply, createdAt, updatedAt, resolvedAt } = row;
-  return { id: String(row._id), subject, description, status, reply: reply || null, createdAt, updatedAt, resolvedAt: resolvedAt || null };
+  return { id: String(row._id), subject: redact(subject), description: redact(description),
+    status: legacyStatuses.resolved.includes(status) ? 'resolved' : 'open', reply: redact(reply) || null,
+    createdAt, updatedAt: row.publicUpdatedAt || updatedAt, resolvedAt: resolvedAt || null };
 }
 function bulletinView(row, operator) {
   const { kind, title, message, expiresAt, createdAt, withdrawnAt } = row;
   return { id: String(row._id), kind, title, message, expiresAt: expiresAt || null, createdAt,
     ...(operator && { withdrawnAt: withdrawnAt || null }) };
 }
-async function list(Model, query, where) {
+async function list(Model, query, where, operatorInbox = false) {
   const page = pageOf(query);
   const [total, rows] = await Promise.all([
     Model.countDocuments(where).maxTimeMS(5000),
-    Model.find(where).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean().maxTimeMS(5000),
+    operatorInbox ? operatorQueue(Model, where, page, PAGE_SIZE, true)
+      : Model.find(where).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean().maxTimeMS(5000),
   ]);
   return { page, pageSize: PAGE_SIZE, total, rows };
 }
@@ -90,16 +101,19 @@ async function listBulletins(query, operator) {
   return { ...paging, bulletins: rows.map(row => bulletinView(row, operator)) };
 }
 
-async function operatorTickets(rows) {
+async function operatorTickets(rows, tickets = rows.map(ticketView)) {
   if (!rows.length) return [];
   const [users, studios] = await Promise.all([
     Account.find({ _id: { $in: rows.map(row => row.accountId) } }).select('firstName lastName email').lean(),
-    Workspace.find({ _id: { $in: rows.map(row => row.workspaceId) } }).select('name').lean(),
+    Workspace.find({ _id: { $in: rows.map(row => row.workspaceId) } })
+      .select('name state planId subscriptionStatus trialEndsAt bonusUntil').lean(),
   ]);
-  return rows.map(row => {
+  return rows.map((row, index) => {
     const user = users.find(item => item._id.equals(row.accountId));
     const studio = studios.find(item => item._id.equals(row.workspaceId));
-    return { ...ticketView(row), name: [user?.firstName, user?.lastName].filter(Boolean).join(' '),
+    const prioritySupport = row.prioritySupport ?? Boolean(studio && hasFeature(studio, 'prioritySupport') &&
+      ['active', 'trialing'].includes(accessStatus(studio)));
+    return { ...tickets[index], prioritySupport, name: [user?.firstName, user?.lastName].filter(Boolean).join(' '),
       email: user?.email || '', studio: studio?.name || '' };
   });
 }
@@ -107,15 +121,16 @@ async function listTickets(query, scope) {
   checkKeys(query, ['page', 'status']);
   const status = query.status ?? 'all';
   if (!['open', 'resolved', 'all'].includes(status)) throw failure(400, 'Choose a ticket status.');
-  const { rows, ...paging } = await list(PlatformTicket, query, { ...scope, ...(status !== 'all' && { status }) });
+  const where = { ...scope, ...(status !== 'all' && { status: { $in: legacyStatuses[status] } }) };
+  const { rows, ...paging } = await list(PlatformTicket, query, where, !scope);
   return { ...paging, tickets: scope ? rows.map(ticketView) : await operatorTickets(rows) };
 }
 
 const conflict = () => failure(409, 'This request was already submitted with different details.');
 async function reportIssue({ body, saas, user }, scope) {
   checkKeys(body, ['requestId', 'subject', 'description']);
-  const requestId = key(body.requestId), subject = plain(body.subject, 'a subject', 100, true);
-  const description = plain(body.description, 'a description', 4000);
+  const requestId = key(body.requestId), subject = plain(redact(body.subject), 'a subject', 100, true);
+  const description = plain(redact(body.description), 'a description', 4000);
   const { accountId, workspaceId } = scope;
   return connection.transaction(async session => {
     // Serialize retries, the rate limit and account closure across all API replicas.
@@ -137,9 +152,12 @@ async function reportIssue({ body, saas, user }, scope) {
 async function resolve({ params, body, operator }) {
   checkKeys(body, ['reply']);
   if (!validId(params.id)) throw failure(400, 'Choose a ticket.');
-  const reply = plain(body.reply, 'a reply', 4000);
-  const row = await PlatformTicket.findOneAndUpdate({ _id: params.id, status: 'open' }, {
-    $set: { status: 'resolved', reply, resolvedAt: new Date(), resolvedBy: operator.actorId, purgeAt: new Date(Date.now() + RETENTION) },
+  const reply = plain(redact(body.reply), 'a reply', 4000), now = new Date();
+  const row = await PlatformTicket.findOneAndUpdate({ _id: params.id, status: { $in: legacyStatuses.open } }, {
+    $set: { status: 'resolved', reply, resolvedAt: now, resolvedBy: operator.actorId,
+      publicUpdatedAt: now, ticketUpdateAt: now, purgeAt: new Date(+now + RETENTION) },
+    $push: { messages: { author: 'staff', text: reply, createdAt: now },
+      events: { action: 'Support replied', status: 'resolved', createdAt: now } },
   }, { new: true }) || await PlatformTicket.findById(params.id);
   if (!row) throw failure(404, 'Ticket unavailable.');
   if (row.reply !== reply) throw failure(409, 'This ticket already has a reply. Refresh your list.');
@@ -192,6 +210,26 @@ function privateRouter() {
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   return router;
 }
+const tickets = createTicketService({
+  Ticket: PlatformTicket, checkKeys, plain, key, pageOf, identify: operatorTickets, pageSize: PAGE_SIZE,
+});
+
+function supportRoutes(router, operator) {
+  router.get('/config', respond(() => ({ enabled: enabled() })));
+  if (!enabled()) return;
+  // Never register the legacy creation endpoint in the assisted workflow.
+  router.get('/tickets', respondSupport(tickets.listing));
+  router.get('/tickets/:id', respondSupport(tickets.detail));
+  if (operator) {
+    router.post('/tickets/:id/update', respondSupport(req => tickets.update(req, 'update')));
+    router.use(require('./supportChat').operatorRouter());
+  } else {
+    router.post('/tickets', respondSupport(tickets.submit));
+    router.post('/tickets/:id/reply', respondSupport(req => tickets.update(req, 'reply')));
+    router.post('/tickets/:id/reopen', respondSupport(req => tickets.update(req, 'reopen')));
+    router.use(require('./supportChat').memberRouter());
+  }
+}
 function createMemberRouter({ auth = require('../middleware/auth') } = {}) {
   const router = privateRouter();
   router.use((req, res, next) => req.saas ? next() : res.status(401).json({ msg: 'Sign in to your studio.' }));
@@ -206,20 +244,30 @@ function createMemberRouter({ auth = require('../middleware/auth') } = {}) {
     req.helpScope = { accountId: account._id, workspaceId: workspace._id };
     next();
   });
-  router.get('/tickets', respond(req => listTickets(req.query, req.helpScope)));
-  router.get('/bulletins', respond(req => listBulletins(req.query, false)));
-  router.post('/tickets', respond(req => reportIssue(req, req.helpScope)));
+  router.get('/bulletins', respond(async req => {
+    const page = await listBulletins(req.query, false);
+    if (enabled()) page.ticketUpdateAt = await tickets.latest(req.helpScope);
+    return page;
+  }));
+  supportRoutes(router, false);
+  if (!enabled()) {
+    router.get('/tickets', respond(req => listTickets(req.query, req.helpScope)));
+    router.post('/tickets', respond(req => reportIssue(req, req.helpScope)));
+  }
   return router;
 }
 function createOperatorRouter() {
   const router = privateRouter();
   // Only mount after platform authentication. A studio admin has no operator privileges.
   router.use((req, res, next) => req.operator?.actorId ? next() : res.status(403).json({ msg: 'Platform access required.' }));
-  router.get('/tickets', respond(req => listTickets(req.query)));
   router.get('/bulletins', respond(req => listBulletins(req.query, true)));
-  router.post('/tickets/:id/resolve', respond(resolve));
+  if (!enabled()) {
+    router.get('/tickets', respond(req => listTickets(req.query)));
+    router.post('/tickets/:id/resolve', respond(resolve));
+  }
   router.post('/bulletins', respond(publish));
   router.post('/bulletins/:id/withdraw', respond(withdraw));
+  supportRoutes(router, true);
   return router;
 }
 

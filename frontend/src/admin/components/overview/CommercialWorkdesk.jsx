@@ -1,7 +1,8 @@
+import { hasFeature, requestUpgrade } from "../../../saas/planAccess.js";
 import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, CalendarDays, Check, Folder, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Check, Folder, LockKeyhole, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { formatWorkspaceNumber } from '../../../utils/workspaceLocale';
 import { studioDayKey } from '../../../utils/studioTime';
@@ -17,6 +18,8 @@ import './commercialWorkdesk.css';
 
 export function WorkdeskHeader({ loginWelcome, greeting, name, today, date, context, todayMode, chooseView, onCustomize, canCreateTask }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const shootDay = hasFeature(user?.workspace, 'shootDay');
   const title = todayMode ? (loginWelcome || greeting + ', ' + name) : 'Studio insights';
   const subtitle = todayMode ? context : loginWelcome;
   return <header className="sx-desk-header">
@@ -27,7 +30,9 @@ export function WorkdeskHeader({ loginWelcome, greeting, name, today, date, cont
       <WorkspaceActionMenu label={<><SlidersHorizontal size={15} /> View options</>} ariaLabel="Overview options" hideChevron className="sx-desk-options">
         <button onClick={() => chooseView(todayMode ? 'insights' : 'today')}>{todayMode ? 'View Insights' : 'View Today'}</button>
         <button aria-haspopup="dialog" onClick={onCustomize}>Customize overview</button>
-        <button onClick={() => navigate('/admin/shoot-day')}>Open Shoot day</button>
+        <button aria-haspopup={shootDay ? undefined : 'dialog'} onClick={() => shootDay ? navigate('/admin/shoot-day') : requestUpgrade('shootDay')}>
+          {!shootDay && <LockKeyhole size={15} aria-hidden="true" />} {shootDay ? 'Open Shoot day' : 'Shoot day · Plus'}
+        </button>
       </WorkspaceActionMenu>
       {canCreateTask && <Link className="sx-desk-new" to="/admin/post-production?new=1"><Plus size={16}/>New task</Link>}
     </div>

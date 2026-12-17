@@ -1,0 +1,136 @@
+[
+  {
+    "width": 1360,
+    "height": 930,
+    "captures": [
+      "shortcuts-1360.png",
+      "invoice-question-1360.png",
+      "help-search-1360.png",
+      "quote-1360.png",
+      "history-1360.png",
+      "recovery-1360.png",
+      "upload-1360.png",
+      "urgent-1360.png",
+      "preview-1360.png",
+      "attachment-1360.png",
+      "submitted-1360.png",
+      "inbox-1360.png",
+      "private-note-1360.png",
+      "operator-reply-1360.png",
+      "resolved-1360.png",
+      "reopened-1360.png",
+      "metrics-1360.png"
+    ],
+    "exceptions": [],
+    "accessibility": [],
+    "failedRequests": [],
+    "guide": "share-quote",
+    "historyRestored": true,
+    "before": {
+      "invitation": "pending",
+      "reserved": 2,
+      "members": 1
+    },
+    "recovery": "verified",
+    "after": {
+      "invitation": "expired",
+      "reserved": 1,
+      "members": 1
+    },
+    "upload": "unresolved",
+    "beforeSubmit": 0,
+    "retry": true,
+    "submission": {
+      "status": "open",
+      "priority": "urgent",
+      "attachments": 1
+    },
+    "isolated": true,
+    "noteHidden": true,
+    "resolved": true,
+    "reopened": "open",
+    "metrics": {
+      "routine": 4,
+      "urgent": 1,
+      "resolved": 2,
+      "verified": 1,
+      "confirmed": 1,
+      "repeat": 0,
+      "failedRepairs": 0,
+      "abandoned": 0,
+      "escalated": 2,
+      "tickets": 1,
+      "meanEscalationSeconds": 0.014499999999999999,
+      "satisfactionPositive": 1,
+      "satisfactionTotal": 1
+    }
+  },
+  {
+    "width": 393,
+    "height": 852,
+    "captures": [
+      "shortcuts-393.png",
+      "shortcuts-360.png",
+      "invoice-question-393.png",
+      "help-search-393.png",
+      "quote-393.png",
+      "history-393.png",
+      "recovery-393.png",
+      "recovery-360.png",
+      "upload-393.png",
+      "urgent-393.png",
+      "preview-393.png",
+      "attachment-393.png",
+      "submitted-393.png",
+      "inbox-393.png",
+      "private-note-393.png",
+      "operator-reply-393.png",
+      "resolved-393.png",
+      "reopened-393.png",
+      "metrics-393.png"
+    ],
+    "exceptions": [],
+    "accessibility": [],
+    "failedRequests": [],
+    "guide": "share-quote",
+    "historyRestored": true,
+    "before": {
+      "invitation": "pending",
+      "reserved": 2,
+      "members": 1
+    },
+    "recovery": "verified",
+    "after": {
+      "invitation": "expired",
+      "reserved": 1,
+      "members": 1
+    },
+    "upload": "unresolved",
+    "beforeSubmit": 0,
+    "retry": true,
+    "submission": {
+      "status": "open",
+      "priority": "urgent",
+      "attachments": 1
+    },
+    "isolated": true,
+    "noteHidden": true,
+    "resolved": true,
+    "reopened": "open",
+    "metrics": {
+      "routine": 8,
+      "urgent": 2,
+      "resolved": 4,
+      "verified": 2,
+      "confirmed": 2,
+      "repeat": 0,
+      "failedRepairs": 0,
+      "abandoned": 0,
+      "escalated": 4,
+      "tickets": 2,
+      "meanEscalationSeconds": 0.01525,
+      "satisfactionPositive": 2,
+      "satisfactionTotal": 3
+    }
+  }
+]

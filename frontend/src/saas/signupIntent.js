@@ -1,5 +1,23 @@
+import { planPrice } from './workspaceValues.js';
+
 export const SIGNUP_PLAN_KEY = 'studio-x-os-signup-plan';
-export const SIGNUP_PLAN_NAMES = Object.freeze({ starter: 'Starter', studio: 'Studio', scale: 'Scale' });
+// The product tour works without the API. Keep the same plan IDs as the billing catalog.
+export const STUDIO_PLANS = Object.freeze([
+  { id: 'starter', name: 'Studio X Starter', monthlyAmount: 199, seatLimit: 1, deviceLimit: 1, currency: 'INR' },
+  { id: 'studio', name: 'Studio X Plus', monthlyAmount: 399, seatLimit: 3, deviceLimit: 6, currency: 'INR' },
+  { id: 'scale', name: 'Studio X Pro', monthlyAmount: 699, seatLimit: 20, deviceLimit: 30, currency: 'INR' },
+]);
+export const SIGNUP_PLAN_NAMES = Object.freeze(Object.fromEntries(STUDIO_PLANS.map(({ id, name }) => [id, name])));
+
+export function planAllowance({ seatLimit, deviceLimit }) {
+  return `${seatLimit} ${seatLimit === 1 ? 'user' : 'users'} · ${deviceLimit} ${deviceLimit === 1 ? 'device' : 'devices'}`;
+}
+
+export function signupPlanSummary(id) {
+  const plan = STUDIO_PLANS.find(item => item.id === id);
+  return plan ? `${planPrice(plan)}/month · ${planAllowance(plan)}` : '';
+}
+
 const INTENT_MAX_AGE = 24 * 60 * 60 * 1000;
 
 export const signupPlanId = value => typeof value === 'string' && Object.hasOwn(SIGNUP_PLAN_NAMES, value) ? value : null;

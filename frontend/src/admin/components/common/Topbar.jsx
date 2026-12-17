@@ -1,9 +1,10 @@
 import { canAccessStudioPath, hasFullModuleAccess } from '../../../utils/moduleAccess';
 import StudioButton from './StudioButton';
+import NotificationFeed from './NotificationFeed';
 import StudioIcon from './StudioIcon';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Search, Menu, ArrowUpRight, CheckCheck, X, Sun, Moon, ChevronDown, LifeBuoy, Megaphone, ChevronRight } from 'lucide-react';
+import { Bell, Search, Menu, ArrowUpRight, X, Sun, Moon, ChevronDown, LifeBuoy, Megaphone, ChevronRight } from 'lucide-react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../context/AuthContext';
@@ -11,7 +12,7 @@ import { IS_COMMERCIAL_DEPLOYMENT, SAAS_RELEASE_ENABLED } from '../../../saas/re
 import { workspaceGuideTarget } from '../../../utils/workspaceGuide';
 import { workspacePageNames } from './workspaceNavigation';
 import WorkspacePageGuide from './WorkspacePageGuide';
-import usePlatformUpdates from './usePlatformUpdates';
+import { useSupport } from './useSupport';
 import PlatformHelp from './PlatformHelp';
 import StudioProductBrand from '../../../components/StudioProductBrand';
 import { formatStudioDate, studioDayKey } from '../../../utils/studioTime';
@@ -58,7 +59,9 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
   const [notifications, setNotifications] = useState([]);
   const [notificationError, setNotificationError] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const { scope, hasUpdates, markRead } = usePlatformUpdates(user, token);
+  const support = useSupport();
+  const { scope, hasUpdates, markRead, hasTicketUpdates } = support.updates;
+  const hasReplies = support.enabled && hasTicketUpdates;
   const [help, setHelp] = useState(null);
   const notificationPresence = useWorkspaceMotionPresence(showNotifications, 150);
   const [showProfile, setShowProfile] = useState(false);
@@ -173,17 +176,13 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
     finally { setMarkingRead(false); }
   };
   const closeNotifications = () => { setShowNotifications(false); notificationButtonRef.current?.focus(); };
-  const notificationLink = item => {
-    if (typeof item.link !== 'string' || !item.link.startsWith('/admin/') || item.link.length > 500) return '/admin/activity-log';
-    try {
-      const url = new URL(item.link, window.location.origin);
-      return url.origin === window.location.origin && /^\/admin\/(?:quotations|invoices|calendar|post-production|crm|studio-projects|chats)(?:\/[a-zA-Z0-9_-]+)?$/.test(url.pathname) ? url.pathname + url.search + url.hash : '/admin/activity-log';
-    } catch { return '/admin/activity-log'; }
-  };
-  const unread = notifications.filter(item => !item.isRead).length;
   const badgeUnread = fullAccess && preferences.notificationBadges !== false ? notifications.filter(item => !item.isRead && notificationIsSelected(item, preferences)).length : 0;
-  const showUpdateBadge = hasUpdates && preferences.notificationBadges !== false;
-  const openHelp = section => { closeNotifications(); setHelp({ section, scope }); };
+  const showUpdateBadge = (hasUpdates || hasReplies) && preferences.notificationBadges !== false;
+  const openHelp = section => {
+    closeNotifications();
+    if (support.enabled && section !== 'bulletins') support.open({ tab: section });
+    else setHelp({ section, scope });
+  };
   const matches = destinations.filter(item => canAccessStudioPath(user, item[1]) && (item[0] + ' ' + t(item[0]) + ' ' + item[2]).toLowerCase().includes(query.toLowerCase()));
   return <>
     <header className="studio-topbar" ref={panelRef}>
@@ -211,11 +210,15 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
               <button type="button" aria-haspopup="dialog" onClick={() => openHelp('bulletins')}>
                 <Megaphone size={17} aria-hidden="true" />Updates &amp; offers{hasUpdates && <small>New</small>}<ChevronRight size={16} aria-hidden="true" />
               </button>
-              <button type="button" aria-haspopup="dialog" onClick={() => openHelp('report')}>
-                <LifeBuoy size={17} aria-hidden="true" />Report an issue<ChevronRight size={16} aria-hidden="true" />
+              {hasReplies && <button type="button" aria-haspopup="dialog" onClick={() => openHelp('tickets')}>
+                <LifeBuoy size={17} aria-hidden="true" />Ticket updates<small>New</small><ChevronRight size={16} aria-hidden="true" />
+              </button>}
+              <button type="button" aria-haspopup="dialog" onClick={() => openHelp(support.enabled ? 'ask' : 'report')}>
+                <LifeBuoy size={17} aria-hidden="true" />{support.enabled ? 'Help & Support' : 'Report an issue'}<ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>}
-            {fullAccess && <>{notificationError ? <p className="studio-empty">Activity is unavailable. Try again shortly.</p> : notifications.length ? <div className="studio-notification-list">{notifications.slice(0, 6).map(item => <Link key={item._id} to={notificationLink(item)} className={item.isRead ? '' : 'is-unread'} onClick={() => setShowNotifications(false)}><span className="studio-status-dot" /><div><strong>{item.title}</strong><p>{item.description}</p></div></Link>)}</div> : <p className="studio-empty">{hasUpdates ? 'No new studio activity.' : 'You’re all caught up.'}</p>}<div className="studio-notification-footer"><StudioButton type="button" variant="ghost" size="sm" icon={CheckCheck} onClick={markAll} disabled={!unread} loading={markingRead} loadingLabel="Marking notifications as read">Mark all read</StudioButton><Link to="/admin/activity-log" onClick={() => setShowNotifications(false)}>View all <ArrowUpRight size={14} /></Link></div></>}
+            {fullAccess && <NotificationFeed workspace={user?.workspace} notifications={notifications} error={notificationError}
+              hasUpdates={hasUpdates || hasReplies} markingRead={markingRead} markAll={markAll} close={closeNotifications} />}
           </section>}
         </div>}
         <span className="studio-topbar-divider" /><button type="button" className="studio-profile-button" onClick={() => setShowProfile(true)} aria-label="Edit your profile"><span className="studio-avatar">{user?.firstName?.[0] || 'A'}{user?.lastName?.[0] || ''}</span>
@@ -224,7 +227,7 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
         </button>
       </div>
     </header>
-    {scope && help?.scope === scope && <PlatformHelp key={scope} token={token} initialSection={help.section}
+    {scope && help?.scope === scope && (!support.enabled || help.section === 'bulletins') && <PlatformHelp updatesOnly={support.enabled} key={scope} token={token} initialSection={help.section}
       markRead={markRead} onClose={() => setHelp(null)} returnFocusRef={notificationButtonRef} />}
     {showProfile && <AdminProfileModal profile={user} onClose={() => setShowProfile(false)} onSave={updated => { updateUser(updated); setShowProfile(false); toast.success('Profile updated'); }} />}
   </>;

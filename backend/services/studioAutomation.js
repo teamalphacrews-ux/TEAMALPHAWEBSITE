@@ -1,5 +1,6 @@
 const { acceptedQuoteDestination } = require('../utils/acceptedQuoteDestination');
 const crypto = require('node:crypto');
+const { hasFeature } = require('../saas/entitlements');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { DEFAULTS } = require('../utils/studioSettings');
 function indiaClock(value = new Date()) {
@@ -33,7 +34,7 @@ function createAutomationRunner({ Config, Notification, Quotation, Invoice, Task
       const rows = Task.find({ status: 'pending', dueDate: { $lt: clock.end } }).select('_id title').lean().cursor({ batchSize: 100 });
       for await (const row of rows) await notify(`delivery-due:${row._id}:${clock.day}`, { title: 'Production task needs attention', description: row.title, type: 'Task', link: '/admin/post-production?task=' + row._id });
     }
-    if (settings.notifyAssignments) {
+    if (settings.notifyAssignments && hasFeature(currentWorkspace(), 'crew')) {
       const rows = Event.find({ end: { $gte: stamp }, updatedAt: { $gte: new Date(stamp.getTime() - 7 * 86400000) }, 'teamMembers.0': { $exists: true } }).select('_id title teamMembers').lean().cursor({ batchSize: 100 });
       for await (const row of rows) {
         const members = [...new Set(row.teamMembers || [])].sort();

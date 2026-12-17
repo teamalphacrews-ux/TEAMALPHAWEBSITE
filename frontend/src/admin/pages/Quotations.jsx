@@ -1,5 +1,8 @@
+import HelpWithError from '../components/common/HelpWithError';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useAuth } from '../../context/AuthContext';
+import { hasFeature, requestUpgrade, templateLimit } from '../../saas/planAccess';
+import { PlanBadge, PlanLock } from '../../saas/PlanLock';
 import { hasModuleAccess, hasFullModuleAccess } from '../../utils/moduleAccess';
 import StudioButton from '../components/common/StudioButton';
 import StudioSelect from '../components/common/StudioSelect';
@@ -9,6 +12,7 @@ import QuoteItemsEditor from '../components/quotations/QuoteItemsEditor';
 import DocumentTextarea from '../components/common/DocumentTextarea';
 import DocumentDiscountType from '../components/common/DocumentDiscountType';
 import useDocumentPhone from '../components/common/useDocumentPhone';
+import DocumentBuilderTotals from '../components/common/DocumentBuilderTotals';
 import DocumentRunningTotal from '../components/common/DocumentRunningTotal';
 import QuoteAlbumOptions from '../../components/QuoteAlbumOptions';
 import QuoteDeliverables from '../../components/QuoteDeliverables';
@@ -35,7 +39,7 @@ import { formatStudioDate } from '../../utils/studioTime';
 import {useOfflineDraft,OfflineDraftStatus} from '../../offline/OfflineDrafts';
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import {
-  Save, Send, Mail, Link2, Palette, UserRound, CalendarDays, MapPin, Ellipsis, Share,
+  Save, Send, Mail, Link2, Palette, CalendarDays, Ellipsis, Share,
   Plus,
   ArrowLeft,
   X,
@@ -234,6 +238,7 @@ function QuoteCoverPicker({ value, onChange, onAddPhoto }) {
 export default function Quotations() {
   const phone = useDocumentPhone();
   const { user } = useAuth();
+  const canRemind = hasFeature(user?.workspace, 'quoteReminders');
   const canManageDeliveryTasks = hasModuleAccess(user, 'production');
   const canWriteQuotes = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'quotations');
   const canUseTemplates = !IS_COMMERCIAL_DEPLOYMENT || (user?.workspaceRole || user?.workspace?.role) !== 'staff';
@@ -254,6 +259,7 @@ export default function Quotations() {
   const [leads = emptyRecords] = leadLookup.data;
   const [settings = emptySettings] = studioLookup.data;
   const [templates = emptyRecords] = templateLookup.data;
+  const templateCap = templateLimit(user?.workspace);
   const [contacts = emptyRecords] = contactLookup.data;
   const [projects = emptyRecords] = projectLookup.data;
   const wantedStatus = searchParams.get('status');
@@ -417,6 +423,8 @@ export default function Quotations() {
           `/api/studio/quotations${record ? "/" + record._id : ""}`,
           {
             ...snapshot,
+            remindersEnabled: canRemind ? snapshot.remindersEnabled : undefined,
+            reminderDays: canRemind ? snapshot.reminderDays : undefined,
             autoCreateInvoice: hasModuleAccess(user, 'invoices') && snapshot.autoCreateInvoice,
             autoCreateDeliveryTasks: canManageDeliveryTasks ? snapshot.autoCreateDeliveryTasks : undefined,
             status: snapshot.status === "Sent" ? "Draft" : snapshot.status,
@@ -560,7 +568,7 @@ export default function Quotations() {
   }) : null;
   const phoneEditor = phone && mode === 'editor';
   const quoteReference = current ? `Quote #${quoteNumber(current)}` : 'New quote';
-  const guidance = <DocumentNextStep step={nextStep} compact={phoneEditor}
+  const guidance = <DocumentNextStep step={nextStep} compact={mode === "editor"}
     href={nextStep?.action === 'invoice' ? '/admin/invoices/' + invoiceId : nextStep?.action === 'register' ? '/admin/invoices' : undefined}
     focusTarget={nextStep?.action === 'price' ? (form.items?.length ? 'sx-quote-price' : 'sx-quote-add-item') : undefined} />;
   const needsDraftRecovery = !offline.online || !!offline.candidate || ['uncertain', 'unavailable'].includes(offline.status);
@@ -751,15 +759,21 @@ export default function Quotations() {
           Edit quote number
         </button>
       )}
-      <button
-        onClick={() => {
-          setModalValue(form.title);
-          setModal("template");
-          setActionMenu(false);
-        }}
-      >
-        Save as template
-      </button>
+      {templates.length >= templateCap ? (
+        <button aria-haspopup="dialog" onClick={() => requestUpgrade('quoteTemplates', { used: templates.length })}>
+          Save as template <PlanBadge feature="quoteTemplates" workspace={user?.workspace} used={templates.length} />
+        </button>
+      ) : (
+        <button
+          onClick={() => {
+            setModalValue(form.title);
+            setModal("template");
+            setActionMenu(false);
+          }}
+        >
+          Save as template
+        </button>
+      )}
       <button
         onClick={() => {
           setModalValue(form.studioProjectId || "");
@@ -849,7 +863,7 @@ export default function Quotations() {
       albumOptions: t.albumOptions || {},
       autoCreateInvoice: t.autoCreateInvoice !== false,
       expiryEnabled: t.expiryEnabled !== false,
-      remindersEnabled: !!t.remindersEnabled,
+      remindersEnabled: canRemind && !!t.remindersEnabled,
       reminderDays: t.reminderDays || [3, 7, 14, 21, 30],
       design: t.design || formRef.current.design,
       validUntil: addDocumentDays(quotationDefaults(settings, clock).issueDate, t.validityDays ?? settings.quotationValidityDays ?? 14),
@@ -939,15 +953,15 @@ export default function Quotations() {
     <div className="qw-header-actions qw-quotation-toolbar document-editor-actions" data-layout={mode === "detail" && invoiceId && nextStep?.action !== "invoice" ? "with-invoice" : mode}>
       {mode === "editor" ? (
         <>
-          <StudioButton type="button" className={fullAccess ? "document-action-desktop" : undefined} data-document-action="save" variant="ghost" icon={Save} aria-label="Save to studio" disabled={busy}
+          <StudioButton type="button" className={fullAccess ? "document-action-desktop" : undefined} data-document-action="save" variant="secondary" icon={Save} aria-label="Save to studio" disabled={busy}
             onClick={() => saveDraft().catch(() => {})}>Save to studio</StudioButton>
           {fullAccess && <StudioButton type="button" className="document-action-phone" data-document-action="share" variant="primary" icon={Share}
             aria-label="Share quote link" aria-haspopup="dialog" disabled={busy} onClick={openClientLink} loadingLabel="Preparing client link">Share</StudioButton>}
           <StudioButton type="button" data-document-action="preview" icon={Eye} disabled={busy}
             onClick={preview} loadingLabel="Preparing preview">Preview</StudioButton>
+          {quoteActionsMenu}
           {fullAccess && <StudioButton type="button" className="document-action-desktop" data-document-action="email" variant="primary" icon={Mail} aria-label="Email quote" disabled={busy}
             onClick={prepareSend} loadingLabel="Preparing email">Email quote</StudioButton>}
-          {quoteActionsMenu}
           <StudioButton type="button" className="document-action-phone" data-document-action="design" icon={Palette}
             aria-haspopup="dialog" disabled={busy} onClick={() => setDesignOpen(true)}>Edit design</StudioButton>
         </>
@@ -1026,6 +1040,7 @@ export default function Quotations() {
           )}
         </DocumentSettingsGroup>
         <DocumentSettingsGroup title="Reminders">
+          {!canRemind ? <PlanLock feature="quoteReminders">Quote follow-ups</PlanLock> : <>
           <div className="qw-reminder-summary">
             <div><strong>Email reminders</strong><p>{reminderSummary}</p></div>
             <StudioButton type="button" variant="ghost" aria-label={remindersOpen ? 'Close reminder settings' : 'Edit email reminders'} aria-expanded={remindersOpen} aria-controls="quote-reminder-options"
@@ -1060,6 +1075,7 @@ export default function Quotations() {
           )}
           {form.remindersEnabled && <p>Days after the client link is prepared. Reminders require studio email and stop after acceptance or expiry.</p>}
           </div>
+          </>}
         </DocumentSettingsGroup>
         {(hasModuleAccess(user, 'invoices') || canManageDeliveryTasks) && <DocumentSettingsGroup title="Follow-up">
           {hasModuleAccess(user, 'invoices') && <Toggle
@@ -1232,14 +1248,13 @@ export default function Quotations() {
             </button>
             <div className="qw-quote-identity document-editor-identity">
               <div className="document-editor-heading">
-                <h1>{mode === "editor" && !phone ? form.title?.trim() || "New quote" : quoteReference}</h1>
+                <h1>{quoteReference}</h1>
                 <span className="qw-badge document-status-chip">{status(current || { status: "Draft" })}</span>
               </div>
               <div className="document-editor-meta">
-                {mode === "editor" && !phone && current && <span>{quoteReference}</span>}
                 {form.studioProjectId ? (
                   <Link to={`/admin/studio-projects/${form.studioProjectId}`}>{linkedProjectName}</Link>
-                ) : form.title && <span className={mode === "editor" ? "quote-builder-title-repeat" : undefined}>{form.title}</span>}
+                ) : mode === "detail" && form.title && <span>{form.title}</span>}
                 <small className="qw-save-state" role="status" aria-live="polite">{saveState}</small>
               </div>
             </div>
@@ -1247,7 +1262,7 @@ export default function Quotations() {
           </header>
           {saveError && (
             <p className="qw-error" role="alert">
-              {saveError}
+              {saveError} <HelpWithError recordId={current?._id} />
             </p>
           )}
           {mode === "editor" ? (
@@ -1267,13 +1282,14 @@ export default function Quotations() {
                         value={form.title}
                         onChange={title => change("title", title)}
                       />
+                      <Pencil className="document-title-edit" size={15} aria-hidden="true" />
                     </Field>
                     {(form.clientName || linkedProject) && (
                       <dl className="quote-builder-context">
-                        {form.clientName && <div><dt><UserRound size={16} aria-hidden="true" />Client</dt><dd>{form.clientName}</dd></div>}
+                        {form.clientName && <div><dt>Client</dt><dd>{form.clientName}</dd></div>}
                         {linkedProject?.type && <div><dt>Event</dt><dd>{linkedProject.type}</dd></div>}
-                        {linkedProject?.location && <div><dt><MapPin size={16} aria-hidden="true" />Location</dt><dd>{linkedProject.location}</dd></div>}
-                        {linkedProject?.startDate && <div><dt><CalendarDays size={16} aria-hidden="true" />Event date</dt><dd>
+                        {linkedProject?.location && <div><dt>Location</dt><dd>{linkedProject.location}</dd></div>}
+                        {linkedProject?.startDate && <div><dt>Event date</dt><dd>
                           {formatQuoteDay(linkedProject.startDate)}
                           {linkedProject.endDate && formatQuoteDay(linkedProject.startDate) !== formatQuoteDay(linkedProject.endDate) && ` – ${formatQuoteDay(linkedProject.endDate)}`}
                         </dd></div>}
@@ -1325,45 +1341,18 @@ export default function Quotations() {
               <aside className="qw-settings document-editor-sidebar quote-builder-rail" aria-label={phoneEditor ? "Quote summary" : "Quote summary and settings"}>
                 <section className="document-builder-summary" aria-labelledby="quote-summary-heading">
                   <h2 id="quote-summary-heading" ref={summaryHeading} tabIndex={-1}>Quote summary</h2>
-                  <dl className="document-builder-totals">
-                    <dt>Subtotal</dt>
-                    <dd>{rupees(subtotal / 100)}</dd>
-                    <dt>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDiscount({
-                            type: form.discountType,
-                            value: form.discountValue,
-                          });
-                          setModal("discount");
-                        }}
-                      >
-                        {discountPaise ? <Pencil size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                        {discountPaise ? "Discount" : "Add discount"}
-                      </button>
-                    </dt>
-                    <dd>
-                      {discountPaise ? `− ${rupees(discountPaise / 100)}` : "—"}
-                    </dd>
-                    <dt>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setModalValue(form.taxRateBps / 100);
-                          setModal("tax");
-                        }}
-                      >
-                        {form.taxRateBps ? <Pencil size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                        {form.taxRateBps ? "Tax" : "Add tax"}
-                      </button>
-                    </dt>
-                    <dd>{tax ? rupees(tax / 100) : "—"}</dd>
-                  </dl>
-                  <div className="document-builder-total">
-                    <span>Total{tax > 0 && <small>Includes tax</small>}</span>
-                    <output aria-label="Quote total">{rupees(total / 100)}</output>
-                  </div>
+                  <DocumentBuilderTotals
+                    documentName="Quote" formatMoney={rupees}
+                    subtotal={subtotal} discount={discountPaise} tax={tax} taxRateBps={form.taxRateBps} total={total}
+                    onDiscount={() => {
+                      setDiscount({ type: form.discountType, value: form.discountValue });
+                      setModal("discount");
+                    }}
+                    onTax={() => {
+                      setModalValue(form.taxRateBps / 100);
+                      setModal("tax");
+                    }}
+                  />
                   <div className="quote-builder-validity">
                     <CalendarDays size={16} aria-hidden="true" />
                     <span>Acceptance deadline</span>
@@ -1391,7 +1380,7 @@ export default function Quotations() {
                     <div><dt>Quote number</dt><dd>{quoteNumber(current)}</dd></div>
                     <div><dt>Issued</dt><dd>{formatQuoteDay(form.issueDate)}</dd></div>
                     <div><dt>Accept by</dt><dd>{form.expiryEnabled && form.validUntil ? formatQuoteDay(form.validUntil) : 'No deadline'}</dd></div>
-                    <div><dt>Reminders</dt><dd>{form.remindersEnabled ? 'On' : 'Off'}</dd></div>
+                    <div><dt>Reminders</dt><dd>{!form.remindersEnabled ? 'Off' : canRemind ? 'On' : 'Paused'}</dd></div>
                     {form.studioProjectId && hasModuleAccess(user, 'projects') && (
                       <div><dt>Project</dt><dd><Link to={'/admin/studio-projects/' + form.studioProjectId}>{linkedProjectName}</Link></dd></div>
                     )}
@@ -1541,7 +1530,7 @@ export default function Quotations() {
               </div>
               {saveError && (
                 <p className="qw-error" role="alert">
-                  {saveError}
+                  {saveError} <HelpWithError recordId={current?._id} />
                 </p>
               )}
             </section>
@@ -1699,12 +1688,14 @@ export default function Quotations() {
                             ? await saveDraft()
                             : currentRef.current;
                         if (!q || generation !== generationRef.current) return;
-                        if (modal === "template")
+                        if (modal === "template") {
                           await workspaceRequest(
                             "post",
                             "/api/studio/quote-templates",
                             {
                               ...form,
+                              remindersEnabled: canRemind ? form.remindersEnabled : undefined,
+                              reminderDays: canRemind ? form.reminderDays : undefined,
                               albumOptions: q.albumOptions || {},
                               name: modalValue,
                               validityDays:
@@ -1718,6 +1709,8 @@ export default function Quotations() {
                                 ) || 30,
                             },
                           );
+                          templateLookup.reload();
+                        }
                         if (modal === "number") {
                           const r = await workspaceRequest(
                             "patch",
@@ -1745,6 +1738,7 @@ export default function Quotations() {
                         reload();
                         toast.success("Saved");
                       } catch (e) {
+                        if (e.response?.data?.feature === 'quoteTemplates') templateLookup.reload();
                         if (generation === generationRef.current && !e.cancelled) toast.error(recordError(e));
                       } finally {
                         if (loaded || generation === generationRef.current) setBusy(false);

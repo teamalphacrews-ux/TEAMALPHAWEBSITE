@@ -1,20 +1,17 @@
-import { createElement, useEffect, useState } from 'react';
+import { PlanName } from './PlanEmblem';
+import { PlanHighlights } from './PlanHighlights';
+import { createElement, useEffect } from 'react';
 import { ArrowUpRight, BookOpen, FileText, Link2, Plus } from 'lucide-react';
 import { PRODUCT_METADATA } from './releaseConfig';
 import { PRODUCT_HELP_LINKS } from './productLinks';
 import { PRODUCT_BRAND } from './productBrandAssets';
 import { productConnectionDetails } from './productConnectionDetails';
-import { signupHref } from './signupIntent';
+import { STUDIO_PLANS, planAllowance, signupHref } from './signupIntent';
+import { planPrice } from './workspaceValues';
 import './homeEditorial.css';
 import { HomeBrand, HomeHero, HomeNav } from './HomeOpening';
 import { ClientGallery, WorkspaceGallery } from './HomeGallery';
 import HomeMobile from './HomeMobile';
-
-const plans = [
-  ['Starter', 5, 'For a photographer and a small crew.'],
-  ['Studio', 15, 'For a studio with a regular team.'],
-  ['Scale', 50, 'For studios managing several crews.'],
-];
 
 const guides = [
   ['getting-started', BookOpen, 'Set up your studio', 'Add your first client and project.'],
@@ -28,6 +25,7 @@ const questions = [
   ['What happens when a client accepts a quote?', 'An accepted quote can generate a draft invoice. Your team reviews and issues it before the invoice and payment schedule appear on the same Smart Link.'],
   ['Can I use Studio X OS on my phone?', 'Yes. Open it in your phone’s browser. Dedicated iOS and Android apps are planned.'],
   ['Can my team work together?', 'Each studio has a separate workspace with owner, administrator and staff roles. The owner can choose which parts of the workspace each person can access.'],
+  ['How do user and device limits work?', 'The owner and each active team member count as users. A pending invitation reserves a seat. The whole studio shares the device limit. Each signed-in browser profile counts as one device, even on the same computer. Sign out to free a device slot.'],
   ['Can I keep my WhatsApp Business number?', 'Yes. Manual sharing opens your existing WhatsApp app. Your number stays with you, and conversations do not sync automatically.'],
   ['How do client payments work?', 'Clients can use the UPI and bank instructions your studio provides. Your team confirms receipts. Client payments are separate from your Studio X OS subscription.'],
   ['What data is shown in the tour?', 'The screenshots show the real Studio X OS interface with fictional projects, contacts and payment records from a sample studio.'],
@@ -53,25 +51,27 @@ function Connections() {
 }
 
 function Plans() {
-  const [selected, setSelected] = useState(0);
   return <section className="xh-wrap xh-section" id="plans">
     <div className="xh-plan-heading" id="availability">
-      <h2>How big is your team?</h2>
-      <p className="xh-lead">Every plan covers enquiries, projects, quotes, invoices, scheduling and delivery. Choose the space your crew needs.</p>
-    </div>
-    <div className="xh-steps xh-plan-switch" role="group" aria-label="Compare plans">
-      {plans.map(([name], i) => <button aria-pressed={i === selected} key={name} onClick={() => setSelected(i)}>{name}</button>)}
+      <h2>Plans for your studio.</h2>
+      <p className="xh-lead">Enquiries, clients, projects, quotations and invoices each have their own monthly allowance. Counts reset on the first of each month. Your records stay available.</p>
     </div>
     <div className="xh-plans">
-      {plans.map(([name, count, description], i) =>
-        <article key={name} data-current={i === selected}>
-          <h3>{name}</h3>
-          <p>{description}</p>
-          <p className="xh-count">Up to <strong>{count}</strong> members</p>
-          <a className="xh-inline" href={signupHref(name.toLowerCase())}>Choose {name} <ArrowUpRight size={17}/></a>
+      {STUDIO_PLANS.map(plan =>
+        <article key={plan.id} className={plan.id === 'studio' ? 'xh-recommended' : undefined}>
+          <header>
+            <h3><PlanName planId={plan.id} name={plan.name} /></h3>
+            {plan.id === 'studio' && <span className="xh-pick">Recommended</span>}
+          </header>
+          <p className="xh-price"><strong>{planPrice(plan)}</strong> per month</p>
+          <p className="xh-allowance">{planAllowance(plan)}</p>
+          <PlanHighlights planId={plan.id} />
+          <a className="xh-inline" aria-label={'Choose ' + plan.name} href={signupHref(plan.id)}>
+            <span>Choose</span><ArrowUpRight size={18} aria-hidden="true"/>
+          </a>
         </article>)}
     </div>
-    <p className="xh-ready">All new studios get a 14-day Starter trial for up to five members. We’ll save your plan preference and announce monthly pricing in INR later.</p>
+    <p className="xh-ready">Every new studio starts with a free 14-day Starter trial for 1 user on 1 device. No payment details required.</p>
   </section>;
 }
 

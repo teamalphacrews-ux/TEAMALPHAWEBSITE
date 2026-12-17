@@ -1,0 +1,66 @@
+Studio X OS · Local verification, Node v24.24.0
+
+backend • tests/*.test.js and integration/*.test.js
+ℹ tests 810
+ℹ suites 0
+ℹ pass 810
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 55371.242458
+
+frontend • test/*.test.mjs
+ℹ tests 584
+ℹ suites 0
+ℹ pass 584
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3185.85575
+
+browser • integration/supportBrowser.cjs
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29063.106167
+
+✓ built in 9.28s
+
+Reviewed 47 articles, 33 routes and 139 code candidates. 10 explicit code gaps.
+
+Selected support checks
+✔ restricted team members can request platform help without module or publishing access (1.232458ms)
+✔ help keeps reports private, enforces revocation, and publishes in-app notices across studios (4618.027375ms)
+✔ assisted reports require a scoped live preview, prevent retries and keep the thread private (3160.16075ms)
+✔ the provider sees minimal redacted guidance and can select only a supplied entry (16.742917ms)
+✔ redaction covers common account secrets, private links, contact and payment references (0.165583ms)
+✔ critical incidents and prohibited requests take precedence over all tools and generation (0.423542ms)
+✔ end-to-end member help chat, diagnosis, consent and measurement on a disposable workspace (6223.541166ms)
+✔ only valid, source-preserving guide translations reach a conversation (1.685042ms)
+✔ seat questions stay read-only, invoice link follow-up uses the right document type (0.690792ms)
+✔ retrieval uses the reviewed route and handles synonyms, typos, and exact error codes (6.626ms)
+✔ mixed-case error lookup and invoice recovery obey the same access checks (6.066042ms)
+✔ search and saved article lookup both recheck role, module, workspace, setup and plan (1.850083ms)
+✔ staff-only article workflow, concurrent review, withdrawal and aggregated suggestions (4860.365875ms)
+✔ Support tools inspect authorized records and recover only an already expired seat (8067.395167ms)
+✔ support context only includes approved record references and machine codes (0.354083ms)
+✔ signed-in setup opens contextual support only when enabled and skips workspace update polling (4.421708ms)
+✔ member ticket previews omit chat history and private attachment names, reject unsafe files (1.103167ms)
+✔ creating a ticket requires explicit trusted activation, keeps edits on failure and deduplicates retries (2.299125ms)
+✔ expired ticket previews retain edits and evidence, require a new submit or open an existing ticket (3.451417ms)
+✔ support updates have an independent read marker scoped to account and studio (1.526ms)
+✔ loading or resuming a conversation never sends a request body with GET (3.65575ms)
+✔ operators can reply to open tickets once and filter resolved tickets (47.536125ms)
+✔ failed ticket loads can be retried and stale replies never replace a newer filter (1.622291ms)
+✔ private notes can assign and prioritize without sending a hidden reply, attachment or status (0.941ms)
+✔ reply and ticket updates never forward private notes (0.18325ms)
+✔ a text attachment must be valid, bounded and accompanied by a reply (1.803709ms)
+✔ edited drafts preserve revision and send only authoring fields (0.297459ms)
+✔ support rates distinguish empty samples from zero successful sessions (0.140667ms)
+✔ Studio and platform support flows in two isolated studios (28811.517084ms)

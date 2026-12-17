@@ -3,12 +3,10 @@ const Invoice = require("../models/Invoice");
 const StudioConfig = require("../models/StudioConfig");
 const { tokenHash } = require("../utils/quoteLifecycle");
 const { deliveryCandidates } = require("./deliveryCandidates");
-const {
-  mailerReady,
-  frontendOrigin,
-  sendStudioMail,
-  escapeHtml,
-} = require("./studioMailer");
+const { currentWorkspace } = require("../saas/tenantContext");
+const { hasFeature, assertFeature } = require("../saas/entitlements");
+const mailer = require("./studioMailer");
+const { frontendOrigin, escapeHtml } = mailer;
 const number = (i) =>
   i.documentNumber || `INV-${String(i._id).slice(-8).toUpperCase()}`;
 async function shareInvoice(invoice, { markSent = true } = {}) {
@@ -71,7 +69,8 @@ async function shareInvoice(invoice, { markSent = true } = {}) {
   });
 }
 async function sendInvoiceEmail(invoice, options = {}) {
-  if (!mailerReady())
+  if (options.channel === 'reminder') assertFeature(currentWorkspace(), 'paymentReminders');
+  if (!mailer.mailerReady())
     throw Object.assign(
       new Error(
         "Email is not configured. Connect the studio email service or share the invoice link.",
@@ -152,7 +151,7 @@ async function sendInvoiceEmail(invoice, options = {}) {
     }
   }
   try {
-    await sendStudioMail(delivery);
+    await mailer.sendStudioMail(delivery);
   } catch (err) {
     if (key)
       await Invoice.updateOne(
@@ -233,7 +232,7 @@ async function runInvoiceDeliveryJobs() {
       },
     },
   );
-  if (!mailerReady()) return;
+  if (!mailer.mailerReady()) return;
   const scheduled = await Invoice.find({
     "scheduledDelivery.state": "scheduled",
     "scheduledDelivery.at": { $lte: now },
@@ -299,6 +298,9 @@ async function runInvoiceDeliveryJobs() {
       );
     }
   }
+  // A downgrade pauses automated reminders, including for already issued invoices.
+  // Manually scheduled emails above still run.
+  if (!hasFeature(currentWorkspace(), 'paymentReminders')) return;
   // A persisted daily marker prevents repeat sends while the process ticks every minute.
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",

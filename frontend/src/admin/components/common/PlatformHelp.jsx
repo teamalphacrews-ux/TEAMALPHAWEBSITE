@@ -87,7 +87,7 @@ function Listing({ section, token, markRead }) {
 }
 
 const blank = { subject: '', description: '' };
-export default function PlatformHelp({ initialSection, token, markRead, onClose, returnFocusRef }) {
+export default function PlatformHelp({ initialSection, token, markRead, onClose, returnFocusRef, updatesOnly }) {
   const [section, setSection] = useState(initialSection);
   const [draft, setDraft] = useState(blank);
   const [busy, setBusy] = useState(false);
@@ -130,6 +130,10 @@ export default function PlatformHelp({ initialSection, token, markRead, onClose,
       setBusy(false);
     }
   }
+
+  if (updatesOnly) return <OperationsModal title="Studio X OS updates" className="sx-platform-help" onClose={onClose} returnFocusRef={returnFocusRef}>
+    <Listing section="bulletins" token={token} markRead={markRead} />
+  </OperationsModal>;
 
   return <OperationsModal title="Studio X OS support" className="sx-platform-help" onClose={onClose} busy={busy} returnFocusRef={returnFocusRef}>
     <div className="sx-help-tabs" role="group" aria-label="Support sections">

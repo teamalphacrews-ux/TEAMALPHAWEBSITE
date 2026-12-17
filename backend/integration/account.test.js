@@ -92,6 +92,8 @@ test('Studio OS account details and permanent deletion', {
     assert.match(user.workspace.id, /^[a-f0-9]{24}$/);
     return mongoose.connection.getClient().db('studio_' + user.workspace.id);
   }
+  // Simulate a Plus workspace for tests that need concurrent sessions or invitations.
+  const enablePlus = id => Workspace.updateOne({ _id: id }, { $set: { planId: 'studio', seatLimit: 3 } });
   async function signup(name) {
     const password = secret();
     const result = await call('POST', 'signup', null, {
@@ -120,6 +122,7 @@ test('Studio OS account details and permanent deletion', {
 
   await t.test('setup permits private account details, name edits and explicit deletion of an empty studio', async () => {
     const { user, token, password } = await signup('Solo');
+    await enablePlus(user.workspace.id);
     await details(null, 401);
     await call('PATCH', 'account', null, {}, 401);
     await remove(null, {}, 401);
@@ -212,6 +215,7 @@ test('Studio OS account details and permanent deletion', {
 
   await t.test('a team blocks owner deletion, but a staff member can leave without erasing shared work', async () => {
     const owner = await signup('Team');
+    await enablePlus(owner.user.workspace.id);
     await finishSetup(owner.token);
     const email = 'staff@example.test', password = secret();
     const invite = await call('POST', 'invitations', owner.token, { email, role: 'staff' }, 201);
@@ -264,6 +268,7 @@ test('Studio OS account details and permanent deletion', {
 
   await t.test('an inconsistent invitation seat rolls back deletion and a retry releases only the reserved seat', async () => {
     const host = await signup('Inviter');
+    await enablePlus(host.user.workspace.id);
     await finishSetup(host.token);
     const { user, token, password } = await signup('Invitee');
     const before = await details(token);
@@ -302,6 +307,7 @@ test('Studio OS account details and permanent deletion', {
       });
       const fresh = await call('POST', 'oauth/complete', null, { ticket, browserProof, studioName: 'Social' });
       const { user } = fresh, workspaceId = user.workspace.id;
+      await enablePlus(workspaceId);
       const account = await Account.findById(user.accountId);
       const workspace = await Workspace.findById(workspaceId);
       const membership = await Membership.findOne({ workspaceId, accountId: user.accountId });

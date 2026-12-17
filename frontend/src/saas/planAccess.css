@@ -1,0 +1,7 @@
+.sx-plan-emblem svg { width: 12px; height: 12px; }
+.studio-button.sx-plan-lock { min-height: 44px; gap: 8px; white-space: normal; }
+.sx-upgrade-price { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 0; }
+
+#studio-iphone-more .studio-more-shortcut[data-plan-locked] { grid-column: 1 / -1; }
+#studio-iphone-more .studio-more-shortcut .sx-plan-emblem { margin-inline-start: auto; }
+#studio-iphone-more .studio-more-shortcut[data-plan-locked] > span { min-width: 0; overflow-wrap: anywhere; }

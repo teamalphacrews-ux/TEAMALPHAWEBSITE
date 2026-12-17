@@ -174,7 +174,6 @@
   }
   @media (max-width: 768px) {
     .quote-builder-settings { padding: 0; }
-    .quote-builder-title-repeat { display: none; }
     .quote-builder-context {
       gap: 6px 16px;
       margin-block-start: 13px;

@@ -6,7 +6,7 @@ const { createGoogleOAuthHandlers, configuration } = require('../utils/oauthStat
 const { calendarCredential } = require('../utils/calendarCredentials');
 
 const sid = '1'.repeat(24), otherId = '2'.repeat(24), uid = '3'.repeat(24), account = '4'.repeat(24);
-const workspace = id => ({ _id:id, databaseName:'studio_' + id, ownerAccountId:account, state:'active', subscriptionStatus:'active' });
+const workspace = id => ({ _id:id, planId:'studio', databaseName:'studio_' + id, ownerAccountId:account, state:'active', subscriptionStatus:'active' });
 const env = { NODE_ENV:'production', SAAS_ENABLED:'true', VAULT_SECRET:'t'.repeat(32), FRONTEND_URL:'https://studio.example.test', SAAS_GOOGLE_CLIENT_ID:'studio.apps.googleusercontent.com', SAAS_GOOGLE_CLIENT_SECRET:'test-commercial-client', SAAS_GOOGLE_REDIRECT_URI:'https://api.example.test/api/saas/oauth/google/callback' };
 const models = { Workspace:{findOne:async q => [sid, otherId].includes(q._id) ? workspace(q._id) : null} };
 function response() {
@@ -171,5 +171,28 @@ test('stale poll cannot import events or emit status after disconnect or reconne
       assert.equal(queries.length,1);
       assert.equal(emissions.length,0);
     }
+  });
+});
+
+test('an in-flight Google calendar authorization, sync and exports stop on downgrade', async t => {
+  const starter = { ...workspace(sid), planId: 'starter' };
+  const registry = { Workspace: { findOne: async () => starter } };
+  for (const parameter of ['ticket', 'state']) {
+    const callback = scopedCalendarReturn(() => assert.fail('OAuth must stop before provider access'), parameter, registry);
+    const res = response();
+    await callback({ query: { [parameter]: 'cal.' + sid + '.' + 'a'.repeat(64) } }, res);
+    assert.equal(res.code, 403);
+  }
+  assert.equal(await activeCalendarOwner(starter, uid, registry), false);
+  t.mock.method(require('../services/studioArchiveGate'), 'withShared', work => work());
+  const User = require('../models/User');
+  const service = require('../services/googleCalendarService');
+  t.mock.method(User, 'findOne', () => assert.fail('an export must not load Google tokens'));
+  await runInWorkspace(starter, async () => {
+    await assert.rejects(attachCalendar(User, {}, {}, 'account', registry), { code: 'PLAN_UPGRADE_REQUIRED' });
+    await assert.rejects(service.getCalendarClient({ _id: uid }), { code: 'PLAN_UPGRADE_REQUIRED' });
+    assert.deepEqual(await service.pollGoogleCalendar({ _id: uid }), { success: false, code: 'PLAN_UPGRADE_REQUIRED' });
+    await service.syncToGoogle({}, 'CREATE', uid);
+    await service.setupGoogleWebhook({ _id: uid });
   });
 });

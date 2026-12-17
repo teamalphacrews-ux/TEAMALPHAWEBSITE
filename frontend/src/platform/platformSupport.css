@@ -20,6 +20,9 @@
   background: #f1f1f3; color: #50515b; font-weight: 550;
 }
 .sxPlatform .platformSupport .psStatus[data-state="Open"] { color: #8a5508; background: #fff1cf; }
+.sxPlatform .platformSupport .psStatus.psProSupport {
+  margin: 0 8px 4px 0; color: #553896; background: #f0eaff; width: fit-content;
+}
 .sxPlatform .platformSupport .psStatus[data-state="Published"],
 .sxPlatform .platformSupport .psStatus[data-state="Resolved"] { color: #176740; background: #e8f7ef; }
 .sxPlatform .platformSupport .psEmpty { text-align: center; padding: 40px 20px 64px; }

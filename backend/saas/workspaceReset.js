@@ -196,6 +196,7 @@ async function resetWorkspace(identity, actorId, sessionId, body) {
       }, { session, runValidators: true });
       if (updated.matchedCount !== 1) throw stale();
 
+      await require('./recordLimits').preserveUsageBeforeReset(session);
       await replaceTenantRecords({ database, workspaceId: workspace._id, session, revision: nextRevision, collections });
       await StudioConfig.create([defaultStudioProfile(workspace.name, account.email)], { session, ordered: true });
       await models.CalendarBinding.deleteMany({ workspaceId: workspace._id }, { session });

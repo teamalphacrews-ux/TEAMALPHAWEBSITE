@@ -51,7 +51,9 @@ const readiness = createRuntimeReadiness({
         'AdminSession', 'StudioBackup', 'RecoveryRecord', 'StudioProfileImage', 'DocumentCounter', 'Task', 'Notification', 'StudioOperationLease',
         'WhatsAppConnection', 'WhatsAppConversation', 'WhatsAppMessage', 'WhatsAppReceipt', 'WabbMessageAttempt', 'StudioPushDevice', 'FinanceReceipt'].map(name => require(`./models/${name}`)).concat(Object.values(require('./saas/models')))
         .concat(commercial ? [registration.RegistrationPolicy, registration.RegistrationRequest,
-            help.PlatformTicket, help.PlatformBulletin, require('./saas/platformHistory').PlatformHistory] : [])
+            help.PlatformTicket, help.PlatformBulletin,
+            ...(require('./saas/supportCore').enabled() ? [require('./saas/supportCore').SupportIssue,
+                require('./saas/supportCore').SupportAudit, require('./saas/supportArticles').SupportArticle] : []), require('./saas/platformHistory').PlatformHistory] : [])
 });
 app.use(compression()); // Compress all responses
 const server = require('http').createServer(app);
@@ -102,7 +104,7 @@ const studioCors = cors({
         }
     },
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "x-auth-token", "Authorization", "x-sheet-id", "x-sheet-name"],
+    allowedHeaders: ["Content-Type", "x-auth-token", "Authorization", "x-sheet-id", "x-sheet-name", "X-Support-Action", "X-Studio-Device"],
     credentials: true
 });
 app.use((req, res, next) => {
@@ -218,6 +220,7 @@ readiness.initialize(() => {
         try {
             await forEachWorkspace(async workspace => {
                 if (commercialCalendar !== Boolean(workspace)) return;
+                if (!require('./saas/entitlements').hasFeature(workspace, 'googleCalendar')) return;
                 if (workspace && !['active', 'trialing'].includes(require('./saas/plans').accessStatus(workspace))) return;
                 await archiveGate.withShared(async () => {
                     const filter = { googleRefreshToken: { $type: 'string', $ne: '' }, accountDisabled: { $ne: true } };

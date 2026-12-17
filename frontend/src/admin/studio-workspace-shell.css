@@ -187,7 +187,7 @@ html:has(#sx-workspace-shell .studio-topbar) {
   max-block-size: none;
   overscroll-behavior: contain;
 }
-#sx-workspace-shell .studio-notification-list a > div {
+#sx-workspace-shell .studio-notification-list > * > div {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }

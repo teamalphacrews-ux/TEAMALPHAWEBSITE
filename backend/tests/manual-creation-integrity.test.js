@@ -99,6 +99,9 @@ test('manual create retries reuse committed records, reject conflicts and preser
   const { runInWorkspace, workspaceDatabase } = require('../saas/tenantContext');
   const tenantId = String(new mongoose.Types.ObjectId());
   const databaseName = workspaceDatabase(tenantId);
+  const { Workspace } = require('../saas/models');
+  await Workspace.create({ _id: tenantId, name: 'Retry studio', state: 'active', slug: tenantId, databaseName,
+    ownerAccountId: new mongoose.Types.ObjectId(), planId: 'starter', trialEndsAt: new Date(Date.now() + 86400000) });
   const { manualCreation } = require('../utils/manualCreation');
   try {
     await runInWorkspace({ _id: tenantId, databaseName }, async () => {
@@ -112,6 +115,8 @@ test('manual create retries reuse committed records, reject conflicts and preser
       assert.equal((await attempt()).replayed, true);
       assert.equal(Receipt.db.name, databaseName);
       assert.equal(await Receipt.countDocuments(), 1);
+      const { recordUsage } = await Workspace.findById(tenantId).select('+recordUsage').lean();
+      assert.equal(Object.values(recordUsage).reduce((total, period) => total + period.clients, 0), 1);
     });
   } finally { await mongoose.connection.useDb(databaseName, { useCache: true }).dropDatabase(); }
 });

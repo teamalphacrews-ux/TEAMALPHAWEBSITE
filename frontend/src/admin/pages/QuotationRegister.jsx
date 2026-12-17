@@ -1,5 +1,6 @@
 import { ArrowUpRight, Copy, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useRecordCreation } from '../../saas/RecordAllowance';
 import StudioButton from '../components/common/StudioButton';
 import StudioSelect from '../components/common/StudioSelect';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
@@ -15,6 +16,7 @@ export default function QuotationRegister({
   onChange, onClear, onRetry, onRetryDraftContext, onNew, canWrite, canUseTemplates, quoteLink,
 }) {
   const filtered = Boolean(search.trim()) || filter !== 'All';
+  const { meter, guard } = useRecordCreation('quotations', canWrite);
   const total = counts.All;
   const countLabel = (filtered ? rows.length + ' of ' : '') + total + (total === 1 ? ' quote' : ' quotes');
   const ready = !loading && !error;
@@ -26,9 +28,10 @@ export default function QuotationRegister({
       </div>
       <div className="quote-register-heading-actions workspace-register-actions">
         {canUseTemplates && <Link className="studio-button" to="/admin/quote-templates"><Copy size={16} aria-hidden="true" />Templates</Link>}
-        {canWrite && <StudioButton id="new-quotation" type="button" variant="primary" icon={Plus} onClick={onNew}>New quote</StudioButton>}
+        {canWrite && <StudioButton id="new-quotation" type="button" variant="primary" icon={Plus} onClick={guard(onNew)}>New quote</StudioButton>}
       </div>
     </header>
+    {meter}
     {missingQuote && <WorkspaceError error="This quote could not be found. Choose a quotation below." />}
     <WorkspaceError error={draftContextError} retry={onRetryDraftContext} />
     <div className="quote-register-toolbar" aria-label="Quotation filters" role="group">

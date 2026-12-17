@@ -1,6 +1,6 @@
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ImagePlus, LogOut, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, ImagePlus, LogOut, RotateCcw } from 'lucide-react';
 import { useLoginWelcome } from './useLoginWelcome';
 import { useAuth } from '../context/AuthContext';
 import { normalizeOverviewPreferences } from '../utils/overviewPreferences';
@@ -11,6 +11,9 @@ import { installStudioBrowserTheme } from '../utils/studioBrowserTheme';
 import RestartPreviewLink from './RestartPreviewLink';
 import { changedSetupFields } from './studioSetupAccess';
 import { saasRequest } from './api';
+import SupportProvider from '../admin/components/common/SupportProvider';
+import HelpWithError from '../admin/components/common/HelpWithError';
+import { useSupport } from '../admin/components/common/useSupport';
 import './studioSetup.css';
 
 const steps = [
@@ -77,6 +80,18 @@ function setupTheme(storageKey, media) {
   return media.matches ? 'dark' : 'light';
 }
 
+function SetupHelp() {
+  const { enabled, open } = useSupport();
+  if (!enabled) return null;
+  return <button type="button" className="studio-setup-signout studio-setup-help" aria-label="Help & Support"
+    title="Help & Support" aria-haspopup="dialog" onClick={event => {
+      event.currentTarget.focus({ preventScroll: true });
+      open();
+    }}>
+    <CircleHelp size={19} aria-hidden="true" /><span>Help &amp; Support</span>
+  </button>;
+}
+
 export function StudioSetupFrame({ children, onSignOut, workspacePicker }) {
   const { user } = useAuth();
   const loginWelcome = useLoginWelcome();
@@ -102,9 +117,10 @@ export function StudioSetupFrame({ children, onSignOut, workspacePicker }) {
     document.title = 'Studio setup · Studio X OS';
     return () => { document.title = previous; };
   }, []);
-  return <div className="studio-setup" data-studio-theme={theme}>
+  return <SupportProvider setupTheme={theme}><div className="studio-setup" data-studio-theme={theme}>
     <header className="studio-setup-header"><StudioProductBrand />
       <div className="studio-setup-account">{workspacePicker}
+        <SetupHelp />
         <RestartPreviewLink className="studio-setup-signout" />
         {onSignOut && <button type="button" className="studio-setup-signout" onClick={onSignOut}><LogOut size={16} aria-hidden="true" />Sign out</button>}
       </div>
@@ -113,7 +129,7 @@ export function StudioSetupFrame({ children, onSignOut, workspacePicker }) {
       {loginWelcome && <p className="studio-setup-welcome" dir="auto">{loginWelcome}</p>}
       {children}
     </main>
-  </div>;
+  </div></SupportProvider>;
 }
 
 function SetupField({ name, value, onChange, error }) {
@@ -178,7 +194,7 @@ function LogoField({ value, onChange, disabled, onBusyChange, sessionToken, vali
         <button type="button" id="studio-setup-logoUrl" aria-describedby={error || validationError ? 'studio-setup-logo-error' : undefined} disabled={disabled || uploading} onClick={() => fileInput.current?.click()}>{uploading ? 'Uploading logo…' : hasLogo ? 'Replace logo' : 'Upload logo'}</button>
         {hasLogo && <button type="button" disabled={disabled || uploading} onClick={() => { onChange('logoUrl', ''); setError(''); }}>Remove</button>}
       </div>
-      {(error || validationError) && <span id="studio-setup-logo-error" role="alert" className="studio-setup-error">{error || validationError}</span>}
+      {(error || validationError) && <span id="studio-setup-logo-error" role="alert" className="studio-setup-error">{error || validationError} <HelpWithError /></span>}
     </div>
   </div>;
 }
@@ -323,7 +339,7 @@ export default function StudioSetup({ onComplete, onReturn, onSignOut, workspace
     {review && <button type="button" className="studio-setup-back studio-setup-return" disabled={busy}
       onClick={() => { if (confirmDiscard('Return to Settings')) onReturn(); }}><ArrowLeft size={16} aria-hidden="true" />Return to Settings</button>}
     {!values ? <section className="studio-setup-message" aria-busy={!error}><h1>{title}</h1>
-      {error ? <><p role="alert">{error}</p><button type="button" className="studio-setup-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button></> : <p role="status">Loading studio details…</p>}
+      {error ? <><p role="alert">{error} <HelpWithError /></p><button type="button" className="studio-setup-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button></> : <p role="status">Loading studio details…</p>}
     </section> : <div className="studio-setup-layout">
       <aside className="studio-setup-overview">
         <h1>{title}</h1>
@@ -351,7 +367,7 @@ export default function StudioSetup({ onComplete, onReturn, onSignOut, workspace
             </div></>}
           {step === 3 && <><div className="studio-setup-pair">{field('quotationPrefix')}{field('invoicePrefix')}</div><div className="studio-setup-pair">{field('quotationValidityDays')}{field('invoiceDueDays')}</div>{field('gstin')}</>}
         </fieldset>
-        {error && <p className="studio-setup-error" role="alert">{error}</p>}
+        {error && <p className="studio-setup-error" role="alert">{error} <HelpWithError /></p>}
         {needsReload && <button type="button" className="studio-setup-secondary" disabled={busy} onClick={() => {
           if (confirmDiscard('Reload saved details')) setRetry(value => value + 1);
         }}>Reload saved details</button>}

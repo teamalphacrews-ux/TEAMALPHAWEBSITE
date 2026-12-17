@@ -8,6 +8,9 @@ const { invoiceIssuer } = require("../utils/invoiceBranding");
 const auth = require("../middleware/auth");
 const requireAdmin = require("../middleware/requireAdmin");
 const invoiceValues = require("../utils/invoiceValues");
+const { protectPaymentReminders } = require('../saas/reminderAccess');
+const { currentWorkspace } = require('../saas/tenantContext');
+const { hasFeature } = require('../saas/entitlements');
 const {
   shareInvoice,
   sendInvoiceEmail,
@@ -19,7 +22,9 @@ const wrap = (fn) => async (req, res) => {
   try {
     await fn(req, res);
   } catch (err) {
+    if (require('../saas/recordLimits').sendLimit(res, err)) return;
     res.status(err.status || (err.name === "CastError" ? 404 : 500)).json({
+      ...(err.code === 'PLAN_UPGRADE_REQUIRED' && { code: err.code, feature: err.feature, requiredPlan: err.requiredPlan }),
       error: err.status
         ? err.message
         : "Unable to complete invoice request. Please retry.",
@@ -121,6 +126,7 @@ router.post(
     const studio = await StudioConfig.findOne({ key: "studio" }) || {};
     const { invoiceWithDefaults, clientLinkOptions } = require('../utils/documentDefaults');
     const values = invoiceWithDefaults(req.body, studio, invoiceValues);
+    protectPaymentReminders(values);
     if (values.discount > 0) await require('../services/studioSecurity').assertPermission(req.user.id, 'discounts');
     if (values.documentStatus === 'Sent') await require('../services/studioSecurity').assertPermission(req.user.id, 'invoiceIssue');
     if (!values.issuer)
@@ -128,24 +134,27 @@ router.post(
         studio,
       );
     await linked(values);
-    const i = new Invoice(creationId ? { ...values, _id: creationId } : values);
-    i.clientLinkOptions = clientLinkOptions(studio);
-    const { nextDocumentNumber, persistNumberedInvoice } = require("../services/documentNumbering");
-    let created = false;
+    const { nextDocumentNumber, persistNumberedInvoice, withDocumentWrite } = require("../services/documentNumbering");
     try {
-      const save = async documentNumber => {
-        if (documentNumber) i.documentNumber = documentNumber;
-        const invoice = await i.save();
-        created = true;
-        return invoice;
+      let created;
+      const save = async (documentNumber, session) => {
+        const draft = new Invoice(creationId ? { ...values, _id: creationId } : values);
+        draft.clientLinkOptions = clientLinkOptions(studio);
+        draft.documentNumber = documentNumber;
+        created = session ? await draft.save({ session }) : await draft.save();
+        return created;
       };
-      const invoice = creationId && !i.documentNumber
-        ? await persistNumberedInvoice({ invoiceId: creationId, studio, date: i.invoiceDate, persist: save })
-        : await save(i.documentNumber || await nextDocumentNumber("invoice", studio, i.invoiceDate, Invoice));
-      if (!created) return sendCreationReplay(res, invoice);
+      const invoice = creationId && !values.documentNumber
+        ? await persistNumberedInvoice({ invoiceId: creationId, studio, date: values.invoiceDate, persist: save })
+        : await withDocumentWrite(Invoice, async session => {
+            const number = values.documentNumber || await nextDocumentNumber('invoice', studio, values.invoiceDate, Invoice, session);
+            return save(number, session);
+          });
+      // A transaction retry may return another request's committed document.
+      if (invoice !== created) return sendCreationReplay(res, invoice);
       res.status(201).json(invoice);
     } catch (err) {
-      if (creationId && err.code === 11000) {
+      if (creationId && (err.code === 11000 || err.feature === 'records')) {
         const previous = await Invoice.findById(creationId);
         if (previous) return sendCreationReplay(res, previous);
       }
@@ -163,6 +172,7 @@ router.put(
     const i = await load(req.params.id);
     checkEditVersion(req.body, i);
     const values = invoiceValues(req.body, i.toObject());
+    protectPaymentReminders(values, i);
     if (values.discountType !== i.discountType || Number(values.discountValue || 0) !== Number(i.discountValue ?? i.discount ?? 0)) await require('../services/studioSecurity').assertPermission(req.user.id, 'discounts');
     if (values.documentStatus === 'Sent' && i.documentStatus !== 'Sent') await require('../services/studioSecurity').assertPermission(req.user.id, 'invoiceIssue');
     if (!values.issuer)
@@ -364,11 +374,15 @@ router.post(
       status: "Pending",
       advancePaid: 0,
     });
-    const copy = new Invoice(values);
+    if (!hasFeature(currentWorkspace(), 'paymentReminders')) values.paymentReminders = false;
     const studio = await StudioConfig.findOne({ key: 'studio' }) || {};
-    copy.clientLinkOptions = require('../utils/documentDefaults').clientLinkOptions(studio);
-    copy.documentNumber = await require('../services/documentNumbering').nextDocumentNumber('invoice', studio, copy.invoiceDate, Invoice);
-    await copy.save();
+    const { nextDocumentNumber, withDocumentWrite } = require('../services/documentNumbering');
+    const copy = await withDocumentWrite(Invoice, async session => {
+      const draft = new Invoice(values);
+      draft.clientLinkOptions = require('../utils/documentDefaults').clientLinkOptions(studio);
+      draft.documentNumber = await nextDocumentNumber('invoice', studio, draft.invoiceDate, Invoice, session);
+      return session ? draft.save({ session }) : draft.save();
+    });
     res.status(201).json(copy);
   }),
 );

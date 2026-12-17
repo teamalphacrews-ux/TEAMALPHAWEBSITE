@@ -1,0 +1,261 @@
+#sx-support-layer .sx-assist-scroll {
+  flex: 1;
+  min-height: 140px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 22px var(--help-gutter);
+  overflow-wrap: anywhere;
+}
+#sx-support-layer .sx-assist-scroll h3 {
+  font-size: clamp(21px, 5.6vw, 25px);
+  line-height: 1.23;
+  letter-spacing: -0.035em;
+  font-weight: 650;
+  text-wrap: balance;
+  margin: 10px 0 20px;
+}
+#sx-support-layer .sx-assist-scroll p {
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+#sx-support-layer .sx-assist-scroll :is(button, summary, a) {
+  cursor: pointer;
+}
+#sx-support-layer .sx-assist-scroll a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: inherit;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+#sx-support-layer .sx-assist-scroll :is(.sx-ask-choices button, .sx-past button, summary) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: start;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 0;
+  background: none;
+  font: inherit;
+  font-weight: 540;
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+  list-style: none;
+}
+#sx-support-layer .sx-assist-scroll summary::-webkit-details-marker {
+  display: none;
+}
+#sx-support-layer .sx-assist-scroll :is(button, summary) svg:last-child {
+  margin-inline-start: auto;
+  flex: none;
+}
+#sx-support-layer .sx-assist-scroll details[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+#sx-support-layer .sx-assist-scroll .sx-ask-choices button {
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: var(--studio-surface);
+  margin-bottom: 7px;
+}
+#sx-support-layer .sx-assist-scroll .sx-ask-choices button:hover {
+  background: var(--studio-surface-2);
+}
+#sx-support-layer .sx-past {
+  margin-top: 24px;
+}
+#sx-support-layer .sx-past small {
+  margin-inline-start: auto;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#sx-support-layer .sx-past button,
+#sx-support-layer .sx-guide {
+  border-bottom: 1px solid var(--studio-border);
+}
+#sx-support-layer .sx-past summary,
+#sx-support-layer .sx-aside,
+#sx-support-layer .sx-past small,
+#sx-support-layer .sx-ask-rating,
+#sx-support-layer .sx-ask-toolbar,
+#sx-support-layer .sx-ask-status {
+  color: var(--studio-muted);
+  font-size: 13px;
+}
+#sx-support-layer .sx-guide ol {
+  margin: 4px 0 8px;
+  padding-inline-start: 20px;
+}
+#sx-support-layer .sx-guide li {
+  margin-bottom: 8px;
+}
+#sx-support-layer .sx-guide summary {
+  font-weight: 620;
+}
+#sx-support-layer .sx-guide-stack {
+  margin: 12px 0;
+}
+#sx-support-layer .sx-ask-toolbar,
+#sx-support-layer .sx-ask-actions,
+#sx-support-layer .sx-ask-rating,
+#sx-support-layer .sx-ask-status,
+#sx-support-layer .sx-article-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#sx-support-layer .sx-ask-toolbar {
+  justify-content: space-between;
+  padding: 6px var(--help-gutter);
+}
+#sx-support-layer .sx-ask-actions {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+#sx-support-layer .sx-ask-rating {
+  margin-top: 14px;
+}
+#sx-support-layer .sx-ask-rating button {
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+#sx-support-layer .sx-ask-rating button[aria-pressed='true'] {
+  background: var(--studio-text);
+  color: var(--studio-canvas);
+}
+#sx-support-layer .sx-ask-turn {
+  margin-bottom: 16px;
+}
+#sx-support-layer .sx-assist-scroll .sx-ask-user {
+  margin: 0 0 19px auto;
+  width: fit-content;
+  max-width: 90%;
+  background: var(--studio-surface-2);
+  border-radius: 18px 18px 5px 18px;
+  padding: 12px 15px;
+}
+#sx-support-layer .sx-ask-status {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+#sx-support-layer .sx-ask-preview {
+  margin-top: 16px;
+}
+#sx-support-layer .sx-ask-composer {
+  padding: 10px var(--help-gutter) 14px;
+  flex: none;
+}
+#sx-support-layer .sx-ask-composer > div,
+#sx-support-layer .sx-article-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--studio-border);
+  border-radius: 20px;
+  padding: 8px 10px 8px 14px;
+  background: var(--studio-surface);
+}
+#sx-support-layer :is(.sx-ask-composer > div, .sx-article-search):focus-within {
+  outline: 2px solid var(--studio-text);
+  outline-offset: 2px;
+}
+#sx-support-layer .sx-ask-composer textarea,
+#sx-support-layer .sx-article-search input {
+  min-width: 0;
+  min-height: 40px;
+  width: 100%;
+  flex: 1;
+  border: 0;
+  padding: 5px 0;
+  box-shadow: none;
+  outline: none;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--studio-text);
+  resize: none;
+}
+#sx-support-layer .sx-ask-composer button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  flex: none;
+  border-radius: 50%;
+}
+#sx-support-layer .sx-ask-composer small {
+  display: block;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--studio-muted);
+  margin-top: 8px;
+}
+#sx-support-layer .sx-ask-progress:empty {
+  height: 0;
+}
+#sx-support-layer .sx-ask-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--studio-surface);
+  border-radius: 18px 18px 18px 5px;
+  color: var(--studio-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+#sx-support-layer .sx-ask-typing span {
+  display: flex;
+  gap: 4px;
+}
+#sx-support-layer .sx-ask-typing i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #sx-support-layer .sx-ask-typing i {
+    animation: sx-ask-dot 1s ease-in-out infinite;
+  }
+  #sx-support-layer .sx-ask-typing i:nth-child(2) {
+    animation-delay: 130ms;
+  }
+  #sx-support-layer .sx-ask-typing i:nth-child(3) {
+    animation-delay: 260ms;
+  }
+  @keyframes sx-ask-dot {
+    0%,
+    60%,
+    100% {
+      opacity: 0.5;
+      transform: translateY(0);
+    }
+    30% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
+  }
+}
+@media (max-height: 540px) {
+  #sx-support-layer .sx-ask-composer {
+    padding-block: 6px;
+  }
+  #sx-support-layer .sx-assist-scroll {
+    padding-block: 8px;
+  }
+}
+#sx-support-layer .sx-assist-scroll .sx-ask-check {
+  margin-top: 18px;
+}
+#sx-support-layer .sx-guide ol {
+  list-style-type: decimal;
+}

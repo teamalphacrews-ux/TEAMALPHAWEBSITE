@@ -29,6 +29,7 @@ function harness({ config = ready, loading = false, error = '', hash = '', reque
     './AuthFrame': { SignupFrame: component('SignupFrame'), PasswordField: component('PasswordField') },
     './EmailCodeForm': { AuthMethodSwitch: component('AuthMethodSwitch'), EmailCodeForm: component('EmailCodeForm') },
     './api': { saasRequest: (path, options) => { requests.push({ path, ...options }); return request(path, options); }, isWorkspaceSession: value => Boolean(value?.token && value?.user?.workspace), openWorkspaceSession: async (value, options) => { sessions.push({ value, options }); }, roleLabel() {}, safeDate() {} },
+    './PlanEmblem': { PlanName: component('PlanName') },
     './socialAuthFlow': socialFlow, './publicAuthConfig': providerConfig, './signupIntent': signupIntent,
     './usePublicConfig': { usePublicConfig: () => ({ config, loading, error, retry() {} }) },
     './productLinks': { PRODUCT_HELP_LINKS: { support: 'https://example.test/support' } },

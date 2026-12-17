@@ -1,4 +1,6 @@
 const { basisPointAmount } = require('./paise');
+const { currentWorkspace } = require('../saas/tenantContext');
+const { hasFeature } = require('../saas/entitlements');
 const DAY = 86400000;
 const { DEFAULTS } = require('./studioSettings');
 const plain = value => value?.toObject?.() || value || {};
@@ -35,9 +37,9 @@ function automationDefaults(studio = {}) {
   const value = plain(studio.automation);
   return {
     autoCreateInvoice: value.autoCreateInvoice !== false,
-    quoteRemindersEnabled: value.quoteRemindersEnabled === true,
+    quoteRemindersEnabled: value.quoteRemindersEnabled === true && hasFeature(currentWorkspace(), 'quoteReminders'),
     quoteReminderDays: value.quoteReminderDays || [3, 7, 14, 21, 30],
-    invoiceRemindersEnabled: value.invoiceRemindersEnabled === true,
+    invoiceRemindersEnabled: value.invoiceRemindersEnabled === true && hasFeature(currentWorkspace(), 'paymentReminders'),
     invoiceReminderDays: value.invoiceReminderDays || [3, 7, 14],
   };
 }

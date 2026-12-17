@@ -11,12 +11,16 @@ const auth = require("../middleware/auth");
 const requireAdmin = require("../middleware/requireAdmin");
 const validate = require("../utils/studioRecords");
 const modules = require('../utils/moduleAccess');
+const { protectQuoteReminders, protectReminderDefaults } = require('../saas/reminderAccess');
+const { currentWorkspace } = require('../saas/tenantContext');
+const { hasFeature } = require('../saas/entitlements');
 const router = express.Router();
 router.use(auth, requireAdmin);
 const wrap = (fn) => async (req, res) => {
   try {
     await fn(req, res);
   } catch (error) {
+    if (require('../saas/recordLimits').sendLimit(res, error)) return;
     res
       .status(
         error.status ||
@@ -27,6 +31,7 @@ const wrap = (fn) => async (req, res) => {
               : 500),
       )
       .json({
+        ...(error.code === 'PLAN_UPGRADE_REQUIRED' && { code: error.code, feature: error.feature, requiredPlan: error.requiredPlan }),
         error: error.status
           ? error.message
           : error.code === 11000
@@ -150,12 +155,25 @@ router.put(
       const { quotePresets, ...settings } = validate.settings(req.body);
       const presetUpdates = Object.entries(quotePresets || {}).map(([group, list]) => [`quotePresets.${group}`, list]);
       values = { ...settings, ...Object.fromEntries(presetUpdates) };
+      // The personal time zone picker does not edit the studio’s time zone.
+      if (currentWorkspace()) delete values.timezone;
+      if (values.automation && (!hasFeature(currentWorkspace(), 'quoteReminders') || !hasFeature(currentWorkspace(), 'paymentReminders'))) {
+        const previous = await StudioConfig.findOne({ key: 'studio' }, 'automation');
+        protectReminderDefaults(values, previous?.automation);
+      }
     }
-    res.json(await StudioConfig.findOneAndUpdate(
-        { key: "studio" },
-        { $set: values },
-        { upsert: true, new: true, runValidators: true },
-      ));
+    // The editor saves the full template array. A second browser editing an
+    // older copy must not overwrite a teammate's newly saved template.
+    const filter = { key: "studio" };
+    if (currentWorkspace() && values.productionDefaults && typeof req.body.updatedAt === "string")
+      filter.updatedAt = new Date(req.body.updatedAt);
+    const saved = await StudioConfig.findOneAndUpdate(
+      filter,
+      { $set: values },
+      { upsert: !filter.updatedAt, new: true, runValidators: true },
+    );
+    if (!saved) return res.status(409).json({ error: "Studio settings changed. Reload before editing production templates." });
+    res.json(saved);
   }),
 );
 router.get(
@@ -229,6 +247,7 @@ router.post(
     const { quoteDefaults, clientLinkOptions } = require("../utils/documentDefaults");
     const { invoiceIssuer } = require("../utils/invoiceBranding");
     const values = validate.quotation({ ...quoteDefaults(studio, req.body.issueDate || new Date()), ...req.body });
+    protectQuoteReminders(values);
     authorizeQuoteDeliveryTasks(values, req.user);
     if (values.discountPaise > 0) await require('../services/studioSecurity').assertPermission(req.user.id, 'discounts');
     if (["Sent", "Accepted"].includes(values.status))
@@ -240,8 +259,9 @@ router.post(
       );
     if (!require('../utils/moduleAccess').hasModule(req.user, 'invoices')) values.autoCreateInvoice = false;
     await require("./quoteWorkflowRoutes").references(values);
-    const documentNumber = values.documentNumber || await require("../services/documentNumbering").nextDocumentNumber("quotation", studio, values.issueDate, Quotation);
-    const quote = await Quotation.create({
+    const create = async session => {
+      const documentNumber = values.documentNumber || await require("../services/documentNumbering").nextDocumentNumber("quotation", studio, values.issueDate, Quotation, session);
+      const draft = {
         ...values,
         documentNumber,
         issuer: values.issuer || invoiceIssuer(studio),
@@ -256,9 +276,12 @@ router.post(
             changedAt: new Date(),
           },
         ],
-      });
-    await require("../services/enquiryPipeline").syncQuote(quote);
-    res.status(201).json(quote);
+      };
+      const quote = session ? (await Quotation.create([draft], { session }))[0] : await Quotation.create(draft);
+      await require("../services/enquiryPipeline").syncQuote(quote, session);
+      return quote;
+    };
+    res.status(201).json(currentWorkspace() ? await Quotation.db.transaction(create) : await create());
   }),
 );
 router.put(
@@ -278,6 +301,7 @@ router.put(
       throw Object.assign(new Error("A revision is required"), { status: 400 });
     const previous = await Quotation.findById(req.params.id);
     if (!previous) throw notFound();
+    protectQuoteReminders(values, previous);
     authorizeQuoteDeliveryTasks(values, req.user, previous.autoCreateDeliveryTasks === true);
     await require("./quoteWorkflowRoutes").references(values);
     if (previous.discountType !== values.discountType || Number(previous.discountValue || 0) !== Number(values.discountValue || 0) || Number(previous.discountPaise || 0) !== Number(values.discountPaise || 0))

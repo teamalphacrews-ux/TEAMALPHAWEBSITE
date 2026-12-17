@@ -1,3 +1,4 @@
+import { PlanLock } from "../../../saas/PlanLock";
 import { CalendarDays, MapPin, Pencil, Trash2, UsersRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { eventScheduleRange } from '../../../utils/eventSchedule';
@@ -6,14 +7,14 @@ import { OperationsModal } from '../operations/OperationsUI';
 import { WorkspaceError } from '../operations/WorkspaceUI';
 import './calendarEventDialogs.css';
 
-export function CalendarEventDetails({ event, timezone, dateLabel, eventTime, showCrew, onEdit, onRemove, onClose }) {
+export function CalendarEventDetails({ event, timezone, dateLabel, eventTime, showCrew, shootDayLocked, onEdit, onRemove, onClose }) {
   const { startDay, multiDay } = eventScheduleRange(event, timezone);
   const when = multiDay ? eventTime(event) : [dateLabel(startDay), eventTime(event)].filter(Boolean).join(' · ');
   return <OperationsModal title={event.title} className="calendar-event-dialog" onClose={onClose} footer={<>
     {onRemove && <StudioButton type="button" variant="destructive" icon={Trash2} onClick={onRemove}>Remove</StudioButton>}
-    {startDay && <Link to={'/admin/shoot-day?' + new URLSearchParams({ date: startDay })} className="studio-button">
+    {startDay && (shootDayLocked ? <PlanLock feature="shootDay">View shoot day</PlanLock> : <Link to={'/admin/shoot-day?' + new URLSearchParams({ date: startDay })} className="studio-button">
       <CalendarDays size={16} aria-hidden="true" /> View shoot day
-    </Link>}
+    </Link>)}
     {onEdit && <StudioButton type="button" variant="primary" icon={Pencil} onClick={onEdit}>Edit event</StudioButton>}
   </>}>
     <dl className="calendar-event-facts">

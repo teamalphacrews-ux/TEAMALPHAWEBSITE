@@ -3,7 +3,7 @@ import { expenseAllocation } from '../operations/insightData';
 import { rupees } from '../operations/workspaceData';
 import './financeReports.css';
 
-export default function ExpenseBreakdown({ entries, loading, unavailable, onCategory }) {
+export default function ExpenseBreakdown({ entries, loading, unavailable, onCategory, showBreakdown }) {
   const rows = expenseAllocation(entries);
   const expenses = rows.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
   const income = entries.reduce((sum, entry) => {
@@ -22,7 +22,7 @@ export default function ExpenseBreakdown({ entries, loading, unavailable, onCate
             <div><dt>Received income</dt><dd>{rupees(income)}</dd></div>
             <div><dt>Paid expenses</dt><dd>{rupees(expenses)}</dd></div>
           </dl>
-          {rows.length > 0 ? <>
+          {showBreakdown && (rows.length > 0 ? <>
             <h3>Expenses by category</h3>
             <ul className="finance-expense-list">
               {rows.map(row => (
@@ -37,7 +37,7 @@ export default function ExpenseBreakdown({ entries, loading, unavailable, onCate
                 </li>
               ))}
             </ul>
-          </> : <p className="finance-report-feedback">No paid expenses recorded yet.</p>}
+          </> : <p className="finance-report-feedback">No paid expenses recorded yet.</p>)}
         </>}
     </section>
   );

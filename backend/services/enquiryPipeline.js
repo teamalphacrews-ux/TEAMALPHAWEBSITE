@@ -88,16 +88,16 @@ function createPipeline({ Lead, Project, Contact, Quotation, Event }) {
     if (lead.status === "Converted") await Project.updateOne({ _id: project._id, status: "Inquiry" }, { $set: { status: "Booked" } }, options);
     return lead;
   }
-  async function syncQuote(quote) {
+  async function syncQuote(quote, session) {
     if (quote.studioProjectId) {
-      const lead = await ensureProject(quote.studioProjectId);
+      const lead = await ensureProject(quote.studioProjectId, session);
       quote.lead = lead._id;
       return lead;
     }
     if (!quote.lead) return null;
-    let lead = await Lead.findById(id(quote.lead));
+    let lead = await Lead.findById(id(quote.lead), null, { session });
     if (!lead) throw fail("The linked enquiry could not be found.");
-    if (lead.studioProjectId) return ensureProject(lead.studioProjectId);
+    if (lead.studioProjectId) return ensureProject(lead.studioProjectId, session);
     for (let attempt = 0; attempt < 4; attempt++) {
     const values = {};
     if (["Sent", "Accepted"].includes(quote.status) && lead.status !== "Archived") {
@@ -107,9 +107,9 @@ function createPipeline({ Lead, Project, Contact, Quotation, Event }) {
       });
     }
     if (!Object.keys(values).length) return lead;
-    const updated = await Lead.findOneAndUpdate({ _id: lead._id, status: lead.status }, { $set: values }, { new: true, runValidators: true });
+    const updated = await Lead.findOneAndUpdate({ _id: lead._id, status: lead.status }, { $set: values }, { new: true, runValidators: true, session });
     if (updated) return updated;
-    lead = await Lead.findById(lead._id);
+    lead = await Lead.findById(lead._id, null, { session });
     if (!lead) throw fail("The linked enquiry could not be found.");
     }
     throw fail("The enquiry changed. Please retry.");

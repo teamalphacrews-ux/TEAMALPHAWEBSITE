@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, CalendarDays, LayoutGrid, List, Plus, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useRecordCreation } from '../../saas/RecordAllowance';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import { canAccessStudioPath, hasModuleAccess } from '../../utils/moduleAccess';
 import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
@@ -57,6 +58,7 @@ function ProjectRegister({ user, pinKey, viewKey }) {
   const canReadClients = hasModuleAccess(user, 'contacts');
   const canReadProduction = IS_COMMERCIAL_DEPLOYMENT && hasModuleAccess(user, 'production');
   const canCreate = canReadClients && (!IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'projects'));
+  const { meter, guard } = useRecordCreation('projects', canCreate);
   const canCreateClient = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'contacts');
   const canDelete = IS_COMMERCIAL_DEPLOYMENT && canDeleteWorkspaceModule(user, 'projects');
   const { data, loading, error, reload } = useWorkspaceData(['/api/studio-projects']);
@@ -118,8 +120,9 @@ function ProjectRegister({ user, pinKey, viewKey }) {
         <WorkspaceMotionTitle>Projects</WorkspaceMotionTitle>
         <p className="directory-register-count" role="status">{!loading && !error && resultCount}</p>
       </div>
-      {canCreate && <StudioButton type="button" variant="primary" icon={Plus} onClick={() => setCreating(true)}>New project</StudioButton>}
+      {canCreate && <StudioButton type="button" variant="primary" icon={Plus} onClick={guard(() => setCreating(true))}>New project</StudioButton>}
     </div>
+    {meter}
     {!useTopbarSearch && <WorkspaceSearch value={query} onChange={setQuery} placeholder="Search projects" maxLength={512} />}
     <div className="directory-register-toolbar" role="group" aria-label="Project views and filters">
       {IS_COMMERCIAL_DEPLOYMENT && <RecordViewSwitch label="Project view" views={views} value={view} onChange={changeView}

@@ -1,3 +1,4 @@
+import HelpWithError from '../common/HelpWithError';
 import StudioButton from '../common/StudioButton';
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from 'react-dom';
@@ -53,7 +54,7 @@ export function OperationsModal({ title, description, onClose, children, footer,
   );
 }
 export function OperationsError({ children, onRetry }) {
-  return <div className="studio-error ops-error" role="alert"><AlertCircle size={17} /><span>{children}</span>{onRetry && <button type="button" onClick={onRetry}>Try again <ArrowUpRight size={14} /></button>}</div>;
+  return <div className="studio-error ops-error" role="alert"><AlertCircle size={17} /><span>{children}</span><HelpWithError />{onRetry && <button type="button" onClick={onRetry}>Try again <ArrowUpRight size={14} /></button>}</div>;
 }
 export function OperationsLoading({ label }) {
   return <div className="studio-empty ops-loading" role="status"><Loader2 size={23} className="ops-spin" /><span>{label}</span></div>;

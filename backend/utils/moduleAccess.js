@@ -47,8 +47,8 @@ function requestAllowed(user,req) {
   if(/\/(?:export|exports|backup|backups|recovery)(?:\/|$)/.test(path))return false;
   if(req.saas && ((path==='/api/saas/account' && ['GET','PATCH'].includes(method)) ||
     (path==='/api/saas/account/delete' && method==='POST')))return true;
-  if(req.saas && ((method==='GET' && ['/api/saas/help/tickets','/api/saas/help/bulletins'].includes(path)) ||
-    (method==='POST' && path==='/api/saas/help/tickets')))return true;
+  if(req.saas && require('../saas/supportAccess').memberPath(method,path))return true;
+  if(req.saas && path==='/api/saas/workspace/records' && method==='GET')return true;
   if(path==='/api/saas/setup'&&method==='GET')return true;
   if(req.saas?.workspace?.setupStep && ((path==='/api/saas/workspaces' && method==='GET') || (/^\/api\/saas\/workspaces\/[a-f\d]{24}\/switch$/.test(path) && method==='POST')))return true;
   if(under(path,'/api/studio/security')||path==='/api/admin-users/update-master'||under(path,'/api/saas'))return false;
@@ -78,19 +78,26 @@ function assertOperationalWrite(user,req) {
   for(const [moduleId,fields]of [['finance',financeFields],['galleries',galleryFields],['crew',['people']],['production',['tasks']]])if(!hasModule(user,moduleId)&&fields.some(field=>Object.hasOwn(req.body,field)))throw fail('Your account cannot change fields from a hidden module.');
   if(req.body.createAccount)throw fail('Only the studio owner can provision legacy client accounts.');
 }
-function sanitizeOperational(value,user) {
-  if(hasFullAccess(user)||value==null)return value;
-  const raw=typeof value.toJSON==='function'?value.toJSON():value;
-  if(Array.isArray(raw))return raw.map(item=>sanitizeOperational(item,user));
-  if(raw instanceof Date||typeof raw!=='object'||raw._bsontype||Buffer.isBuffer(raw))return raw;
+function omitFields(value, hidden) {
+  if (value == null) return value;
+  const raw = typeof value.toJSON === 'function' ? value.toJSON() : value;
+  if (Array.isArray(raw)) return raw.map(item => omitFields(item, hidden));
+  if (raw == null || typeof raw !== 'object' || raw instanceof Date || raw._bsontype || Buffer.isBuffer(raw)) return raw;
+  return Object.fromEntries(Object.entries(raw)
+    .filter(([key]) => !hidden.has(key))
+    .map(([key, item]) => [key, omitFields(item, hidden)]));
+}
+const crewFields = new Set(['people', 'teamMembers', 'assignee', 'crew', 'roster']);
+function sanitizeOperational(value,user,hideCrew=false) {
+  if(hasFullAccess(user))return hideCrew ? omitFields(value, crewFields) : value;
   const hidden=new Set(['password','passwordHash','vaultPassword','iv','cloudPassword','googleAccessToken','googleRefreshToken']);
   if(!hasModule(user,'finance'))financeFields.forEach(key=>hidden.add(key));
   if(!hasModule(user,'quotations'))[...quoteFields,'sourceQuotation'].forEach(key=>hidden.add(key));
   if(!hasModule(user,'invoices'))['invoiceId','invoiceGeneratedAt','invoiceReady'].forEach(key=>hidden.add(key));
   if(!hasModule(user,'galleries'))galleryFields.forEach(key=>hidden.add(key));
   if(!hasModule(user,'production'))hidden.add('tasks');
-  if(!hasModule(user,'crew'))['people','teamMembers','assignee','crew','roster'].forEach(key=>hidden.add(key));
-  return Object.fromEntries(Object.entries(raw).filter(([key])=>!hidden.has(key)).map(([key,item])=>[key,sanitizeOperational(item,user)]));
+  if(hideCrew||!hasModule(user,'crew'))crewFields.forEach(key=>hidden.add(key));
+  return omitFields(value, hidden);
 }
 function safeSettings(value,user) {
   if(hasFullAccess(user)||value==null)return value;
@@ -102,9 +109,9 @@ function safeSettings(value,user) {
   if(hasModule(user,'production'))fields.add('productionDefaults');
   return Object.fromEntries(Object.entries(raw).filter(([key])=>fields.has(key)));
 }
-function installResponseProjection(req,res) {
-  if(req.moduleProjectionInstalled||hasFullAccess(req.user))return;
+function installResponseProjection(req,res,hideCrew=false) {
+  if(req.moduleProjectionInstalled||(!hideCrew&&hasFullAccess(req.user)))return;
   req.moduleProjectionInstalled=true;const json=res.json;
-  res.json=function(value){return json.call(this,sanitizeOperational(pathname(req)==='/api/studio/settings'?safeSettings(value,req.user):value,req.user));};
+  res.json=function(value){return json.call(this,sanitizeOperational(pathname(req)==='/api/studio/settings'?safeSettings(value,req.user):value,req.user,hideCrew));};
 }
 module.exports={MODULE_IDS,parseModuleAccess,isStudioOwner,accessFor,accessPayload,hasFullAccess,hasModule,canManageTeam,assertGrant,assertManagedTarget,assertTeamEmail,pathname,requestAllowed,assertOperationalWrite,sanitizeOperational,safeSettings,installResponseProjection};

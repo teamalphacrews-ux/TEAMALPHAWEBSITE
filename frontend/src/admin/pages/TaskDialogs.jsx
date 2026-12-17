@@ -1,3 +1,4 @@
+import { PlanLock } from "../../saas/PlanLock";
 import { useEffect, useId, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import StudioButton from '../components/common/StudioButton';
@@ -20,7 +21,7 @@ function FormFeedback({ error }) {
 
 export function TaskEditorDialog({
   task, form, setForm, onSave, onClose, saving, error, linkNotice, leads, projectLabel,
-  crew, canCrew, projectsLoading, crewLoading, projectError, crewError, retryProjects, retryCrew,
+  crew, canCrew, crewLocked, projectsLoading, crewLoading, projectError, crewError, retryProjects, retryCrew,
 }) {
   const id = useId();
   const link = useRef(null);
@@ -72,6 +73,7 @@ export function TaskEditorDialog({
             {stages.map(stage => <option key={stage}>{stage}</option>)}
           </StudioSelect>
         </label>
+        {crewLocked && <div className="task-form-wide"><PlanLock feature="crew">Assign crew</PlanLock></div>}
         {canCrew && <label className="studio-field task-form-wide"><span>Assigned crew member</span>
           <StudioSelect title="Assigned crew member" name="assignee" className="studio-input" value={form.assignee} disabled={Boolean(crewError || crewLoading)} onChange={event => change('assignee', event.currentTarget.value)}>
             <option value="">Not assigned</option>

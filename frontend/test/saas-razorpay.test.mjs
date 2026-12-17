@@ -1,9 +1,11 @@
+import * as planAccess from '../src/saas/planAccess.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { transformSync } from 'esbuild';
+import * as signupIntent from '../src/saas/signupIntent.js';
 import * as values from '../src/saas/workspaceValues.js';
 import { PRODUCT_HELP_LINKS } from '../src/saas/productLinks.js';
 
@@ -25,10 +27,7 @@ async function render({ role = 'owner', response = {}, status = 'trialing', curr
   const data = {
     role, members: [], workspace: { planId: 'studio', subscriptionStatus: current, ...access },
     billing: { mode: 'test', configured: true, checkout },
-    plans: [
-      { id: 'studio', name: 'Studio', currency: 'INR', monthlyAmount: 2500, configured: true },
-      { id: 'scale', name: 'Scale', currency: 'INR', monthlyAmount: 5000, configured: true },
-    ],
+    plans: signupIntent.STUDIO_PLANS.map(plan => ({ ...plan, configured: true })),
   };
   const opened = [], requests = [], successes = [], messages = [];
   class Checkout {
@@ -42,7 +41,7 @@ async function render({ role = 'owner', response = {}, status = 'trialing', curr
       requests.push({ path, body: options?.body });
       if (path === '/workspace') return data;
       if (path === '/billing/checkout') return {
-        keyId: 'rzp_test_fixture', subscriptionId: 'sub_Fixture', mode: 'test', currency: 'INR', monthlyAmount: 2500, ...response,
+        keyId: 'rzp_test_fixture', subscriptionId: 'sub_Fixture', mode: 'test', currency: 'INR', monthlyAmount: 399, ...response,
       };
       if (path === '/billing/verify') {
         data.workspace.subscriptionStatus = status;
@@ -67,7 +66,8 @@ async function render({ role = 'owner', response = {}, status = 'trialing', curr
     'react-hot-toast': Object.assign(text => messages.push(text), { success: text => successes.push(text) }),
     'react-router-dom': { useSearchParams: () => [new URLSearchParams()] },
     '../context/AuthContext': { useAuth: () => ({ user: { workspace: data.workspace, email: 'owner@example.test' } }) },
-    './api': api, './previewData': { createWorkspacePreview: () => ({}) }, './productLinks': { PRODUCT_HELP_LINKS },
+    './planAccess': planAccess, './PlanLock': {}, './MonthlyUsage': {}, './MemberPermissions': {}, './PlanHighlights': {}, './PlanEmblem': {},
+    './signupIntent': signupIntent, './api': api, './previewData': { createWorkspacePreview: () => ({}) }, './productLinks': { PRODUCT_HELP_LINKS },
     '../admin/components/operations/WorkspaceUI': {}, './release': {}, '../components/StudioProductBrand': {},
     './saas.css': {}, './studioTeamDesk.css': {},
   };
@@ -83,7 +83,7 @@ async function render({ role = 'owner', response = {}, status = 'trialing', curr
   const button = label => find(tree, item => item.type === 'button' && item.props.children?.[0] === label)?.props;
   const support = find(tree, item => item.type === 'a' && item.props.href === PRODUCT_HELP_LINKS.support);
   const accessNote = find(tree, item => item.type === 'p' && item.props.className === 'saas-help')?.props.children;
-  return { action: button('Test Studio'), requests, opened, successes, messages, button, support, rerender, accessNote };
+  return { action: button('Test Studio X Plus'), requests, opened, successes, messages, button, support, rerender, accessNote };
 }
 
 test('extra access is shown independently of paid renewal and never initiates checkout', async () => {
@@ -107,7 +107,7 @@ test('active and unresolved owners get support before any checkout, including fo
     const { support, action, button, requests } = await render(props);
     assert.ok(support);
     assert.equal(action, undefined);
-    assert.equal(button('Test Scale'), undefined);
+    assert.equal(button('Test Studio X Pro'), undefined);
     assert.equal(button('Resume checkout'), undefined);
     assert.deepEqual(requests.map(item => item.path), ['/workspace']);
   }
@@ -115,9 +115,9 @@ test('active and unresolved owners get support before any checkout, including fo
 });
 
 test('a pending plan can only resume that checkout', async () => {
-  const { button, requests, opened } = await render({ checkout: { status: 'pending', planId: 'scale' }, response: { monthlyAmount: 5000 } });
-  assert.equal(button('Test Studio'), undefined);
-  assert.equal(button('Test Scale'), undefined);
+  const { button, requests, opened } = await render({ checkout: { status: 'pending', planId: 'scale' }, response: { monthlyAmount: 699 } });
+  assert.equal(button('Test Studio X Plus'), undefined);
+  assert.equal(button('Test Studio X Pro'), undefined);
   const resume = button('Resume checkout');
   assert.equal(resume.disabled, false);
   await resume.onClick();
@@ -136,7 +136,7 @@ test('owner test checkout uses the displayed terms, locks repeated taps and wait
     assert.equal(opened[0].key, 'rzp_test_fixture');
     assert.equal(opened[0].name, 'Studio X OS');
     assert.match(opened[0].description, /Test mode/);
-    assert.deepEqual(JSON.parse(JSON.stringify(requests[1].body)), { planId: 'studio', mode: 'test', monthlyAmount: 2500 });
+    assert.deepEqual(JSON.parse(JSON.stringify(requests[1].body)), { planId: 'studio', mode: 'test', monthlyAmount: 399 });
     const receipt = { razorpay_subscription_id: 'sub_Fixture', razorpay_payment_id: 'pay_Fixture', razorpay_signature: 'signed' };
     await Promise.all([opened[0].handler(receipt), opened[0].handler(receipt)]);
     assert.equal(requests.length, 4);
@@ -144,7 +144,7 @@ test('owner test checkout uses the displayed terms, locks repeated taps and wait
     assert.equal(requests[3].path, '/workspace');
     rerender();
     assert.equal(button('Resume checkout'), undefined);
-    assert.equal(button('Test Scale'), undefined);
+    assert.equal(button('Test Studio X Pro'), undefined);
     if (status === 'active') assert.deepEqual(successes, ['Test subscription active']);
     else { assert.deepEqual(successes, []); assert.match(messages[0], /check activation/); }
   }
@@ -156,8 +156,8 @@ test('a callback for a different subscription never verifies or reopens checkout
   await opened[0].handler({ razorpay_subscription_id: 'sub_Other' });
   assert.deepEqual(requests.map(item => item.path), ['/workspace', '/billing/checkout']);
   rerender();
-  assert.equal(button('Test Studio'), undefined);
-  assert.equal(button('Test Scale'), undefined);
+  assert.equal(button('Test Studio X Plus'), undefined);
+  assert.equal(button('Test Studio X Pro'), undefined);
 });
 
 test('test checkout refuses live keys, changed mode, changed amount, changed currency and staff access', async () => {

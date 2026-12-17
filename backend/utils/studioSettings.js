@@ -118,7 +118,9 @@ function parseAdvancedSettings(body) {
   }
   if (body.productionDefaults !== undefined) {
     const p = defaultsFor('productionDefaults', body.productionDefaults);
-    if (!Array.isArray(p.templates) || p.templates.length > 20) fail('Save up to 20 production templates');
+    if (!Array.isArray(p.templates)) fail('Provide a list of production templates');
+    // The standalone deployment retains its existing cap. SaaS quotas are checked atomically on save.
+    if (p.templates.length > 20 && !require('../saas/tenantContext').currentWorkspace()) fail('Save up to 20 production templates');
     const ids = new Set();
     const templates = p.templates.map(template => {
       object(template, 'production template'); const id = text(template.id, 'template ID', 80); const name = text(template.name, 'template name', 120);

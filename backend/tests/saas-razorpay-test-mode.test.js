@@ -9,11 +9,11 @@ const { subscriptionBilling, plans } = require('../saas/plans');
 const env = {
   NODE_ENV: 'test', SAAS_ENABLED: 'true', SAAS_RAZORPAY_MODE: 'test',
   RAZORPAY_KEY_ID: 'rzp_test_fixture', RAZORPAY_KEY_SECRET: 'fixture-secret', RAZORPAY_WEBHOOK_SECRET: 'fixture-hook',
-  SAAS_STUDIO_MONTHLY_INR: '2500', RAZORPAY_STUDIO_PLAN_ID: 'plan_Fixture',
+  SAAS_STUDIO_MONTHLY_INR: '399', RAZORPAY_STUDIO_PLAN_ID: 'plan_Fixture',
 };
 const workspaceId = 'a'.repeat(24);
 const subscriptionId = 'sub_Fixture';
-const checkout = { planId: 'studio', mode: 'test', monthlyAmount: 2500 };
+const checkout = { planId: 'studio', mode: 'test', monthlyAmount: 399 };
 const sign = (secret, value) => crypto.createHmac('sha256', secret).update(value).digest('hex');
 function receipt(id = subscriptionId) {
   return { razorpay_subscription_id: id, razorpay_payment_id: 'pay_Fixture',
@@ -33,7 +33,7 @@ function fixture(t) {
     const root = 'https://api.razorpay.com/v1/';
     assert.equal(request.headers.Authorization, 'Basic ' + Buffer.from(env.RAZORPAY_KEY_ID + ':' + env.RAZORPAY_KEY_SECRET).toString('base64'));
     if (url === root + 'plans/' + provider.plan_id) return Response.json({
-      id: provider.plan_id, period: 'monthly', interval: 1, item: { currency: 'INR', amount: 250000 },
+      id: provider.plan_id, period: 'monthly', interval: 1, item: { currency: 'INR', amount: 39900 },
     });
     if (request.method === 'POST') {
       assert.equal(url, root + 'subscriptions');
@@ -104,6 +104,41 @@ test('test pin, separate webhook secret and environment gate subscription checko
     assert.equal((await webhook(env.RAZORPAY_WEBHOOK_SECRET)).status, 503);
     if (!subscriptionBilling().apiReady) assert.equal((await request('/billing/verify', receipt())).status, 503);
   }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('a deployment using an old price cannot create a new mandate at that price', async t => {
+  const { request, fetch, workspace } = fixture(t);
+  process.env.SAAS_STUDIO_MONTHLY_INR = '2500';
+  const plan = (await request('/workspace')).data.plans.find(p => p.id === 'studio');
+  assert.equal(plan.monthlyAmount, 399);
+  assert.equal(plan.configured, false);
+  for (const monthlyAmount of [399, 2500, undefined]) {
+    assert.equal((await request('/billing/checkout', { ...checkout, monthlyAmount })).status, 503);
+  }
+  assert.equal(workspace.checkoutState, undefined);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('pending and active mandates retain their verified price only in the owner view', async t => {
+  const { request, workspace, fetch } = fixture(t);
+  process.env.RAZORPAY_STUDIO_PLAN_ID = 'plan_Replacement';
+  Object.assign(workspace, { checkoutState: 'pending', pendingPlanId: 'studio', pendingSubscriptionId: subscriptionId,
+    pendingRazorpayPlanId: env.RAZORPAY_STUDIO_PLAN_ID, pendingRazorpayPlanAmountPaise: 250000 });
+  const check = async status => {
+    const owner = (await request('/workspace')).data;
+    assert.equal(owner.billing.checkout.status, status);
+    assert.equal(owner.plans.find(p => p.id === 'studio').monthlyAmount, 2500);
+    assert.ok(!JSON.stringify(owner).includes(env.RAZORPAY_STUDIO_PLAN_ID));
+    const staff = (await request('/workspace', null, 'staff')).data;
+    assert.equal(staff.plans.find(p => p.id === 'studio').monthlyAmount, 399);
+    assert.equal(plans().find(p => p.id === 'studio').monthlyAmount, 399);
+  };
+  await check('pending');
+  for (const key of Object.keys(workspace)) if (key.startsWith('pending') || key === 'checkoutState') delete workspace[key];
+  Object.assign(workspace, { planId: 'studio', subscriptionStatus: 'active', razorpaySubscriptionId: subscriptionId,
+    razorpayPlanId: env.RAZORPAY_STUDIO_PLAN_ID, razorpayPlanAmountPaise: 250000 });
+  await check('active');
   assert.equal(fetch.mock.callCount(), 0);
 });
 

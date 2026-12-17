@@ -1,3 +1,4 @@
+import { hasFeature } from "../../saas/planAccess.js";
 import RecordArchiveDialog from '../components/operations/RecordArchiveDialog';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useAuth } from '../../context/AuthContext';
@@ -300,7 +301,7 @@ function StudioProjectWorkspace({id}){
               {project.description && <><dt>Description</dt><dd className="reference-note-text">{project.description}</dd></>}
             </dl>
           </ReferenceSection>
-          {IS_COMMERCIAL_DEPLOYMENT && hasModuleAccess(user, 'crew') && <ReferenceSection title="Assigned team">
+          {IS_COMMERCIAL_DEPLOYMENT && hasModuleAccess(user, 'crew') && hasFeature(user?.workspace, 'crew') && <ReferenceSection title="Assigned team">
             {(detail.production?.crew || []).length ? <ul className="sx-project-team-list">{detail.production.crew.map(person => <li key={person._id || person.name}><span className="sx-project-team-avatar" aria-hidden="true">{(person.name || 'Crew').split(/\s+/).map(part => part[0]).slice(0,2).join('').toUpperCase()}</span><span><strong>{person.name}</strong><small>{person.specialty || 'Assigned crew'}{person.unresolved ? ' · Details need review' : ''}</small></span></li>)}</ul> : <p className="studio-muted">No crew members assigned yet.</p>}
             <button type="button" className="studio-button sx-project-team-action" onClick={() => openSection('crew')}><Users size={16} aria-hidden="true" />{canEditProject && status !== 'Archived' ? 'Manage assigned team' : 'View assigned team'}</button>
           </ReferenceSection>}
@@ -403,7 +404,7 @@ function ProjectSummary({ detail, user, onTab }) {
   const checklist = projectChecklistSummary(detail.production?.tasks);
   const facts = [];
   if (hasModuleAccess(user, 'production')) facts.push({ ...checklist, tab: 'delivery', emptyChecklist: !detail.production?.tasks?.length });
-  if (hasModuleAccess(user, 'crew')) facts.push({ label: 'Assigned crew', value: detail.production?.crew?.length || 0, tab: 'crew' });
+  if (hasModuleAccess(user, 'crew') && hasFeature(user?.workspace, 'crew')) facts.push({ label: 'Assigned crew', value: detail.production?.crew?.length || 0, tab: 'crew' });
   if (hasModuleAccess(user, 'quotations') || hasModuleAccess(user, 'invoices')) {
     const quotes = hasModuleAccess(user, 'quotations') ? detail.quotations?.length || 0 : 0;
     const invoices = hasModuleAccess(user, 'invoices') ? detail.invoices?.length || 0 : 0;

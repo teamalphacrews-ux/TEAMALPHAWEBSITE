@@ -41,8 +41,11 @@ Before opening signup, verify two independent studios against a disposable
 replica-set database: provisioning, CRUD isolation, public tokens, socket events,
 background jobs, membership changes and account recovery. Complete per-studio
 email/integration ownership, recovery/restore coverage and subscription lifecycle
-tests. Set approved INR monthly plan prices and Razorpay plan IDs only after owner
-approval. The Starter plan has five seats; no price has been approved.
+tests. Check the [subscription catalog](STUDIO_OS_SAAS.md#monthly-subscriptions)
+against Razorpay test plans. Verify that a new 14-day Starter trial allows the owner
+one device. Test user and device limits across two studios. New checkouts require
+matching INR prices and plan IDs, API keys and a distinct webhook secret.
+Verify that existing mandates keep their recorded prices before enabling live payments.
 
 Google/Apple commercial sign-in requires separate identity OAuth clients described
 in `STUDIO_OS_SOCIAL_AUTH.md`. Personal Calendar/Gmail credentials are not suitable.

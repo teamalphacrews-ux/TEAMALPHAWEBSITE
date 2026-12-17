@@ -66,13 +66,16 @@ function mount(section, respond) {
 }
 
 test('operators can reply to open tickets once and filter resolved tickets', async () => {
-  const ticket = { id: 't1', subject: 'Upload', description: 'Need help', status: 'open', createdAt: new Date() };
+  const ticket = { id: 't1', subject: 'Upload', description: 'Need help', status: 'open', prioritySupport: true, createdAt: new Date() };
   const app = mount('tickets', path => path.startsWith('/help/tickets?')
     ? { tickets: [ticket], total: 1, pageSize: 10 } : { ticket });
   await tick();
   assert.equal(app.requests[0].path, '/help/tickets?status=open&page=1');
+  const badge = tree => find(tree, node => node.type.name === 'PriorityBadge')?.type();
+  assert.equal(badge(app.list()).props.children, 'Pro priority support');
   find(app.list(), node => node.props.className === 'psRecord').props.onClick();
   const detail = app.detail();
+  assert.equal(badge(detail()).props.children, 'Pro priority support');
   assert.equal(button(detail(), 'Reply and resolve').props.disabled, true);
   field(detail(), 'textarea').onChange(event(' Done '));
   const resolve = button(detail(), 'Reply and resolve').props.onClick;

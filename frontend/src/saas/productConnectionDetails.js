@@ -39,7 +39,7 @@ export const productConnectionDetails = [
     copy: 'Clients see your configured payment instructions. Your studio verifies transfers manually.',
   },
   {
-    id: 'payments', name: 'Razorpay', status: 'Subscription setup planned', icon: CreditCard, position: [82, 74],
-    copy: 'Planned for monthly Studio X OS subscriptions in INR, separate from client payments to your studio.',
+    id: 'payments', name: 'Razorpay', status: 'Studio subscriptions', icon: CreditCard, position: [82, 74],
+    copy: 'When checkout is enabled, the studio owner can pay monthly in INR. Client payments are handled separately.',
   },
 ];

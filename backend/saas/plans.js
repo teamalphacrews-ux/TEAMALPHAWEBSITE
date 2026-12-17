@@ -1,3 +1,4 @@
+const { entitlements } = require('./entitlements');
 const TRIAL_DAYS = 14;
 function subscriptionBilling(env = process.env) {
   // Existing deployments infer the mode from the key. Pinning test mode must
@@ -11,20 +12,51 @@ function subscriptionBilling(env = process.env) {
     env.RAZORPAY_WEBHOOK_SECRET !== env.RAZORPAY_KEY_SECRET);
   return { mode: apiReady ? mode : null, apiReady, checkoutReady };
 }
+// IDs are stored on workspaces and subscriptions. The public names can change independently.
+const catalog = [
+  { id: 'starter', name: 'Studio X Starter', monthlyAmount: 199, seatLimit: 1, deviceLimit: 1 },
+  { id: 'studio', name: 'Studio X Plus', monthlyAmount: 399, seatLimit: 3, deviceLimit: 6 },
+  { id: 'scale', name: 'Studio X Pro', monthlyAmount: 699, seatLimit: 20, deviceLimit: 30 },
+];
+
+// Older workspaces may still have the previous, larger limits stored.
+function planLimits(workspace) {
+  const plan = catalog.find(item => item.id === workspace.planId);
+  if (!plan) throw Object.assign(new Error('This studio plan is unavailable. Contact support.'), { status: 409 });
+  return { seatLimit: Math.min(workspace.seatLimit ?? plan.seatLimit, plan.seatLimit), deviceLimit: plan.deviceLimit };
+}
+
+function configuredAmount(id, env = process.env) {
+  const amount = Number(env[`SAAS_${id.toUpperCase()}_MONTHLY_INR`]);
+  return amount > 0 && Number.isSafeInteger(amount) && Number.isSafeInteger(amount * 100) ? amount : null;
+}
+
 function plans(env = process.env) {
   const { checkoutReady } = subscriptionBilling(env);
-  return [
-    { id: 'starter', name: 'Starter', seatLimit: 5, features: ['Client enquiries and projects', 'Quotes, invoices and smart links', 'Calendar and production tracking'] },
-    { id: 'studio', name: 'Studio', seatLimit: 15, features: ['Everything in Starter', 'Up to 15 team members', 'More room for a growing studio'] },
-    { id: 'scale', name: 'Scale', seatLimit: 50, features: ['Everything in Studio', 'Up to 50 team members', 'For studios with several teams'] },
-  ].map(plan => {
-    const amount = Number(env[`SAAS_${plan.id.toUpperCase()}_MONTHLY_INR`]);
+  return catalog.map(plan => {
     const planId = env[`RAZORPAY_${plan.id.toUpperCase()}_PLAN_ID`];
-    const validPrice = amount > 0 && Number.isSafeInteger(amount) && Number.isSafeInteger(amount * 100);
-    return { ...plan, currency: 'INR', monthlyAmount: validPrice ? amount : null,
-      configured: validPrice && /^plan_[A-Za-z0-9]+$/.test(planId || '') && checkoutReady,
+    return {
+      ...plan, ...entitlements(plan.id), currency: 'INR',
+      features: ['Enquiries and projects', 'Quotes, invoices and smart links', 'Calendar and production tracking'],
+      configured: checkoutReady && configuredAmount(plan.id, env) === plan.monthlyAmount && /^plan_[A-Za-z0-9]+$/.test(planId || ''),
     };
   });
+}
+
+// The owner must see the amount attached to an existing mandate, even after a price change.
+function ownerPlans(workspace, checkout, env = process.env) {
+  const result = plans(env);
+  const pending = checkout?.status === 'pending';
+  if (!pending && checkout?.status !== 'active') return result;
+  const plan = result.find(item => item.id === (pending ? workspace.pendingPlanId : workspace.planId));
+  if (!plan) return result;
+  const paise = pending ? workspace.pendingRazorpayPlanAmountPaise : workspace.razorpayPlanAmountPaise;
+  const providerId = pending ? workspace.pendingRazorpayPlanId : workspace.razorpayPlanId;
+  if (providerId && Number.isSafeInteger(paise) && paise > 0 && paise % 100 === 0) {
+    plan.monthlyAmount = paise / 100;
+    if (pending) plan.configured = subscriptionBilling(env).checkoutReady;
+  }
+  return result;
 }
 const bonusStatuses = ['trialing', 'cancelled', 'expired'];
 function accessStatus(workspace, now = Date.now()) {
@@ -39,4 +71,4 @@ function accessFilter(now = new Date()) {
   return [{ subscriptionStatus: 'active' }, { subscriptionStatus: 'trialing', trialEndsAt: { $gt: now } },
     { subscriptionStatus: { $in: bonusStatuses }, bonusUntil: { $gt: now } }];
 }
-module.exports = { plans, TRIAL_DAYS, accessStatus, subscriptionBilling, accessFilter };
+module.exports = { plans, planLimits, ownerPlans, configuredAmount, TRIAL_DAYS, accessStatus, subscriptionBilling, accessFilter };

@@ -27,6 +27,45 @@ test('marking a missing notification read reports its absence', async t => {
     assert.equal(result.statusCode, 404);
 });
 
+test('notification history checks the resolved plan before querying records', async t => {
+    const find = t.mock.method(Notification, 'find', () => { throw new Error('Unexpected lookup'); });
+    for (const planId of ['starter', 'studio', 'unknown']) {
+        const result = await handle('get', '/history', {
+            saas: { workspace: { planId } }, query: { planId: 'scale' }, user: { id: 'member' },
+        });
+        assert.equal(result.statusCode, 403);
+        assert.equal(result.body.code, 'PLAN_UPGRADE_REQUIRED');
+        assert.equal(result.body.feature, 'activityHistory');
+        assert.equal(result.body.requiredPlan, 'scale');
+    }
+    assert.equal((await handle('get', '/history', { user: { id: 'member' } })).statusCode, 404);
+    assert.equal(find.mock.callCount(), 0);
+});
+
+test('the bell remains capped at 20 for every plan and Pro history shows up to 100 visible notifications', async t => {
+    const member = '000000000000000000000001';
+    const other = '000000000000000000000002';
+    const row = new Notification({ title: 'Task', eventKey: 'private', readBy: [member], hiddenBy: [other] });
+    const limits = [];
+    t.mock.method(Notification, 'find', filter => {
+        assert.deepEqual(filter, { hiddenBy: { $ne: member } });
+        return {
+            sort(order) { assert.deepEqual(order, { createdAt: -1 }); return this; },
+            limit(value) { limits.push(value); return [row]; },
+        };
+    });
+    for (const planId of ['starter', 'studio', 'scale']) {
+        const req = { saas: { workspace: { planId } }, query: { limit: 9999 }, user: { id: member } };
+        for (const path of (planId === 'scale' ? ['/', '/history'] : ['/'])) {
+            const result = await handle('get', path, req);
+            assert.equal(result.statusCode, 200);
+            assert.equal(result.body[0].isRead, true);
+            for (const key of ['eventKey', 'readBy', 'hiddenBy']) assert.equal(Object.hasOwn(result.body[0], key), false);
+        }
+    }
+    assert.deepEqual(limits, [20, 20, 20, 100]);
+});
+
 test('new manual notification input cannot set delivery keys or another member’s state', async t => {
     t.mock.method(Notification.prototype, 'save', async function () { return this; });
     const body = { title: 'Reminder', description: 'Due today', type: 'Task', link: '/admin/tasks', readBy: ['000000000000000000000001'], eventKey: 'reserved', isRead: true };

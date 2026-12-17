@@ -1,0 +1,141 @@
+@media screen {
+  .document-lines {
+    container: document-lines / inline-size;
+    min-width: 0;
+  }
+
+  :is(#sx-workspace-shell, .studio-app) .document-editor-shell .document-item {
+    display: grid;
+    grid-template-columns: minmax(72px, .64fr) minmax(0, 1.1fr) minmax(0, 1.18fr);
+    grid-template-areas: "service service service" "quantity price amount";
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+    scroll-margin-block: 12px;
+
+    & + .document-item {
+      margin-block-start: 16px;
+    }
+    & > :is(.document-item-service, label, .document-item-amount) {
+      display: grid;
+      min-width: 0;
+      gap: 5px;
+      margin: 0;
+    }
+    & .document-item-service { grid-area: service; }
+    & .document-item-quantity { grid-area: quantity; }
+    & .document-item-price { grid-area: price; }
+    & .document-item-amount {
+      grid-area: amount;
+      text-align: end;
+    }
+    & .document-item-amount strong {
+      align-content: center;
+      min-height: 44px;
+      overflow-wrap: anywhere;
+      font-size: var(--document-subheading-size);
+      font-weight: 650;
+      letter-spacing: -.015em;
+    }
+    & .document-item-label {
+      color: var(--studio-muted);
+      font-size: var(--document-copy-size);
+      line-height: 1.4;
+      font-weight: 500;
+    }
+    & .document-item-service .document-item-label { display: none; }
+    & .document-item-copy {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      border-radius: var(--studio-radius-control, 12px);
+      background: var(--studio-surface);
+    }
+    & .studio-input {
+      width: 100%;
+      box-sizing: border-box;
+      min-width: 0;
+      min-height: 44px;
+      padding: 10px 12px;
+      font-size: var(--document-field-size);
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+      resize: none;
+      &:not([aria-invalid="true"]) {
+        border: 0;
+        background: var(--studio-surface);
+        box-shadow: none;
+      }
+      &:focus-visible {
+        outline: 2px solid var(--studio-control-ring, currentColor);
+        outline-offset: -2px;
+      }
+    }
+    & .document-item-copy textarea:not([aria-invalid="true"]) { background: transparent; }
+    & .document-item-title {
+      font-weight: 650;
+      padding-inline-end: 48px;
+      padding-bottom: 6px;
+    }
+    & .document-item-description {
+      max-height: 14rem;
+      padding-top: 2px;
+      color: var(--studio-muted);
+      &:focus { color: var(--studio-text); }
+    }
+    & .document-item-menu {
+      grid-area: service;
+      justify-self: end;
+      position: relative;
+      & > button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0;
+        border-radius: var(--studio-radius-control, 12px);
+        color: var(--studio-text);
+        &:is(:hover, [aria-expanded="true"]) { background: var(--studio-surface-2); }
+      }
+    }
+    & .quote-requirements-trigger {
+      grid-column: 1 / -1;
+      justify-self: start;
+      padding: 0;
+      border: 0;
+      & > button { padding-inline: 0 10px; }
+    }
+
+    @container document-lines (width < 310px) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+      grid-template-areas: "service service" "quantity price" "amount amount";
+      & .document-item-amount {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      & .document-item-amount strong { min-height: 0; }
+    }
+
+    /* Use one set of column headings when there is room for a complete line. */
+    @container document-lines (min-width: 600px) {
+      grid-template-columns: minmax(0, 1fr) minmax(80px, 10%) minmax(114px, 17%) minmax(120px, 18%) 44px;
+      grid-template-areas: "service quantity price amount menu";
+      gap: 0 12px;
+      & .document-item-title { padding-inline-end: 12px; }
+      & .document-item-service .document-item-label { display: block; }
+      &:not(:first-child) .document-item-label { display: none; }
+      & .document-item-menu { grid-area: menu; }
+      &:first-child .document-item-menu {
+        font-size: var(--document-copy-size);
+        margin-top: calc(1.4em + 5px);
+      }
+      & .document-item-price :is(input, .document-item-label) { text-align: end; }
+    }
+    @media (forced-colors: active) {
+      & .studio-input:not([aria-invalid="true"]) { border: 1px solid ButtonText; }
+    }
+  }
+}

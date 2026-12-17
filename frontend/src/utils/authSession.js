@@ -63,7 +63,7 @@ export async function verifyStoredSession(session, { fetcher, api = '', signal, 
       }
       user.workspace = { ...user.workspace, id: workspace.id, setupRequired: workspace.setupRequired };
       if (typeof workspace.name === 'string') user.workspace.name = workspace.name;
-      for (const field of ['state', 'subscriptionStatus', 'status', 'trialEndsAt']) {
+      for (const field of ['state', 'planId', 'subscriptionStatus', 'status', 'trialEndsAt']) {
         if (typeof workspace[field] === 'string') user.workspace[field] = workspace[field];
       }
       if (['owner', 'admin', 'staff'].includes(profile.workspaceRole)) {

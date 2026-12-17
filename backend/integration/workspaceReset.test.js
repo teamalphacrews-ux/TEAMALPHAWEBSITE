@@ -102,15 +102,15 @@ test('commercial reset preserves two-studio access, removes scoped business data
   const a = await signUp('ResetNorth'), b = await signUp('ResetSouth');
   const registry = database(registryName), aDB = database('studio_' + a.user.workspace.id), bDB = database('studio_' + b.user.workspace.id);
   const aId = new ObjectId(a.user.workspace.id), bId = new ObjectId(b.user.workspace.id);
+  await registry.collection('saasworkspaces').updateOne({ _id: aId }, { $set: { planId: 'studio', subscriptionStatus: 'active',
+    razorpaySubscriptionId: 'sub_fixture' + nonce, razorpayPlanId: 'plan_fixture' + nonce, seatLimit: 3,
+    setupRevision: 5, setupReviewStep: 2 } });
   const { data: invitation } = await call('POST', '/saas/invitations', a.token, { email: 'staff-' + nonce + '@example.test', role: 'staff' }, 201);
   const inviteCode = new URL(invitation.acceptUrl).pathname.split('/').pop();
   const { data: staff } = await call('POST', '/saas/invitations/' + inviteCode + '/accept', null, { firstName: 'Staff', lastName: 'Fixture', password: randomBytes(20).toString('hex') });
   const { data: secondSession } = await call('POST', '/saas/login', null, { email: a.user.email, password: a.password });
   const { data: pending } = await call('POST', '/saas/invitations', a.token, { email: 'pending-' + nonce + '@example.test', role: 'admin' }, 201);
   const pendingCode = new URL(pending.acceptUrl).pathname.split('/').pop();
-  await registry.collection('saasworkspaces').updateOne({ _id: aId }, { $set: { planId: 'studio', subscriptionStatus: 'active',
-    razorpaySubscriptionId: 'sub_fixture' + nonce, razorpayPlanId: 'plan_fixture' + nonce, seatLimit: 15,
-    setupRevision: 5, setupReviewStep: 2 } });
   const ownerId = new ObjectId(a.user.id), staffId = new ObjectId(staff.user.id);
   const clientId = new ObjectId();
   await aDB.collection('users').insertOne({ _id: clientId, firstName: 'Client', role: 'client', email: 'client-' + nonce + '@example.test', password: 'fixture-client-hash' });

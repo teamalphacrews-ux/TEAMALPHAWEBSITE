@@ -151,6 +151,8 @@ test('approval uses a verified identity, serializes decisions and commits with s
   assert.equal(await Account.countDocuments(), 1);
 
   // Existing Google members and invitation acceptance continue during a pause.
+  await Workspace.updateOne({ _id: session.user.workspace.id },
+    { $set: { planId: 'studio', seatLimit: 3, seatsReserved: 2 } });
   await setPolicy('paused', 4, actor);
   const returning = await complete(await ready(profile, 'login'));
   assert.equal(returning.user.workspace.id, session.user.workspace.id);

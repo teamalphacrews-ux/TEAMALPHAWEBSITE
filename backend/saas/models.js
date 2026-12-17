@@ -42,7 +42,11 @@ const workspace = new Schema({
   lastResetAt: Date,
   untrackedHostedAssets: { type: Number, default: 0, min: 0 },
   subscriptionStatus: { type: String, enum: ['trialing', 'pending', 'active', 'past_due', 'cancelled', 'expired'], default: 'trialing' },
-  trialEndsAt: { type: Date, required: true }, seatLimit: { type: Number, default: 5 },
+  trialEndsAt: { type: Date, required: true }, seatLimit: { type: Number, default() { return require('./plans').planLimits({ planId: this.planId || 'starter' }).seatLimit; } },
+  recordUsage: { type: Schema.Types.Mixed, select: false },
+  recordTimeZone: { type: String, select: false },
+  recordRevision: { type: Number, select: false },
+  deviceSessionRevision: { type: Number, select: false },
   // Complimentary access is separate from the provider's plan, seat and payment state.
   bonusUntil: Date,
   bonusQueuedMs: { type: Number, min: 0, validate: Number.isSafeInteger },

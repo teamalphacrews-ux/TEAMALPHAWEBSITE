@@ -1,0 +1,182 @@
+/* Portalled above the existing workspace, including any unsaved editor or phone menu. */
+#sx-support-layer {
+  position: fixed;
+  z-index: 10000;
+  inset: var(--studio-visible-top, 0px) 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  height: var(--studio-visible-height, 100dvh);
+  min-height: 0;
+  padding: 0;
+  background: rgb(12 16 24 / .32);
+}
+#sx-support-layer .sx-support-panel {
+  --help-gutter: 24px;
+  width: min(490px, 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  overflow: hidden;
+  color: var(--studio-text);
+  background: var(--studio-canvas);
+  box-shadow: -16px 0 64px rgb(0 0 0 / .1);
+  line-height: 1.5;
+  font-size: 14px;
+  outline: none;
+}
+.sx-support-panel .sx-support-heading,
+.sx-support-panel .sx-ticket-toolbar,
+.sx-support-panel .sx-ticket-actions,
+.sx-support-panel .sx-ticket-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#sx-support-layer .sx-support-heading {
+  padding: 12px var(--help-gutter) 10px;
+  flex: none;
+  gap: 8px;
+}
+#sx-support-layer .sx-support-heading h2 {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 650;
+  color: inherit;
+  line-height: 1.2;
+  margin: 0;
+  letter-spacing: -.02em;
+}
+#sx-support-layer .sx-support-heading > svg { flex: none; }
+#sx-support-layer .sx-support-heading a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--studio-muted);
+  border-radius: 50%;
+}
+#sx-support-layer .sx-support-heading a:hover { background: var(--studio-surface); }
+#sx-support-layer .sx-support-sections {
+  display: grid;
+  grid-template-columns: 1.25fr .9fr 1fr;
+  flex: none;
+  margin: 0 var(--help-gutter) 12px;
+  background: var(--studio-surface-2);
+  border-radius: 16px;
+  padding: 4px;
+}
+#sx-support-layer .sx-support-sections button,
+#sx-support-layer .sx-ticket-select,
+#sx-support-layer .sx-support-resume {
+  min-height: 44px;
+  padding: 6px 3px;
+  color: var(--studio-text);
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.3;
+  border: 0;
+  border-radius: 12px;
+}
+#sx-support-layer .sx-support-sections button[aria-pressed="true"] {
+  background: var(--studio-text);
+  color: var(--studio-canvas);
+}
+#sx-support-layer .sx-support-resume { text-decoration: underline; }
+#sx-support-layer .sx-support-scroll,
+#sx-support-layer .sx-support-chat-slot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--studio-border);
+}
+#sx-support-layer .sx-support-panel > [hidden] { display: none; }
+#sx-support-layer .sx-support-scroll {
+  gap: 18px;
+  padding: 20px var(--help-gutter) 32px;
+  scroll-padding-block: 20px;
+  outline: none;
+}
+#sx-support-layer .sx-support-scroll > * { flex: none; }
+#sx-support-layer .sx-support-scroll h3 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+#sx-support-layer .sx-ticket-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+#sx-support-layer .sx-ticket-form label { display: grid; gap: 6px; margin: 0; }
+#sx-support-layer .sx-ticket-form label > span { font-size: 14px; color: var(--studio-text); font-weight: 550; }
+#sx-support-layer .sx-ticket-form label small { display: inline; }
+#sx-support-layer .sx-ticket-form textarea { resize: vertical; min-height: 72px; height: auto; }
+#sx-support-layer .sx-support-scroll p { margin: 0; line-height: 1.5; }
+#sx-support-layer .sx-support-scroll small,
+#sx-support-layer .sx-support-note {
+  display: block;
+  color: var(--studio-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 450;
+}
+#sx-support-layer .sx-support-scroll small { margin-top: 4px; }
+#sx-support-layer .sx-ticket-error { color: var(--studio-danger-ink); }
+#sx-support-layer .sx-ticket-actions { justify-content: flex-end; flex-wrap: wrap; }
+#sx-support-layer .sx-ticket-select {
+  width: 100%;
+  padding: 15px 0;
+  text-align: start;
+  border-radius: 0;
+  font-size: 15px;
+  border-bottom: 1px solid var(--studio-border);
+}
+#sx-support-layer .sx-ticket-select svg { flex: none; }
+#sx-support-layer .sx-ticket-select strong { display: block; margin-top: 4px; }
+#sx-support-layer .sx-ticket-select:hover strong { text-decoration: underline; }
+#sx-support-layer .sx-ticket-message,
+#sx-support-layer .sx-ticket-file {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--studio-surface);
+}
+#sx-support-layer .sx-support-scroll summary { cursor: pointer; min-height: 44px; padding-block: 11px; font-weight: 550; }
+#sx-support-layer .sx-support-scroll :is(.sx-ticket-message,.sx-ticket-file) p { white-space: pre-wrap; }
+#sx-support-layer .sx-support-scroll :is(.sx-ticket-message,details) > * + * { margin-top: 10px; }
+.studio-app .studio-error:has(.sx-error-support) { flex-wrap: wrap; }
+:is(.studio-app,.studio-setup) button.sx-error-support {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 768px) {
+  #sx-support-layer .sx-support-panel { --help-gutter: 16px; width: 100%; }
+  #sx-support-layer .sx-support-heading { padding-block: 8px; }
+  #sx-support-layer .sx-ticket-form :is(input, textarea) { font-size: 16px; }
+}
+@media (max-width: 359px) {
+  #sx-support-layer .sx-support-heading > svg { display: none; }
+  #sx-support-layer .sx-support-heading { gap: 3px; }
+  #sx-support-layer .sx-support-heading h2 { font-size: 16px; }
+}

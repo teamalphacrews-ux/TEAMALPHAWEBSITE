@@ -13,6 +13,8 @@ import API from '../../../utils/apiConfig';
 import { studioImageUrl, studioImageFallback, whatsappContactUrl } from '../../../utils/studioIdentity';
 import { confirmProfileImage, isStudioProfileImagePath, profilePhotoRemoval } from '../../../utils/studioProfileImage';
 import { useAuth } from '../../../context/AuthContext';
+import { hasFeature, templateLimit } from '../../../saas/planAccess';
+import { PlanLock } from '../../../saas/PlanLock';
 import { SettingsGroup } from './SettingsDisclosures';
 import PaymentDetailsSettings from './PaymentDetailsSettings';
 import QuotePresetsEditor from './QuotePresetsEditor';
@@ -147,11 +149,15 @@ function EmailStatus() {
   return <><div className="settings-mail-status"><StudioAppIcon icon={Mail} tone="rose" size={38} /><div><strong>{preview ? 'Email delivery preview' : status ? status.configured ? 'Email delivery configured' : 'Email delivery needs setup' : error ? 'Email delivery unavailable' : 'Checking email delivery…'}</strong><p>{preview ? 'Connect your studio mail service in the live workspace to send a test.' : status?.sender || 'Uses your studio’s secure mail service.'}</p></div><StudioButton type="button" size="sm" icon={Mail} disabled={preview || !status?.configured} loading={busy} onClick={test} loadingLabel="Sending test email">Send test to my email</StudioButton></div><WorkspaceError error={error} /></>;
 }
 export default function SettingsEditor({ tab, values, change, changeNested, beginProfilePhotoUpload, saving = false }) {
+  const { user } = useAuth();
+  const quoteReminders = hasFeature(user?.workspace, 'quoteReminders');
+  const paymentReminders = hasFeature(user?.workspace, 'paymentReminders');
   const field = (label, name, options = {}, group) => <WorkspaceField key={(group || '') + name} label={label} name={name} value={group ? values[group]?.[name] : values[name]} onChange={(key, value) => { const next = options.type === 'number' ? Number(value) : value; if (group) changeNested(group, key, next); else change(key, next); }} {...options} />;
   const fields = (items, group) => <div className="settings-editor-fields">{items.map(([label, name, options]) => field(label, name, options || {}, group))}</div>;
   const toggle = (group, key, label, description) => <SettingsToggle key={key} label={label} description={description} value={values[group][key]} onChange={value => changeNested(group, key, value)} />;
   const billing = values.billingDefaults, milestones = billing.paymentMilestones || [];
   const templates = values.productionDefaults.templates || [];
+  const limit = templateLimit(user?.workspace);
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const templateList = useRef(null);
   useEffect(() => {
@@ -203,9 +209,21 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
     <SettingsGroup defaultOpen title="Quotation & invoice workflow" description="Choose what happens when a client accepts a quotation.">{fields([['Default quotation validity (days)', 'quotationValidityDays', { type: 'number', min: 0, max: 365, required: true }]])}
     {toggle('automation', 'autoCreateInvoice', 'Create an invoice when a quote is accepted', 'The invoice is created as a draft for your studio to review.')}
     <SettingsToggle label="Studio approval before invoice issue" description="Required. Payment schedules become visible after your studio issues the invoice." value onChange={() => {}} disabled /></SettingsGroup>
-    <SettingsGroup title="Client reminders" description="Set the reminder schedule for new client documents.">{toggle('automation', 'quoteRemindersEnabled', 'Quotation reminders', 'Default for new quotations. Reminders stop after acceptance or expiry.')}<ReminderDays label="Quotation reminder days after sending" value={values.automation.quoteReminderDays} onChange={value => changeNested('automation', 'quoteReminderDays', value)} />
-    {toggle('automation', 'invoiceRemindersEnabled', 'Payment reminders', 'Default for new issued invoices with an outstanding balance.')}<ReminderDays label="Invoice reminder days after due date" value={values.automation.invoiceReminderDays} onChange={value => changeNested('automation', 'invoiceReminderDays', value)} /><Help>Client email reminders require a configured studio mail service.</Help></SettingsGroup>
-    <SettingsGroup title="Team notifications" description="Keep your team informed of changes that need attention.">{[['notifyQuoteAccepted', 'Quote accepted', 'Notify your team when a client accepts a quotation.'], ['notifyPaymentOverdue', 'Overdue payments', 'Flag issued invoices with outstanding balances.'], ['notifyAssignments', 'Crew assignments', 'Show new or changed event assignments.'], ['notifyDeliveryDue', 'Delivery deadlines', 'Flag pending production tasks due today or overdue.'], ['dailyDigestEnabled', 'Daily studio briefing', 'One in-app summary of enquiries, events and pending tasks.']].map(([key, label, description]) => toggle('automation', key, label, description))}
+    <SettingsGroup title="Client reminders" description="Set the reminder schedule for new client documents.">
+      {quoteReminders ? <>
+        {toggle('automation', 'quoteRemindersEnabled', 'Quotation reminders', 'Default for new quotations. Reminders stop after acceptance or expiry.')}
+        <ReminderDays label="Quotation reminder days after sending" value={values.automation.quoteReminderDays} onChange={value => changeNested('automation', 'quoteReminderDays', value)} />
+      </> : <PlanLock feature="quoteReminders">Quote follow-ups</PlanLock>}
+      {paymentReminders ? <>
+        {toggle('automation', 'invoiceRemindersEnabled', 'Payment reminders', 'Default for new issued invoices with an outstanding balance.')}
+        <ReminderDays label="Invoice reminder days after due date" value={values.automation.invoiceReminderDays} onChange={value => changeNested('automation', 'invoiceReminderDays', value)} />
+      </> : <PlanLock feature="paymentReminders">Payment reminders</PlanLock>}
+      <Help>{quoteReminders || paymentReminders ? 'Client email reminders require a configured studio mail service.' : 'Automatic reminders are paused on Starter. Your saved schedules are kept.'}</Help>
+    </SettingsGroup>
+    <SettingsGroup title="Team notifications" description="Keep your team informed of changes that need attention.">{[['notifyQuoteAccepted', 'Quote accepted', 'Notify your team when a client accepts a quotation.'], ['notifyPaymentOverdue', 'Overdue payments', 'Flag issued invoices with outstanding balances.'], ['notifyAssignments', 'Crew assignments', 'Show new or changed event assignments.'], ['notifyDeliveryDue', 'Delivery deadlines', 'Flag pending production tasks due today or overdue.'], ['dailyDigestEnabled', 'Daily studio briefing', 'One in-app summary of enquiries, events and pending tasks.']].map(([key, label, description]) =>
+      key === 'notifyAssignments' && !hasFeature(user?.workspace, 'crew')
+        ? <PlanLock key={key} feature="crew">{label}</PlanLock>
+        : toggle('automation', key, label, description))}
     {field('Daily briefing hour (IST)', 'dailyDigestHour', { type: 'number', min: 0, max: 23 }, 'automation')}</SettingsGroup>
   </>;
   if (tab === 'communication') return <>
@@ -216,23 +234,32 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
   if (tab === 'quote-presets') return <QuotePresetsEditor value={values.quotePresets}
     onChange={(key, list) => changeNested('quotePresets', key, list)} />;
   if (tab === 'production') return <SettingsGroup defaultOpen className="settings-production-playbook" title="Template library" description="Reusable checklists for photos, films and albums.">
-    <Help>Your default template is applied when a new enquiry is booked. Task deadlines count from the event date, or from booking if no event date is set.</Help>
+    <Help>
+      {Number.isFinite(limit) && (templates.length > limit
+        ? `Your plan includes ${limit} production templates. You can still use and edit all ${templates.length} saved templates. `
+        : `${templates.length} of ${limit} production templates used. `)}
+      Your default template is applied when a new enquiry is booked. Task deadlines count from the event date, or from booking if no event date is set.
+    </Help>
     <div className="settings-production-controls">
       {field('Default production template', 'defaultTemplateId', { options: [{ value: '', label: 'No automatic template' }, ...templates.map(template => ({ value: template.id, label: template.name || 'Untitled template' }))] }, 'productionDefaults')}
-      <StudioButton type="button" variant="outline" icon={Plus} aria-label="Add production template" disabled={templates.length >= 20} onClick={() => {
-        const id = newId();
-        setSelectedTemplate(id);
-        changeNested('productionDefaults', 'templates', [...templates, {
-          id, name: 'New production template',
-          stages: [
-            { title: 'Photo selection & editing', category: 'Photos', dueDays: 30, clientVisible: true },
-            { title: 'Album design', category: 'Album', dueDays: 60, clientVisible: true },
-            { title: 'Traditional video', category: 'Traditional video', dueDays: 45, clientVisible: true },
-            { title: 'Cinematic film', category: 'Cinematic video', dueDays: 60, clientVisible: true },
-          ],
-        }]);
-        revealTemplate(id);
-      }}>Add template</StudioButton>
+      {templates.length >= limit ? (
+        <PlanLock feature="productionTemplates" detail={{ used: templates.length }}>Add template</PlanLock>
+      ) : (
+        <StudioButton type="button" variant="outline" icon={Plus} aria-label="Add production template" disabled={!user?.workspace && templates.length >= 20} onClick={() => {
+          const id = newId();
+          setSelectedTemplate(id);
+          changeNested('productionDefaults', 'templates', [...templates, {
+            id, name: 'New production template',
+            stages: [
+              { title: 'Photo selection & editing', category: 'Photos', dueDays: 30, clientVisible: true },
+              { title: 'Album design', category: 'Album', dueDays: 60, clientVisible: true },
+              { title: 'Traditional video', category: 'Traditional video', dueDays: 45, clientVisible: true },
+              { title: 'Cinematic film', category: 'Cinematic video', dueDays: 60, clientVisible: true },
+            ],
+          }]);
+          revealTemplate(id);
+        }}>Add template</StudioButton>
+      )}
     </div>
     <div ref={templateList} className="settings-production-templates" hidden={!templates.length}>
       {templates.length > 0 && <label className="studio-field">

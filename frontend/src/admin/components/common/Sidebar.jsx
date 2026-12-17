@@ -1,3 +1,5 @@
+import { PlanBadge } from '../../../saas/PlanLock';
+import { hasFeature, pathFeature, requestUpgrade } from '../../../saas/planAccess';
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
@@ -14,11 +16,13 @@ import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import { X, LogOut, Settings2, ArrowUpRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Search, CircleHelp } from "lucide-react";
 import { commercialNavSections, workspaceNavTarget, workspaceIconTones as iconTones, workspacePrimaryItems as primaryItems, workspaceNavigationGroups as groups } from "./workspaceNavigation";
 
+import { useSupport } from './useSupport';
 import { useWorkspaceRailMotion } from './useWorkspaceRailMotion';
 import WorkspaceNavIndicator from './WorkspaceNavIndicator';
 
 const API_URL = import.meta.env.VITE_API_URL || "";
 export default function Sidebar({ onClose, compact, onToggleCompact }) {
+  const support = useSupport();
   const identity = useStudioIdentity();
   const { preferences } = useStudioPreferences();
   const t = text => studioText(preferences.language, text);
@@ -79,30 +83,38 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
     };
   }, [user, token]);
 
-  const renderLink = (item) => (
-    <NavLink
-      key={item.path}
-      to={workspaceNavTarget(item.path, pathname)}
-      end={item.exact}
-      onClick={closeNavigation}
-      title={compact ? t(item.name) : undefined}
-      aria-label={compact ? t(item.name) : undefined}
-      className={({ isActive }) =>
-        "studio-nav-item" + (isActive ? " is-active" : "")
-      }
-    >
-      <StudioAppIcon icon={item.icon} tone={iconTones[item.path]} size={28} />
-      <span className="studio-nav-text" lang={preferences.language} dir="auto">{t(item.name)}</span>
-      {item.path === "/admin/chats" && hasUnreadMessages && (
-        <span
-          className="studio-nav-count"
-          aria-label={`${unreadCount} unread messages`}
-        >
-          {unreadCount > 99 ? "99+" : unreadCount}
-        </span>
-      )}
-    </NavLink>
-  );
+  const renderLink = (item) => {
+    const feature = pathFeature(item.path);
+    const locked = feature && !hasFeature(user?.workspace, feature);
+    return (
+      <NavLink
+        key={item.path}
+        to={workspaceNavTarget(item.path, pathname)}
+        end={item.exact}
+        onClick={event => {
+          if (locked) { event.preventDefault(); requestUpgrade(feature); }
+          closeNavigation();
+        }}
+        title={compact ? t(item.name) : undefined}
+        aria-label={compact ? t(item.name) : undefined}
+        className={({ isActive }) =>
+          "studio-nav-item" + (isActive ? " is-active" : "")
+        }
+      >
+        <StudioAppIcon icon={item.icon} tone={iconTones[item.path]} size={28} />
+        <span className="studio-nav-text" lang={preferences.language} dir="auto">{t(item.name)}</span>
+        {locked && !compact && <PlanBadge feature={feature} />}
+        {item.path === "/admin/chats" && hasUnreadMessages && (
+          <span
+            className="studio-nav-count"
+            aria-label={`${unreadCount} unread messages`}
+          >
+            {unreadCount > 99 ? "99+" : unreadCount}
+          </span>
+        )}
+      </NavLink>
+    );
+  };
   if (IS_COMMERCIAL_DEPLOYMENT) {
     const sections = commercialNavSections(user, t);
     const sorted = items => sortSidebarItems(items, preferences.sidebarSort, preferences.sidebarOrder, preferences.language);
@@ -116,11 +128,15 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
       return { ...section, active, open, items };
     }).filter(section => section.items.length);
     const showSettings = canAccessStudioPath(user, '/admin/settings') && matches({ name: 'Settings' });
-    const showHelp = matches({ name: 'Help' });
+    const showHelp = matches({ name: 'Help' }) || (support.enabled && matches({ name: 'Help & Support tickets articles' }));
     const utilityLinks = <>
       {showSettings && renderLink({ name: 'Settings', path: '/admin/settings', icon: Settings2 })}
-      {showHelp && <Link to="/studio-os/docs" className="studio-nav-item" title={compact ? t('Help') : undefined} onClick={closeNavigation} aria-label={t('Help')}>
-        <CircleHelp size={17} aria-hidden="true" /><span className="studio-nav-text">{t('Help')}</span></Link>}
+      {showHelp && (support.enabled
+        ? <button type="button" className="studio-nav-item" title={compact ? 'Help & Support' : undefined}
+          aria-label="Help & Support" aria-haspopup="dialog" onClick={event => { event.currentTarget.focus({ preventScroll: true }); support.open(); }}>
+          <CircleHelp size={17} aria-hidden="true" /><span className="studio-nav-text">Help &amp; Support</span></button>
+        : <Link to="/studio-os/docs" className="studio-nav-item" title={compact ? t('Help') : undefined} onClick={closeNavigation} aria-label={t('Help')}>
+        <CircleHelp size={17} aria-hidden="true" /><span className="studio-nav-text">{t('Help')}</span></Link>)}
     </>;
     return <aside ref={railRef} className="studio-sidebar sx-desk-sidebar" aria-label="Studio navigation">
       <div className="sx-desk-nav-panel">

@@ -124,7 +124,9 @@ async function mergeSnapshot(snapshot, session, registry = models()) {
     // Restoring records must not restart historical outbound emails or expose a
     // former public link. Studio staff can reissue the restored documents.
     const inserts = missing.map(row => ({ ...row, ...(name === 'Quotation' ? { remindersEnabled: false } : {}), ...(name === 'Invoice' ? { paymentReminders: false, scheduledDelivery: undefined } : {}), ...(name === 'Event' && row.origin === 'google' ? { isReadOnly: true, lastUpdatedFrom: 'google' } : {}) }));
-    if (inserts.length) await Model.insertMany(inserts, { session, ordered: true });
+    if (inserts.length) await require('../saas/recordLimits').restoringRecords(
+      () => Model.insertMany(inserts, { session, ordered: true }),
+    );
     if (name === 'Task') restoredTasks.push(...inserts.filter(row => row.lead));
     result.inserted += missing.length;
   }

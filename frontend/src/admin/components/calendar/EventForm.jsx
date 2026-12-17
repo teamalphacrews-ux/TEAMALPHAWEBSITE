@@ -1,3 +1,5 @@
+import { PlanLock } from "../../../saas/PlanLock";
+import { hasFeature } from "../../../saas/planAccess.js";
 import { useEffect, useId, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleAccess } from '../../../utils/moduleAccess';
@@ -24,7 +26,7 @@ export default function EventForm({
   timezone = DEFAULT_STUDIO_TIMEZONE,
 }) {
   const { user } = useAuth();
-  const canAssignCrew = hasModuleAccess(user, 'crew');
+  const canAssignCrew = hasModuleAccess(user, 'crew') && hasFeature(user?.workspace, 'crew');
   const canReadEnquiries = hasModuleAccess(user, 'enquiries');
   const formId = useId();
   const feedback = useRef(null);
@@ -174,6 +176,7 @@ export default function EventForm({
           <textarea name="description" className="studio-input" rows={3} maxLength={6000} value={form.description ?? ''} onChange={event => change('description', event.target.value)} />
         </label>
       </fieldset>
+      {!canAssignCrew && hasModuleAccess(user, 'crew') && <PlanLock feature="crew">Assign crew</PlanLock>}
       {canAssignCrew && <fieldset className="calendar-event-fields calendar-event-section" disabled={busy}>
         <legend>Assigned crew</legend>
         <LookupStatus lookup={crewLookup} label="Crew choices" />

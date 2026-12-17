@@ -41,7 +41,14 @@
     text-align: end;
     overflow-wrap: anywhere;
   }
-  :is(#sx-workspace-shell, .studio-app) .document-builder-totals dt > button {
+  .document-adjustments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    margin-block: -6px 0;
+    font-size: var(--document-copy-size);
+  }
+  :is(#sx-workspace-shell, .studio-app) :is(.document-builder-totals dt, .document-adjustments) > button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -55,8 +62,8 @@
     text-align: start;
     text-underline-offset: 3px;
   }
-  .document-builder-totals dt > button svg { flex: none; }
-  .document-builder-totals dt > button:hover { text-decoration: underline; }
+  :is(.document-builder-totals dt, .document-adjustments) > button svg { flex: none; }
+  :is(.document-builder-totals dt, .document-adjustments) > button:hover { text-decoration: underline; }
   .document-builder-total {
     display: flex;
     align-items: center;
@@ -72,7 +79,7 @@
   .document-builder-total small {
     display: block;
     color: var(--studio-muted);
-    font-size: .75rem;
+    font-size: var(--document-caption-size);
     font-weight: 500;
   }
   .document-builder-total output {

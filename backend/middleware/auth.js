@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const { checkScheduleAccess } = require('../saas/scheduleAccess');
 const modules = require("../utils/moduleAccess");
 
 function createAuth({
@@ -61,9 +62,16 @@ function createAuth({
     // deleted account should retain access for the token's entire lifetime.
     req.user = { id: String(current._id), role: current.role, ...modules.accessPayload(current) };
     if (!modules.requestAllowed(req.user, req)) return res.status(403).json({ msg: 'Your account does not have access to this module.', code: 'MODULE_ACCESS_DENIED' });
+    let hideCrew;
+    try { hideCrew = checkScheduleAccess(req); }
+    catch (error) {
+      if (error.code !== 'PLAN_UPGRADE_REQUIRED') return next(error);
+      const { message, code, feature, requiredPlan } = error;
+      return res.status(error.status).json({ msg: message, message, code, feature, requiredPlan });
+    }
     try { modules.assertOperationalWrite(req.user, req); }
     catch (error) { return res.status(error.status || 403).json({ msg: error.message, code: 'MODULE_ACCESS_DENIED' }); }
-    if (req.user.role === 'admin') modules.installResponseProjection(req, res);
+    if (req.user.role === 'admin') modules.installResponseProjection(req, res, hideCrew);
     return next();
   };
 }

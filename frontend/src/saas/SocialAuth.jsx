@@ -1,3 +1,4 @@
+import { PlanName } from './PlanEmblem';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, LoaderCircle, LockKeyhole, ShieldCheck } from 'lucide-react';
@@ -10,7 +11,7 @@ import { socialProviderState } from './publicAuthConfig';
 import { usePublicConfig } from './usePublicConfig';
 import PublicConfigStatus from './PublicConfigStatus';
 import { useSignupPlan } from './useSignupPlan';
-import { SIGNUP_PLAN_NAMES, signupHref, signupPlanId } from './signupIntent';
+import { signupHref, signupPlanId, signupPlanSummary } from './signupIntent';
 import { IS_COMMERCIAL_DEPLOYMENT } from './release';
 
 function clearFlow() { try { sessionStorage.removeItem(SOCIAL_FLOW_KEY); } catch { /* No retained flow is needed after completion. */ } }
@@ -218,7 +219,11 @@ export function SocialCallbackPage() {
   return <SignupFrame plan={flow.plan} title={requesting ? 'Request a studio.' : profile ? 'Make it your studio.' : error ? 'Let’s try that again.' : 'Opening your workspace.'}
     description={requesting ? 'Check your details and send them to Studio X OS for approval.' : profile ? 'Your identity is verified. Give your new workspace a name to finish setting up.' : 'Secure sign-in for your creative team.'}>
     {error && <p className="saas-error" role="alert">{error}</p>}
-    {profile && !requesting && signupPlanId(flow.plan) && <div className="saas-invite-summary" aria-label="Selected plan"><span>Plan you’re exploring: {SIGNUP_PLAN_NAMES[flow.plan]}</span><small>Your new workspace starts with a Starter trial for up to 5 team members. Your plan preference is kept; no paid plan is activated here.</small></div>}
+    {profile && !requesting && signupPlanId(flow.plan) && <div className="saas-invite-summary" aria-label="Selected plan">
+      <span><PlanName planId={flow.plan} /></span>
+      <small>{signupPlanSummary(flow.plan)}</small>
+      <small>Your studio starts with a free 14-day Starter trial for 1 user on 1 device. No paid plan is activated here.</small>
+    </div>}
     {profile ? <>
       <div className="saas-invite-summary"><span>{profile.email}</span><small><ShieldCheck size={13} aria-hidden="true" />{providerName ? `Verified with ${providerName}` : 'Verified account'}</small></div>
       {flow.provider === 'apple' && <p className="saas-form-help saas-identity-help">Using Hide My Email? This private address is your Studio X OS account email. You can add your studio’s public contact email in Settings later.</p>}

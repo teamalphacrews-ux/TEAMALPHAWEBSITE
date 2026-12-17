@@ -1,0 +1,30 @@
+:is(.sx-plan-emblem, .sx-profile-plan)[data-tier="starter"] { --rim: #20b898; --glint: #84fbd7; }
+:is(.sx-plan-emblem, .sx-profile-plan)[data-tier="studio"] { --rim: #9658ff; --glint: #f0baff; }
+:is(.sx-plan-emblem, .sx-profile-plan)[data-tier="scale"] { --rim: #3386ff; --glint: #bebaff; }
+
+/* Small enough to sit beside the workspace name or inside a locked action. */
+.sx-plan-emblem[data-tier] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .32em;
+  flex: none;
+  box-sizing: border-box;
+  min-height: 1.82em;
+  padding: .25em .7em;
+  border-radius: 100px;
+  vertical-align: middle;
+  white-space: nowrap;
+  font: 600 var(--tier-size, 12px)/1.25 Inter, -apple-system, sans-serif;
+  letter-spacing: 0;
+  color: #f1f3f6;
+  background:
+    radial-gradient(ellipse 53% 46% at 50% 102%, var(--glint), transparent 54%),
+    radial-gradient(ellipse 74% 69% at 50% 124%, var(--rim), transparent 77%),
+    #101116;
+  box-shadow: inset 0 0 .52em -.12em color-mix(in srgb, var(--rim) 85%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--rim) 22%, transparent);
+}
+
+@media (forced-colors: active) {
+  .sx-plan-emblem[data-tier] { border: 1px solid currentColor; }
+}
