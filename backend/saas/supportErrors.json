@@ -1,6 +1,7 @@
 {
   "ACCESSNOTCONFIGURED": "calendar-sync",
   "ACCESS_DENIED": "authorization",
+  "ACCOUNT_FROZEN": "account-frozen",
   "ACCOUNT_TENANT_BLOCKED": null,
   "AMOUNT_EXCEEDS_BALANCE": "payment-amount",
   "ASSISTANT_BUSY": "connection",

@@ -56,6 +56,7 @@ export async function verifyStoredSession(session, { fetcher, api = '', signal, 
     if (profile.workspace && typeof profile.workspace.setupRequired === 'boolean') {
       const workspace = profile.workspace;
       if (typeof workspace.id !== 'string' || !workspace.id || (user.workspace?.id && user.workspace.id !== workspace.id)) return { status: 'expired' };
+      user.frozen = profile.frozen === true;
       // Older sign-ins stored only the workspace's local user ID.
       if (profile.accountId !== undefined) {
         if (typeof profile.accountId !== 'string' || !profile.accountId || (user.accountId && user.accountId !== profile.accountId)) return { status: 'expired' };

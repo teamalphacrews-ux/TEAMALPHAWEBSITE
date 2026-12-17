@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { openWorkspaceSession, saasRequest, workspaceId } from './api';
 import { afterStudioSetup, canReviewStudioSetup, requiresStudioSetup } from './studioSetupAccess';
 import { verifyStoredSession } from '../utils/authSession';
+import { isWorkspaceAccountFrozen } from '../utils/workspaceActions';
+import { PRODUCT_HELP_LINKS } from './productLinks';
 import API from '../utils/apiConfig';
 import StudioSetup, { StudioSetupFrame } from './StudioSetup';
 
@@ -114,6 +116,14 @@ export default function StudioSetupRoute() {
   const workspacePicker = <SetupWorkspacePicker active={user.workspace} token={token} />;
   if (user.workspaceRole !== 'owner') {
     return <WaitingForOwner name={user.workspace.name} onSignOut={logout} workspacePicker={workspacePicker} />;
+  }
+  if (isWorkspaceAccountFrozen(user)) {
+    return <StudioSetupFrame onSignOut={logout} workspacePicker={workspacePicker}>
+      <section className="studio-setup-message">
+        <h1>Your account is frozen</h1>
+        <p>Studio setup is paused. <Link to={PRODUCT_HELP_LINKS.support}>Contact support</Link> to restore access.</p>
+      </section>
+    </StudioSetupFrame>;
   }
   return <StudioSetup onReturn={review ? returnToSettings : undefined} sessionToken={token} onComplete={finish} onSignOut={logout} workspacePicker={workspacePicker} />;
 }

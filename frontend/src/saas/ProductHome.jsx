@@ -98,10 +98,9 @@ function Footer() {
   return <footer className="xh-wrap xh-foot">
     <HomeBrand/>
     <nav aria-label="Help and policies">
-      <a href="https://teamalpha.photography/">Team Alpha</a>
       <a href={PRODUCT_HELP_LINKS.privacy}>Privacy</a>
       <a href={PRODUCT_HELP_LINKS.terms}>Terms</a>
-      <a href={PRODUCT_HELP_LINKS.support}>Support</a>
+      <a href={PRODUCT_HELP_LINKS.support}>Contact support</a>
       <a href="/studio-os/login">Sign in</a>
     </nav>
   </footer>;

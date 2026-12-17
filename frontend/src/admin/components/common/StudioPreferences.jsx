@@ -1,4 +1,5 @@
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
+import { isWorkspaceAccountFrozen } from '../../../utils/workspaceActions';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -26,18 +27,20 @@ function preferencePatch(value) {
 
 export function StudioPreferencesProvider({ children }) {
   const { user, token } = useAuth();
+  const frozen = isWorkspaceAccountFrozen(user);
   const storageKey = 'teamalpha-studio-preferences:' + (user?._id || user?.id || user?.email || 'current') + (user?.workspaceDataVersion > 0 ? ':epoch-' + user.workspaceDataVersion : '');
   // Remount all request state when the account/session changes. An old response can
   // never update another administrator's preference cache or queued writes.
-  return <AccountPreferences key={storageKey + ':' + (token || '')} storageKey={storageKey} token={token} user={user} preview={user?.isPreview === true}>{children}</AccountPreferences>;
+  return <AccountPreferences key={storageKey + ':' + (token || '') + ':' + frozen} storageKey={storageKey} token={token} user={user} preview={user?.isPreview === true} frozen={frozen}>{children}</AccountPreferences>;
 }
 
-function AccountPreferences({ children, storageKey, token, preview, user }) {
+function AccountPreferences({ children, storageKey, token, preview, user, frozen }) {
   const [preferences, setPreferences] = useState(() => normalize(read(storageKey)));
   const [syncState, setSyncState] = useState(preview ? 'preview' : 'loading');
   const [ready, setReady] = useState(preview || !token);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
-  const current = useRef(preferences), pending = useRef(preview ? null : preferencePatch(read(storageKey + ':pending')));
+  // Leave queued changes from before a freeze intact until access is restored.
+  const current = useRef(preferences), pending = useRef(preview || frozen ? null : preferencePatch(read(storageKey + ':pending')));
   const intendedTheme = useRef(preferences.theme);
   const inFlight = useRef(null), timer = useRef(null), sending = useRef(false), mounted = useRef(true), hydrated = useRef(preview || !token), requestController = useRef(null);
   const location = useLocation(), navigate = useNavigate();
@@ -45,7 +48,7 @@ function AccountPreferences({ children, storageKey, token, preview, user }) {
   useEffect(() => { intendedTheme.current = preferences.theme; }, [preferences.theme]);
   const persistPending = useCallback(() => write(storageKey + ':pending', inFlight.current || pending.current ? { ...inFlight.current, ...pending.current } : null), [storageKey]);
   const flush = useCallback(async () => {
-    if (sending.current || !hydrated.current || !pending.current || preview || !token || !mounted.current) return;
+    if (sending.current || !hydrated.current || !pending.current || preview || frozen || !token || !mounted.current) return;
     sending.current = true;
     try {
       while (pending.current && mounted.current) {
@@ -64,7 +67,7 @@ function AccountPreferences({ children, storageKey, token, preview, user }) {
         }
       }
     } finally { sending.current = false; }
-  }, [persistPending, preview, storageKey, token]);
+  }, [persistPending, preview, frozen, storageKey, token]);
 
   useEffect(() => {
     mounted.current = true;
@@ -128,6 +131,7 @@ function AccountPreferences({ children, storageKey, token, preview, user }) {
     }
     const apply = () => {
       const next = normalize({ ...current.current, ...patch }); current.current = next; setPreferences(next);
+      if (frozen) return;
       const local = write(storageKey, next);
       if (preview || !token) { setSyncState(local ? 'preview' : 'memory'); return; }
       pending.current = { ...pending.current, ...patch };
@@ -146,7 +150,7 @@ function AccountPreferences({ children, storageKey, token, preview, user }) {
       cancelStudioThemeTransition();
     }
     apply();
-  }, [flush, persistPending, preview, storageKey, token, systemDark]);
+  }, [flush, persistPending, preview, frozen, storageKey, token, systemDark]);
   const toggleTheme = origin => {
     const mode = intendedTheme.current === 'system' ? (systemDark ? 'dark' : 'light') : intendedTheme.current;
     return update({ theme: mode === 'dark' ? 'light' : 'dark' }, { origin });
@@ -155,10 +159,11 @@ function AccountPreferences({ children, storageKey, token, preview, user }) {
   const moveCard = (id, direction) => update({ cardOrder: moveOverviewCard(current.current.cardOrder, id, direction) });
   const resetCards = () => { const defaults = defaultPreferences(); update({ visibleCards: defaults.visibleCards, cardOrder: defaults.cardOrder }); };
   const retrySave = () => {
+    if (frozen) return;
     if (preview || !token) { setSyncState(write(storageKey, current.current) ? 'preview' : 'memory'); return; }
     pending.current ||= current.current; persistPending(); return flush();
   };
-  return <Context.Provider value={{ preferences, resolvedTheme, update, toggleTheme, toggleCard, moveCard, resetCards, resetPreferences: () => update(defaultPreferences()), syncState, retrySave }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ preferences, resolvedTheme, update, toggleTheme, toggleCard, moveCard, resetCards, resetPreferences: () => update(defaultPreferences()), syncState: frozen ? 'frozen' : syncState, retrySave }}>{children}</Context.Provider>;
 }
 // eslint-disable-next-line react-refresh/only-export-components -- Shared preference provider and hook.
 export function useStudioPreferences() { const context = useContext(Context); if (!context) throw new Error('Studio preferences require their provider.'); return context; }

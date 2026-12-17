@@ -1,6 +1,7 @@
 import {useEffect} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useAuth} from '../context/AuthContext';
+import {isWorkspaceAccountFrozen} from '../utils/workspaceActions';
 import {nativeDeviceAvailable,deviceWorkspace,deviceRequest,nativeNotificationPath,pushPreferenceKey} from './deviceFeatures';
 
 export function NativeDeviceBridge(){
@@ -17,7 +18,7 @@ export function NativeDeviceBridge(){
     const server=await deviceRequest('/status',token);
     if(!active||generation!==revision)return;
     let registered=false;
-    if(active&&status.pushOptIn&&localStorage.getItem(pushPreferenceKey(user))!=='false'&&server.configured&&status.pushConfigured&&status.deviceToken){
+    if(active&&!isWorkspaceAccountFrozen(user)&&status.pushOptIn&&localStorage.getItem(pushPreferenceKey(user))!=='false'&&server.configured&&status.pushConfigured&&status.deviceToken){
      await deviceRequest('',token,'POST',{token:status.deviceToken,installationId:status.installationId},registration.signal);registered=true;
     }
     if(active&&generation===revision){const {deviceToken:_private,...publicStatus}=status;void _private;window.dispatchEvent(new CustomEvent('studio-device-status',{detail:{...publicStatus,serverConfigured:server.configured,registered}}));}

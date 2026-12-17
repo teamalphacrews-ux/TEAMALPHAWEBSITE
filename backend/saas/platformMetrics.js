@@ -200,7 +200,7 @@ function createPlatformMetrics({ now = Date.now, models = require('./models'), r
       { $set: { lastSeenAt: { $arrayElemAt: ['$presence.lastSeenAt', 0] } } },
     ];
     const [result] = await Account.aggregate([
-      { $project: { name: fullName, email: 1, createdAt: 1, state: 1 } },
+      { $project: { name: fullName, email: 1, createdAt: 1, state: 1, frozen: 1 } },
       ...(activeOnly ? [...presence, { $match: { state: 'active', lastSeenAt: { $gt: new Date(time - 5 * MINUTE) } } }] : []),
       ...(pattern ? [
         ...studioLookup(pattern),
@@ -215,10 +215,10 @@ function createPlatformMetrics({ now = Date.now, models = require('./models'), r
         ],
       } },
     ]).option({ maxTimeMS: 5000 });
-    const rows = result.page.map(({ _id, name, email, membership, createdAt, state, lastSeenAt }) => {
+    const rows = result.page.map(({ _id, name, email, membership, createdAt, state, frozen, lastSeenAt }) => {
       return {
         id: String(_id), name, email, studio: membership?.studio || null, role: membership?.role || null,
-        createdAt, state, lastSeenAt: lastSeenAt || null,
+        createdAt, state: state === 'active' && frozen ? 'frozen' : state, lastSeenAt: lastSeenAt || null,
       };
     });
     return { accounts: rows, total: result.total[0]?.count || 0, page, pageSize: PAGE_SIZE };

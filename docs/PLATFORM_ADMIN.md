@@ -11,6 +11,22 @@ The commercial frontend serves `/platform`. The dashboard has its own Google sig
 5. Under **Updates & offers**, review the audience and message before publishing. An optional expiry uses the operator’s local time. Withdraw an update to hide it across studios. Both types are in-app notices. An offer does not change billing or redeem a coupon.
 6. Members use the notification bell for **Updates & offers**, **Report an issue** and **My tickets**. A ticket is private to its submitter in the originating studio and the platform administrator. Each account can submit up to five reports per rolling 24 hours. **Tickets** shows open and resolved reports. A reply closes the issue and appears in **My tickets**. Resolved reports expire after 90 days. A new issue needs a new report.
 
+## Managing an account
+
+In **Overview → Accounts**, select a registered person. Check their email before confirming an action. **Refresh details** reloads their current status and studios.
+
+- **Freeze** ends existing sessions. The person can sign back in to view their permitted data and switch studios. They cannot edit records, manage members, change their password or start checkout while frozen.
+- **Suspend** ends sessions and blocks new sign-ins across all studios for that person. The team retains its own access. Neither option deletes records, cancels billing or revokes public client links.
+- **Restore** allows a fresh sign-in with the existing roles and permissions. Earlier sessions and outstanding email codes stay invalid. The Super Admin cannot restrict their own account or restore an account disabled outside these controls.
+
+Under **Subscription access** on the owner’s account, choose the relevant studio and **Change plan**. Select Starter, Plus or Pro, check the studio name and limits, then confirm the upgrade or downgrade. The assigned features and limits apply to the whole studio on subsequent requests. Members can refresh their workspace to see updated plan details.
+
+An access change preserves existing records, monthly usage, extra days, expiry and the Razorpay agreement. It does not start or extend a trial. A renewal keeps the assigned access. Activating a new paid subscription replaces it. Use **Grant extra days** separately if more time is needed.
+
+Resolve any in-progress billing or reset work before changing plans. A downgrade that cannot accommodate members, reserved invitations or active devices is blocked. Have the owner review team access and invitations or sign out of extra devices before retrying. No one is removed automatically.
+
+Recent changes show the latest five transitions. The account and studio each retain up to 50 changes with the operator identifier, request ID, time and previous and new values. Confirmations use a revision and unique request ID. After a conflict or a lost connection, refresh and check the result before trying again.
+
 ## Reading the numbers
 
 - The visible dashboard refreshes every 30 seconds. **Active now** counts distinct active accounts seen in the preceding five minutes. The setup rate covers active studios created within the 30-day window that have guided setup tracking.

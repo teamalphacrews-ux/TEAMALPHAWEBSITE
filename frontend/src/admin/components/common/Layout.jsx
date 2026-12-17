@@ -8,7 +8,8 @@ import Sidebar from './Sidebar';
 import SupportProvider from './SupportProvider';
 import HelpWithError from './HelpWithError';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
-import { isWorkspaceSubscriptionReadOnly } from '../../../utils/workspaceActions';
+import { isWorkspaceAccountFrozen, isWorkspaceSubscriptionReadOnly } from '../../../utils/workspaceActions';
+import { PRODUCT_HELP_LINKS } from '../../../saas/productLinks';
 import Topbar from './Topbar';
 import { OfflineDraftsProvider } from '../../../offline/OfflineDrafts';
 import { NativeDeviceBridge } from '../../../native/NativeDeviceBridge';
@@ -256,7 +257,8 @@ function StudioLayout() {
     return () => { document.title = previous; };
   }, [location.pathname, location.search, preferences.language, user?.workspace?.name]);
   const drawerOpen = !iPhoneNavigation && isDrawerLayout && isSidebarOpen;
-  const showSubscriptionNotice = IS_COMMERCIAL_DEPLOYMENT && !isFocusMode &&
+  const frozen = IS_COMMERCIAL_DEPLOYMENT && isWorkspaceAccountFrozen(user);
+  const showSubscriptionNotice = IS_COMMERCIAL_DEPLOYMENT && !frozen && !isFocusMode &&
     RECORD_REGISTERS.test(location.pathname) && isWorkspaceSubscriptionReadOnly(user?.workspace);
   const compact = isSidebarCompact && !isDrawerLayout;
   const drawerRef = useStudioDialog(() => setIsSidebarOpen(false), { enabled: drawerOpen });
@@ -278,6 +280,10 @@ function StudioLayout() {
     <div className="studio-workspace">
       {!isFocusMode && <Topbar nativeNavigation={iPhoneNavigation} navOpen={drawerOpen} onMenuClick={openSidebar} />}
       {sessionError && <div className="studio-session-warning" role="status"><span>{sessionError}</span><HelpWithError /><button className="studio-button small" type="button" onClick={() => window.location.reload()}>Retry connection</button></div>}
+      {frozen && <div className="studio-session-warning studio-subscription-notice" role="status">
+        <span><strong>Account frozen.</strong> You can view your studios, but you can’t make changes.</span>
+        <Link className="studio-button small" to={PRODUCT_HELP_LINKS.support}>Contact support</Link>
+      </div>}
       {showSubscriptionNotice && <div className="studio-session-warning studio-subscription-notice" role="status">
         <span>This studio is read-only. An active subscription is required to create records.</span>
         {canAccessStudioPath(user, '/admin/subscription') && <Link className="studio-button small" to="/admin/subscription">View subscription</Link>}

@@ -1,12 +1,13 @@
 import { workspaceId } from './workspaceValues.js';
 import { canAccessStudioPath } from '../utils/moduleAccess.js';
+import { isWorkspaceAccountFrozen } from '../utils/workspaceActions.js';
 
 export const STUDIO_SETUP_PATH = '/admin/setup';
 export const STUDIO_SETUP_REVIEW_PATH = STUDIO_SETUP_PATH + '?restart=1';
 
 export function canReviewStudioSetup(user) {
   return Boolean(workspaceId(user?.workspace)) && user.workspaceRole === 'owner' &&
-    user.workspace.setupRequired !== true && user.isPreview !== true;
+    user.workspace.setupRequired !== true && user.isPreview !== true && !isWorkspaceAccountFrozen(user);
 }
 
 export function requiresStudioSetup(user) {

@@ -7,6 +7,10 @@ const globalModel = (name, schema) => mongoose.connection.models[name] || mongoo
 const emailCode = new Schema({
   hash: String, nonce: String, requestedAt: Date, expiresAt: Date, remaining: Number,
 }, { _id: false });
+const platformChange = new Schema({
+  requestId: { type: String, required: true }, actorId: { type: String, required: true },
+  at: { type: Date, required: true }, from: { type: String, required: true }, to: { type: String, required: true },
+}, { _id: false });
 const account = new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   firstName: { type: String, required: true }, lastName: { type: String, default: '' },
@@ -23,7 +27,9 @@ const account = new Schema({
   oauthSubject: { type: String, maxlength: 255, immutable: true },
   socialProvisioningToken: { type: String, select: false }, socialProvisioningUntil: Date,
   workspaceProvisionRevision: { type: Number, select: false },
-  state: { type: String, enum: ['active', 'disabled'], default: 'active' },
+  state: { type: String, enum: ['active', 'disabled', 'suspended'], default: 'active' },
+  frozen: { type: Boolean, default: false },
+  statusChanges: { type: [platformChange], select: false, default: undefined },
 }, { timestamps: true });
 account.index({ oauthProvider: 1, oauthSubject: 1 }, { unique: true, partialFilterExpression: { oauthProvider: { $exists: true }, oauthSubject: { $exists: true } } });
 const workspace = new Schema({
@@ -33,6 +39,10 @@ const workspace = new Schema({
   state: { type: String, enum: ['provisioning', 'active', 'suspended', 'failed'], default: 'provisioning' },
   provisioningExpiresAt: Date,
   planId: { type: String, enum: ['starter', 'studio', 'scale'], default: 'starter' },
+  // Only present when a platform access change differs from the existing mandate.
+  billedPlanId: { type: String, enum: ['starter', 'studio', 'scale'] },
+  planChangeVersion: { type: Number, min: 0, validate: Number.isSafeInteger },
+  planChanges: { type: [platformChange], select: false, default: undefined },
   // Set only by new provisioning. Studios created before guided setup keep their existing access.
   setupStep: { type: Number, enum: [1, 2, 3, 4] }, setupCompletedAt: Date,
   // Reviewing an established studio never changes its operational access.

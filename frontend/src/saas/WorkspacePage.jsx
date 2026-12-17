@@ -9,6 +9,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Building2, Check, Copy, CreditCard, MailPlus, RefreshCw, ShieldCheck, Trash2, UsersRound } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { isWorkspaceAccountFrozen } from '../utils/workspaceActions';
 import { WorkspaceDialog, WorkspaceEmpty, WorkspaceError, WorkspaceHeader } from '../admin/components/operations/WorkspaceUI';
 import { loadRazorpayCheckout, planPrice, roleLabel, saasRequest, safeDate, statusLabel, trialDaysLeft, workspaceId } from './api';
 import { planAllowance } from './signupIntent';
@@ -65,7 +66,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const openInvite = () => { setInviteForm(emptyInvite()); setFormError(''); setInvitationLink(''); setDialog({ type: 'invite' }); };
 
   const invite = async event => {
-    event.preventDefault(); if (previewMode || actionLock.current || data?.role !== 'owner') return;
+    event.preventDefault(); if (previewMode || actionLock.current || !canManage) return;
     actionLock.current = true; setBusy('invite'); setFormError('');
     try {
       const result = await saasRequest('/invitations', { method: 'POST', body: { email: inviteForm.email.trim().toLowerCase(), role: inviteForm.role } });
@@ -76,7 +77,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
     finally { actionLock.current = false; if (mounted.current) setBusy(''); }
   };
   const changeAccess = async () => {
-    if (previewMode || actionLock.current || data?.role !== 'owner' || !dialog) return;
+    if (previewMode || actionLock.current || !canManage || !dialog) return;
     actionLock.current = true; setBusy('member'); setFormError('');
     try {
       if (dialog.type === 'revoke') await saasRequest('/invitations/' + encodeURIComponent(workspaceId(dialog.invitation)), { method: 'DELETE' });
@@ -92,6 +93,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   };
   const workspace = data?.workspace;
   const owner = data?.role === 'owner';
+  const canManage = owner && !isWorkspaceAccountFrozen(user);
   const selectedPlan = currentTab === 'subscription' ? params.get('plan') : null;
   useEffect(() => {
     if (loading || !selectedPlan || !data?.plans?.some(item => item.id === selectedPlan)) return;
@@ -105,7 +107,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const pendingPlan = !awaitingActivation && checkoutInfo?.status === 'pending' && data?.plans?.find(item => item.id === checkoutInfo.planId);
   const requiresSupport = awaitingActivation || !['trial', 'trialing', 'cancelled', 'expired'].includes(workspace?.subscriptionStatus) ||
     Boolean(checkoutInfo && !pendingPlan);
-  const canSubscribe = plan => owner && !previewMode && !loading && !requiresSupport &&
+  const canSubscribe = plan => canManage && !previewMode && !loading && !requiresSupport &&
     (!pendingPlan || pendingPlan.id === plan.id) && data.billing?.configured && (testBilling || billingMode === 'live') &&
     plan.configured && Boolean(planPrice(plan));
   const subscribe = async plan => {
@@ -168,6 +170,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const featuresOf = item => Array.isArray(item?.features) ? item.features : [];
   const included = featuresOf(plans[0]).filter(feature => plans.every(item => featuresOf(item).includes(feature)));
   const plan = plans.find(item => item.id === workspace?.planId);
+  const billedPlan = owner && plans.find(item => item.id === checkoutInfo?.billedPlanId && item.id !== workspace?.planId);
   const daysLeft = trialDaysLeft(workspace?.trialEndsAt);
   const isTrial = ['trialing', 'trial'].includes(workspace?.subscriptionStatus);
   const trialEnded = isTrial && daysLeft === 0;
@@ -190,7 +193,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const teamView = IS_COMMERCIAL_DEPLOYMENT && currentTab === 'team';
   const inviteAction = owner && workspace && !hasFeature(workspace, 'team')
     ? <PlanLock feature="team">Invite a member</PlanLock>
-    : <button type="button" className="studio-button primary" onClick={openInvite} disabled={previewMode || !owner || Boolean(busy) || seatsTaken >= seatLimit}><MailPlus size={16} />Invite a member</button>;
+    : <button type="button" className="studio-button primary" onClick={openInvite} disabled={previewMode || !canManage || Boolean(busy) || seatsTaken >= seatLimit}><MailPlus size={16} />Invite a member</button>;
   return <div className={'saas-workspace-page' + (teamView ? ' sx-team-desk' : '')}>
     <WorkspaceHeader title="Studio workspace" description="Manage your workspace, team access and subscription.">
       <button type="button" className="studio-button" onClick={refresh} disabled={previewMode || loading || Boolean(busy)}><RefreshCw size={15} />Refresh</button>
@@ -229,18 +232,26 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
             {!owner && <p className="saas-help">Only the studio owner can invite people or change access.</p>}{owner && seatLimit > 0 && seatsTaken >= seatLimit && <p className="saas-help">All seats are taken. Pending invitations reserve a seat until accepted, cancelled or expired.</p>}
             <div className="saas-member-list">{members.map(member => {
               const self = workspaceId(member) === (previewMode ? 'saas-preview-owner' : String(user.id || user._id));
-              const editable = owner && member.role !== 'owner' && !self;
+              const editable = canManage && member.role !== 'owner' && !self;
               return <article className="saas-member" key={workspaceId(member)}><span className="saas-member-avatar" aria-hidden="true">{(teamView ? (member.firstName?.[0] || member.email?.[0] || '?') + (member.lastName?.[0] || '') : (member.firstName?.[0] || member.email?.[0] || '?')).toUpperCase()}</span><div className="saas-member-identity"><strong>{memberName(member)}{self && <small>You</small>}</strong><span>{member.email}</span></div>{editable ? <select className="studio-input saas-member-role" aria-label={'Role for ' + memberName(member)} value={member.role} disabled={previewMode || Boolean(busy)} onChange={event => { setFormError(''); setDialog({ type: 'role', member, role: event.target.value }); }}><option value="admin">Administrator</option><option value="staff">Team member</option></select> : <span className="saas-member-role-label">{roleLabel(member.role)}</span>}{editable && <button type="button" className="studio-icon-button" aria-label={'Remove access for ' + memberName(member)} disabled={previewMode || Boolean(busy)} onClick={() => { setFormError(''); setDialog({ type: 'remove', member, role: 'removed' }); }}><Trash2 size={16} /></button>}
                 {editable && !previewMode && <MemberPermissions id={workspaceId(member)} name={memberName(member)} workspace={workspace} disabled={Boolean(busy)} />}
               </article>;
             })}</div>
           </section>
           {invitationLink && <section className="studio-card saas-created-invite" role="status"><div><Check size={19} /><h2>Your invitation is ready.</h2></div><p>Share this private link with the invited person. They’ll use their own Studio X OS password to join. This link is only shown when the invitation is created.</p><label className="studio-field">Private invitation link<input readOnly className="studio-input" value={invitationLink} onFocus={event => event.target.select()} /></label><button className="studio-button" type="button" onClick={copyInvitation}><Copy size={15} />Copy invitation link</button></section>}
-          <section className="studio-card saas-content-card"><div className="saas-section-heading"><div><h2>Pending invitations <span className="saas-count">{invitations.length}</span></h2><p>Invitations reserve access until they’re accepted, expire or are revoked.</p></div></div>{invitations.length ? <div className="saas-member-list">{invitations.map(invitation => <article className="saas-member saas-invitation" key={workspaceId(invitation)}><span className="saas-member-avatar" aria-hidden="true"><MailPlus size={17} /></span><div className="saas-member-identity"><strong>{invitation.email}</strong><span>Expires {safeDate(invitation.expiresAt)}</span></div><span className="saas-member-role-label">{roleLabel(invitation.role)}</span>{owner && <button type="button" className="studio-button small" disabled={previewMode || Boolean(busy)} onClick={() => { setFormError(''); setDialog({ type: 'revoke', invitation }); }}>Revoke</button>}</article>)}</div> : <div className="saas-empty"><MailPlus size={23} /><p>No invitations waiting.</p><small>Your team’s next chapter starts with an invitation.</small></div>}</section>
+          <section className="studio-card saas-content-card"><div className="saas-section-heading"><div><h2>Pending invitations <span className="saas-count">{invitations.length}</span></h2><p>Invitations reserve access until they’re accepted, expire or are revoked.</p></div></div>{invitations.length ? <div className="saas-member-list">{invitations.map(invitation => <article className="saas-member saas-invitation" key={workspaceId(invitation)}><span className="saas-member-avatar" aria-hidden="true"><MailPlus size={17} /></span><div className="saas-member-identity"><strong>{invitation.email}</strong><span>Expires {safeDate(invitation.expiresAt)}</span></div><span className="saas-member-role-label">{roleLabel(invitation.role)}</span>{canManage && <button type="button" className="studio-button small" disabled={previewMode || Boolean(busy)} onClick={() => { setFormError(''); setDialog({ type: 'revoke', invitation }); }}>Revoke</button>}</article>)}</div> : <div className="saas-empty"><MailPlus size={23} /><p>No invitations waiting.</p><small>Your team’s next chapter starts with an invitation.</small></div>}</section>
         </>}
         {currentTab === 'subscription' && <>
           {testBilling && <aside className="saas-preview-notice" role="note"><ShieldCheck size={20} aria-hidden="true" /><div><strong>Razorpay test mode</strong><p>Use test payment details only. No money will be charged.</p></div></aside>}
-          <section className="studio-card saas-subscription-summary"><div><span className="saas-kicker">YOUR CURRENT SUBSCRIPTION</span><h2><PlanName planId={workspace.planId} name={plan?.name || workspace.planId || 'No plan selected'} /></h2><p>{subscriptionDetail}</p></div><div><b>{seatUsage}</b>{plan?.deviceLimit && <small>{plan.deviceLimit} {plan.deviceLimit === 1 ? 'device' : 'devices'} included</small>}</div></section>
+          <section className="studio-card saas-subscription-summary">
+            <div>
+              <span className="saas-kicker">{billedPlan ? 'YOUR ACCESS PLAN' : 'YOUR CURRENT SUBSCRIPTION'}</span>
+              <h2><PlanName planId={workspace.planId} name={plan?.name || workspace.planId || 'No plan selected'} /></h2>
+              <p>{subscriptionDetail}</p>
+              {billedPlan && <p>{`Your Razorpay subscription remains on ${billedPlan.name}.`}</p>}
+            </div>
+            <div><b>{seatUsage}</b>{plan?.deviceLimit && <small>{plan.deviceLimit} {plan.deviceLimit === 1 ? 'device' : 'devices'} included</small>}</div>
+          </section>
           {!previewMode && <MonthlyUsage key={workspace.planId} workspace={workspace} />}
           {owner && (requiresSupport || pendingPlan) && <aside className="saas-preview-notice" role="note">
             <CreditCard size={20} aria-hidden="true" />
@@ -262,8 +273,9 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
             return <article id={'compare-' + item.id} className={'studio-card saas-plan' + (current ? ' is-current' : '') + (item.id === selectedPlan ? ' is-suggested' : '')} key={item.id}>
               <header>
                 <h3><PlanName planId={item.id} name={item.name} /></h3>
-                {item.id === 'studio' && !current && <span className="saas-plan-current">Recommended</span>}
-                {current && <span className="saas-plan-current">Current</span>}
+                {item.id === 'studio' && !current && item !== billedPlan && <span className="saas-plan-current">Recommended</span>}
+                {current && <span className="saas-plan-current">{billedPlan ? 'Access' : 'Current'}</span>}
+                {item === billedPlan && <span className="saas-plan-current">Billed</span>}
               </header>
               <div className="saas-plan-price">{price ? <><strong>{price}</strong><span> / month</span></> : <strong className="saas-price-pending">Price unavailable</strong>}</div>
               <p>{item.deviceLimit ? planAllowance(item) : item.seatLimit + ' studio seats'}</p>

@@ -1,5 +1,9 @@
 import { hasModuleAccess } from './moduleAccess.js';
 
+export function isWorkspaceAccountFrozen(user) {
+  return Boolean(user?.workspace && user.frozen === true && !user.isPreview);
+}
+
 export function isWorkspaceSubscriptionReadOnly(workspace, now = Date.now()) {
   const status = workspace?.subscriptionStatus || workspace?.status;
   return Boolean(status && status !== 'active' &&
@@ -9,7 +13,7 @@ export function isWorkspaceSubscriptionReadOnly(workspace, now = Date.now()) {
 // For creating and editing studio records. Destructive actions and account
 // settings have their own endpoint-specific rules. The API remains authoritative.
 export function canWriteWorkspaceModule(user, module, now = Date.now()) {
-  if (!hasModuleAccess(user, module)) return false;
+  if (isWorkspaceAccountFrozen(user) || !hasModuleAccess(user, module)) return false;
   const workspace = user.workspace;
   const role = user.workspaceRole || workspace?.role;
   if (!workspace && !role) return true; // Existing single-studio accounts.

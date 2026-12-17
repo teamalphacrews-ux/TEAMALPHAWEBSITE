@@ -98,7 +98,8 @@ export const AuthProvider = ({ children }) => {
       if (sessionIdentity(old) !== sessionIdentity(next)) {
         notifyNativeWorkspaceChanged();
         replaceSession(next);
-      } else if (old.user?.workspace?.setupRequired !== next.user?.workspace?.setupRequired ||
+      } else if (old.user?.frozen !== next.user?.frozen ||
+          old.user?.workspace?.setupRequired !== next.user?.workspace?.setupRequired ||
           old.user?.workspace?.planId !== next.user?.workspace?.planId) {
         replaceSession(next);
       }

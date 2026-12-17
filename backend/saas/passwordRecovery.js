@@ -7,10 +7,11 @@ const { digest } = require('./socialAuth');
 
 const LIFETIME = 15 * 60_000;
 const COOLDOWN = 2 * 60_000;
-const eligible = {
+const loginEligible = {
   state: 'active', oauthProvider: { $exists: false }, oauthSubject: { $exists: false },
   passwordHash: { $type: 'string', $ne: '' },
 };
+const eligible = { ...loginEligible, frozen: { $ne: true } };
 function deliver(config, address, link) {
   return sendAccountMail(config, address, {
     subject: 'Reset your Studio X OS password',
@@ -83,4 +84,4 @@ function createPasswordRecovery({ Account = require('./models').Account, env = p
   return { available, request, reset };
 }
 
-module.exports = { createPasswordRecovery, eligible, changePassword };
+module.exports = { createPasswordRecovery, eligible, loginEligible, changePassword };

@@ -37,7 +37,7 @@ test('only a signed-in owner of an established commercial studio can reopen setu
   assert.equal(canReviewStudioSetup(ready), true);
   assert.equal(canReviewStudioSetup({ ...ready, workspace: { _id: 'legacy' } }), true);
   for (const user of [undefined, { ...ready, workspaceRole: 'admin' }, { ...ready, workspaceRole: 'staff' },
-    { ...ready, isPreview: true }, { ...ready, workspace: { setupRequired: false } },
+    { ...ready, isPreview: true }, { ...ready, frozen: true }, { ...ready, workspace: { setupRequired: false } },
     { ...ready, workspace: { id: 'pending', setupRequired: true } }]) {
     assert.equal(canReviewStudioSetup(user), false);
   }

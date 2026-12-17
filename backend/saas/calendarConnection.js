@@ -31,11 +31,13 @@ function scopedCalendarReturn(handler, parameter, models = require('./models')) 
   };
 }
 
-async function activeCalendarOwner(workspace, localUserId, models = require('./models')) {
+async function activeCalendarOwner(workspace, localUserId, models = require('./models'), { connecting = false } = {}) {
   if (!workspace || !hasFeature(workspace, 'googleCalendar') || !['active', 'trialing'].includes(accessStatus(workspace))) return false;
   const [member, account] = await Promise.all([
     models.Membership.exists({ workspaceId: workspace._id, accountId: workspace.ownerAccountId, localUserId, role: 'owner', state: 'active' }),
-    models.Account.exists({ _id: workspace.ownerAccountId, state: 'active' }),
+    // A pending OAuth return cannot connect a frozen account. Already configured
+    // studio calendar polling continues independently of that user's write access.
+    models.Account.exists({ _id: workspace.ownerAccountId, state: 'active', ...(connecting && { frozen: { $ne: true } }) }),
   ]);
   return Boolean(member && account);
 }

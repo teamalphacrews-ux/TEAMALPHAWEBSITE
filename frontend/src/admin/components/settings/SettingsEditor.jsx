@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import { WorkspaceField, WorkspaceError } from '../operations/WorkspaceUI';
 import { recordError } from '../operations/workspaceData';
 import { operationAuth } from '../operations/operationsUtils';
-import StudioAppIcon from '../common/StudioAppIcon';
+import SettingsIcon from './SettingsIcon';
 import SettingsConnections from './SettingsConnections';
 import API from '../../../utils/apiConfig';
 import { studioImageUrl, studioImageFallback, whatsappContactUrl } from '../../../utils/studioIdentity';
@@ -146,7 +146,7 @@ function EmailStatus() {
     catch (failure) { setError(['ECONNABORTED', 'ETIMEDOUT'].includes(failure.code) ? 'The mail server did not confirm the test in time. It may still arrive; check your inbox before retrying.' : recordError(failure)); }
     finally { testLock.current = false; setBusy(false); }
   };
-  return <><div className="settings-mail-status"><StudioAppIcon icon={Mail} tone="rose" size={38} /><div><strong>{preview ? 'Email delivery preview' : status ? status.configured ? 'Email delivery configured' : 'Email delivery needs setup' : error ? 'Email delivery unavailable' : 'Checking email delivery…'}</strong><p>{preview ? 'Connect your studio mail service in the live workspace to send a test.' : status?.sender || 'Uses your studio’s secure mail service.'}</p></div><StudioButton type="button" size="sm" icon={Mail} disabled={preview || !status?.configured} loading={busy} onClick={test} loadingLabel="Sending test email">Send test to my email</StudioButton></div><WorkspaceError error={error} /></>;
+  return <><div className="settings-mail-status"><SettingsIcon id="communication" icon={Mail} tone="rose" size={38} /><div><strong>{preview ? 'Email delivery preview' : status ? status.configured ? 'Email delivery configured' : 'Email delivery needs setup' : error ? 'Email delivery unavailable' : 'Checking email delivery…'}</strong><p>{preview ? 'Connect your studio mail service in the live workspace to send a test.' : status?.sender || 'Uses your studio’s secure mail service.'}</p></div><StudioButton type="button" size="sm" icon={Mail} disabled={preview || !status?.configured} loading={busy} onClick={test} loadingLabel="Sending test email">Send test to my email</StudioButton></div><WorkspaceError error={error} /></>;
 }
 export default function SettingsEditor({ tab, values, change, changeNested, beginProfilePhotoUpload, saving = false }) {
   const { user } = useAuth();

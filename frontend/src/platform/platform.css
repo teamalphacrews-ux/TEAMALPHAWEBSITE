@@ -1038,6 +1038,80 @@
   color: #694654;
   background: #f5f0f2;
 }
+.sxPlatform .badge .Active,
+.sxPlatform .dialog .accountSaved {
+  color: #176740;
+  background: #e8f7ef;
+}
+.sxPlatform .badge .Frozen {
+  color: #1c598e;
+  background: #e6f3ff;
+}
+.sxPlatform .badge .Suspended {
+  color: #952b3c;
+  background: #ffebe9;
+}
+.sxPlatform .dialog .accountSaved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 11px;
+}
+.sxPlatform .accountActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sxPlatform .accountActions:empty {
+  display: none;
+}
+.sxPlatform .accountActions button {
+  flex: 1 1 112px;
+  background: #f4f4f6;
+  padding: 6px;
+  font-size: 13px;
+}
+.sxPlatform .accountActions .suspended {
+  color: #a02b3b;
+}
+.sxPlatform .accountActions button:hover {
+  background: #e9e9ed;
+}
+.sxPlatform .accountAccess > small,
+.sxPlatform .accountStudio > small {
+  margin-top: 6px;
+}
+.sxPlatform .studioPlan {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.sxPlatform .planChoices {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.sxPlatform .planChoices label:has(input:disabled:not(:checked)) {
+  color: var(--muted);
+  background: #f6f6f7;
+  border-color: transparent;
+  cursor: default;
+}
+.sxPlatform .accountConfirm {
+  flex-wrap: wrap;
+}
+.sxPlatform .accountConfirm button {
+  padding-inline: 10px;
+}
+.sxPlatform .accountConfirm .confirmSuspend {
+  color: white;
+  background: #ac3046;
+}
+.sxPlatform .confirmSuspend:not(:disabled):hover {
+  background: #922537;
+}
 .sxPlatform .between.line b {
   text-align: right;
 }

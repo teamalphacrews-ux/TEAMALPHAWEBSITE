@@ -24,7 +24,9 @@ import {
 } from 'lucide-react';
 import API from '../utils/apiConfig';
 import { PlanName } from '../saas/PlanEmblem';
+import { SIGNUP_PLAN_NAMES, signupPlanId } from '../saas/signupIntent';
 import { safeAuthorizationUrl, validSocialCode, callbackParameters } from '../saas/socialAuthFlow';
+import { AccessBadge, AccountAccess, ChangeHistory, ConfirmChange } from './AccountControls';
 import SupportConsole from './SupportConsole';
 import './platform.css';
 
@@ -291,7 +293,7 @@ export default function PlatformPage() {
     </div>
   );
 }
-function Modal({ title, close, children }) {
+function Modal({ title, close, children, busy = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -302,13 +304,16 @@ function Modal({ title, close, children }) {
     <dialog
       ref={ref}
       aria-labelledby="dialogTitle"
-      onCancel={close}
-      onClick={(e) => e.target === ref.current && close()}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+      onClick={(e) => e.target === ref.current && !busy && close()}
     >
       <div className="dialog">
         <div className="between">
           <h2 id="dialogTitle">{title}</h2>
-          <button className="icon" aria-label="Close" onClick={close}>
+          <button className="icon" aria-label="Close" onClick={close} disabled={busy}>
             <X />
           </button>
         </div>
@@ -414,64 +419,119 @@ function Trend({ daily, range, setRange }) {
     </section>
   );
 }
-function Details({ person, request, close }) {
+function Details({ person, request, close, onChanged }) {
   const [data, setData] = useState(null),
     [error, setError] = useState(''),
-    [grant, setGrant] = useState(null),
+    [refresh, setRefresh] = useState(0),
+    [change, setChange] = useState(null),
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState('');
+  const grant = change?.kind === 'days' ? change : null;
+  const submitting = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
     request('/accounts/' + person.id, { signal: controller.signal })
-      .then(setData)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message);
       });
     return () => controller.abort();
-  }, [person.id, request]);
-  const { history, studios } = data || {};
+  }, [person.id, request, refresh]);
+  const { history, studios, account } = data || {};
   const daily =
     history?.daily.filter((day) => !person.createdAt || day.date >= person.createdAt.slice(0, 10)) ?? [];
-  async function save() {
-    if (busy) return;
-    setBusy(true);
+  function begin(draft) {
+    setSaved('');
+    setChange({ ...draft, requestId: crypto.randomUUID() });
+  }
+  function refreshDetails() {
+    setData(null);
     setError('');
-    const { studio, requestId, days } = grant;
+    setSaved('');
+    setRefresh((n) => n + 1);
+    onChanged();
+  }
+  async function save() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    const { kind, studio, requestId, days, planId, state } = change;
+    const payload = grant
+      ? { days: Number(days), workspaceId: studio.workspaceId, revision: studio.revision }
+      : kind === 'plan'
+        ? { workspaceId: studio.workspaceId, planId, revision: studio.planRevision }
+        : { state, revision: account.revision };
     try {
-      const result = await request('/accounts/' + person.id + '/days', {
+      const result = await request('/accounts/' + person.id + '/' + kind, {
         method: 'POST',
-        body: { days: Number(days), workspaceId: studio.workspaceId, requestId, revision: studio.revision },
+        body: { ...payload, requestId },
       });
-      setData({ ...data, studios: studios.map((s) => (s.workspaceId === studio.workspaceId ? result.studio : s)) });
-      setSaved(
-        days +
-          (Number(days) === 1 ? ' extra day ' : ' extra days ') +
-          (result.studio.queuedDays ? 'queued' : 'added') +
-          ' for ' +
-          studio.name +
-          '.',
-      );
-      setGrant(null);
+      if (grant) {
+        setData({ ...data, studios: studios.map((s) => (s.workspaceId === studio.workspaceId ? result.studio : s)) });
+        setSaved(
+          days +
+            (Number(days) === 1 ? ' extra day ' : ' extra days ') +
+            (result.studio.queuedDays ? 'queued' : 'added') +
+            ' for ' +
+            studio.name +
+            '.',
+        );
+      } else {
+        const applied = kind === 'plan'
+          ? result.studios?.some((s) => s.workspaceId === studio.workspaceId && s.planId === planId)
+          : result.account?.state === state;
+        if (result.account?.id !== person.id || !applied) {
+          throw new Error('Account access changed again. Refresh to review the current settings.');
+        }
+        setData({ ...data, account: result.account, studios: result.studios });
+        setSaved(
+          kind === 'plan'
+            ? `${studio.name} now has ${SIGNUP_PLAN_NAMES[planId]} access.`
+            : state === 'active'
+              ? 'Account access restored.'
+              : `Account ${state}.`,
+        );
+      }
+      onChanged();
     } catch (e) {
+      // A timeout can follow a successful write. Require fresh revisions before another attempt.
+      setData(null);
       setError(e.message);
     } finally {
+      submitting.current = false;
+      setChange(null);
       setBusy(false);
     }
   }
   return (
-    <Modal
-      title={grant ? 'Extra access days' : 'Account details'}
-      close={() => {
-        if (!busy) close();
-      }}
-    >
-      <p>
-        <b>{person.name}</b>
-        <br />
-        {person.email}
-      </p>
-      {error && <Notice>{error}</Notice>}
-      {saved && <p role="status">{saved}</p>}
+    <Modal key={change?.kind || 'details'} title={change?.title || 'Account details'} busy={busy} close={close}>
+      <div className="between">
+        <p>
+          <b>{person.name}</b>
+          <br />
+          {person.email}
+        </p>
+        {data && !change && (
+          <button className="icon" aria-label="Refresh details" title="Refresh details" onClick={refreshDetails}>
+            <RefreshCw size={16} />
+          </button>
+        )}
+      </div>
+      {error && (
+        <>
+          <Notice>{error}</Notice>
+          <button className="primary" onClick={refreshDetails}>
+            <RefreshCw size={16} /> Refresh details
+          </button>
+        </>
+      )}
+      {saved && (
+        <p className="accountSaved" role="status">
+          <CircleCheck size={16} /> {saved}
+        </p>
+      )}
       {!data && !error && <p role="status">Loading account history…</p>}
       {grant ? (
         <form
@@ -479,7 +539,7 @@ function Details({ person, request, close }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!busy) {
-              if (!grant.confirm) setGrant({ ...grant, confirm: true });
+              if (!grant.confirm) setChange({ ...grant, confirm: true });
               else save();
             }
           }}
@@ -508,19 +568,12 @@ function Details({ person, request, close }) {
                 step="1"
                 required
                 value={grant.days}
-                onChange={(e) => setGrant({ ...grant, days: e.target.value })}
+                onChange={(e) => setChange({ ...grant, days: e.target.value })}
               />
             </label>
           )}
           <div className="actions">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setGrant(null);
-                setError('');
-              }}
-            >
+            <button type="button" disabled={busy} onClick={() => setChange(null)}>
               Cancel
             </button>
             <button type="submit" className="primary" disabled={busy}>
@@ -528,9 +581,24 @@ function Details({ person, request, close }) {
             </button>
           </div>
         </form>
+      ) : change ? (
+        <ConfirmChange
+          change={change}
+          account={account}
+          select={(planId) => setChange({ ...change, planId })}
+          cancel={() => setChange(null)}
+          save={save}
+          busy={busy}
+        />
       ) : (
         data && (
           <>
+            {account && (
+              <div className="line accountAccess">
+                <AccountAccess account={account} begin={begin} />
+                <ChangeHistory changes={account.changes} formatDate={dateText} />
+              </div>
+            )}
             <div className="between line">
               <span>Joined</span>
               <b>{dateText(person.createdAt)}</b>
@@ -544,32 +612,42 @@ function Details({ person, request, close }) {
               <b>{dateText(history.lastSeenAt, true)}</b>
             </div>
             <h3>Subscription access</h3>
-            {!studios.length && <p>Extra days can be granted through the studio owner’s account.</p>}
+            {!studios.length && <p>Manage plans and extra days through the studio owner’s account.</p>}
             {studios.map((s) => (
-              <div className="line" key={s.workspaceId}>
-                <div className="between">
+              <div className="line accountStudio" key={s.workspaceId}>
+                <div className="between studioPlan">
                   <b>{s.name}</b>
                   <small>
                     <PlanName planId={s.planId} /> · {s.subscriptionStatus}
                   </small>
                 </div>
+                {signupPlanId(s.billedPlanId) && s.billedPlanId !== s.planId && (
+                  <small>
+                    {['active', 'past_due'].includes(s.subscriptionStatus)
+                      ? 'Razorpay billing remains on '
+                      : 'Previous Razorpay plan was '}
+                    {SIGNUP_PLAN_NAMES[s.billedPlanId]}.
+                  </small>
+                )}
                 {s.queuedDays > 0 && <small>{s.queuedDays} extra days queued</small>}
                 {(s.bonusUntil || s.subscriptionStatus === 'trialing') && (
                   <small>Access until {dateText(s.bonusUntil || s.trialEndsAt, true)}</small>
                 )}
-                {s.eligible ? (
-                  <button
-                    className="quiet"
-                    onClick={() => {
-                      setSaved('');
-                      setGrant({ studio: s, days: '', requestId: crypto.randomUUID() });
-                    }}
-                  >
-                    Grant extra days <ChevronRight size={16} />
-                  </button>
-                ) : (
-                  <small>{s.reason}</small>
-                )}
+                {s.planReason && <small>{s.planReason}</small>}
+                {!s.eligible && s.reason && s.reason !== s.planReason && <small>{s.reason}</small>}
+                <div className="accountActions">
+                  {s.planRevision && !s.planReason && signupPlanId(s.planId) && (
+                    <button onClick={() => begin({ kind: 'plan', title: 'Change plan', studio: s })}>
+                      Change plan
+                    </button>
+                  )}
+                  {s.eligible && (
+                    <button onClick={() => begin({ kind: 'days', title: 'Extra access days', studio: s, days: '' })}>
+                      Grant extra days
+                    </button>
+                  )}
+                </div>
+                <ChangeHistory changes={s.planChanges} plans formatDate={dateText} />
                 {s.grants?.length > 0 && (
                   <details>
                     <summary>Recent grants</summary>
@@ -752,7 +830,7 @@ function Directory({ asOf, request, view, setView, refresh, open }) {
         </p>
       )}
       {rows?.accounts.map((p, i) => {
-        const label = isAccount ? (p.state === 'active' ? 'Registered' : 'Disabled') : states[p.state];
+        const label = states[p.state];
         return (
           <button
             className="row record"
@@ -773,13 +851,18 @@ function Directory({ asOf, request, view, setView, refresh, open }) {
               </span>
             </span>
             <span className="studio">{p.studio || 'No studio'}</span>
-            <span className="badge">
-              <span className={label}>{label}</span>
-            </span>
+            {isAccount ? (
+              <AccessBadge state={p.state} registered />
+            ) : (
+              <span className="badge">
+                <span className={label}>{label}</span>
+              </span>
+            )}
             <span className="seen">
-              {isAccount && p.lastSeenAt && new Date(asOf) - new Date(p.lastSeenAt) < 300000 && (
-                <i className="dot" />
-              )}
+              {isAccount &&
+                ['active', 'frozen'].includes(p.state) &&
+                p.lastSeenAt &&
+                new Date(asOf) - new Date(p.lastSeenAt) < 300000 && <i className="dot" />}
               {since(isAccount ? p.lastSeenAt : p.createdAt)}
             </span>
             <span className="end">
@@ -1072,7 +1155,7 @@ function Dashboard({ request, clear }) {
           </button>
         </div>
       )}
-      {dialog?.kind === 'account' && <Details person={person} request={request} close={close} />}
+      {dialog?.kind === 'account' && <Details person={person} request={request} close={close} onChanged={reload} />}
       {dialog?.kind === 'review' && (
         <Modal title={person.state === 'pending' ? 'Review request' : 'Registration request'} close={close}>
           <p>

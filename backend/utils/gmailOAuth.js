@@ -30,7 +30,9 @@ function createGmailOAuthHandlers({
       findWorkspace(workspace._id),
       workspaceModels.Membership.findOne({ workspaceId: workspace._id, localUserId: userId, role: { $in: ['owner', 'admin'] }, state: 'active' }),
     ]);
-    return Boolean(allowedWorkspace(active) && membership && await workspaceModels.Account.exists({ _id: membership.accountId, state: 'active' }));
+    return Boolean(allowedWorkspace(active) && membership && await workspaceModels.Account.exists({
+      _id: membership.accountId, state: 'active', frozen: { $ne: true },
+    }));
   }
   const state = createOAuthStateService({ User, store, moduleId: 'email', authorize: authorizedMember, now, randomBytes });
   const service = createGmailService({ Connection, env });

@@ -1,4 +1,5 @@
 import * as planAccess from '../src/saas/planAccess.js';
+import * as workspaceActions from '../src/utils/workspaceActions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,7 +24,7 @@ function find(node, predicate) {
   }
 }
 
-async function render({ role = 'owner', response = {}, status = 'trialing', current = 'trialing', checkout, access = {} } = {}) {
+async function render({ role = 'owner', frozen = false, response = {}, status = 'trialing', current = 'trialing', checkout, access = {} } = {}) {
   const data = {
     role, members: [], workspace: { planId: 'studio', subscriptionStatus: current, ...access },
     billing: { mode: 'test', configured: true, checkout },
@@ -65,8 +66,8 @@ async function render({ role = 'owner', response = {}, status = 'trialing', curr
     react: hooks, 'react/jsx-runtime': require('react/jsx-runtime'), 'lucide-react': require('lucide-react'),
     'react-hot-toast': Object.assign(text => messages.push(text), { success: text => successes.push(text) }),
     'react-router-dom': { useSearchParams: () => [new URLSearchParams()] },
-    '../context/AuthContext': { useAuth: () => ({ user: { workspace: data.workspace, email: 'owner@example.test' } }) },
-    './planAccess': planAccess, './PlanLock': {}, './MonthlyUsage': {}, './MemberPermissions': {}, './PlanHighlights': {}, './PlanEmblem': {},
+    '../context/AuthContext': { useAuth: () => ({ user: { frozen, workspace: data.workspace, email: 'owner@example.test' } }) },
+    '../utils/workspaceActions': workspaceActions, './planAccess': planAccess, './PlanLock': {}, './MonthlyUsage': {}, './MemberPermissions': {}, './PlanHighlights': {}, './PlanEmblem': {},
     './signupIntent': signupIntent, './api': api, './previewData': { createWorkspacePreview: () => ({}) }, './productLinks': { PRODUCT_HELP_LINKS },
     '../admin/components/operations/WorkspaceUI': {}, './release': {}, '../components/StudioProductBrand': {},
     './saas.css': {}, './studioTeamDesk.css': {},
@@ -83,8 +84,22 @@ async function render({ role = 'owner', response = {}, status = 'trialing', curr
   const button = label => find(tree, item => item.type === 'button' && item.props.children?.[0] === label)?.props;
   const support = find(tree, item => item.type === 'a' && item.props.href === PRODUCT_HELP_LINKS.support);
   const accessNote = find(tree, item => item.type === 'p' && item.props.className === 'saas-help')?.props.children;
-  return { action: button('Test Studio X Plus'), requests, opened, successes, messages, button, support, rerender, accessNote };
+  return { tree, action: button('Test Studio X Plus'), requests, opened, successes, messages, button, support, rerender, accessNote };
 }
+
+test('the owner can distinguish assigned access from the paid subscription', async () => {
+  const props = { current: 'active', access: { planId: 'scale' }, checkout: { status: 'active', billedPlanId: 'studio' } };
+  const { tree, requests, action } = await render(props);
+  const billedNote = item => item.type === 'p' && item.props.children === 'Your Razorpay subscription remains on Studio X Plus.';
+  assert.ok(find(tree, billedNote));
+  const badge = id => find(find(tree, item => item.props?.id === 'compare-' + id),
+    item => item.props?.className === 'saas-plan-current')?.props.children;
+  assert.equal(badge('scale'), 'Access');
+  assert.equal(badge('studio'), 'Billed');
+  assert.equal(action, undefined);
+  assert.deepEqual(requests.map(item => item.path), ['/workspace']);
+  assert.equal(find((await render({ ...props, role: 'staff' })).tree, billedNote), undefined);
+});
 
 test('extra access is shown independently of paid renewal and never initiates checkout', async () => {
   const paid = await render({ current: 'active', access: { queuedDays: 3 } });
@@ -158,6 +173,14 @@ test('a callback for a different subscription never verifies or reopens checkout
   rerender();
   assert.equal(button('Test Studio X Plus'), undefined);
   assert.equal(button('Test Studio X Pro'), undefined);
+});
+
+test('a frozen owner cannot open a new checkout', async () => {
+  const { action, opened, requests } = await render({ frozen: true });
+  assert.equal(action.disabled, true);
+  await action.onClick();
+  assert.equal(opened.length, 0);
+  assert.equal(requests.length, 1);
 });
 
 test('test checkout refuses live keys, changed mode, changed amount, changed currency and staff access', async () => {

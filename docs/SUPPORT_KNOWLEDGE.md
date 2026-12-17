@@ -18,7 +18,7 @@ The release check compares static member routes, navigation labels, linked guide
 Route | Navigation label | Related articles
 ---|---|---
 /admin | Overview | overview
-/admin/account | — | permissions, account, maintenance, signin-check, authorization, support-preview, timeout
+/admin/account | — | permissions, account-frozen, account, maintenance, signin-check, authorization, support-preview, timeout
 /admin/activity-log | Activity | notifications, activity
 /admin/calendar | Calendar | calendar, calendar-sync, calendar-connection
 /admin/chats | Client support | client-support
@@ -85,6 +85,7 @@ notifications | notifications | activity | owner, admin, staff | Full | /docs/of
 backup | data | data | owner, admin | Full | /docs/backups#create · Save a usable backup → Check readiness → Create the archive → Save the file
 reset-status | data | settings + data | owner | Full | /docs/troubleshooting#connection-errors · Handle errors without duplicating work → Read the exact message → Verify before repeating → Ask for focused help
 offline | offline | data | owner, admin, staff | Read | /docs/offline-drafts-activity#drafts · Recover a supported local draft → Save a device copy → Open Offline drafts → Review before restoring
+account-frozen | account | Current account | owner, admin, staff | Read | /docs/troubleshooting#connection-errors · Handle errors without duplicating work → Read the exact message → Verify before repeating → Ask for focused help
 account | account | Current account | owner, admin, staff | Read | /docs/troubleshooting#connection-errors · Handle errors without duplicating work → Read the exact message → Verify before repeating → Ask for focused help
 setup | setup | Current account | owner, admin, staff | Read | /docs/getting-started#studio-setup · Set up a new studio → Confirm your studio identity → Choose how clients reach you → Review the document defaults and finish
 maintenance | account | Current account | owner, admin, staff | Read | /docs/troubleshooting#connection-errors · Handle errors without duplicating work → Read the exact message → Verify before repeating → Ask for focused help
@@ -128,6 +129,7 @@ Observed value | Lookup key | Article
 ---|---|---
 accessNotConfigured | ACCESSNOTCONFIGURED | calendar-sync
 access_denied | ACCESS_DENIED | authorization
+ACCOUNT_FROZEN | ACCOUNT_FROZEN | account-frozen
 ACCOUNT_TENANT_BLOCKED | ACCOUNT_TENANT_BLOCKED | Gap — Operator review required. Account cleanup status is private.
 amount_exceeds_balance | AMOUNT_EXCEEDS_BALANCE | payment-amount
 ASSISTANT_BUSY | ASSISTANT_BUSY | connection
@@ -273,17 +275,18 @@ This conservative inventory identifies literal response and validation text by s
 
 File | Message fingerprints requiring review
 ---|---
-saas/access.js | 1a6195cbcd0e, 2e1d18330b89, 3bff28680370, 4ad30f072260, 8985ac224e06, 9ed9b8fa457b, a9f6cdb559fe, bf7cec370901, ca3ddad8e7b0, f7776737645e
+saas/access.js | 1a6195cbcd0e, 2e1d18330b89, 3bff28680370, 4ad30f072260, 8985ac224e06, a9f6cdb559fe, bf7cec370901, c43737ac1346, ca3ddad8e7b0, f609f8189d42, f7776737645e
 saas/account.js | 29d2d84fe3fd, 4a6a08943e2a, 586855a300cf, bd7f87117180, edb89d96f56d
 saas/accountMail.js | 58919ef6bee3
 saas/billing.js | 3886e260719c, 4207664d8976, 5f95d0d90397, 685be0b405a6, 8a7bff8b2d63, b57caa2cb7b6, c02fe7d548ea, d2e359e38f25, dfbdaf591313, f6280955d582, ffb72fe7c62f
-saas/deviceSessions.js | b0bb34e5d466, c43737ac1346, ea6e4b260aae
+saas/deviceSessions.js | 573b0897b264, b0bb34e5d466, c43737ac1346, ea6e4b260aae
 saas/emailCode.js | 6d5c2dfcec90, 8a966af884a0, b8cabde0d6ad, d068940d6351
 saas/memberPermissions.js | 137f6001d164, 33d8bce5c7d7, 465f4bc73dbb, 6dd071d3d494, 6f1b74df7b2d, d12affeb3359, f91ad2f21ebf
 saas/passwordRecovery.js | 8a966af884a0, 9a5e98d14f4e, fa4d6d7c56da
 saas/platform.js | 0201b3814ce3, 24a2700b4532, 4cd0d7ef6ce4, 5cc1295f9b0a, 6f6f63d0607a, b7705f089475
 saas/platformAccess.js | 016010ecfaf5, 066a041e5cfa, 3fede10043b6, 58326d533d62, c3956e3bd5b0
 saas/platformAuth.js | 532f21d2e9d8, 5e9c592bc3b3, 77204d813318, a046839f514f, b77b9be03a46
+saas/platformControls.js | 27194e346b67, 3fede10043b6, 48aaf9382166, 50d8a4a385dc, 7f4518d8293f, ab15f675ac4f, b567fa21a4ff, deb232104ecb, e9b1e0403a1e, ea1c158dde8d, ed9b0d439508
 saas/platformHistory.js | 4cae45b9c84b, efd9e2104bb0
 saas/platformMetrics.js | dffcee4e04ba
 saas/platformSupport.js | 00fed7a6459a, 01fd48523863, 0eec4a45900f, 134025721db1, 1d174814bac2, 284f86d457f7, 321d2affbdb9, 56e6745a3238, 5c4ed483d718, 7f32ef84c57b, b5a919087205, b998ebb25b96, ce7f5ef8f849, d0d8cd378dae, deb232104ecb, e1ced6e602e7, e2e0e9339691, f081e2176bdb, fd0dc5f8a3a5
@@ -291,7 +294,7 @@ saas/publicTokens.js | 50d35bcd35c8, 6702ca1c3868, e40b35a90383
 saas/realtime.js | 3f2f05cc6495, 5dae3db8d440, 8a12611e92b6
 saas/recordLimits.js | 2ddf7e457023, 78a1e88cceee
 saas/registrationPolicy.js | 099bce8e7cab, 09b324c130d9, 0b945606a6be, 0e9d4529c37d, 18281266bb9e, 28b61f8a0f89, 39f78950ed5b, 6df8abb08d3c, deb232104ecb, f77f3a62339e, f9b8ec0a9633
-saas/routes.js | 091e16d7e667, 0ba449f83cde, 10ff600d9cbf, 18f016a1a852, 2608205cf383, 293384e578a5, 2953b39ccf19, 2be9c828baa8, 352d7bfa56c3, 35fae54a2b7a, 373fcce4b147, 3758d93b5bf3, 3c50c7b6e428, 3e861a66624c, 3f1e5eca2003, 412fa19ccfd3, 4383257fe85d, 45863a84654e, 4a01f3cfbd71, 4a7548228e7a, 63cbde96fc2e, 704df8c89f8f, 72c2a85b5c7c, 7322ddee1980, 80d1aef4e62c, 8548d89d4387, a1e3f3f88be6, a46aecc128d9, af0c08bcaf82, ba89aed209fa, bd890c2443f6, c213f0c9e372, c516f25ae436, c6b071fb7a1e, c6f4e6e1eca2, c79b74bd3635, c844bfda92c4, c868da51964c, ce44d0cd5ce5, d01b7fe6f9b6, dde3300c2740, e1c39fe8c5f4, ec6d5a4de125, ecebea7202b8, fc0bdfd1e88e
+saas/routes.js | 091e16d7e667, 0ba449f83cde, 10ff600d9cbf, 18f016a1a852, 2608205cf383, 293384e578a5, 2953b39ccf19, 2be9c828baa8, 352d7bfa56c3, 35fae54a2b7a, 373fcce4b147, 3758d93b5bf3, 3c50c7b6e428, 3e861a66624c, 3f1e5eca2003, 412fa19ccfd3, 4383257fe85d, 45863a84654e, 4a01f3cfbd71, 4a7548228e7a, 63cbde96fc2e, 704df8c89f8f, 7322ddee1980, 75a118b0fb58, 80d1aef4e62c, 8548d89d4387, a1e3f3f88be6, a46aecc128d9, af0c08bcaf82, ba89aed209fa, bd890c2443f6, c213f0c9e372, c516f25ae436, c6b071fb7a1e, c6f4e6e1eca2, c79b74bd3635, c844bfda92c4, c868da51964c, ce44d0cd5ce5, d01b7fe6f9b6, dde3300c2740, e1c39fe8c5f4, ec6d5a4de125, ecebea7202b8, fc0bdfd1e88e
 saas/service.js | 342da46a7569, 46ecb1961657, 58b4835523dc, 724361d589c7, 8a966af884a0, 9fb346388e7f, b0cc59dba8e6, ea6e4b260aae, fedf916fe90c
 saas/socialAuth.js | 0620555fe23f, 192597d87a68, 28e9d7ed2c42, 3fa6fa00dafe, 4252a8232e27, 4b43139338ce, 692d43c3af85, 74392467ddcd, 7bde26dabc90, 8cc937054849, a293b746fb9f, af3287312a24, d761eade22f9, d9115b8c8b72, e76dafc55950, e82f1ed35d38, f558fa54be89, f7a3a519f461, fedf916fe90c
 saas/socialRoutes.js | 284339b532dc
@@ -436,7 +439,7 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/pages/client/ClientDashboard.jsx | 320cd8b6088d
 ../frontend/src/pages/client/Cloud.jsx | 47c712c46e2e
 ../frontend/src/pages/client/Gallery.jsx | 2d5d90f6e69a, 2dce2f359b10, 6a0b6158a377, 855c17f7e301, bfaa058c9826, f513c9dbcf8e, feff47a4f7de
-../frontend/src/platform/PlatformPage.jsx | 0074a4442d5a, 78758a0f49c9, b3c381f406c6
+../frontend/src/platform/PlatformPage.jsx | 0074a4442d5a, 78758a0f49c9, a3aa170ecfeb, b3c381f406c6
 ../frontend/src/platform/PlatformSupport.jsx | 299ac709eca1, 2af9468adb07, 39a8d01b066a
 ../frontend/src/public/Reviews.jsx | fd33a988a2c5
 ../frontend/src/public/content.jsx | 9b3b20cada56

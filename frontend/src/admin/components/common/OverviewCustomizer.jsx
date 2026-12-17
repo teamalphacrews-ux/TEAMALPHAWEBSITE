@@ -100,6 +100,6 @@ export default function OverviewCustomizer({ onClose, initialTab = 'arrange' }) 
       </fieldset>)}
     </div>}
     <span className="studio-sr-only" role="status" aria-live="polite">{announcement}</span>
-    <p className="overview-preference-status" role="status">{syncState === 'loading' ? 'Loading your account preferences…' : syncState === 'saving' ? 'Saving your preferences…' : syncState === 'memory' ? 'Applied for now. Preferences could not be saved; retry before leaving.' : syncState === 'local' ? 'Saved on this device. Account sync is unavailable.' : syncState === 'preview' ? 'Saved on this device for this sample preview.' : 'Saved to your Studio OS account.'}{['local', 'memory'].includes(syncState) && <button type="button" onClick={retrySave}>Retry sync</button>}</p>
+    <p className="overview-preference-status" role="status">{syncState === 'frozen' ? 'Preference changes apply only to this session while your account is frozen.' : syncState === 'loading' ? 'Loading your account preferences…' : syncState === 'saving' ? 'Saving your preferences…' : syncState === 'memory' ? 'Applied for now. Preferences could not be saved; retry before leaving.' : syncState === 'local' ? 'Saved on this device. Account sync is unavailable.' : syncState === 'preview' ? 'Saved on this device for this sample preview.' : 'Saved to your Studio OS account.'}{['local', 'memory'].includes(syncState) && <button type="button" onClick={retrySave}>Retry sync</button>}</p>
   </OperationsModal>;
 }

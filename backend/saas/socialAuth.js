@@ -168,6 +168,7 @@ function createSocialAuth({ models = require('./models'), service = require('./s
     return account;
   }
   async function requireWorkspaceRegistration(flow, account, details) {
+    if (account?.frozen) throw failure(403, 'This account is not available.');
     // Check again for tickets issued before a policy change, including first-time login.
     if (canRegisterProvider(flow.provider, env)) return registration.admission(flow, details);
     const tester = env.SAAS_GOOGLE_TESTER_EMAIL?.trim().toLowerCase();

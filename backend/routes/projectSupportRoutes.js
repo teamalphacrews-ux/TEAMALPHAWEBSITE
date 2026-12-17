@@ -113,7 +113,9 @@ router.get(
   wrap(async (req, res) => {
     const quote = await load(req.params.id);
     const result = await messages(quote._id, req.query?.before);
-    await ProjectMessage.updateMany(
+    // Viewing a conversation from a frozen account must leave the studio's
+    // shared unread count unchanged for the other team members.
+    if (!req.saas?.account?.frozen) await ProjectMessage.updateMany(
       {
         _id: {
           $in: result.messages

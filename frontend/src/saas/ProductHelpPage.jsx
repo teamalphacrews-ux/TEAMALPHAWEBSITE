@@ -1,0 +1,87 @@
+import { useEffect } from 'react';
+import { ArrowRight, ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react';
+import { HomeBrand } from './HomeOpening';
+import { PRODUCT_HELP_LINKS, PRODUCT_SUPPORT } from './productLinks';
+import { productPolicies } from './productPolicies';
+import './homeEditorial.css';
+import './productHelp.css';
+
+function Support() {
+  const { email, phone, phoneLabel, office, street, city } = PRODUCT_SUPPORT;
+  return <main className="xh-wrap xh-contact">
+    <div>
+      <h1>Contact support</h1>
+      <p>Tell us your studio name, what you were trying to do and what went wrong.</p>
+      <p>Keep passwords, sign-in codes and private client files out of your message.</p>
+      <a className="xh-help-link" href="/studio-os/docs">Browse studio guides <ArrowRight size={17} aria-hidden="true" /></a>
+    </div>
+    <address aria-label="Studio X OS support">
+      <a href={'mailto:' + email}>
+        <Mail aria-hidden="true" />
+        <span><small>Email</small>{email}</span>
+        <ArrowUpRight size={19} aria-hidden="true" />
+      </a>
+      <a href={'tel:' + phone}>
+        <Phone aria-hidden="true" />
+        <span><small>Phone</small>{phoneLabel}</span>
+        <ArrowUpRight size={19} aria-hidden="true" />
+      </a>
+      <div>
+        <MapPin aria-hidden="true" />
+        <span><small>Office address</small>{office}<span className="xh-office-lines">{street}<br />{city}</span></span>
+      </div>
+    </address>
+  </main>;
+}
+
+function Policy({ policy }) {
+  return <main className="xh-wrap xh-policy">
+    <div className="xh-policy-heading">
+      <h1>{policy.title}</h1>
+      <p>Last updated {policy.updated}</p>
+      <nav aria-label="On this page">
+        {policy.sections.map(({ id, title }) => <a key={id} href={'#' + id}>{title}</a>)}
+        <a href="#contact">Contact us</a>
+      </nav>
+    </div>
+    <article>
+      <p>{policy.intro}</p>
+      {policy.sections.map(({ id, title, paragraphs }) => <section key={id} aria-labelledby={id}>
+        <h2 id={id} tabIndex={-1}>{title}</h2>
+        {paragraphs.map(text => <p key={text}>{text}</p>)}
+      </section>)}
+      <section aria-labelledby="contact">
+        <h2 id="contact" tabIndex={-1}>Contact us</h2>
+        <p>Email <a href={'mailto:' + PRODUCT_SUPPORT.email}>{PRODUCT_SUPPORT.email}</a> or call <a href={'tel:' + PRODUCT_SUPPORT.phone}>{PRODUCT_SUPPORT.phoneLabel}</a>.</p>
+        <a className="xh-help-link" href={PRODUCT_HELP_LINKS.support}>View contact details <ArrowRight size={17} aria-hidden="true" /></a>
+      </section>
+    </article>
+  </main>;
+}
+
+export default function ProductHelpPage({ page }) {
+  const policy = productPolicies[page];
+  useEffect(() => {
+    const previous = document.title;
+    document.title = (policy?.title ?? 'Contact support') + ' · Studio X OS';
+    // Deep links can arrive before the lazy-loaded section exists.
+    if (policy && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    return () => { document.title = previous; };
+  }, [policy]);
+
+  return <div className="xh xh-help">
+    <header className="xh-head xh-wrap">
+      <HomeBrand href="/studio-os" />
+      <a className="xh-btn" href="/studio-os/login">Sign in <ArrowUpRight size={16} aria-hidden="true" /></a>
+    </header>
+    {policy ? <Policy policy={policy} /> : <Support />}
+    <footer className="xh-wrap xh-foot">
+      <a className="xh-brand" href="/studio-os">Studio X OS</a>
+      <nav aria-label="Legal and support">
+        <a href={PRODUCT_HELP_LINKS.privacy} aria-current={page === 'privacy' ? 'page' : undefined}>Privacy</a>
+        <a href={PRODUCT_HELP_LINKS.terms} aria-current={page === 'terms' ? 'page' : undefined}>Terms</a>
+        <a href={PRODUCT_HELP_LINKS.support} aria-current={page === 'support' ? 'page' : undefined}>Contact support</a>
+      </nav>
+    </footer>
+  </div>;
+}

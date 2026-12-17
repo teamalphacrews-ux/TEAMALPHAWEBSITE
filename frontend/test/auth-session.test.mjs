@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanSessionToken, draftScopeToPurge, isCurrentSession, sessionIdentity, shouldRedirectExpiredSession, verifyStoredSession } from '../src/utils/authSession.js';
-import { canWriteWorkspaceModule, isWorkspaceSubscriptionReadOnly } from '../src/utils/workspaceActions.js';
+import { canDeleteWorkspaceModule, canWriteWorkspaceModule, isWorkspaceAccountFrozen, isWorkspaceSubscriptionReadOnly } from '../src/utils/workspaceActions.js';
 
 const id = '507f1f77bcf86cd799439011';
 const session = { token: 'synthetic-session', user: { id, role: 'admin', firstName: 'Old name', workspace: { id: 'workspace-a' } } };
@@ -41,6 +41,25 @@ test('invalid or ended sessions expire but transient failures preserve the saved
   for (const status of [429, 500, 503]) assert.equal((await verifyStoredSession(session, { fetcher: async () => response(status) })).status, 'unavailable');
   assert.equal((await verifyStoredSession(session, { fetcher: async () => { throw new TypeError('Network unavailable'); } })).status, 'unavailable');
   assert.equal(session.token, 'synthetic-session');
+});
+
+test('verified account freezes keep the session readable and restore actions after unfreezing', async () => {
+  const profile = { id, role: 'admin', workspaceRole: 'owner', workspace: { ...session.user.workspace, setupRequired: false } };
+  const verify = (user, frozen) => verifyStoredSession({ ...session, user }, {
+    fetcher: async () => response(200, { ...profile, frozen }),
+  });
+  const locked = await verify(session.user, true);
+  assert.equal(locked.status, 'valid');
+  assert.equal(isWorkspaceAccountFrozen(locked.user), true);
+  assert.equal(canWriteWorkspaceModule(locked.user, 'contacts'), false);
+  assert.equal(canDeleteWorkspaceModule(locked.user, 'invoices'), false);
+  assert.equal(isWorkspaceSubscriptionReadOnly(locked.user.workspace), false);
+  const restored = await verify(locked.user, false);
+  assert.equal(isWorkspaceAccountFrozen(restored.user), false);
+  assert.equal(canWriteWorkspaceModule(restored.user, 'contacts'), true);
+  assert.equal(canDeleteWorkspaceModule(restored.user, 'invoices'), true);
+  assert.equal(isWorkspaceAccountFrozen({ ...locked.user, isPreview: true }), false);
+  assert.equal(canWriteWorkspaceModule({ role: 'admin', frozen: true }, 'contacts'), true);
 });
 
 test('verified subscription changes update record creation access after a reload', async () => {

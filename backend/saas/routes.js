@@ -244,7 +244,10 @@ router.post('/workspaces/:id/switch', guarded(async (req, res) => {
 }));
 // Share only the intended plan and next step with owners, never a provider ID.
 function subscriptionCheckout(workspace) {
-  if (workspace.subscriptionStatus === 'active') return { status: 'active' };
+  if (['active', 'past_due'].includes(workspace.subscriptionStatus)) {
+    const status = workspace.subscriptionStatus === 'active' ? 'active' : 'review';
+    return workspace.billedPlanId ? { status, billedPlanId: workspace.billedPlanId } : { status };
+  }
   if (!['trialing', 'cancelled', 'expired'].includes(workspace.subscriptionStatus)) return { status: 'review' };
   if (workspace.checkoutState === 'creating') return { status: 'preparing' };
   if (workspace.checkoutState === 'reconcile') return { status: 'review' };
@@ -260,7 +263,7 @@ router.get('/workspace/records', guarded(async (req, res) => {
 }));
 router.get('/workspace', guarded(async (req, res) => {
   const { workspace, membership } = req.saas;
-  await service.expireInvitations(workspace._id);
+  if (!req.saas.account.frozen) await service.expireInvitations(workspace._id);
   const members = await models.Membership.find({ workspaceId: workspace._id, state: 'active' });
   const accounts = await models.Account.find({ _id: { $in: members.map(item => item.accountId) } });
   const invitations = membership.role === 'owner' ? await models.Invitation.find({ workspaceId: workspace._id, state: 'pending', expiresAt: { $gt: new Date() } }) : [];
@@ -358,10 +361,11 @@ router.post('/billing/checkout', owner, guarded(async (req, res) => {
     // Atomic lease protects repeated/concurrent checkout requests; no unbounded duplicate mandates.
     const leased = await models.Workspace.findOneAndUpdate({
       _id: workspace._id, subscriptionStatus: workspace.subscriptionStatus,
+      planId: workspace.planId, seatsReserved: { $lte: plan.seatLimit },
       razorpaySubscriptionId: workspace.razorpaySubscriptionId || { $exists: false },
       pendingSubscriptionId: { $exists: false }, checkoutState: { $exists: false },
     }, { $set: { checkoutState: 'creating', checkoutRequestedAt: new Date() } }, { new: true });
-    if (!leased) throw failure(409, 'A subscription checkout is already being prepared. Please retry shortly.');
+    if (!leased) throw failure(409, 'The studio plan, seat count or checkout changed. Refresh before continuing.');
     try {
       subscription = await billing.razorpay('subscriptions', { method: 'POST', body: { plan_id: plan.providerId, total_count: 120, quantity: 1, customer_notify: 1, notes: { workspaceId: String(workspace._id), planId: plan.id } } });
       if (!/^sub_[A-Za-z0-9]+$/.test(subscription.id || '') ||

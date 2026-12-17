@@ -283,6 +283,19 @@ const recoveryReady = { ...googleSignup, passwordRecoveryEnabled: true };
 const codeMethod = tree => find(tree, node => node.type?.name === 'AuthMethodSwitch')?.props;
 const codeForm = tree => find(tree, node => node.type?.name === 'EmailCodeForm')?.props;
 
+test('public sign-in omits the Team Alpha prompt and link on phones and desktop', () => {
+  for (const phone of [true, false]) {
+    const h = harness({ config: { ...recoveryReady, emailCodeEnabled: true } });
+    const login = h.renderLogin({ phone });
+    codeMethod(login).onChange(true);
+    for (const page of [login, h.renderLogin({ phone })]) {
+      assert.doesNotMatch(textContent(page), /Team Alpha/i);
+      assert.equal(find(page, node => node.props?.href === 'https://teamalpha.photography/auth' || node.props?.to === '/auth'), undefined);
+    }
+    h.cleanup();
+  }
+});
+
 test('phone sign-in keeps password help and the selected signup plan across method changes', () => {
   const h = harness({ config: { ...recoveryReady, emailCodeEnabled: true } });
   const help = tree => find(tree, node => node.props?.to === '/studio-os/forgot-password');

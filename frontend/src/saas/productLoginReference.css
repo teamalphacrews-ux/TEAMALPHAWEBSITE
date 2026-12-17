@@ -77,8 +77,6 @@
 .saas-login-reference .saas-primary:hover:not(:disabled) { translate: none; border-color: #e5e7eb; background: #e5e7eb; }
 .saas-login-reference .saas-primary:disabled { opacity: 1; border-color: #333; background: #333; color: #cfcfcf; cursor: not-allowed; }
 .saas-login-reference .saas-primary[aria-busy=true] { cursor: progress; }
-.saas-login-reference .saas-auth-existing { gap: 8px; margin: 24px 0 0; color: #a3a3a3; font: 400 14px/1.6 var(--login-font); }
-.saas-login-reference .saas-auth-existing a { min-height: 44px; color: #e5e7eb; font-size: 14px; }
 .saas-login-reference .saas-info { padding: 20px; border: 1px solid #404040; border-radius: 16px; background: #111; color: #a3a3a3; font: 400 14px/1.65 var(--login-font); }
 .saas-login-reference .saas-info h2 { color: #fff; font: 500 18px/1.5 var(--login-font); }
 .saas-login-reference .saas-config-status { margin-block: 0 24px; }
@@ -88,8 +86,7 @@
 
 .saas-login-reference .saas-auth-footer { align-items: center; flex-wrap: wrap; gap: 8px 24px; min-height: 88px; padding-block: 20px; border-top: 1px solid #ffffff1a; color: #a3a3a3; font: 400 14px/1.6 var(--login-font); }
 .saas-login-reference .saas-auth-footer nav { flex-wrap: wrap; gap: 0 20px; }
-.saas-login-reference .saas-auth-footer a:hover,
-.saas-login-reference .saas-auth-existing a:hover { color: #fff; }
+.saas-login-reference .saas-auth-footer a:hover { color: #fff; }
 .saas-login-reference :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 
 @media (max-width: 1000px) {

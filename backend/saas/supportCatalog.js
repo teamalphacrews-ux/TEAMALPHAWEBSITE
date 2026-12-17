@@ -194,6 +194,12 @@ article('offline','offline','offline-drafts','data','offline-drafts-activity#dra
   'Use Offline drafts on the original device and browser. Keep the local copy until you confirm the saved version.',
   'Check which studio and browser profile are open.|Compare the local copy to the saved studio version before restoring.',
   'The intended version appears when reopened.');
+article('account-frozen','account','account','','troubleshooting#connection-errors',
+  'My account is frozen','account frozen read only cannot edit suspended',
+  'A platform administrator can temporarily restrict an individual account across all its studios.',
+  'A frozen account can sign in and view permitted records. A suspended account cannot sign in. Only a Studio X OS platform administrator can lift these restrictions.',
+  'Check the signed-in email address and preserve any unsaved work.|Use Contact support on the Studio X OS website to request a review. Never send your password or a sign-in code.',
+  'When support confirms that access has been restored, sign in again and check the affected screen.');
 article('account','account','account','','troubleshooting#connection-errors',
   'Check your signed-in account','login sign in account profile recovery',
   'The wrong signed-in account or studio can hide records.',

@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const { failure } = require('./access');
 const { emailOf, validatePassword } = require('./service');
 const { mailbox, configuration, sendAccountMail } = require('./accountMail');
-const { eligible, changePassword } = require('./passwordRecovery');
+const { eligible: recoveryEligible, loginEligible, changePassword } = require('./passwordRecovery');
 
 const LIFETIME = 10 * 60_000;
 const COOLDOWN = 2 * 60_000;
@@ -35,6 +35,7 @@ function createEmailCode({ Account = require('./models').Account, env = process.
   const available = () => Boolean(config());
 
   async function issue(settings, email, purpose) {
+    const eligible = purpose === 'login' ? loginEligible : recoveryEligible;
     const field = purpose === 'login' ? 'loginCode' : 'recoveryCode';
     const code = crypto.randomInt(1_000_000).toString().padStart(6, '0');
     const nonce = crypto.randomBytes(16).toString('hex');
@@ -76,6 +77,7 @@ function createEmailCode({ Account = require('./models').Account, env = process.
   }
 
   async function verify(body, purpose) {
+    const eligible = purpose === 'login' ? loginEligible : recoveryEligible;
     const field = purpose === 'login' ? 'loginCode' : 'recoveryCode';
     const email = emailOf(body?.email), code = body?.code;
     if (!mailbox(email) || typeof code !== 'string' || !/^\d{6}$/.test(code)) throw invalid();

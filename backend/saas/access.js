@@ -21,11 +21,17 @@ async function resolveSession(token, { models = require('./models'), env = proce
     models.Membership.findOne({ workspaceId: decoded.workspaceId, accountId: decoded.accountId, state: 'active', localUserId: decoded.user.id }),
   ]);
   if (!account || !workspace || !membership) throw failure(401, 'Your access to this studio has ended.');
-  // Existing JWTs predate this field. They are valid only until the first reset.
-  if ((decoded.credentialVersion ?? 0) !== (account.credentialVersion ?? 0)) throw failure(401, 'Your password changed. Please sign in again.');
+  // Password and platform access changes both retire previous sessions.
+  if ((decoded.credentialVersion ?? 0) !== (account.credentialVersion ?? 0)) throw failure(401, 'Account access changed. Sign in again.');
   return { account, workspace, membership, decoded };
 }
 const isRead = method => ['GET', 'HEAD', 'OPTIONS'].includes(method);
+function allowedWhileFrozen(method, path) {
+  // The legacy calendar sync endpoint mutates events, including on HEAD via Express.
+  if (isRead(method)) return !/^\/api\/calendar\/sync-now\/?$/i.test(path);
+  // Allow only session maintenance and switching between existing memberships.
+  return method === 'POST' && /^\/api\/(?:studio\/security\/(?:activity|logout)|saas\/workspaces\/[a-f\d]{24}\/switch)\/?$/i.test(path);
+}
 function workspaceIntegrationAllowed(method, path) {
   if (method === 'GET') return /^\/api\/integrations\/(?:gmail\/(?:status|messages(?:\/[a-zA-Z0-9_-]+)?)|assistants\/status)\/?$/.test(path);
   if (method === 'POST') return /^\/api\/integrations\/(?:gmail\/(?:connect|disconnect)|assistants\/(?:openai|claude)\/(?:test|draft|connection))\/?$/.test(path);
@@ -61,6 +67,8 @@ function createWorkspaceMiddleware({ models, env = process.env, onWorkspace = ()
       if (!session) return next();
       const { account, workspace, membership } = session;
       const path = req.originalUrl.split('?')[0];
+      if (account.frozen && !allowedWhileFrozen(req.method, path))
+        return res.status(403).json({ code: 'ACCOUNT_FROZEN', msg: 'Your account is frozen. You can view your studios but cannot make changes. Contact support for help.' });
       if (requiresSetup(workspace) && !allowedDuringSetup(req.method, path, membership.role))
         return res.status(409).json({ msg: 'Finish studio setup before opening the workspace.', code: 'STUDIO_SETUP_REQUIRED' });
       // Only explicitly tenant-scoped integration operations are available here.

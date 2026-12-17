@@ -2,6 +2,7 @@ const express = require('express');
 const { validId, failure } = require('./access');
 const { registrationMode, frontendOrigin } = require('./socialAuth');
 const { createPlatformAuth } = require('./platformAuth');
+const controls = require('./platformControls');
 
 function createPlatformRouter({
   env = process.env, auth = createPlatformAuth({ env }), authLimit,
@@ -57,11 +58,29 @@ function createPlatformRouter({
     return publicPolicy(await policy.setPolicy(mode, revision, req.operator.actorId));
   }));
   router.get('/accounts', reply(req => metrics.accounts(req.query)));
+  const details = async req => {
+    const [account, studios] = await Promise.all([
+      controls.accountView(req.params.id, req.operator), access.summary(req.params.id),
+    ]);
+    return { account, studios };
+  };
   router.get('/accounts/:id', reply(async req => {
     const id = req.params.id;
     if (!validId(id)) throw failure(400, 'Invalid account.');
-    const [history, studios] = await Promise.all([metrics.history(id), access.summary(id)]);
-    return { history, studios };
+    const [history, current] = await Promise.all([metrics.history(id), details(req)]);
+    return { history, ...current };
+  }));
+  router.post('/accounts/:id/status', reply(async req => {
+    const version = await controls.changeStatus(req.params.id, req.operator, req.body || {});
+    if (version != null) {
+      try { req.app.get('io')?.disconnectAccountSessions?.(req.params.id.toLowerCase(), version); }
+      catch { /* The committed version still invalidates HTTP requests and regular socket checks. */ }
+    }
+    return details(req);
+  }));
+  router.post('/accounts/:id/plan', reply(async req => {
+    await controls.changePlan(req.params.id, req.operator, req.body || {});
+    return details(req);
   }));
   router.post('/accounts/:id/days', reply(async req => {
     const { days, workspaceId, requestId, revision } = req.body;

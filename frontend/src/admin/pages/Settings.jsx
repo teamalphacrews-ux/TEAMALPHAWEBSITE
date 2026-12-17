@@ -6,9 +6,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   Save, Search, X, ArrowLeft, ChevronRight, RotateCcw, UserRound, UsersRound, CircleUserRound,
-  SlidersHorizontal, Languages, Globe, Volume2, Smartphone, Building2, Camera,
-  Palette, Wallet, Bell, BellRing, Mail, ListChecks, FilePenLine, Workflow,
-  Clapperboard, Eye, Link2, Plug, PlugZap, ShieldCheck, Database,
+  SlidersHorizontal, Languages, Volume2, Smartphone, Building2,
+  Palette, Wallet, Bell, Mail, ListChecks, Workflow,
+  Eye, Plug, ShieldCheck, Database,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import axios from 'axios';
@@ -19,7 +19,7 @@ import { operationAuth } from '../components/operations/operationsUtils';
 import API from '../../utils/apiConfig';
 import { paymentChanges } from '../../utils/studioPaymentSettings';
 import { useAuth } from '../../context/AuthContext';
-import StudioAppIcon from '../components/common/StudioAppIcon';
+import SettingsIcon from '../components/settings/SettingsIcon';
 import SettingsEditor from '../components/settings/SettingsEditor';
 import DocumentAutomationSummary from '../components/settings/DocumentAutomationSummary';
 import { isWorkspaceSession, saasRequest, workspaceId } from '../../saas/api';
@@ -66,16 +66,6 @@ const directoryHints = {
   backups: 'Restore records or reset your studio',
 };
 
-const studioSymbols = {
-  language: Globe,
-  profile: Camera,
-  automation: BellRing,
-  'quote-presets': FilePenLine,
-  production: Clapperboard,
-  client: Link2,
-  connections: PlugZap,
-};
-
 const sections = [
   ['account', 'Account details', 'Manage your name and review your sign-in and studio access.', CircleUserRound, 'indigo', 'Personal', 'email first last name profile password Google Apple membership delete account permanently close remove'],
   ['workspace', 'My workspace', 'Appearance, text size, layout and overview.', SlidersHorizontal, 'violet', 'Personal', 'dark light daylight system theme accent color colour palette font text size slider overall view small default big spacing density animations reduced motion homepage landing dashboard cards order reset'],
@@ -96,14 +86,9 @@ const sections = [
     IS_COMMERCIAL_DEPLOYMENT ? 'Restore deleted records or reset your studio.' : 'Back up, restore or reset your studio data.',
     Database, 'blue', 'Workspace management', IS_COMMERCIAL_DEPLOYMENT ? 'reset start fresh delete remove all workspace data recovery bin restore' : 'master reset delete all data backup restore export download retention bin trash'],
 ].map(([id, title, description, icon, tone, group, keywords]) => ({
-  id, title, description, tone, group, keywords,
-  icon: IS_COMMERCIAL_DEPLOYMENT ? studioSymbols[id] || icon : icon,
+  id, title, description, icon, tone, group, keywords,
   hint: IS_COMMERCIAL_DEPLOYMENT ? directoryHints[id] || description : description,
 }));
-
-function SettingsIcon({ section, size }) {
-  return <StudioAppIcon icon={section.icon} tone={section.tone} size={size} className={`settings-icon-${section.id}`} />;
-}
 
 export default function Settings() {
   const { data, loading, error, reload } = useWorkspaceData(['/api/studio/settings']);
@@ -345,7 +330,8 @@ export default function Settings() {
         className={'settings-directory-link' + (compact ? ' is-compact' : '') + (!browsing && tab === section.id ? ' is-current' : '')}
         aria-current={!browsing && tab === section.id ? 'page' : undefined}>
         {(!compact || IS_COMMERCIAL_DEPLOYMENT) && (
-          <SettingsIcon section={section} size={compact ? 28 : IS_COMMERCIAL_DEPLOYMENT ? 36 : 32} />
+          <SettingsIcon id={section.id} icon={section.icon} tone={section.tone}
+            size={compact ? 28 : IS_COMMERCIAL_DEPLOYMENT ? 36 : 32} />
         )}
         <span className="settings-row-label">
           <strong lang={preferences.language} dir="auto">{t(section.title)}</strong>
@@ -433,7 +419,8 @@ export default function Settings() {
         </aside>
         <div className="settings-content">
           <header className="settings-section-heading">
-            <SettingsIcon section={current} size={IS_COMMERCIAL_DEPLOYMENT ? 44 : 40} />
+            <SettingsIcon id={current.id} icon={current.icon} tone={current.tone}
+              size={IS_COMMERCIAL_DEPLOYMENT ? 44 : 40} />
             <div>
               <h1 tabIndex={-1} ref={heading} lang={preferences.language} dir="auto">{t(current.title)}</h1>
               <p>{current.description}</p>

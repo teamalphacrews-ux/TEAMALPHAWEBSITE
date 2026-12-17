@@ -327,6 +327,7 @@
 /* Keep the commercial directory, search results and editor on the same scale. */
 #sx-workspace-shell .settings-grouped {
   --settings-inset: 16px;
+  --settings-separator: color-mix(in srgb, var(--studio-border) 68%, transparent);
   --settings-icon-size: 36px;
   --settings-icon-gap: 12px;
 
@@ -385,6 +386,7 @@
     & + .settings-directory-link::before {
       inset-inline: calc(var(--settings-inset) + var(--settings-icon-size) + var(--settings-icon-gap)) var(--settings-inset);
     }
+    & > svg { color: var(--studio-muted); stroke-width: 2.25; }
     & strong { font-weight: 650; }
     & small { margin-top: 2px; line-height: 1.4; }
     & .settings-row-value { color: var(--studio-muted); font-size: 13px; line-height: 1.4; }
@@ -404,37 +406,31 @@
     }
   }
   /* Use a square grid track. An intrinsic track scales a percentage SVG twice. */
-  & :is(.settings-directory-link, .settings-section-heading) > .studio-app-icon {
+  & .settings-symbol {
     grid-template: 100% / 100%;
     width: var(--app-icon-size) !important;
     height: var(--app-icon-size) !important;
     flex: 0 0 var(--app-icon-size) !important;
-    /* Section colours stay consistent across search, navigation and headings. */
-    --symbol-base: color-mix(in srgb, var(--symbol-top) 81%, black);
-    --symbol-ink: white;
-    &.settings-icon-workspace { --symbol-top: #9b55df; }
-    &.settings-icon-language { --symbol-top: #00887e; }
-    &.settings-icon-notifications { --symbol-top: #e23658; }
-    &.settings-icon-device { --symbol-top: #374365; }
-    &.settings-icon-profile { --symbol-top: #2676ec; }
-    &.settings-icon-branding { --symbol-top: #cc3ca3; }
-    &.settings-icon-billing { --symbol-top: #169852; }
-    &.settings-icon-automation {
-      --symbol-top: #ffd75c;
-      --symbol-base: #f7ab17;
-      --symbol-ink: #482c02;
-    }
-    &.settings-icon-communication { --symbol-top: #0795bf; }
-    &.settings-icon-quote-presets { --symbol-top: #dc6017; }
-    &.settings-icon-production { --symbol-top: #5441c6; }
-    &.settings-icon-client { --symbol-top: #9e1c56; }
-    &.settings-icon-connections { --symbol-top: #77920a; }
-    &.settings-icon-security { --symbol-top: #768194; }
-    &.settings-icon-backups { --symbol-top: #9f6340; }
+    /* The shared tile blends these stops. Keep each symbol legible at both ends. */
+    &.settings-icon-account       { --symbol-top: #d0efff; --symbol-base: #93b9ff; --symbol-ink: #14499c; }
+    &.settings-icon-workspace     { --symbol-top: #efddff; --symbol-base: #c7a1ff; --symbol-ink: #5c279e; }
+    &.settings-icon-language      { --symbol-top: #c8f9e4; --symbol-base: #76dcd4; --symbol-ink: #005855; }
+    &.settings-icon-notifications { --symbol-top: #ffdfd2; --symbol-base: #ff9da9; --symbol-ink: #9e1a3e; }
+    &.settings-icon-device        { --symbol-top: #edf2fd; --symbol-base: #b4c2dd; --symbol-ink: #30415d; }
+    &.settings-icon-profile       { --symbol-top: #fff0c9; --symbol-base: #ffb181; --symbol-ink: #923506; }
+    &.settings-icon-branding      { --symbol-top: #ffe0f1; --symbol-base: #f6a5e8; --symbol-ink: #8c196e; }
+    &.settings-icon-billing       { --symbol-top: #defad7; --symbol-base: #8ae6ad; --symbol-ink: #085c35; }
+    &.settings-icon-automation    { --symbol-top: #fff6c6; --symbol-base: #ffd474; --symbol-ink: #734202; }
+    &.settings-icon-communication { --symbol-top: #ccfaff; --symbol-base: #84dbff; --symbol-ink: #07547e; }
+    &.settings-icon-quote-presets { --symbol-top: #ffdbe9; --symbol-base: #f59fbe; --symbol-ink: #881c4e; }
+    &.settings-icon-production    { --symbol-top: #dadaff; --symbol-base: #a4a6ff; --symbol-ink: #37288e; }
+    &.settings-icon-client        { --symbol-top: #c5fff5; --symbol-base: #7ae6ef; --symbol-ink: #04525f; }
+    &.settings-icon-connections   { --symbol-top: #f3ffd0; --symbol-base: #bee87f; --symbol-ink: #39560e; }
+    &.settings-icon-security      { --symbol-top: #d9eaff; --symbol-base: #9ecddd; --symbol-ink: #1e486b; }
+    &.settings-icon-backups       { --symbol-top: #f4e6ff; --symbol-base: #dcbaff; --symbol-ink: #633880; }
     & > svg {
-      width: var(--studio-icon-size) !important;
-      height: var(--studio-icon-size) !important;
-      stroke-width: 2;
+      width: 62% !important;
+      height: 62% !important;
     }
   }
 
@@ -462,6 +458,7 @@
     padding: 0;
     margin-block-end: calc(1.25 * var(--settings-page-gap));
   }
+  & .settings-section-heading h1 { width: fit-content; max-width: 100%; border-radius: var(--studio-radius-small); }
   & .settings-section-heading p { margin-top: 3px; }
   & .settings-group.settings-disclosure {
     background: var(--studio-surface);

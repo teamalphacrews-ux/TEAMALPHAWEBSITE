@@ -39,15 +39,14 @@
 .saas-auth .saas-social-status{color:#aaa;font-size:12px}
 .saas-auth .saas-auth-divider{color:#999;font-size:11px}
 .saas-auth .saas-auth-divider:before,.saas-auth .saas-auth-divider:after{background:#303030}
-.saas-auth .saas-auth-existing{color:#aaa;font-size:12px}
-.saas-auth .saas-auth-existing a,.saas-auth .saas-restart-auth{color:#e6e6e6}
+.saas-auth .saas-restart-auth{color:#e6e6e6}
 .saas-auth :is(a,button):focus-visible{outline:2px solid #b2c0ff;outline-offset:4px}
 @media(max-width:580px){.saas-auth .saas-auth-card{padding:30px 22px}.saas-auth .saas-auth-description{font-size:14px}.saas-auth .saas-auth-header{align-items:flex-start}.saas-auth .saas-auth-signin,.saas-auth .saas-auth-signin strong{font-size:11px}.saas-auth .saas-product-brand small{font-size:10px}.saas-auth .saas-auth-footer{font-size:10px}.saas-auth .saas-field input{font-size:16px}.saas-auth .saas-auth-layout{border-radius:14px}.saas-auth .saas-form-grid{grid-template-columns:1fr}}
 
 /* Keep recovery, policy links and password controls usable by touch. */
 .saas-auth .saas-auth-footer { flex-wrap: wrap; gap: 12px 24px; }
 .saas-auth .saas-auth-footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
-.saas-auth :is(.saas-auth-footer a, .saas-auth-signin, .saas-invite-summary a, .saas-auth-existing a, .saas-info a, .saas-restart-auth) { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; }
+.saas-auth :is(.saas-auth-footer a, .saas-auth-signin, .saas-invite-summary a, .saas-info a, .saas-restart-auth) { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; }
 .saas-auth .saas-password button { width: 44px; height: 44px; top: 1px; right: 1px; }
 .saas-auth .saas-password input { padding-right: 49px; }
 .saas-auth .saas-field .saas-form-help { margin: 0; }

@@ -47,8 +47,9 @@ function plans(env = process.env) {
 function ownerPlans(workspace, checkout, env = process.env) {
   const result = plans(env);
   const pending = checkout?.status === 'pending';
-  if (!pending && checkout?.status !== 'active') return result;
-  const plan = result.find(item => item.id === (pending ? workspace.pendingPlanId : workspace.planId));
+  if (!pending && checkout?.status !== 'active' && !checkout?.billedPlanId) return result;
+  const planId = pending ? workspace.pendingPlanId : (workspace.billedPlanId ?? workspace.planId);
+  const plan = result.find(item => item.id === planId);
   if (!plan) return result;
   const paise = pending ? workspace.pendingRazorpayPlanAmountPaise : workspace.razorpayPlanAmountPaise;
   const providerId = pending ? workspace.pendingRazorpayPlanId : workspace.razorpayPlanId;

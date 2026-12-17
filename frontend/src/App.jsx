@@ -3,6 +3,7 @@ import { Fragment, Suspense, lazy, useEffect } from "react";
 import { useAuth } from './context/AuthContext';
 import { StudioPreviewStart, StudioPreviewNavigation } from './native/StudioPreview';
 import { IS_COMMERCIAL_DEPLOYMENT, SAAS_RELEASE_ENABLED } from './saas/release';
+import { PRODUCT_HELP_LINKS } from './saas/productLinks';
 import { studioAccountTheme } from './utils/studioBrowserTheme';
 import StudioProductMetadata from './components/StudioProductMetadata';
 import StudioProductBrand from './components/StudioProductBrand';
@@ -65,6 +66,7 @@ function OpenCommercialHome() {
 const ProductHome = IS_COMMERCIAL_DEPLOYMENT && import.meta.env.PROD
   ? OpenCommercialHome : SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/ProductHome')) : null;
 const ProductDocs = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/ProductDocs')) : null;
+const ProductHelpPage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/ProductHelpPage')) : null;
 const ProductLoginPage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/SocialAuth').then(module => ({ default: module.ProductLoginPage }))) : null;
 const PasswordRecoveryPage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/PasswordRecoveryPage')) : null;
 const SocialCallbackPage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/SocialAuth').then(module => ({ default: module.SocialCallbackPage }))) : null;
@@ -117,6 +119,7 @@ function App() {
   const StudioRoutes = IS_COMMERCIAL_DEPLOYMENT && inWorkspace && user?.role === 'admin' ? WorkspaceMotionRoutes : Routes;
   const workspaceOwner = user && (user._id || user.id || user.email || '') + '/' + workspaceId(user.workspace);
   const isDocsPage = /^\/(?:studio-os\/)?docs(?:\/|$)/.test(location.pathname);
+  const isHelpPage = Object.values(PRODUCT_HELP_LINKS).includes(location.pathname.replace(/\/$/, ''));
   const isAccountPage = (IS_COMMERCIAL_DEPLOYMENT && /^\/auth\/?$/i.test(location.pathname)) ||
     (SAAS_RELEASE_ENABLED && /^\/(?:studio-os\/(?:login|forgot-password|reset-password|auth\/callback)|signup|(?:join|invite)\/[^/]+)\/?$/i.test(location.pathname));
   const accountTheme = isAccountPage ? studioAccountTheme(location.pathname) : null;
@@ -132,7 +135,7 @@ function App() {
       <Toaster position="top-right" containerStyle={isStudioPage ? { top: 'calc(80px + env(safe-area-inset-top, 0px))' } : undefined} toastOptions={{ className: isStudioPage ? "studio-toast" : undefined }} />
       <Suspense
         fallback={
-          isStudioPage ? <div className="studio-product-loading" role="status" style={darkLoading ? { background: '#000', color: '#c8c8cf' } : undefined}><StudioProductBrand tone={darkLoading ? 'inverse' : 'auto'} /><p>{isDocsPage ? 'Opening guides…' : isAccountPage ? 'Opening your account…' : 'Opening your workspace…'}</p></div> : <div className="flex h-screen w-full items-center justify-center text-xl">Loading...</div>
+          isStudioPage ? <div className="studio-product-loading" role="status" style={darkLoading ? { background: '#000', color: '#c8c8cf' } : undefined}><StudioProductBrand tone={darkLoading ? 'inverse' : 'auto'} /><p>{isDocsPage ? 'Opening guides…' : isHelpPage ? 'Opening Studio X OS…' : isAccountPage ? 'Opening your account…' : 'Opening your workspace…'}</p></div> : <div className="flex h-screen w-full items-center justify-center text-xl">Loading...</div>
         }
       >
         <RoutePresence>
@@ -174,6 +177,12 @@ function App() {
             {import.meta.env.DEV && <Route path="/native-preview/start" element={<StudioPreviewStart />} />}
             {SAAS_RELEASE_ENABLED && <><Route path="/signup" element={<SignupPage />} />
             <Route path="/studio-os" element={<ProductHome />} />
+            {Object.entries(PRODUCT_HELP_LINKS).map(([page, path]) => (
+              <Fragment key={page}>
+                <Route path={path} element={<ProductHelpPage page={page} />} />
+                {IS_COMMERCIAL_DEPLOYMENT && <Route path={'/' + page} element={<Navigate to={path} replace />} />}
+              </Fragment>
+            ))}
             <Route path="/studio-os/docs" element={<ProductDocs />} />
             <Route path="/studio-os/docs/:slug" element={<ProductDocs />} />
             {IS_COMMERCIAL_DEPLOYMENT && <><Route path="/docs" element={<ProductDocs />} /><Route path="/docs/:slug" element={<ProductDocs />} /></>}

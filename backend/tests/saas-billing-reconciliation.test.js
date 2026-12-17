@@ -80,6 +80,44 @@ test('refreshing the current active subscription preserves a different pending c
   assertReleased(state);
 });
 
+for (const [planId, seatLimit, seatsReserved] of [['scale', 20, 6], ['starter', 1, 1]]) {
+  test('a renewal uses the original billed plan and preserves ' + planId + ' access', async t => {
+    // Legacy mandates may have only a subscription reference and no saved provider plan ID.
+    const { refresh, state } = fixture(t, { workspace: {
+      planId, seatLimit, seatsReserved, billedPlanId: 'studio', subscriptionStatus: 'active',
+      razorpaySubscriptionId: subscriptionId, pendingSubscriptionId: undefined, pendingPlanId: undefined,
+    } });
+    assert.equal((await refresh()).subscriptionStatus, 'active');
+    assert.deepEqual(state.updates[0].update, { $set: {
+      razorpaySubscriptionId: subscriptionId, razorpayPlanId: providerPlanId,
+      razorpayPlanAmountPaise: 250000, subscriptionStatus: 'active',
+    } });
+    assert.equal(state.updates[0].filter.seatsReserved, undefined);
+    assertReleased(state);
+  });
+}
+
+for (const status of ['active', 'expired']) {
+  test('an ' + status + ' replacement checkout only replaces assigned access on activation', async t => {
+    const { refresh, state } = fixture(t, {
+      workspace: { planId: 'scale', seatLimit: 20, billedPlanId: 'starter',
+        subscriptionStatus: 'cancelled', razorpaySubscriptionId: 'sub_previous' },
+      subscription: { ...providerSubscription(), status },
+    });
+    await refresh();
+    const { update } = state.updates[0];
+    if (status === 'active') {
+      assert.equal(update.$set.planId, 'studio');
+      assert.equal(update.$set.seatLimit, 3);
+      assert.equal(update.$set.razorpaySubscriptionId, subscriptionId);
+      assert.deepEqual(update.$unset, { ...pendingCheckoutFields, billedPlanId: 1 });
+    } else {
+      assert.deepEqual(update, { $unset: pendingCheckoutFields });
+    }
+    assertReleased(state);
+  });
+}
+
 const rotatedCatalog = { ...env, RAZORPAY_STUDIO_PLAN_ID: 'plan_Replacement', SAAS_STUDIO_MONTHLY_INR: '3000' };
 
 test('catalog rotation preserves an established subscription on its verified immutable plan', async t => {

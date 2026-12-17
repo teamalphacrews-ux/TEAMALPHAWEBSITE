@@ -181,7 +181,7 @@ function createGoogleOAuthHandlers({
   env = process.env,
   now,
   randomBytes,
-  authorizeOwner = activeCalendarOwner,
+  authorizeOwner = (workspace, id) => activeCalendarOwner(workspace, id, undefined, { connecting: true }),
   makeClient,
   getGoogleEmail,
   getGoogleProfile,

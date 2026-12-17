@@ -62,7 +62,7 @@ async function localMember(workspace, account, role, session) {
 }
 async function lockWorkspaceOwnership(accountId, session) {
   // Every concurrent reservation and activation writes the same account row.
-  const locked = await models.Account.updateOne({ _id: accountId, state: 'active' },
+  const locked = await models.Account.updateOne({ _id: accountId, state: 'active', frozen: { $ne: true } },
     { $inc: { workspaceProvisionRevision: 1 } }, { session, timestamps: false });
   if (!locked.matchedCount) throw failure(403, 'This account is not available.');
 }
@@ -112,6 +112,7 @@ async function provisionWorkspace(account, name, { registrationRequestId } = {})
   }
 }
 async function issueSession(account, workspace, membership, req, { accountAuthenticatedAt } = {}) {
+  if (account.state !== 'active') throw failure(403, 'This account is not available.');
   if (workspace.state !== 'active' || membership.state !== 'active') throw failure(403, 'This studio is not available.');
   // Workspace switches do not establish fresh provider authentication.
   const accountId = String(account._id);
@@ -126,7 +127,7 @@ async function issueSession(account, workspace, membership, req, { accountAuthen
     const token = await require('../services/studioSecurity').openSession(user, req, sign, process.env.JWT_SECRET, { credentialVersion });
     if (req) req.platformAccountId = accountId;
     return { token, user: { id: String(user._id), accountId, firstName: user.firstName, lastName: user.lastName,
-      email: account.email, role: 'admin', workspaceDataVersion: user.workspaceDataVersion || 0,
+      email: account.email, frozen: Boolean(account.frozen), role: 'admin', workspaceDataVersion: user.workspaceDataVersion || 0,
       ...require('../utils/moduleAccess').accessPayload(user), workspaceRole: membership.role, workspace: workspaceView(workspace, membership) } };
   }, { signIn: true }));
 }

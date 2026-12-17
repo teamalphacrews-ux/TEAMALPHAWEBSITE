@@ -46,6 +46,7 @@ export function SignupFrame({ title, description, children, signIn = false, phon
         <a href={PRODUCT_HELP_LINKS.terms}>Terms</a>
         <a href={PRODUCT_HELP_LINKS.support}>Contact support</a>
       </nav>
+      {signIn && <small className="xh-origin"><span aria-hidden="true">🇮🇳</span> Made in India</small>}
     </footer>
   </div>;
 }

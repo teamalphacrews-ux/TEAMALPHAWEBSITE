@@ -142,6 +142,32 @@ test('pending and active mandates retain their verified price only in the owner 
   assert.equal(fetch.mock.callCount(), 0);
 });
 
+test('owners see the billed mandate separately from assigned access without a second checkout', async t => {
+  const { request, workspace, fetch } = fixture(t);
+  Object.assign(workspace, { planId: 'scale', seatLimit: 20, billedPlanId: 'studio', razorpaySubscriptionId: subscriptionId,
+    razorpayPlanId: env.RAZORPAY_STUDIO_PLAN_ID, razorpayPlanAmountPaise: 250000 });
+  for (const [status, checkoutStatus] of [['active', 'active'], ['past_due', 'review']]) {
+    workspace.subscriptionStatus = status;
+    const owner = (await request('/workspace')).data;
+    assert.equal(owner.workspace.planId, 'scale');
+    assert.equal(owner.seats.limit, 20);
+    assert.deepEqual(owner.billing.checkout, { status: checkoutStatus, billedPlanId: 'studio' });
+    assert.equal(owner.plans.find(p => p.id === 'studio').monthlyAmount, 2500);
+    assert.equal(owner.plans.find(p => p.id === 'scale').monthlyAmount, 699);
+    assert.ok(!JSON.stringify(owner).includes(subscriptionId));
+    assert.ok(!JSON.stringify(owner).includes(env.RAZORPAY_STUDIO_PLAN_ID));
+    const staff = (await request('/workspace', null, 'staff')).data;
+    assert.equal(staff.plans.find(p => p.id === 'studio').monthlyAmount, 399);
+    assert.ok(!JSON.stringify(staff).includes('billedPlanId'));
+    assert.equal((await request('/billing/checkout', checkout)).status, 409);
+  }
+  workspace.subscriptionStatus = 'cancelled';
+  const cancelled = (await request('/workspace')).data;
+  assert.equal(cancelled.billing.checkout, undefined);
+  assert.equal(cancelled.plans.find(p => p.id === 'studio').monthlyAmount, 399);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 test('non-owners, stale mode, wrong price and mismatched signatures cannot start or activate a plan', async t => {
   const { request, workspace, fetch } = fixture(t);
   for (const role of ['admin', 'staff']) {
@@ -159,6 +185,16 @@ test('non-owners, stale mode, wrong price and mismatched signatures cannot start
   assert.equal((await request('/billing/verify', { ...receipt(), razorpay_signature: '0'.repeat(64) })).status, 400);
   assert.equal(fetch.mock.callCount(), 1);
   assert.equal(workspace.subscriptionStatus, 'trialing');
+});
+
+test('checkout guards against a concurrent plan or seat change before creating a mandate', async t => {
+  const { request, fetch, workspace } = fixture(t);
+  const lease = t.mock.method(models.Workspace, 'findOneAndUpdate', async () => null);
+  assert.equal((await request('/billing/checkout', checkout)).status, 409);
+  const [filter] = lease.mock.calls[0].arguments;
+  assert.equal(filter.planId, workspace.planId);
+  assert.deepEqual(filter.seatsReserved, { $lte: 3 });
+  assert.ok(fetch.mock.calls.every(call => call.arguments[1].method === 'GET'));
 });
 
 test('the owner cannot open checkout when the studio did not save the subscription reference', async t => {

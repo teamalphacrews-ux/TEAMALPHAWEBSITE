@@ -1,7 +1,7 @@
 import { PlanName } from './PlanEmblem';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, LoaderCircle, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { SignupFrame, PasswordField } from './AuthFrame';
 import { AuthMethodSwitch, EmailCodeForm } from './EmailCodeForm';
@@ -12,7 +12,6 @@ import { usePublicConfig } from './usePublicConfig';
 import PublicConfigStatus from './PublicConfigStatus';
 import { useSignupPlan } from './useSignupPlan';
 import { signupHref, signupPlanId, signupPlanSummary } from './signupIntent';
-import { IS_COMMERCIAL_DEPLOYMENT } from './release';
 
 function clearFlow() { try { sessionStorage.removeItem(SOCIAL_FLOW_KEY); } catch { /* No retained flow is needed after completion. */ } }
 function saveFlow(flow) {
@@ -141,11 +140,6 @@ export function ProductLoginPage({ phone = false } = {}) {
     {(!phone || showCode) && passwordHelp}
     {!loading && config && config.authEnabled !== true && <p className="saas-social-status">Studio account sign-in is not available here yet. Please return when the service opens.</p>}
     {phone && <p className="xh-create-studio">New here? <Link to={signupHref(plan)}>Create a studio <ArrowUpRight size={15} aria-hidden="true" /></Link></p>}
-    <p className="saas-auth-existing">
-      <LockKeyhole size={14} aria-hidden="true" />
-      {!phone && 'Existing Team Alpha team? '}
-      {IS_COMMERCIAL_DEPLOYMENT ? <a href="https://teamalpha.photography/auth">Use Team Alpha sign-in</a> : <Link to="/auth">Use studio sign-in</Link>}
-    </p>
   </SignupFrame>;
 }
 

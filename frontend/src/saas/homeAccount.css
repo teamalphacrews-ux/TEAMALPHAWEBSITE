@@ -48,8 +48,7 @@
 .xh-account .saas-social-button img { width: 20px; height: 20px; }
 .xh-account :disabled { cursor: default; }
 .xh-account button:disabled, .xh-account input:disabled { opacity: .6; }
-.xh-account .saas-social-status, .xh-account .saas-form-help, .xh-account small,
-.xh-account .saas-auth-existing { font-size: 14px; font-weight: 450; line-height: 1.45; color: var(--soft); }
+.xh-account .saas-social-status, .xh-account .saas-form-help, .xh-account small { font-size: 14px; font-weight: 450; line-height: 1.45; color: var(--soft); }
 .xh-account .saas-social-status { margin: 12px 0; }
 .xh-account .saas-auth-divider {
   display: flex; align-items: center; gap: 15px; margin: 20px 0; color: var(--soft);
@@ -86,10 +85,8 @@
 .xh-account .saas-password { position: relative; }
 .xh-account .saas-password input { padding-right: 50px; }
 .xh-account .saas-password button { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; }
-.xh-account .saas-auth-existing { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 20px; }
 .xh-account .saas-error, .xh-account .saas-field-error { color: #a22133; font-size: 15px; margin-block: 6px; }
 .xh-account .saas-restart-auth { min-height: 44px; margin-top: 6px; }
-.xh-account .saas-auth-existing a { min-height: 44px; }
 @media (prefers-reduced-motion: no-preference) {
   .xh-account .saas-auth-spinner { animation: xh-status 1s linear infinite; }
   @keyframes xh-status { to { transform: rotate(360deg); } }
@@ -113,6 +110,13 @@
   .xh-account .saas-form-grid { grid-template-columns: minmax(0,1fr); }
   .xh-account .saas-info .xh-btn { font-size: 15px; padding-inline: 14px; }
 }
+
+.xh-account .xh-origin {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 500; white-space: nowrap;
+}
+.xh-origin span { font-size: 16px; line-height: 1; }
+.xh-phone-login .xh-origin { justify-content: center; margin-top: 4px; }
 
 /* Only the phone sign-in route uses this compact, single-column frame. */
 .xh-phone-login {
@@ -167,13 +171,11 @@
   gap: 0 6px; margin-top: 12px; color: var(--soft); font-size: 14px;
 }
 .xh-phone-login .xh-create-studio a { min-height: 44px; color: var(--ink); font-weight: 600; }
-.xh-phone-login .saas-auth-existing { justify-content: center; margin-top: 0; }
-.xh-phone-login .saas-auth-existing a { color: var(--soft); font-size: 14px; }
 /* The workspace stylesheet can still be loaded after signing out. */
-.xh-phone-login :is(.saas-auth-existing a, .saas-restart-auth):not(:hover) { text-decoration: none !important; }
+.xh-phone-login .saas-restart-auth:not(:hover) { text-decoration: none !important; }
 .xh-phone-login .xh-foot { padding-block: 0 max(12px, env(safe-area-inset-bottom)); font-size: 13px; border: 0; }
 .xh-phone-login .xh-foot nav { justify-content: center; gap: 0 clamp(14px, 5vw, 24px); }
-@media (max-height: 780px) {
+@media (max-height: 870px) {
   .xh-phone-login .xh-head { padding-top: calc(14px + env(safe-area-inset-top)); }
   .xh-phone-login .xh-head .xh-brand img { width: 52px; height: 52px; }
   .xh-phone-login .xh-auth-method { margin-bottom: 12px; }

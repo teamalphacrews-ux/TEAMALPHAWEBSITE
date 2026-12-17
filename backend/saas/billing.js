@@ -50,7 +50,7 @@ async function reconcileSubscription(workspace, subscriptionId, { models, env, l
   const isCurrent = subscriptionId === workspace.razorpaySubscriptionId;
   if (!isPending && !isCurrent) throw failure(403, 'This subscription does not belong to your studio.');
   const subscription = await razorpay('subscriptions/' + subscriptionId, { env });
-  const planId = isPending ? workspace.pendingPlanId : workspace.planId;
+  const planId = isPending ? workspace.pendingPlanId : (workspace.billedPlanId ?? workspace.planId);
   const recorded = isPending ? pendingPlanApproval(workspace)
     : { providerId: workspace.razorpayPlanId, amountPaise: workspace.razorpayPlanAmountPaise };
   const plan = await approvedPlan(planId, env, recorded, { reconciling: true });
@@ -61,17 +61,22 @@ async function reconcileSubscription(workspace, subscriptionId, { models, env, l
   const filter = { _id: workspace._id, billingSyncToken: leaseToken,
     [isPending ? 'pendingSubscriptionId' : 'razorpaySubscriptionId']: subscriptionId };
   if (active) {
-    if (plan.seatLimit < workspace.seatsReserved) throw failure(409, 'Remove extra team seats before changing to this plan.');
-    filter.seatsReserved = { $lte: plan.seatLimit };
-    update.$set = { planId, seatLimit: plan.seatLimit, razorpaySubscriptionId: subscriptionId,
+    update.$set = { razorpaySubscriptionId: subscriptionId,
       razorpayPlanId: plan.providerId, razorpayPlanAmountPaise: plan.monthlyAmount * 100, subscriptionStatus: 'active' };
+    // A renewal must not undo an admin assignment or cap its seats at the billed tier.
+    if (isPending || !workspace.billedPlanId) {
+      if (plan.seatLimit < workspace.seatsReserved) throw failure(409, 'Remove extra team seats before changing to this plan.');
+      if (!isPending) filter.planId = planId;
+      filter.seatsReserved = { $lte: plan.seatLimit };
+      Object.assign(update.$set, { planId, seatLimit: plan.seatLimit });
+    }
   } else if (isCurrent && ended) {
     update.$set = { subscriptionStatus: 'cancelled' };
   } else if (isCurrent && ['halted', 'paused'].includes(subscription.status)) {
     update.$set = { subscriptionStatus: 'past_due' };
   }
   if (isPending && (active || ended)) {
-    update.$unset = pendingCheckoutFields;
+    update.$unset = active && workspace.billedPlanId ? { ...pendingCheckoutFields, billedPlanId: 1 } : pendingCheckoutFields;
   }
   // Reconcile once under the existing lease, only after provider verification.
   // A pause or missed payment never starts the complimentary period.

@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const { Workspace, Membership, Account } = require('./models');
 const { planLimits } = require('./plans');
-const { currentWorkspace } = require('./tenantContext');
+const { currentWorkspace, runInWorkspace } = require('./tenantContext');
 const { failure } = require('./access');
 
 // Password resets invalidate tokens across all studios without rewriting tenant
@@ -21,6 +21,30 @@ async function validUsers(workspaceId, session) {
   }]));
 }
 
+function validDevice(entry, versions) {
+  const version = versions.get(String(entry.user));
+  return version?.local === (entry.version ?? 0) && version.credential === (entry.credentialVersion ?? 0);
+}
+
+async function activeDeviceCount(versions, config, session, now) {
+  const active = await require('../models/AdminSession').find({ revokedAt: null, expiresAt: { $gt: now },
+    createdAt: { $gt: new Date(now.getTime() - config.absoluteSessionHours * 3600000) },
+    lastSeenAt: { $gt: new Date(now.getTime() - config.idleTimeoutMinutes * 60000) },
+  }).select('user version credentialVersion').session(session).lean();
+  return active.filter(row => validDevice(row, versions)).length;
+}
+
+// Downgrades and sign-ins write the same registry document. Neither can
+// silently take a slot from a different session during a concurrent change.
+async function assertDeviceCapacity(workspace, limit, session) {
+  return runInWorkspace(workspace, async () => {
+    const config = await require('../services/studioSecurity').securityConfig();
+    const versions = await validUsers(workspace._id, session);
+    const count = await activeDeviceCount(versions, config, session, new Date());
+    if (count > limit) throw failure(409, 'This studio has ' + count + ' active devices. Sign out of extra devices before changing plans.');
+  });
+}
+
 async function admitDevice(row, req, config) {
   const workspaceId = currentWorkspace()._id;
   const Session = require('../models/AdminSession');
@@ -37,24 +61,16 @@ async function admitDevice(row, req, config) {
     const { deviceLimit } = planLimits(workspace);
     const now = new Date();
     const versions = await validUsers(workspaceId, session);
-    const valid = entry => {
-      const version = versions.get(String(entry.user));
-      return version?.local === (entry.version ?? 0) && version.credential === (entry.credentialVersion ?? 0);
-    };
-    if (!valid(row)) throw failure(401, 'Account access changed. Sign in again.');
+    if (!validDevice(row, versions)) throw failure(401, 'Account access changed. Sign in again.');
 
     // Re-authentication replaces the old token. Replaying a browser ID cannot
     // create multiple live sessions for one slot. Rollback preserves it on failure.
     if (deviceHash) await Session.updateMany({ deviceHash, revokedAt: null }, { $set: { revokedAt: now } }, { session });
-    const active = await Session.find({ revokedAt: null, expiresAt: { $gt: now },
-      createdAt: { $gt: new Date(now.getTime() - config.absoluteSessionHours * 3600000) },
-      lastSeenAt: { $gt: new Date(now.getTime() - config.idleTimeoutMinutes * 60000) },
-    }).select('user version credentialVersion').session(session).lean();
-    if (active.filter(valid).length >= deviceLimit) {
+    if (await activeDeviceCount(versions, config, session, now) >= deviceLimit) {
       throw failure(409, 'This studio has reached its limit of ' + deviceLimit + (deviceLimit === 1 ? ' device.' : ' devices.') +
         ' Sign out on another device or wait for an inactive session to expire, then sign in again.');
     }
     await Session.create([{ ...row, deviceHash }], { session });
   });
 }
-module.exports = { admitDevice };
+module.exports = { admitDevice, assertDeviceCapacity };
