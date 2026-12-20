@@ -1,6 +1,18 @@
 export const homeMedia = '/assets/studio-x-os/screens/home-20261215/';
 export const homeImage = (key, device, dark = false) => homeMedia + key + (dark ? '-dark' : '') + '-' + device + '.webp';
 
+const openingMedia = '/assets/studio-x-os/screens/home-opening-20261215/';
+export const openingHandsetSizes = '(max-width: 700px) clamp(143px, min(21.75svh, 51.9vw), 245px), min(18.2vw, 225px, max(155px, 22.5svh))';
+export function openingImageSet(key, device, dark = false) {
+  const name = key + (dark ? '-dark' : '') + '-' + device;
+  const [small, medium, full] = device === 'tablet' ? [320, 560, 1230] : [256, 480, 786];
+  return [
+    openingMedia + name + '-' + small + '.webp ' + small + 'w',
+    openingMedia + name + '-' + medium + '.webp ' + medium + 'w',
+    homeImage(key, device, dark) + ' ' + full + 'w',
+  ].join(', ');
+}
+
 // Original captures of the same sample workspace on each device, in tour order.
 export const screenGroups = [
   ['Studio', [

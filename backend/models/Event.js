@@ -23,5 +23,7 @@ const eventSchema = new mongoose.Schema({
     origin: { type: String, enum: ['local', 'google'], default: 'local' },
     description: String
 }, { timestamps: true });
+eventSchema.index({ start: 1 });
+eventSchema.index({ end: 1 });
 
 module.exports = mongoose.models.Event || mongoose.model('Event', eventSchema);

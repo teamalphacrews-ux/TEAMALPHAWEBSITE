@@ -16,4 +16,7 @@ const taskSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 taskSchema.index({ lead: 1, templateKey: 1 }, { unique: true, partialFilterExpression: { lead: { $type: 'objectId' }, templateKey: { $type: 'string' } } });
+taskSchema.index({ status: 1, dueDate: 1, createdAt: -1 });
+taskSchema.index({ createdAt: -1 });
+taskSchema.index({ dueDate: 1 });
 module.exports = mongoose.models.Task || mongoose.model('Task', taskSchema);

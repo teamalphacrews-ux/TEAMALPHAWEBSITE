@@ -40,7 +40,11 @@ export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', prefere
     const controller = new AbortController();
     const load = async () => {
       try {
-        const response = await axios.get(operationAPI + '/api/calendar', { ...operationAuth(), signal: controller.signal });
+        const response = await axios.get(operationAPI + '/api/calendar', {
+          ...operationAuth(),
+          params: { view: 'overview' },
+          signal: controller.signal,
+        });
         if (!Array.isArray(response.data)) throw new Error('Unexpected calendar response');
         setResult({ events: response.data, error: false });
       } catch (error) {

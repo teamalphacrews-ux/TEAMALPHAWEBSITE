@@ -85,7 +85,7 @@ html:has(.xh), body:has(.xh) { margin: 0; background: #fff; color-scheme: light;
 .xh-hero .xh-print img { width: 100%; height: 100%; object-fit: contain; }
 .xh .xh-open-shot { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: zoom-in; }
 .xh-open-shot svg { display: none; }
-.xh-handset::after { content: ''; position: absolute; inset: 0; background: url('/assets/studio-x-os/devices/iphone-18-pro-2026.png') center / contain no-repeat; }
+.xh-handset::after { content: ''; position: absolute; inset: 0; background: url('/assets/studio-x-os/devices/iphone-18-pro-2026.webp') center / contain no-repeat; }
 .xh-handset .xh-display { position: absolute; inset: 7% 4.37% 3.5%; width: 91.26%; height: 89.5%; object-fit: contain; }
 @media (prefers-reduced-motion: no-preference) {
   .xh-print { animation: xh-open .86s cubic-bezier(.17,.8,.26,1) both; }

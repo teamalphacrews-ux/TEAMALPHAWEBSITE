@@ -76,10 +76,12 @@ const WorkspacePage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/Workspace
 import ProtectedRoute from "./components/ProtectedRoute";
 
 // Admin imports
-const AdminLayout = lazy(() => import("./admin/components/common/Layout"));
+const loadAdminLayout = () => import("./admin/components/common/Layout");
+const loadAdminDashboard = () => import("./admin/pages/Dashboard");
+const AdminLayout = lazy(loadAdminLayout);
 const ShootDay = lazy(()=>import('./admin/pages/ShootDay'));
 const OfflineDraftsHub = lazy(()=>import('./offline/OfflineDrafts').then(module=>({default:module.OfflineDraftsHub})));
-const AdminDashboard = lazy(() => import("./admin/pages/Dashboard"));
+const AdminDashboard = lazy(loadAdminDashboard);
 const AdminContacts = lazy(() => import("./admin/pages/Contacts"));
 const AdminContactDetail = lazy(() => import("./admin/pages/ContactDetail"));
 const AdminStudioProjects = lazy(() => import("./admin/pages/StudioProjects"));
@@ -113,10 +115,19 @@ import { Toaster } from "react-hot-toast";
 const WorkspaceMotionRoutes = lazy(() => import('./admin/components/common/WorkspaceMotionRoutes'));
 
 function App() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const location = useLocation();
   const inWorkspace = /^\/admin(?:\/|$)/.test(location.pathname);
   const StudioRoutes = IS_COMMERCIAL_DEPLOYMENT && inWorkspace && user?.role === 'admin' ? WorkspaceMotionRoutes : Routes;
+  const waitingForWorkspace = IS_COMMERCIAL_DEPLOYMENT && loading && inWorkspace && user?.role === 'admin' &&
+    user.workspace?.setupRequired !== true && !/^\/admin\/setup\/?$/.test(location.pathname);
+  const openingOverview = /^\/admin\/?$/.test(location.pathname);
+  useEffect(() => {
+    if (!waitingForWorkspace) return;
+    // Download route code during session verification. ProtectedRoute still decides what can mount.
+    loadAdminLayout().catch(() => {});
+    if (openingOverview) loadAdminDashboard().catch(() => {});
+  }, [waitingForWorkspace, openingOverview]);
   const workspaceOwner = user && (user._id || user.id || user.email || '') + '/' + workspaceId(user.workspace);
   const isDocsPage = /^\/(?:studio-os\/)?docs(?:\/|$)/.test(location.pathname);
   const isHelpPage = Object.values(PRODUCT_HELP_LINKS).includes(location.pathname.replace(/\/$/, ''));

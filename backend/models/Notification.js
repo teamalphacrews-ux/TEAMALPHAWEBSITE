@@ -14,4 +14,5 @@ const NotificationSchema = new mongoose.Schema({
 
 NotificationSchema.pre('save',function(){this.$locals.pushCreated=this.isNew;});
 NotificationSchema.post('save',function(doc){if(this.$locals.pushCreated)void require('../services/studioPush').deliverNotification(doc).catch(()=>{});});
+NotificationSchema.index({ createdAt: -1 });
 module.exports = mongoose.model('Notification', NotificationSchema);

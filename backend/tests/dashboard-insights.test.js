@@ -53,6 +53,7 @@ test('charts count complete grouped records and never invent task completion tim
         pendingTaskCount: 8, completedTaskCount: 6,
     });
     const result = buildOverviewInsights(data, now);
+    assert.deepEqual(buildOverviewInsights(data, now, 'Asia/Kolkata', overviewInsightWindow(now)), result);
     assert.equal(result.enquiries.total, 6);
     assert.equal(result.enquiries.previousTotal, 2);
     assert.equal(result.enquiries.changePercent, 200);
@@ -96,8 +97,12 @@ test('route uses requested display timezone and reports a failed aggregate inste
     const replace = (object, key, value) => { replacements.push([object, key, object[key]]); object[key] = value; };
     const rows = () => ({ sort() { return this; }, limit() { return this; }, select() { return this; }, populate() { return this; }, lean: async () => [] });
     const aggregates = [];
+    let studioReads = 0;
     replace(enquiryPipeline, 'reconcile', async () => {});
-    replace(Config, 'findOne', () => ({ select: () => ({ lean: async () => ({ timezone: 'Asia/Kolkata' }) }) }));
+    replace(Config, 'findOne', () => {
+        studioReads++;
+        return { select: () => ({ lean: async () => ({ timezone: 'Asia/Kolkata' }) }) };
+    });
     for (const Model of [Lead, Event, Task]) {
         replace(Model, 'find', rows);
         replace(Model, 'aggregate', async stages => { aggregates.push(stages); return []; });
@@ -116,10 +121,12 @@ test('route uses requested display timezone and reports a failed aggregate inste
         const invalid = response();
         await handler({ query: { timezone: 'Invalid/Zone' } }, invalid);
         assert.equal(invalid.code, 400);
+        assert.equal(studioReads, 0);
         replace(Event, 'aggregate', async () => { throw new Error('database unavailable'); });
         const failed = response();
         await handler({ query: {} }, failed);
         assert.equal(failed.code, 500);
         assert.equal(failed.body.insights, undefined);
+        assert.equal(studioReads, 1);
     } finally { for (const [object, key, original] of replacements.reverse()) object[key] = original; }
 });

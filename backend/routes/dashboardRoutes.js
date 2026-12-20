@@ -24,8 +24,9 @@ router.use(auth, requireAdmin);
 router.get('/studio-overview', async (req, res) => {
     try {
         const now = new Date();
-        const studio = await StudioConfig.findOne({ key: 'studio' }).select('timezone').lean();
-        const timezone = req.query?.timezone === undefined ? overviewTimezone(studio?.timezone) : overviewTimezone(req.query.timezone, true);
+        const timezone = req.query?.timezone === undefined
+            ? overviewTimezone((await StudioConfig.findOne({ key: 'studio' }).select('timezone').lean())?.timezone)
+            : overviewTimezone(req.query.timezone, true);
         const todayStart = studioDayStart(now, timezone);
         const ownerActions = req.query?.nextActions === '1' && req.workspaceRole === 'owner'
             && hasFullAccess(req.user) && Boolean(currentWorkspace());
@@ -63,7 +64,7 @@ router.get('/studio-overview', async (req, res) => {
             leadCounts, upcomingEventCount, pendingTaskCount, overdueTaskCount,
             activeCrew, clientCollections, events, datedTasks, undatedTasks, recentLeads, scheduledFollowUps, draftInvoices,
             insights: buildOverviewInsights({ leadCounts, leadActivity, eventActivity, taskActivity,
-                taskDueActivity, completedTaskCount, pendingTaskCount }, now, timezone),
+                taskDueActivity, completedTaskCount, pendingTaskCount }, now, timezone, insightWindow),
         }, now));
     } catch (err) {
         console.error('Studio overview error:', err.message);

@@ -25,7 +25,8 @@ export const STUDIO_APP_MODULES = [
 
 export const STUDIO_APP_SETTINGS = [
   ['workspace', 'My workspace'], ['language', 'Language & region'],
-  ['notifications', 'Sound & notifications'], ['device','App & device'], ['profile', 'Studio profile'],
+  ['notifications', 'Sound & notifications'], ['device','App & device'], ['account', 'Account details'],
+  ['profile', 'Studio profile'],
   ['branding', 'Brand & documents'], ['billing', 'Billing & payments'],
   ['automation', 'Reminders & alerts'], ['communication', 'Email & messages'],
   ['quote-presets', 'Quote presets'],

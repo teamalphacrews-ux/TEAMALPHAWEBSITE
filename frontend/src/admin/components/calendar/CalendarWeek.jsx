@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { eventOnStudioDay, hasAllDayRange, studioDateTimeInput } from '../../../utils/studioTime';
+import { hasAllDayRange, studioDateTimeInput } from '../../../utils/studioTime';
 import './calendarWeek.css';
-import { calendarWeekDays } from './calendarData';
 
 function minuteOfDay(value, day, timezone) {
   const wallTime = studioDateTimeInput(value, timezone);
@@ -15,7 +14,6 @@ function minuteOfDay(value, day, timezone) {
 function daySchedule(events, day, timezone) {
   const allDay = [], timed = [];
   for (const event of events) {
-    if (!eventOnStudioDay(event, day, timezone)) continue;
     if (hasAllDayRange(event) || event.allDay) allDay.push(event);
     else {
       const start = minuteOfDay(event.start, day, timezone);
@@ -118,8 +116,8 @@ function WeekTimeline({ week, today, dateLabel, start, end, eventTime, openEvent
   </div>;
 }
 
-export default function CalendarWeek({ selected, today, events, timezone, time, dateLabel, onSelectDay, openEvent, filtered }) {
-  const week = useMemo(() => calendarWeekDays(selected).map(day => daySchedule(events, day, timezone)), [selected, events, timezone]);
+export default function CalendarWeek({ days, selected, today, eventsByDay, timezone, time, dateLabel, onSelectDay, openEvent, filtered }) {
+  const week = useMemo(() => days.map(day => daySchedule(eventsByDay.get(day) || [], day, timezone)), [days, eventsByDay, timezone]);
   const timedEvents = week.flatMap(day => day.timed);
   const start = timedEvents.reduce((min, item) => Math.min(min, Math.floor(item.start / 60)), 8);
   const end = timedEvents.reduce((max, item) => Math.max(max, Math.min(24, Math.ceil(item.end / 60))), 18);

@@ -4,7 +4,6 @@ import { createElement, useEffect } from 'react';
 import { ArrowUpRight, BookOpen, FileText, Link2, Plus } from 'lucide-react';
 import { PRODUCT_METADATA } from './releaseConfig';
 import { PRODUCT_HELP_LINKS } from './productLinks';
-import { PRODUCT_BRAND } from './productBrandAssets';
 import { productConnectionDetails } from './productConnectionDetails';
 import { STUDIO_PLANS, planAllowance, signupHref } from './signupIntent';
 import { planPrice } from './workspaceValues';
@@ -124,7 +123,7 @@ export default function ProductHome() {
       <Guides/>
       <Questions/>
       <section id="start" className="xh-close xh-section xh-wrap">
-        <img src={PRODUCT_BRAND.symbol} width="84" height="84" loading="lazy" alt=""/>
+        <img src="/assets/studio-x-os/symbol-color-144-20261108.webp" width="84" height="84" loading="lazy" alt=""/>
         <h2>Studio X OS</h2>
         <a className="xh-btn xh-big" href="/signup">Create a studio <ArrowUpRight size={18}/></a>
       </section>

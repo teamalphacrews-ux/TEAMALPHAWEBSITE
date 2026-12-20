@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, Headphones, X } from 'lucide-react';
 import useMobileViewport from './useMobileViewport';
 import useStudioDialog from '../studio/useStudioDialog';
 import StudioButton from './StudioButton';
 import StudioPortalSurface from './StudioPortalSurface';
-import SupportChat from './SupportChat';
-import { TicketPreview, SupportTickets } from './SupportTickets';
 import './supportPanel.css';
 
+const SupportChat = lazy(() => import('./SupportChat'));
+const SupportTickets = lazy(() => import('./SupportTickets').then(module => ({ default: module.SupportTickets })));
+const TicketPreview = lazy(() => import('./SupportTickets').then(module => ({ default: module.TicketPreview })));
 const sections = { ask: 'Ask StudioXOS', tickets: 'My tickets', articles: 'Help articles' };
 
 // Setup has its own theme and no preference sync until the workspace is ready.
@@ -70,15 +71,21 @@ export default function SupportPanel({ setupTheme, initialTab, token, context, o
       {preview && tab !== 'preview' && <button type="button" className="sx-support-resume" disabled={busy}
         onClick={() => showPreview(preview)}>Return to ticket preview</button>}
       {chatTab && <div className="sx-support-chat-slot" hidden={tab !== 'ask' && tab !== 'articles'}>
-        <SupportChat token={token} context={context} tab={chatTab} onTab={navigate} onPreview={showPreview} onTicket={showTicket} submittedTicket={submitted} />
+        <Suspense fallback={<p role="status">Opening support…</p>}>
+          <SupportChat token={token} context={context} tab={chatTab} onTab={navigate} onPreview={showPreview} onTicket={showTicket} submittedTicket={submitted} />
+        </Suspense>
       </div>}
       {tickets && <div hidden={tab !== 'tickets'} ref={ticketRef} tabIndex={-1} className="sx-support-scroll">
-        <SupportTickets key={tickets.id || 'list'} token={token} initial={tickets} setBusy={setBusy}
-          markTicketsRead={markTicketsRead} active={tab === 'tickets'} onSelect={showTicket} />
+        <Suspense fallback={<p role="status">Opening your tickets…</p>}>
+          <SupportTickets key={tickets.id || 'list'} token={token} initial={tickets} setBusy={setBusy}
+            markTicketsRead={markTicketsRead} active={tab === 'tickets'} onSelect={showTicket} />
+        </Suspense>
       </div>}
       {preview && <div hidden={tab !== 'preview'} ref={previewRef} tabIndex={-1} className="sx-support-scroll">
-        <TicketPreview key={preview.issueId} token={token} draft={preview} setBusy={setBusy} onSelect={showTicket} onRefresh={showPreview}
-          onCancel={() => { setPreview(null); navigate('ask'); }} />
+        <Suspense fallback={<p role="status">Opening ticket preview…</p>}>
+          <TicketPreview key={preview.issueId} token={token} draft={preview} setBusy={setBusy} onSelect={showTicket} onRefresh={showPreview}
+            onCancel={() => { setPreview(null); navigate('ask'); }} />
+        </Suspense>
       </div>}
     </section>
   </Surface>, document.body);

@@ -9,6 +9,7 @@ const { plans, planLimits, ownerPlans, TRIAL_DAYS, accessStatus, subscriptionBil
 const { failure, validId } = require('./access');
 const { runInWorkspace } = require('./tenantContext');
 const billing = require('./billing');
+const renewalUpgrade = require('./subscriptionUpgrade');
 const auth = require('../middleware/auth');
 const archiveGate = require('../services/studioArchiveGate');
 const digest = token => crypto.createHash('sha256').update(token).digest('hex');
@@ -269,12 +270,16 @@ router.get('/workspace', guarded(async (req, res) => {
   const invitations = membership.role === 'owner' ? await models.Invitation.find({ workspaceId: workspace._id, state: 'pending', expiresAt: { $gt: new Date() } }) : [];
   const checkout = membership.role === 'owner' && subscriptionCheckout(workspace);
   const catalog = checkout ? ownerPlans(workspace, checkout) : plans();
+  const upgrade = membership.role === 'owner' && renewalUpgrade.upgradeView(workspace);
+  const upgradeEligible = membership.role === 'owner' && !req.saas.account.frozen && renewalUpgrade.upgradeEligible(workspace);
   res.json({ workspace: service.workspaceView(workspace, membership), role: membership.role,
     members: members.map(member => { const account = accounts.find(item => String(item._id) === String(member.accountId)); return { id: String(member._id), email: account?.email, firstName: account?.firstName, lastName: account?.lastName, role: member.role }; }),
     invitations: invitations.map(item => ({ id: String(item._id), email: item.email, role: item.role, expiresAt: item.expiresAt })),
     seats: { used: members.length, reserved: invitations.length, limit: planLimits(workspace).seatLimit }, plans: catalog,
     billing: { provider: 'razorpay', mode: subscriptionBilling().mode, configured: catalog.some(item => item.configured),
-      ...(checkout ? { checkout } : {}) } });
+      ...(checkout ? { checkout } : {}),
+      ...(upgrade ? { upgrade } : {}),
+      ...(upgradeEligible ? { upgradeEligible: true } : {}) } });
 }));
 router.post('/invitations', owner, guarded(async (req, res) => {
   const { workspace, account } = req.saas, email = service.emailOf(req.body.email), role = req.body.role;
@@ -326,12 +331,26 @@ router.patch('/members/:id', owner, guarded(async (req, res) => {
   });
   res.json({ success: true });
 }));
+router.get('/billing/upgrade', owner, guarded(async (req, res) => {
+  if (req.saas.account.frozen) throw failure(403, 'This account has read-only access.');
+  res.set('Cache-Control', 'no-store');
+  res.json(await renewalUpgrade.upgradeQuote(req.saas.workspace, req.query?.planId));
+}));
+router.post('/billing/upgrade', owner, guarded(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await renewalUpgrade.startUpgrade(req.saas.workspace, req.saas.account, req.body || {}));
+}));
+router.post('/billing/upgrade/status', owner, guarded(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await renewalUpgrade.upgradeStatus(req.saas.workspace, req.saas.account));
+}));
 router.post('/billing/checkout', owner, guarded(async (req, res) => {
   const workspace = req.saas.workspace;
   const { mode, checkoutReady } = subscriptionBilling();
   if (!checkoutReady) throw failure(503, 'Razorpay subscription checkout is not configured.');
   const { planId, mode: expectedMode, monthlyAmount } = req.body || {};
   if (expectedMode !== undefined && expectedMode !== mode) throw failure(409, 'The checkout mode changed. Refresh your plan before continuing.');
+  if (workspace.pendingUpgrade) throw failure(409, 'Check the scheduled upgrade before starting another checkout.');
   const checkout = subscriptionCheckout(workspace);
   if (checkout?.status === 'active') throw failure(409, 'Your subscription is already active. Contact support to change plans.');
   if (checkout?.status === 'preparing') throw failure(409, 'A subscription checkout is being prepared. Refresh your plan shortly.');
@@ -357,6 +376,7 @@ router.post('/billing/checkout', owner, guarded(async (req, res) => {
       throw failure(409, 'The previous checkout has ended and was cleared. Choose your plan again.');
     }
     if (subscription.status !== 'created') throw failure(409, 'Your previous checkout is being processed. Refresh your subscription status before retrying.');
+    if (!billing.matchesCheckoutTerms(subscription)) throw failure(409, 'The checkout terms changed. Contact support before continuing.');
   } else {
     // Atomic lease protects repeated/concurrent checkout requests; no unbounded duplicate mandates.
     const leased = await models.Workspace.findOneAndUpdate({
@@ -367,8 +387,8 @@ router.post('/billing/checkout', owner, guarded(async (req, res) => {
     }, { $set: { checkoutState: 'creating', checkoutRequestedAt: new Date() } }, { new: true });
     if (!leased) throw failure(409, 'The studio plan, seat count or checkout changed. Refresh before continuing.');
     try {
-      subscription = await billing.razorpay('subscriptions', { method: 'POST', body: { plan_id: plan.providerId, total_count: 120, quantity: 1, customer_notify: 1, notes: { workspaceId: String(workspace._id), planId: plan.id } } });
-      if (!/^sub_[A-Za-z0-9]+$/.test(subscription.id || '') ||
+      subscription = await billing.razorpay('subscriptions', { method: 'POST', body: { plan_id: plan.providerId, total_count: billing.billingCycles, quantity: 1, customer_notify: 1, notes: { workspaceId: String(workspace._id), planId: plan.id } } });
+      if (subscription.status !== 'created' || !billing.matchesCheckoutTerms(subscription) || !/^sub_[A-Za-z0-9]+$/.test(subscription.id || '') ||
           !billing.matchesSubscription(subscription, subscription.id, plan.providerId, workspace._id)) {
         throw failure(502, 'The payment provider returned an unexpected subscription. Contact support before retrying.');
       }
@@ -385,7 +405,19 @@ router.post('/billing/checkout', owner, guarded(async (req, res) => {
     }
   }
   res.json({ subscriptionId: subscription.id, mode, keyId: process.env.RAZORPAY_KEY_ID, studioName: workspace.name, email: req.saas.account.email,
-    monthlyAmount: plan.monthlyAmount, currency: 'INR', billingCycles: 120 });
+    monthlyAmount: plan.monthlyAmount, currency: 'INR', billingCycles: subscription.total_count });
+}));
+// Recover a missed browser callback or webhook without opening another checkout.
+// Use only the authenticated workspace's saved reference and provider-side state.
+router.post('/billing/refresh', owner, guarded(async (req, res) => {
+  const { workspace, account } = req.saas;
+  if (account.frozen) throw failure(403, 'This account has read-only access.');
+  const { apiReady, mode } = subscriptionBilling();
+  if (!apiReady) throw failure(503, 'Razorpay subscription verification is not configured.');
+  const checkout = subscriptionCheckout(workspace);
+  if (checkout?.status !== 'pending' || req.body?.mode !== mode || req.body?.planId !== checkout.planId)
+    throw failure(409, 'The checkout changed. Refresh your plan before checking again.');
+  res.json(await billing.refreshSubscription(workspace, workspace.pendingSubscriptionId, { pendingOnly: true }));
 }));
 router.post('/billing/verify', owner, guarded(async (req, res) => {
   if (!subscriptionBilling().apiReady) throw failure(503, 'Razorpay subscription verification is not configured.');

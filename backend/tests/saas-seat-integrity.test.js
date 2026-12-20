@@ -85,12 +85,12 @@ test('SaaS onboarding, seat changes and subscription webhooks preserve committed
       assert.equal(payload.plan_id, planId);
       assert.equal(payload.notes.workspaceId, workspaceId);
       providerCreations++;
-      return Response.json({ id: subscriptionId, status: providerStatus, plan_id: planId, notes: { workspaceId } });
+      return Response.json({ id: subscriptionId, status: providerStatus, plan_id: planId, quantity: 1, total_count: 120, notes: { workspaceId } });
     }
     assert.equal(options.method, 'GET');
     providerReads++;
     if (url === 'https://api.razorpay.com/v1/subscriptions/' + subscriptionId) {
-      return Response.json({ id: subscriptionId, status: providerStatus, plan_id: planId, notes: { workspaceId } });
+      return Response.json({ id: subscriptionId, status: providerStatus, plan_id: planId, quantity: 1, total_count: 120, notes: { workspaceId } });
     }
     assert.equal(url, 'https://api.razorpay.com/v1/plans/' + planId);
     return Response.json({ id: planId, period: 'monthly', interval: 1, item: { currency: 'INR', amount: 39900 } });
@@ -118,9 +118,18 @@ test('SaaS onboarding, seat changes and subscription webhooks preserve committed
   assert.equal(resumed.status, 200);
   assert.equal(resumed.data.monthlyAmount, 399);
   assert.equal(resumed.data.subscriptionId, subscriptionId);
+  const refresh = () => api('billing/refresh', 'POST', { planId: 'studio', mode: 'test' }, token);
+  providerStatus = 'authenticated';
+  assert.equal((await refresh()).data.checkoutStatus, 'processing');
+  assert.equal((await models.Workspace.findById(workspaceId)).pendingSubscriptionId, subscriptionId);
   assert.equal(providerCreations, 1);
   providerStatus = 'active';
   assert.equal((await event('fixture-first', 'paused')).status, 200);
+  // A status check which resolved the owner's session before the webhook must
+  // lose its pending-only lease once the checkout has been promoted.
+  const readsAfterWebhook = providerReads;
+  await assert.rejects(require('../saas/billing').refreshSubscription(synced, subscriptionId, { pendingOnly: true }), { status: 409 });
+  assert.equal(providerReads, readsAfterWebhook);
   synced = await models.Workspace.findById(workspaceId);
   assert.equal(synced.subscriptionStatus, 'active');
   assert.equal(synced.seatLimit, 3);
@@ -128,6 +137,7 @@ test('SaaS onboarding, seat changes and subscription webhooks preserve committed
   assert.equal(synced.razorpayPlanAmountPaise, 39900);
   assert.equal(synced.pendingRazorpayPlanId, undefined);
   const reads = providerReads;
+  assert.equal((await refresh()).status, 409);
   assert.equal((await event('fixture-first', 'paused')).status, 200);
   assert.equal(providerReads, reads);
 

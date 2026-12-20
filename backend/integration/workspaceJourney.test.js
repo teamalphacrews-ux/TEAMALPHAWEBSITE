@@ -238,6 +238,30 @@ test('commercial enquiry, project, task, quote, payment and recovery survive app
   await request('POST', '/studio/security/recovery/' + archivedTask._id + '/restore', token, { confirmation: 'RESTORE RECORD' });
   assert.deepEqual((await rawLead()).tasks.map(String), [task._id]);
   assert.equal((await request('GET', '/tasks', editor.token)).some(row => row._id === task._id), true);
+  await t.test('overview lists retain the dashboard fields and workspace scope', async () => {
+    const views = [
+      ['/tasks', ['status', 'productionStage', 'dueDate']],
+      ['/studio-projects', ['status']],
+      ['/calendar', ['_id', 'title', 'start', 'end', 'allDay', 'startDate', 'endDateExclusive', 'location']],
+    ];
+    for (const [route, fields] of views) {
+      const [full, overview] = await Promise.all([
+        request('GET', route, token),
+        request('GET', route + '?view=overview', token),
+      ]);
+      const select = rows => rows.map(row => JSON.stringify(fields.map(field => row[field]))).sort();
+      assert.ok(full.length > 0);
+      assert.deepEqual(select(overview), select(full));
+      assert.ok(overview.every(row => Object.keys(row).every(key => fields.includes(key))));
+    }
+    for (const route of ['/tasks', '/studio-projects']) {
+      assert.deepEqual(await request('GET', route + '?view=overview', b.token), []);
+    }
+    const otherCalendar = await request('GET', '/calendar?view=overview', b.token);
+    assert.equal(otherCalendar.length, 1);
+    assert.notEqual(otherCalendar[0]._id, secondSlot._id);
+    assert.ok(!(await request('GET', '/calendar?view=overview', token)).some(row => row._id === otherCalendar[0]._id));
+  });
   const quote = await request('POST', '/studio/quotations', token, { title: 'Coverage', clientName: lead.name, email: lead.email,
     lead: lead._id, studioProjectId: projects[0].project._id, contactId: projects[0].lead.contactId,
     items: [{ title: 'Photography', quantity: 3, unitPricePaise: 10001 }], discountType: 'percent', discountValue: 10, taxRateBps: 1800 }, 201);

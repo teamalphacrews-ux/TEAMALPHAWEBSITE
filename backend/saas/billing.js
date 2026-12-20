@@ -41,10 +41,15 @@ const pendingCheckoutFields = {
   pendingSubscriptionId: 1, pendingPlanId: 1, pendingRazorpayPlanId: 1, pendingRazorpayPlanAmountPaise: 1,
   checkoutState: 1, checkoutRequestedAt: 1,
 };
+const pendingUpgradeFields = { ...pendingCheckoutFields, pendingUpgrade: 1 };
 function matchesSubscription(subscription, subscriptionId, providerId, workspaceId) {
   return subscription.id === subscriptionId && subscription.plan_id === providerId && subscription.notes?.workspaceId === String(workspaceId);
 }
-async function reconcileSubscription(workspace, subscriptionId, { models, env, leaseToken }) {
+const billingCycles = 120;
+function matchesCheckoutTerms(subscription) {
+  return subscription.quantity === 1 && subscription.total_count === billingCycles && !subscription.has_scheduled_changes;
+}
+async function reconcileSubscription(workspace, subscriptionId, { models, env, leaseToken, pendingOnly }) {
   if (!/^sub_[A-Za-z0-9]+$/.test(subscriptionId || '')) throw failure(400, 'Subscription is not valid.');
   const isPending = subscriptionId === workspace.pendingSubscriptionId;
   const isCurrent = subscriptionId === workspace.razorpaySubscriptionId;
@@ -56,11 +61,20 @@ async function reconcileSubscription(workspace, subscriptionId, { models, env, l
   const plan = await approvedPlan(planId, env, recorded, { reconciling: true });
   if (!matchesSubscription(subscription, subscriptionId, plan.providerId, workspace._id)) throw failure(403, 'The subscription could not be matched to this studio.');
   const active = subscription.status === 'active';
+  if (isPending && active && !matchesCheckoutTerms(subscription)) {
+    throw failure(409, 'Razorpay returned different subscription terms. Contact support before continuing.');
+  }
   const ended = ['cancelled', 'completed', 'expired'].includes(subscription.status);
-  const update = {};
+  let update = {}, checkoutStatus;
   const filter = { _id: workspace._id, billingSyncToken: leaseToken,
     [isPending ? 'pendingSubscriptionId' : 'razorpaySubscriptionId']: subscriptionId };
-  if (active) {
+  if (isPending && workspace.pendingUpgrade) {
+    ({ update = {}, checkoutStatus } = await require('./subscriptionUpgrade').reconcileUpgrade(workspace, subscription, plan, env));
+    filter.razorpaySubscriptionId = workspace.pendingUpgrade.fromSubscriptionId;
+    filter.planId = workspace.planId;
+    filter.billedPlanId = null;
+    if (checkoutStatus === 'active') filter.seatsReserved = { $lte: plan.seatLimit };
+  } else if (active) {
     update.$set = { razorpaySubscriptionId: subscriptionId,
       razorpayPlanId: plan.providerId, razorpayPlanAmountPaise: plan.monthlyAmount * 100, subscriptionStatus: 'active' };
     // A renewal must not undo an admin assignment or cap its seats at the billed tier.
@@ -71,29 +85,45 @@ async function reconcileSubscription(workspace, subscriptionId, { models, env, l
       Object.assign(update.$set, { planId, seatLimit: plan.seatLimit });
     }
   } else if (isCurrent && ended) {
-    update.$set = { subscriptionStatus: 'cancelled' };
+    const upgrade = workspace.pendingUpgrade;
+    if (!upgrade || upgrade.startsAt * 1000 <= Date.now()) {
+      const replacementPending = upgrade?.renewalStopped && upgrade.authorization !== 'ended';
+      update.$set = { subscriptionStatus: replacementPending ? 'pending' : 'cancelled' };
+      if (upgrade && !replacementPending) update.$unset = pendingUpgradeFields;
+    }
   } else if (isCurrent && ['halted', 'paused'].includes(subscription.status)) {
     update.$set = { subscriptionStatus: 'past_due' };
   }
-  if (isPending && (active || ended)) {
+  if (isPending && !workspace.pendingUpgrade && (active || ended)) {
     update.$unset = active && workspace.billedPlanId ? { ...pendingCheckoutFields, billedPlanId: 1 } : pendingCheckoutFields;
   }
   // Reconcile once under the existing lease, only after provider verification.
   // A pause or missed payment never starts the complimentary period.
-  if (update.$set) Object.assign(update.$set, require('./platformAccess').bonusTransition(workspace, update.$set.subscriptionStatus));
+  if (update.$set?.subscriptionStatus) Object.assign(update.$set, require('./platformAccess').bonusTransition(workspace, update.$set.subscriptionStatus));
   if (update.$set || update.$unset) {
     const result = await models.Workspace.updateOne(filter, update);
     if (!result.matchedCount) throw failure(409, 'The studio plan or seat usage changed. Refresh before continuing.');
   }
-  return { status: 'verified', subscriptionStatus: update.$set?.subscriptionStatus || workspace.subscriptionStatus };
+  const result = { status: 'verified', subscriptionStatus: update.$set?.subscriptionStatus || workspace.subscriptionStatus };
+  if (pendingOnly || checkoutStatus) {
+    result.checkoutStatus = checkoutStatus || (active ? 'active' : ended ? 'ended' : subscription.status === 'created' ? 'created' : 'processing');
+  }
+  return result;
 }
-async function refreshSubscription(workspace, subscriptionId, { models = require('./models'), env = process.env } = {}) {
+async function withBillingLease(workspace, callback, { models = require('./models'), match = {} } = {}) {
   const leaseToken = crypto.randomBytes(24).toString('hex');
-  const latest = await models.Workspace.findOneAndUpdate({ _id: workspace._id, $or: [{ billingSyncUntil: { $exists: false } }, { billingSyncUntil: { $lt: new Date() } }] },
-    { $set: { billingSyncToken: leaseToken, billingSyncUntil: new Date(Date.now() + 150000) } }, { new: true });
+  const latest = await models.Workspace.findOneAndUpdate({ _id: workspace._id, ...match,
+    $or: [{ billingSyncUntil: { $exists: false } }, { billingSyncUntil: { $lt: new Date() } }] },
+    { $set: { billingSyncToken: leaseToken, billingSyncUntil: new Date(Date.now() + 150000) } }, { returnDocument: 'after' });
   if (!latest) throw failure(409, 'Subscription status is already being refreshed. Please retry shortly.');
-  try { return await reconcileSubscription(latest, subscriptionId, { models, env, leaseToken }); }
+  try { return await callback(latest, leaseToken); }
   finally { await models.Workspace.updateOne({ _id: workspace._id, billingSyncToken: leaseToken }, { $unset: { billingSyncToken: 1, billingSyncUntil: 1 } }); }
 }
+async function refreshSubscription(workspace, subscriptionId, { models = require('./models'), env = process.env, pendingOnly = false } = {}) {
+  // An owner refresh must never reconcile a different mandate after promotion.
+  const match = pendingOnly ? { pendingSubscriptionId: subscriptionId, pendingPlanId: workspace.pendingPlanId } : {};
+  return withBillingLease(workspace, (latest, leaseToken) =>
+    reconcileSubscription(latest, subscriptionId, { models, env, leaseToken, pendingOnly }), { models, match });
+}
 module.exports = { validSignature, paymentSignature, razorpay, approvedPlan, refreshSubscription,
-  pendingPlanApproval, pendingCheckoutFields, matchesSubscription };
+  pendingPlanApproval, pendingCheckoutFields, pendingUpgradeFields, matchesSubscription, matchesCheckoutTerms, billingCycles, withBillingLease };

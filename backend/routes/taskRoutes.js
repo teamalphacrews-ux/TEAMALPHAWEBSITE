@@ -38,6 +38,10 @@ async function saveTaskEdit(task, patch, session) {
 router.get(
   "/",
   wrap(async (req, res) => {
+    // The overview computes workload and statuses without the linked client records.
+    if (req.query.view === 'overview') {
+      return res.json(await Task.find().select('status productionStage dueDate -_id').lean());
+    }
     const lead = req.query?.clientNames === '1' && hasModule(req.user, 'contacts')
       ? {
           path: 'lead',

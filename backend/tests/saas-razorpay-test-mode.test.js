@@ -22,24 +22,30 @@ function receipt(id = subscriptionId) {
 
 // Exercise the mounted route handlers (including owner and webhook checks) with
 // a resolved workspace session, without a database or an outbound connection.
-function fixture(t) {
+function fixture(t, selection = checkout) {
   const saved = process.env;
   process.env = { ...saved, ...env };
+  const tier = selection.planId.toUpperCase();
+  const planId = 'plan_Fixture' + (tier === 'STUDIO' ? '' : tier);
+  process.env['RAZORPAY_' + tier + '_PLAN_ID'] = planId;
+  process.env['SAAS_' + tier + '_MONTHLY_INR'] = String(selection.monthlyAmount);
   t.after(() => { process.env = saved; });
   const workspace = { _id: workspaceId, name: 'Fixture', planId: 'starter', seatsReserved: 1, subscriptionStatus: 'trialing' };
-  const provider = { id: subscriptionId, plan_id: env.RAZORPAY_STUDIO_PLAN_ID, status: 'created', notes: { workspaceId } };
+  const provider = { id: subscriptionId, plan_id: planId, status: 'created', quantity: 1, total_count: 120, notes: { workspaceId } };
   const events = new Map();
   const fetch = t.mock.method(global, 'fetch', async (url, request) => {
     const root = 'https://api.razorpay.com/v1/';
     assert.equal(request.headers.Authorization, 'Basic ' + Buffer.from(env.RAZORPAY_KEY_ID + ':' + env.RAZORPAY_KEY_SECRET).toString('base64'));
     if (url === root + 'plans/' + provider.plan_id) return Response.json({
-      id: provider.plan_id, period: 'monthly', interval: 1, item: { currency: 'INR', amount: 39900 },
+      id: provider.plan_id, period: 'monthly', interval: 1, item: { currency: 'INR', amount: selection.monthlyAmount * 100 },
     });
     if (request.method === 'POST') {
       assert.equal(url, root + 'subscriptions');
       const body = JSON.parse(request.body);
       assert.equal(body.plan_id, provider.plan_id);
-      assert.deepEqual(body.notes, { workspaceId, planId: 'studio' });
+      assert.deepEqual(body.notes, { workspaceId, planId: selection.planId });
+      assert.equal(body.total_count, 120);
+      assert.equal(body.quantity, 1);
     } else assert.equal(url, root + 'subscriptions/' + subscriptionId);
     return Response.json(provider);
   });
@@ -63,9 +69,10 @@ function fixture(t) {
   });
   t.mock.method(models.BillingEvent, 'exists', async filter => events.has(filter._id));
   t.mock.method(models.BillingEvent, 'create', async event => events.set(event._id, event.subscriptionId));
+  const account = { email: 'owner@example.test' };
   function request(path, body, role = 'owner', headers = {}, rawBody) {
     const route = router.stack.find(layer => layer.route?.path === path).route;
-    const saas = { workspace: { ...workspace }, membership: { role }, account: { email: 'owner@example.test' } };
+    const saas = { workspace: { ...workspace }, membership: { role }, account };
     return new Promise((resolve, reject) => {
       const res = {
         statusCode: 200, status(value) { this.statusCode = value; return this; },
@@ -82,7 +89,7 @@ function fixture(t) {
       'x-razorpay-signature': sign(secret, bytes), 'x-razorpay-event-id': 'evt_test',
     }, bytes);
   }
-  return { workspace, provider, events, fetch, request, webhook };
+  return { workspace, provider, events, fetch, request, webhook, account };
 }
 
 test('test pin, separate webhook secret and environment gate subscription checkout', async t => {
@@ -266,4 +273,96 @@ test('a test checkout reuses its subscription, verifies the receipt and waits fo
   assert.equal((await webhook(env.RAZORPAY_WEBHOOK_SECRET)).status, 200);
   assert.equal(fetch.mock.callCount(), reads);
   assert.equal((await request('/billing/verify', receipt())).data.subscriptionStatus, 'active');
+});
+
+test('an owner can recover a missed callback using only the pending studio subscription', async t => {
+  const { request, workspace, provider, fetch, account } = fixture(t);
+  const check = (role, overrides) => request('/billing/refresh', {
+    planId: 'studio', mode: 'test', subscriptionId: 'sub_Untrusted', ...overrides,
+  }, role);
+  assert.equal((await check()).status, 409);
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal((await request('/billing/checkout', checkout)).status, 200);
+  const calls = fetch.mock.callCount();
+  for (const role of ['admin', 'staff']) assert.equal((await check(role)).status, 403);
+  account.frozen = true;
+  assert.equal((await check()).status, 403);
+  account.frozen = false;
+  assert.equal((await check('owner', { mode: 'live' })).status, 409);
+  assert.equal((await check('owner', { planId: 'scale' })).status, 409);
+  assert.equal(fetch.mock.callCount(), calls);
+  assert.equal((await check()).data.checkoutStatus, 'created');
+  provider.status = 'authenticated';
+  assert.deepEqual((await check()).data, { status: 'verified', checkoutStatus: 'processing', subscriptionStatus: 'trialing' });
+  assert.equal(workspace.pendingSubscriptionId, subscriptionId);
+  provider.status = 'active';
+  provider.notes.workspaceId = 'b'.repeat(24);
+  assert.equal((await check()).status, 403);
+  assert.equal(workspace.subscriptionStatus, 'trialing');
+  assert.equal(workspace.billingSyncToken, undefined);
+  provider.notes.workspaceId = workspaceId;
+  assert.deepEqual((await check()).data, { status: 'verified', checkoutStatus: 'active', subscriptionStatus: 'active' });
+  assert.equal(workspace.pendingSubscriptionId, undefined);
+  assert.equal(workspace.razorpaySubscriptionId, subscriptionId);
+  assert.equal(workspace.planId, 'studio');
+  assert.equal((await check()).status, 409);
+  assert.equal(fetch.mock.calls.filter(call => call.arguments[1].method === 'POST').length, 1);
+});
+
+for (const [planId, monthlyAmount, seatLimit] of [['starter', 199, 1], ['studio', 399, 3], ['scale', 699, 20]]) {
+  test('verified ' + planId + ' checkout grants the correct seats and processes lifecycle changes', async t => {
+    const selection = { planId, mode: 'test', monthlyAmount };
+    const { provider, request, workspace, fetch } = fixture(t, selection);
+    assert.equal((await request('/billing/checkout', { ...selection, monthlyAmount: 1 })).status, 409);
+    const opened = await request('/billing/checkout', selection);
+    assert.equal(opened.status, 200);
+    assert.equal(opened.data.billingCycles, 120);
+    assert.equal(opened.data.monthlyAmount, monthlyAmount);
+    provider.status = 'active';
+    assert.equal((await request('/billing/verify', receipt())).data.subscriptionStatus, 'active');
+    assert.equal(workspace.planId, planId);
+    assert.equal(workspace.seatLimit, seatLimit);
+    assert.equal(workspace.razorpayPlanAmountPaise, monthlyAmount * 100);
+    for (const [status, expected] of [['halted', 'past_due'], ['active', 'active'], ['cancelled', 'cancelled']]) {
+      provider.status = status;
+      const body = { payload: { subscription: { entity: provider } } };
+      const raw = Buffer.from(JSON.stringify(body));
+      const headers = { 'x-razorpay-event-id': 'evt_' + status, 'x-razorpay-signature': sign(env.RAZORPAY_WEBHOOK_SECRET, raw) };
+      assert.equal((await request('/billing/webhook', body, null, headers, raw)).status, 200);
+      assert.equal(workspace.subscriptionStatus, expected);
+    }
+    assert.equal(fetch.mock.calls.filter(call => call.arguments[1].method === 'POST').length, 1);
+  });
+}
+
+test('unexpected recurring terms block opening, resuming and activating a checkout', async t => {
+  const { provider, request, workspace } = fixture(t);
+  provider.quantity = 2;
+  assert.equal((await request('/billing/checkout', checkout)).status, 502);
+  assert.equal(workspace.checkoutState, 'reconcile');
+  assert.equal((await request('/billing/checkout', checkout)).status, 409);
+  Object.assign(workspace, { checkoutState: 'pending', pendingPlanId: 'studio', pendingSubscriptionId: subscriptionId });
+  provider.quantity = 1;
+  provider.total_count = 121;
+  assert.equal((await request('/billing/checkout', checkout)).status, 409);
+  provider.status = 'active';
+  assert.equal((await request('/billing/refresh', checkout)).status, 409);
+  assert.equal(workspace.subscriptionStatus, 'trialing');
+  provider.total_count = 120;
+  provider.has_scheduled_changes = true;
+  assert.equal((await request('/billing/verify', receipt())).status, 409);
+  assert.equal(workspace.subscriptionStatus, 'trialing');
+});
+
+test('a confirmed expired checkout releases its pending reference and keeps the trial', async t => {
+  const { request, workspace, provider } = fixture(t);
+  assert.equal((await request('/billing/checkout', checkout)).status, 200);
+  provider.status = 'expired';
+  assert.deepEqual((await request('/billing/refresh', checkout)).data,
+    { status: 'verified', checkoutStatus: 'ended', subscriptionStatus: 'trialing' });
+  assert.equal(workspace.pendingSubscriptionId, undefined);
+  assert.equal(workspace.pendingPlanId, undefined);
+  assert.equal(workspace.checkoutState, undefined);
+  assert.equal(workspace.planId, 'starter');
+  assert.equal((await request('/workspace')).data.billing.checkout, undefined);
 });

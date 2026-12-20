@@ -69,7 +69,7 @@ export function SocialAuthButtons({ config, loading = false, purpose = 'signup',
   return <div className="saas-social-auth">
     <div className="saas-social-buttons">
       {visible('google') && <button className="saas-social-button is-google" type="button" disabled={disabled || !available('google') || Boolean(busy)} onClick={() => start('google')} aria-describedby={statusId} aria-busy={busy === 'google'}>
-        <img src="/assets/studio-x-os/google-signin-g.png" alt="" width="20" height="20" onError={event => { event.currentTarget.style.display = 'none'; }} />
+        <img src="/assets/studio-x-os/google-signin-g-80.png" alt="" width="20" height="20" onError={event => { event.currentTarget.style.display = 'none'; }} />
         <span>{busy === 'google' ? 'Opening Google…' : 'Continue with Google'}</span>
         {busy === 'google' && <LoaderCircle className="saas-auth-spinner saas-provider-progress" size={16} aria-hidden="true" />}
       </button>}

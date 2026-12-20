@@ -50,6 +50,7 @@ function useWorkdeskList(endpoint, enabled, token, refreshKey, retry) {
       fetching = true;
       try {
         const response = await axios.get(operationAPI + endpoint, {
+          params: { view: 'overview' },
           signal: controller.signal,
           headers: { Authorization: 'Bearer ' + token },
         });

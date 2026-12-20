@@ -53,17 +53,20 @@ import {
 } from "../components/operations/workspaceData";
 const emptyCalendarRecords = [];
 
-function useCalendarSchedule(events, { query, crewFilter, month, selected, timezone, dateLabel, agendaScope }) {
+function useCalendarSchedule(events, { query, crewFilter, month, selected, timezone, dateLabel, agendaScope, view }) {
   const visible = useMemo(() => filterCalendarEvents(events, { query, crew: crewFilter }), [events, crewFilter, query]);
   const days = useMemo(() => calendarMonthGrid(month), [month]);
+  const weekDays = useMemo(() => calendarWeekDays(selected), [selected]);
   const dayLabels = useMemo(() => new Map(days.map(day => [day, dateLabel(day)])), [days, dateLabel]);
   const eventsByDay = useMemo(() => indexCalendarDays(visible, days, timezone), [visible, days, timezone]);
   const monthLoad = useMemo(() => calendarMonthLoad(visible, month, timezone, eventsByDay), [visible, month, timezone, eventsByDay]);
   const selectedEvents = eventsByDay.get(selected) || emptyCalendarRecords;
   const agendaEvents = agendaScope === 'day' ? selectedEvents : monthLoad.events;
   const agendaStart = agendaScope === 'day' ? selected : month + '-01';
-  const agenda = useMemo(() => calendarAgendaGroups(agendaEvents, { startDay: agendaStart, timezone }), [agendaEvents, agendaStart, timezone]);
-  return { visible, days, eventsByDay, dayLabels, selectedEvents, monthLoad, agenda };
+  const agenda = useMemo(() => view === 'agenda'
+    ? calendarAgendaGroups(agendaEvents, { startDay: agendaStart, timezone })
+    : emptyCalendarRecords, [view, agendaEvents, agendaStart, timezone]);
+  return { days, weekDays, eventsByDay, dayLabels, selectedEvents, monthLoad, agenda };
 
 }
 
@@ -153,8 +156,8 @@ export default function Calendar() {
     else connect();
     return () => { cancelled = true; socket?.disconnect(); };
   }, [reload, reloadConnection, isPreview, user]);
-  const { visible, days, eventsByDay, dayLabels, selectedEvents, monthLoad, agenda } = useCalendarSchedule(
-    events, { query, crewFilter, month, selected, timezone, dateLabel, agendaScope },
+  const { days, weekDays, eventsByDay, dayLabels, selectedEvents, monthLoad, agenda } = useCalendarSchedule(
+    events, { query, crewFilter, month, selected, timezone, dateLabel, agendaScope, view },
   );
   const returnTo = safeStudioReturn(sessionParams.get('returnTo'), '');
   const closeDetail = () => {
@@ -166,7 +169,6 @@ export default function Calendar() {
     return () => clearInterval(timer);
   }, []);
   const schedule = useMemo(() => deriveCrewSchedule(crew, events, now), [crew, events, now]);
-  const weekDays = calendarWeekDays(selected);
   const nextEvent = IS_COMMERCIAL_DEPLOYMENT && view === 'month' && !loading && !error
     ? nextCalendarSession(monthLoad.events, now, timezone)
     : null;
@@ -377,7 +379,7 @@ export default function Calendar() {
         <WorkspaceError error={crewSource.error && 'Crew filters could not be loaded.'} retry={crewSource.reload} />
         <div className="sx-calendar-motion-surface" aria-busy={loading}>
           {loading && !data.length ? <WorkspaceEmpty loading /> : error && !data.length ? null : view === 'week' ? (
-            <CalendarWeek selected={selected} today={todayKey} events={visible} timezone={timezone} time={time} dateLabel={dateLabel}
+            <CalendarWeek days={weekDays} selected={selected} today={todayKey} eventsByDay={eventsByDay} timezone={timezone} time={time} dateLabel={dateLabel}
               filtered={filtered} openEvent={setDetail} onSelectDay={openDayAgenda} />
           ) : view === 'month' ? (
             <CalendarMonth days={days} month={month} selected={selected} today={todayKey} eventsByDay={eventsByDay} selectedEvents={selectedEvents}

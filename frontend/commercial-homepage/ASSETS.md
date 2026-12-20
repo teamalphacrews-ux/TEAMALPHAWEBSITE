@@ -16,3 +16,5 @@ The homepage serves its artwork and fonts from the application’s public assets
 ## Capture set
 
 Each filename begins with the corresponding key in [homeScreens.js](../src/saas/homeScreens.js). The suffix names the device. A `-dark` segment identifies dark mode. All 36 screens have separate desktop (1440 × 900 at 1.5x), tablet (820 × 1180 at 1.5x) and phone (393 × 852 at 2x) captures. The public invoice uses the document's own styling, resulting in 213 unique WebP files. The opening shows only the signed-in workspace. Images embedded in actual client documents remain part of their screenshots.
+
+The opening uses smaller WebP versions of those same captures from `public/assets/studio-x-os/screens/home-opening-20261215/`. When refreshing the five opening captures, regenerate the matching phone previews at 256 and 480px wide and tablet previews at 320 and 560px wide. The lightbox opens the original captures so readers can still zoom in. The homepage preload and its first screenshot share their image sizes in [homeScreens.js](../src/saas/homeScreens.js).

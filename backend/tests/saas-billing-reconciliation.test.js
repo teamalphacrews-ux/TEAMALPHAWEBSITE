@@ -8,7 +8,7 @@ const { runInWorkspace } = require('../saas/tenantContext');
 const workspaceId = 'a'.repeat(24), subscriptionId = 'sub_expected', providerPlanId = 'plan_StudioMonthly';
 const env = Object.freeze({ RAZORPAY_KEY_ID: 'rzp_test_only', RAZORPAY_KEY_SECRET: 'test-secret-not-a-credential', SAAS_STUDIO_MONTHLY_INR: '2500', RAZORPAY_STUDIO_PLAN_ID: providerPlanId });
 const workspace = () => ({ _id: workspaceId, pendingSubscriptionId: subscriptionId, pendingPlanId: 'studio', planId: 'starter', subscriptionStatus: 'trialing', seatsReserved: 3 });
-const providerSubscription = () => ({ id: subscriptionId, plan_id: providerPlanId, notes: { workspaceId }, status: 'active' });
+const providerSubscription = () => ({ id: subscriptionId, plan_id: providerPlanId, quantity: 1, total_count: 120, notes: { workspaceId }, status: 'active' });
 const providerPlan = () => ({ id: providerPlanId, period: 'monthly', interval: 1, item: { currency: 'INR', amount: 250000 } });
 const pendingCheckoutFields = { pendingSubscriptionId: 1, pendingPlanId: 1, pendingRazorpayPlanId: 1,
   pendingRazorpayPlanAmountPaise: 1, checkoutState: 1, checkoutRequestedAt: 1 };
@@ -32,7 +32,7 @@ function fixture(t, options = {}) {
     async findOneAndUpdate(filter, update, settings) {
       state.leases.push({ filter, update, settings });
       assert.equal(filter._id, workspaceId);
-      assert.equal(settings.new, true);
+      assert.equal(settings.returnDocument, 'after');
       assert.equal(filter.$or[0].billingSyncUntil.$exists, false);
       assert.ok(filter.$or[1].billingSyncUntil.$lt instanceof Date);
       assert.match(update.$set.billingSyncToken, /^[a-f0-9]{48}$/);

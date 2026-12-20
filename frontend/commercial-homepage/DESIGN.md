@@ -26,7 +26,7 @@ Keep homepage styles under `.xh` in the `home*.css` files alongside `src/saas/Pr
 
 ## Updating screenshots
 
-Use `src/saas/homeScreens.js` for capture paths, order and captions. When the capture folder changes, update the preload and social preview in `homepage.html` and record the source in [ASSETS.md](ASSETS.md). Check all three device sizes, keyboard focus, zoom and reduced motion before release.
+Use `src/saas/homeScreens.js` for capture paths, order, captions and the opening image set used by the build's preload. When the capture folder changes, update the social preview in `homepage.html` and record the source in [ASSETS.md](ASSETS.md). Check all three device sizes, keyboard focus, zoom and reduced motion before release.
 
 ## Account pages
 

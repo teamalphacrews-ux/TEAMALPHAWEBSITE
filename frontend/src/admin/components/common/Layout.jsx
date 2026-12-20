@@ -22,6 +22,7 @@ import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import { workspaceId } from '../../../saas/workspaceValues';
 import useStudioDialog from '../studio/useStudioDialog';
 import StudioProductBrand from '../../../components/StudioProductBrand';
+import StudioIdentityProvider from './StudioIdentityProvider';
 import { StudioPreferencesProvider, useStudioPreferences } from './StudioPreferences';
 import { WorkspaceModuleSearchProvider } from './WorkspaceModuleSearch';
 import '../../studio-appearance.css';
@@ -304,7 +305,9 @@ function StudioLayout() {
 export default function Layout() {
   return <StudioPreferencesProvider>
     <OfflineDraftsProvider>
-      <WorkspaceModuleSearchProvider><StudioHelpLayout /></WorkspaceModuleSearchProvider>
+      <StudioIdentityProvider>
+        <WorkspaceModuleSearchProvider><StudioHelpLayout /></WorkspaceModuleSearchProvider>
+      </StudioIdentityProvider>
     </OfflineDraftsProvider>
   </StudioPreferencesProvider>;
 }

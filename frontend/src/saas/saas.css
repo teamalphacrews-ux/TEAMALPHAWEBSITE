@@ -23,6 +23,11 @@ html[data-studio-motion=reduced] .saas-auth-orbit{animation:none}
 .saas-preview-notice p{font-size:11px;line-height:1.7;color:var(--studio-muted);margin:5px 0 0}
 .saas-preview-notice>.studio-button{flex-shrink:0}
 @media(max-width:600px){.saas-preview-notice{flex-wrap:wrap;align-items:flex-start}.saas-preview-notice>.studio-button{margin-left:34px}.saas-preview-notice>div{flex-basis:calc(100% - 34px)}}
+.saas-billing-status p a{display:inline-block;color:var(--studio-text);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){
+  .saas-preview-notice.saas-billing-status{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px}
+  .saas-billing-status>.studio-button{grid-column:2;justify-self:start;margin-left:0;min-height:44px}
+}
 
 /* Product identity actions have equal weight and separate identity access from integrations. */
 .saas-social-buttons{display:grid;gap:12px}
@@ -37,3 +42,17 @@ html[data-studio-motion=reduced] .saas-auth-orbit{animation:none}
 .saas-restart-auth{color:#202421;text-decoration:underline!important;text-underline-offset:4px}
 .saas-restart-auth{display:inline-flex;align-items:center;gap:10px;font-size:13px;margin-top:20px}
 .saas-invite-summary small{display:flex;gap:6px;align-items:center}
+
+.saas-upgrade-status>.saas-upgrade-actions{display:flex;flex:0 1 auto;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.saas-upgrade-status .studio-button,.saas-plan .saas-upgrade-button{min-height:44px;white-space:normal}
+.saas-upgrade-review{display:grid;grid-column:1/-1;gap:14px;min-width:0;color:var(--studio-text);font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.saas-upgrade-review p{margin:0}
+.saas-upgrade-review .saas-upgrade-warning{padding:12px 14px;border-inline-start:3px solid currentColor;background:var(--studio-bg);border-radius:4px}
+@media(max-width:760px){
+  .saas-upgrade-status>.saas-upgrade-actions{display:grid;grid-column:1/-1;flex:1 0 100%;justify-content:stretch}
+  .saas-upgrade-status .studio-button{width:100%}
+}
+@media(max-width:480px){
+  .ops-modal:has(.saas-upgrade-review) .studio-modal-footer{display:grid;grid-template-columns:minmax(0,1fr)}
+  .ops-modal:has(.saas-upgrade-review) .studio-modal-footer .studio-button{width:100%;min-height:44px;white-space:normal}
+}

@@ -38,4 +38,5 @@ const leadSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 leadSchema.index({ studioProjectId: 1 }, { unique: true, partialFilterExpression: { studioProjectId: { $type: 'objectId' } } });
+leadSchema.index({ createdAt: -1 });
 module.exports = mongoose.models.Lead || mongoose.model('Lead', leadSchema);

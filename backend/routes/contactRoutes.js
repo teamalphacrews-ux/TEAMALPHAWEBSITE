@@ -199,14 +199,18 @@ router.delete(
 );
 router.get(
   "/studio-projects",
-  wrap(async (req, res) =>
+  wrap(async (req, res) => {
+    const projects = Project.find({ status: { $ne: "Archived" } });
+    if (req.query.view === 'overview') {
+      return res.json(await projects.select('status -_id').lean());
+    }
     res.json(
-      await Project.find({ status: { $ne: "Archived" } })
+      await projects
         .populate("contactId", modules.hasModule(req.user, "contacts") ? "firstName lastName email phone" : "_id")
         .sort({ createdAt: -1 })
         .lean(),
-    ),
-  ),
+    );
+  }),
 );
 router.post(
   "/studio-projects",

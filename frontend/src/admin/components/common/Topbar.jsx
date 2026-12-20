@@ -2,7 +2,7 @@ import { canAccessStudioPath, hasFullModuleAccess } from '../../../utils/moduleA
 import StudioButton from './StudioButton';
 import NotificationFeed from './NotificationFeed';
 import StudioIcon from './StudioIcon';
-import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Search, Menu, ArrowUpRight, X, Sun, Moon, ChevronDown, LifeBuoy, Megaphone, ChevronRight } from 'lucide-react';
 import axios from 'axios';
@@ -13,17 +13,19 @@ import { workspaceGuideTarget } from '../../../utils/workspaceGuide';
 import { workspacePageNames } from './workspaceNavigation';
 import WorkspacePageGuide from './WorkspacePageGuide';
 import { useSupport } from './useSupport';
-import PlatformHelp from './PlatformHelp';
+import { OperationsLoading, OperationsModal } from '../operations/OperationsUI';
+import RouteErrorBoundary from '../../../components/RouteErrorBoundary';
 import StudioProductBrand from '../../../components/StudioProductBrand';
 import { formatStudioDate, studioDayKey } from '../../../utils/studioTime';
 import { roleLabel } from '../../../saas/workspaceValues';
-import AdminProfileModal from './AdminProfileModal';
 import { useStudioPreferences } from './StudioPreferences';
 import { useStudioIdentity } from '../../../utils/studioIdentity';
 import { studioText } from '../../../utils/studioTranslations';
 import { claimNotificationAlerts, collectNewNotifications, notificationAlertAllowed, notificationIsSelected, playNotificationSound, prepareNotificationAudio } from '../../../utils/studioNotifications';
 
 const API = import.meta.env.VITE_API_URL || '';
+const PlatformHelp = lazy(() => import('./PlatformHelp'));
+const AdminProfileModal = lazy(() => import('./AdminProfileModal'));
 const destinations = [
   ['Shoot day','/admin/shoot-day','schedule crew location checklist'],
   ['Offline drafts','/admin/offline-drafts','local drafts recover offline'],
@@ -45,6 +47,16 @@ import WorkspaceRecordSearch from './WorkspaceRecordSearch';
 import QuickCreate from './QuickCreate';
 import useWorkspaceMotionPresence from './useWorkspaceMotionPresence';
 import { workspaceMotionAllowed } from './workspaceMotion';
+
+function TopbarDialog({ title, onClose, returnFocusRef, children }) {
+  const loading = <OperationsModal title={title} onClose={onClose} returnFocusRef={returnFocusRef}>
+    <OperationsLoading label="Opening dialog…" />
+  </OperationsModal>;
+  const unavailable = () => <OperationsModal title={title} onClose={onClose} returnFocusRef={returnFocusRef}>
+    <p role="alert">This dialog couldn’t open. Reload the page to try again.</p>
+  </OperationsModal>;
+  return <RouteErrorBoundary fallback={unavailable}><Suspense fallback={loading}>{children}</Suspense></RouteErrorBoundary>;
+}
 
 export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
   const { user, token, logout, updateUser } = useAuth();
@@ -97,7 +109,8 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
   const active = destinations.find(item => item[1] !== '/admin' && (item[1] === location.pathname || location.pathname.startsWith(item[1] + '/')))?.[0] || ({ '/admin/templates': workspacePageNames.templates, '/admin/subscription': 'Subscription', '/admin/account': 'Account' }[location.pathname] || 'Overview');
   const now = new Date();
   const guide = IS_COMMERCIAL_DEPLOYMENT && canAccessStudioPath(user, location.pathname) && workspaceGuideTarget(location.pathname, location.search, IS_COMMERCIAL_DEPLOYMENT);
-  const pageTitle = <strong lang={preferences.language} dir="auto"><span className="studio-topbar-full-title">{t(active)}</span><span className="studio-topbar-phone-title">{t(active === 'Crew & scheduling' ? 'Crew' : active)}</span></strong>;
+  const compactTitle = active === 'Subscription' ? 'Plan' : active === 'Crew & scheduling' ? 'Crew' : active;
+  const pageTitle = <strong lang={preferences.language} dir="auto"><span className="studio-topbar-full-title">{t(active)}</span><span className="studio-topbar-phone-title">{t(compactTitle)}</span></strong>;
   useEffect(() => { notificationPreferences.current = preferences; studioZone.current = identity?.timezone; }, [preferences, identity?.timezone]);
   useEffect(() => { notificationLogout.current = logout; }, [logout]);
   useEffect(() => {
@@ -227,8 +240,13 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen }) {
         </button>
       </div>
     </header>
-    {scope && help?.scope === scope && (!support.enabled || help.section === 'bulletins') && <PlatformHelp updatesOnly={support.enabled} key={scope} token={token} initialSection={help.section}
-      markRead={markRead} onClose={() => setHelp(null)} returnFocusRef={notificationButtonRef} />}
-    {showProfile && <AdminProfileModal profile={user} onClose={() => setShowProfile(false)} onSave={updated => { updateUser(updated); setShowProfile(false); toast.success('Profile updated'); }} />}
+    {scope && help?.scope === scope && (!support.enabled || help.section === 'bulletins') && <TopbarDialog key={scope}
+      title={help.section === 'bulletins' ? 'Updates & offers' : 'Help & support'} onClose={() => setHelp(null)} returnFocusRef={notificationButtonRef}>
+      <PlatformHelp updatesOnly={support.enabled} token={token} initialSection={help.section}
+        markRead={markRead} onClose={() => setHelp(null)} returnFocusRef={notificationButtonRef} />
+    </TopbarDialog>}
+    {showProfile && <TopbarDialog title="Edit profile" onClose={() => setShowProfile(false)}>
+      <AdminProfileModal profile={user} onClose={() => setShowProfile(false)} onSave={updated => { updateUser(updated); setShowProfile(false); toast.success('Profile updated'); }} />
+    </TopbarDialog>}
   </>;
 }

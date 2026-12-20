@@ -11,6 +11,15 @@ function runScript(source) {
 
 async function openApp() {
   const styles = [];
+  const scripts = [...assets.content.querySelectorAll('script')];
+  for (const script of scripts) {
+    if (!script.src || script.type !== 'module') continue;
+    const preload = document.createElement('link');
+    preload.rel = 'modulepreload';
+    preload.href = script.src;
+    if (script.hasAttribute('crossorigin')) preload.crossOrigin = script.crossOrigin;
+    document.head.append(preload);
+  }
   for (const source of assets.content.querySelectorAll('link')) {
     const link = source.cloneNode();
     if (link.rel === 'stylesheet') styles.push(new Promise(resolve => {
@@ -19,15 +28,14 @@ async function openApp() {
     document.head.append(link);
   }
   await Promise.all(styles);
-  for (const source of assets.content.querySelectorAll('script')) runScript(source);
+  for (const source of scripts) runScript(source);
   assets.remove();
+  document.getElementById('studio-home-document')?.remove();
 }
 
-async function openHome() {
-  // The build fingerprints and serves this trusted document on the same origin.
-  const response = await fetch(assets.dataset.home, { credentials: 'same-origin' });
-  if (!response.ok) throw new Error('Homepage unavailable');
-  const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+function openHome() {
+  const source = JSON.parse(document.getElementById('studio-home-document').textContent);
+  const page = new DOMParser().parseFromString(source, 'text/html');
   if (!page.querySelector('#studio-home-root')) throw new Error('Homepage unavailable');
   const scripts = [...page.querySelectorAll('script:not([type="application/json"])')];
   for (const script of scripts) script.remove();
@@ -36,13 +44,14 @@ async function openHome() {
 }
 
 if (isHome) {
-  openHome().catch(() => {
-    // A failed shell fetch can still be retried through a normal document request.
+  try {
+    openHome();
+  } catch {
     const retry = document.createElement('a');
     retry.href = location.href;
     retry.textContent = 'Reload the Studio X OS homepage';
     document.getElementById('root')?.replaceChildren(retry);
-  });
+  }
 } else {
   openApp();
 }

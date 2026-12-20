@@ -2,10 +2,16 @@ const { DEFAULT_STUDIO_TIMEZONE } = require('./studioDay');
 
 const DAY = 24 * 60 * 60 * 1000;
 
+function overviewDayFormatter(timezone) {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+}
+
 function overviewTimezone(value, strict = false) {
     try {
         if (typeof value !== 'string' || !value) throw new RangeError();
-        new Intl.DateTimeFormat('en', { timeZone: value }).format(new Date(0));
+        overviewDayFormatter(value);
         return value;
     } catch {
         if (strict) throw Object.assign(new Error('Choose a valid studio timezone.'), { status: 400 });
@@ -13,13 +19,11 @@ function overviewTimezone(value, strict = false) {
     }
 }
 
-function dayKey(value, timezone) {
+function dayKey(value, formatter) {
     if (value === null || value === undefined || value === '') return null;
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return null;
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-        timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-    }).formatToParts(date).map(part => [part.type, part.value]));
+    const parts = Object.fromEntries(formatter.formatToParts(date).map(part => [part.type, part.value]));
     return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
@@ -28,12 +32,12 @@ function shiftDay(key, amount) {
 }
 
 // Resolve calendar-day boundaries rather than subtracting 24 hours across DST.
-function startOfDay(key, timezone) {
+function startOfDay(key, formatter) {
     const middle = new Date(`${key}T00:00:00Z`).getTime();
     let low = middle - 36 * 60 * 60 * 1000, high = middle + 36 * 60 * 60 * 1000;
     while (low < high) {
         const point = Math.floor((low + high) / 2);
-        if (dayKey(point, timezone) < key) low = point + 1;
+        if (dayKey(point, formatter) < key) low = point + 1;
         else high = point;
     }
     return new Date(low);
@@ -41,15 +45,16 @@ function startOfDay(key, timezone) {
 
 function overviewInsightWindow(now = new Date(), timezone = DEFAULT_STUDIO_TIMEZONE) {
     timezone = overviewTimezone(timezone);
-    const endDate = dayKey(now, timezone);
+    const formatter = overviewDayFormatter(timezone);
+    const endDate = dayKey(now, formatter);
     if (!endDate) throw new TypeError('Choose a valid overview date.');
     const startDate = shiftDay(endDate, -6);
     const previousStartDate = shiftDay(startDate, -7);
     return {
         timezone, startDate, endDate, previousStartDate,
-        start: startOfDay(startDate, timezone),
-        previousStart: startOfDay(previousStartDate, timezone),
-        end: startOfDay(shiftDay(endDate, 1), timezone),
+        start: startOfDay(startDate, formatter),
+        previousStart: startOfDay(previousStartDate, formatter),
+        end: startOfDay(shiftDay(endDate, 1), formatter),
         dates: Array.from({ length: 7 }, (_, index) => shiftDay(startDate, index)),
     };
 }
@@ -80,10 +85,10 @@ function rowsByDate(rows) {
     return result;
 }
 
-function buildOverviewInsights(data, now = new Date(), timezone = DEFAULT_STUDIO_TIMEZONE) {
+function buildOverviewInsights(data, now = new Date(), timezone = DEFAULT_STUDIO_TIMEZONE, window) {
     if (!data || !['leadActivity', 'eventActivity', 'taskActivity', 'taskDueActivity', 'leadCounts'].every(key => Array.isArray(data[key]))
         || !validCount(data.completedTaskCount) || !validCount(data.pendingTaskCount)) return null;
-    const window = overviewInsightWindow(now, timezone);
+    window ??= overviewInsightWindow(now, timezone);
     const leads = rowsByDate(data.leadActivity), events = rowsByDate(data.eventActivity);
     const due = rowsByDate(data.taskDueActivity);
     const completedDue = rowsByDate(data.taskDueActivity.filter(row => row?._id?.status === 'completed'));
@@ -125,13 +130,15 @@ function buildOverviewInsights(data, now = new Date(), timezone = DEFAULT_STUDIO
 // the same counting logic. This function is never used to seed live records.
 function groupOverviewRecords(records, field, window, withStatus = false, before = window.end) {
     const rows = new Map();
+    const formatter = overviewDayFormatter(window.timezone);
+    const hourFormatter = new Intl.DateTimeFormat('en', { timeZone: window.timezone, hour: 'numeric', hourCycle: 'h23' });
     for (const record of records) {
         const value = record?.[field];
         if (value === null || value === undefined || value === '') continue;
         const date = new Date(value);
         if (!Number.isFinite(date.getTime()) || date < window.previousStart || date >= before) continue;
-        const key = dayKey(date, window.timezone);
-        const hour = Number(new Intl.DateTimeFormat('en', { timeZone: window.timezone, hour: 'numeric', hourCycle: 'h23' }).format(date));
+        const key = dayKey(date, formatter);
+        const hour = Number(hourFormatter.format(date));
         const id = { date: key, hour, ...(withStatus ? { status: record.status } : {}) };
         const mapKey = JSON.stringify(id);
         if (!rows.has(mapKey)) rows.set(mapKey, { _id: id, count: 0 });

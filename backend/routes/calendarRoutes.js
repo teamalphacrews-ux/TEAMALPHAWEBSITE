@@ -79,8 +79,12 @@ router.post('/disconnect-google', manageConnection, async (req, res) => {
 router.get('/', async (req, res) => {
     try {
         const query = {}; // Shared Studio Calendar visibility for everyone
-        const events = await Event.find(query).sort({ start: 1 });
-        res.json(events);
+        const events = Event.find(query).sort({ start: 1 });
+        if (req.query.view === 'overview') {
+            // Keep dates and display fields for schedule navigation across all days.
+            events.select('title start end allDay startDate endDateExclusive location').lean();
+        }
+        res.json(await events);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

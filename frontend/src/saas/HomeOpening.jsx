@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUpRight, Maximize2, Menu, X } from 'lucide-react';
-import { PRODUCT_BRAND } from './productBrandAssets';
-import { homeImage } from './homeScreens';
+import { homeImage, openingHandsetSizes, openingImageSet } from './homeScreens';
 import { Lightbox } from './HomeGallery';
 
 const chapters = [
@@ -11,7 +10,7 @@ const chapters = [
 
 export function HomeBrand({ href = '#sos-main', symbolOnly = false }) {
   return <a className="xh-brand" href={href} aria-label="Studio X OS home">
-    <img src={PRODUCT_BRAND.symbol} width="38" height="38" alt="" />{!symbolOnly && 'Studio X OS'}
+    <img src="/assets/studio-x-os/symbol-color-144-20261108.webp" width="38" height="38" alt="" />{!symbolOnly && 'Studio X OS'}
   </a>;
 }
 
@@ -85,6 +84,10 @@ function openingShot(screen) {
   return { device, title: screen.title, src: homeImage(screen.key, device, screen.dark) };
 }
 
+function openingSources(screen, sizes) {
+  return { srcSet: openingImageSet(screen.key, screen.tablet ? 'tablet' : 'phone', screen.dark), sizes };
+}
+
 export function HomeScreens({ wide = false }) {
   const [phone, setPhone] = useState(() => wide && window.matchMedia('(max-width: 700px)').matches);
   const [selected, setSelected] = useState(openingScreens[0]);
@@ -104,13 +107,16 @@ export function HomeScreens({ wide = false }) {
       {!phone && sideScreens.map(screen => {
         const shot = openingShot(screen);
         const className = 'xh-print xh-' + screen.position;
+        const sizes = wide ? (screen.tablet ? 'min(20vw, 216px)' : 'min(17vw, 185px)') : '148px';
         const image = <img key={screen.key} className={wide ? undefined : className} src={shot.src} alt={screen.alt}
-          loading={screen.tablet ? 'lazy' : 'eager'} width={screen.tablet ? 820 : 393} height={screen.tablet ? 1180 : 852} />;
+          {...openingSources(screen, sizes)} loading={wide && !screen.tablet ? 'eager' : 'lazy'}
+          width={screen.tablet ? 820 : 393} height={screen.tablet ? 1180 : 852} />;
         return wide ? <button key={screen.key} className={className} type="button" aria-label={'Enlarge ' + screen.title}
           onClick={() => setPreview(shot)}>{image}</button> : image;
       })}
       <div className="xh-handset">
-        <img className="xh-display" src={openingShot(current).src} fetchPriority="high" width="393" height="852" alt={current.alt} />
+        <img className="xh-display" src={openingShot(current).src} {...openingSources(current, wide ? openingHandsetSizes : '170px')}
+          loading={wide ? 'eager' : 'lazy'} fetchPriority={wide ? 'high' : undefined} width="393" height="852" alt={current.alt} />
         {wide && <button type="button" className="xh-open-shot" aria-label={'Enlarge ' + current.title}
           onClick={() => setPreview(openingShot(current))}><Maximize2 size={16} aria-hidden="true" /></button>}
       </div>
