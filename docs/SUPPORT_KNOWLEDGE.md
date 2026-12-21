@@ -278,7 +278,7 @@ File | Message fingerprints requiring review
 saas/access.js | 1a6195cbcd0e, 2e1d18330b89, 3bff28680370, 4ad30f072260, 8985ac224e06, a9f6cdb559fe, bf7cec370901, c43737ac1346, ca3ddad8e7b0, f609f8189d42, f7776737645e
 saas/account.js | 29d2d84fe3fd, 4a6a08943e2a, 586855a300cf, bd7f87117180, edb89d96f56d
 saas/accountMail.js | 58919ef6bee3
-saas/billing.js | 3886e260719c, 4207664d8976, 5f95d0d90397, 685be0b405a6, 8a7bff8b2d63, b57caa2cb7b6, c02fe7d548ea, d2e359e38f25, dfbdaf591313, f6280955d582, ffb72fe7c62f
+saas/billing.js | 3886e260719c, 4207664d8976, 5f95d0d90397, 60796d64ec3b, 685be0b405a6, 8a7bff8b2d63, b57caa2cb7b6, c02fe7d548ea, d2e359e38f25, dfbdaf591313, f6280955d582, ffb72fe7c62f
 saas/deviceSessions.js | 573b0897b264, b0bb34e5d466, c43737ac1346, ea6e4b260aae
 saas/emailCode.js | 6d5c2dfcec90, 8a966af884a0, b8cabde0d6ad, d068940d6351
 saas/memberPermissions.js | 137f6001d164, 33d8bce5c7d7, 465f4bc73dbb, 6dd071d3d494, 6f1b74df7b2d, d12affeb3359, f91ad2f21ebf
@@ -294,10 +294,11 @@ saas/publicTokens.js | 50d35bcd35c8, 6702ca1c3868, e40b35a90383
 saas/realtime.js | 3f2f05cc6495, 5dae3db8d440, 8a12611e92b6
 saas/recordLimits.js | 2ddf7e457023, 78a1e88cceee
 saas/registrationPolicy.js | 099bce8e7cab, 09b324c130d9, 0b945606a6be, 0e9d4529c37d, 18281266bb9e, 28b61f8a0f89, 39f78950ed5b, 6df8abb08d3c, deb232104ecb, f77f3a62339e, f9b8ec0a9633
-saas/routes.js | 091e16d7e667, 0ba449f83cde, 10ff600d9cbf, 18f016a1a852, 2608205cf383, 293384e578a5, 2953b39ccf19, 2be9c828baa8, 352d7bfa56c3, 35fae54a2b7a, 373fcce4b147, 3758d93b5bf3, 3c50c7b6e428, 3e861a66624c, 3f1e5eca2003, 412fa19ccfd3, 4383257fe85d, 45863a84654e, 4a01f3cfbd71, 4a7548228e7a, 63cbde96fc2e, 704df8c89f8f, 7322ddee1980, 75a118b0fb58, 80d1aef4e62c, 8548d89d4387, a1e3f3f88be6, a46aecc128d9, af0c08bcaf82, ba89aed209fa, bd890c2443f6, c213f0c9e372, c516f25ae436, c6b071fb7a1e, c6f4e6e1eca2, c79b74bd3635, c844bfda92c4, c868da51964c, ce44d0cd5ce5, d01b7fe6f9b6, dde3300c2740, e1c39fe8c5f4, ec6d5a4de125, ecebea7202b8, fc0bdfd1e88e
+saas/routes.js | 091e16d7e667, 0ba449f83cde, 10ff600d9cbf, 18f016a1a852, 2608205cf383, 293384e578a5, 2953b39ccf19, 2be9c828baa8, 352d7bfa56c3, 35fae54a2b7a, 373fcce4b147, 3758d93b5bf3, 3c50c7b6e428, 3e861a66624c, 3f1e5eca2003, 412fa19ccfd3, 4383257fe85d, 45863a84654e, 4a01f3cfbd71, 4a7548228e7a, 63cbde96fc2e, 704df8c89f8f, 7322ddee1980, 75a118b0fb58, 80d1aef4e62c, 817dec31740d, 8548d89d4387, a1e3f3f88be6, a46aecc128d9, af0c08bcaf82, ba89aed209fa, bd890c2443f6, c213f0c9e372, c327f07b1aae, c516f25ae436, c6b071fb7a1e, c6f4e6e1eca2, c79b74bd3635, c844bfda92c4, c868da51964c, ce44d0cd5ce5, d01b7fe6f9b6, d30d2ea737fe, dde3300c2740, de748aefa33c, e1c39fe8c5f4, ec6d5a4de125, ecebea7202b8, fc0bdfd1e88e
 saas/service.js | 342da46a7569, 46ecb1961657, 58b4835523dc, 724361d589c7, 8a966af884a0, 9fb346388e7f, b0cc59dba8e6, ea6e4b260aae, fedf916fe90c
 saas/socialAuth.js | 0620555fe23f, 192597d87a68, 28e9d7ed2c42, 3fa6fa00dafe, 4252a8232e27, 4b43139338ce, 692d43c3af85, 74392467ddcd, 7bde26dabc90, 8cc937054849, a293b746fb9f, af3287312a24, d761eade22f9, d9115b8c8b72, e76dafc55950, e82f1ed35d38, f558fa54be89, f7a3a519f461, fedf916fe90c
 saas/socialRoutes.js | 284339b532dc
+saas/subscriptionUpgrade.js | 0c861dee4177, 1282afdc0c17, 1c90a561daf3, 1fe674e2848f, 2c2f80b5e56d, 3029cd125c98, 32b2688384f1, 38e6e6906e42, 3f1e5eca2003, 4b42a0147ea6, 58c9ff1670aa, 5d60597cf7a5, 5f818d9b0ab1, 65178db487a5, 7fe6898960d8, 817dec31740d, 8a8b1ef67957, 8b9c1b2fae02, 9bbf76180d34, 9d53d00ecf71, a55b260db08c, a66ed364b042, b29ddecc70ec, b2bd3433ca62, b4b2c2fc5fd5, c1f0045bc032, c8b2b6805a50, cf2093ee3d29, d72549c7fe1c, e947f0739b17, ecd2f18ff633
 saas/supportArticles.js | 0cae3152c18b, 2e531bb6d72b, c41b6d544f51, deb232104ecb
 saas/supportChat.js | 0a9e9f266c3e, 2081fe5e5a9a, 286fc43f87f7, 5a1ebbe7ad27, 6bec297f742a, 8f8c124c0a92, 918d85caf81c, 91abcb0e27ca, ab0f1daa0df8, bd67b529209e, c83b24137184, ed60e6114a00
 saas/supportCore.js | 3944bcfa00b1, acc27e044814, d9e7631fd044, dea468a9cac3
@@ -453,7 +454,7 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/saas/SocialAuth.jsx | 22ea4eb13239, 29902ee243ad, 345c120344ca, 493844a3b3c0, 8f2f3b05fb52, 9efc649f73ce, ae6c9c11af90, b3f2fe63c159
 ../frontend/src/saas/StudioSetup.jsx | 1c846977a116, 29dd90819342, 4fe4412e25bd, 7a7165cfab94, b2dbdcace86f, c5830e171618, d208f8718854
 ../frontend/src/saas/StudioSetupRoute.jsx | ee13745ccd88
-../frontend/src/saas/WorkspacePage.jsx | 4c689551eec4, 6d296689d6a1, a7903a002e56, edeb43c4f9e2, f58db6deb03f, f70f90e85619
+../frontend/src/saas/WorkspacePage.jsx | 08f9f1cbb82e, 4c689551eec4, 6d296689d6a1, a7903a002e56, add42b065ba7, ddb099e9793e, e9669d28d70c, edeb43c4f9e2, f58db6deb03f, f70f90e85619
 ../frontend/src/saas/api.js | 70197905e23b, 705b9dd744ff, b643e2a106ac
 ../frontend/src/saas/publicAuthConfig.js | 3963f99aa6bc, b43164581e06
 ../frontend/src/saas/publicConfig.js | 24e4205bd37c
