@@ -89,7 +89,7 @@ function openingSources(screen, sizes) {
 }
 
 export function HomeScreens({ wide = false }) {
-  const [phone, setPhone] = useState(() => wide && window.matchMedia('(max-width: 700px)').matches);
+  const [phone, setPhone] = useState(() => wide && !import.meta.env.SSR && window.matchMedia('(max-width: 700px)').matches);
   const [selected, setSelected] = useState(openingScreens[0]);
   const [preview, setPreview] = useState(null);
   useEffect(() => {
@@ -109,7 +109,7 @@ export function HomeScreens({ wide = false }) {
         const className = 'xh-print xh-' + screen.position;
         const sizes = wide ? (screen.tablet ? 'min(20vw, 216px)' : 'min(17vw, 185px)') : '148px';
         const image = <img key={screen.key} className={wide ? undefined : className} src={shot.src} alt={screen.alt}
-          {...openingSources(screen, sizes)} loading={wide && !screen.tablet ? 'eager' : 'lazy'}
+          {...openingSources(screen, sizes)} loading={wide && !screen.tablet && !import.meta.env.SSR ? 'eager' : 'lazy'}
           width={screen.tablet ? 820 : 393} height={screen.tablet ? 1180 : 852} />;
         return wide ? <button key={screen.key} className={className} type="button" aria-label={'Enlarge ' + screen.title}
           onClick={() => setPreview(shot)}>{image}</button> : image;
@@ -121,7 +121,7 @@ export function HomeScreens({ wide = false }) {
           onClick={() => setPreview(openingShot(current))}><Maximize2 size={16} aria-hidden="true" /></button>}
       </div>
     </div>
-    {phone && <div className="xh-shot-picker" role="group" aria-label="Studio previews">
+    {(phone || (wide && import.meta.env.SSR)) && <div className="xh-shot-picker" role="group" aria-label="Studio previews">
       {openingScreens.slice(0, 3).map(screen => <button key={screen.key} type="button" aria-pressed={screen === current}
         onClick={() => setSelected(screen)}>{screen.title}</button>)}
     </div>}

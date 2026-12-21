@@ -12,5 +12,5 @@ function watchPhoneWidth(onChange) {
 }
 
 export default function useProductPhoneWidth(enabled = true) {
-  return useSyncExternalStore(enabled ? watchPhoneWidth : skipSubscription, enabled ? atPhoneWidth : notPhone);
+  return useSyncExternalStore(enabled ? watchPhoneWidth : skipSubscription, enabled ? atPhoneWidth : notPhone, notPhone);
 }

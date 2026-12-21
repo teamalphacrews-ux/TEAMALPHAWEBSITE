@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { guideMetadata } from './guideSearch';
 import { DOC_CATEGORIES, guidesForDeployment } from './productDocsContent';
 import { IS_COMMERCIAL_DEPLOYMENT } from './release';
 import { PRODUCT_SCREENSHOTS } from './productScreenshotCatalog';
@@ -22,13 +23,12 @@ const searchableGuide = guide => normalize([
 const guideSearch = new Map(DOC_GUIDES.map(guide => [guide.slug, searchableGuide(guide)]));
 const readImageTheme = () => { try { return localStorage.getItem(screenshotThemeKey) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } };
 
-function docsRoute() {
-  const pathname = typeof window === 'undefined' ? '/docs' : window.location.pathname;
+function docsRoute(pathname = typeof window === 'undefined' ? '/docs' : window.location.pathname) {
   const base = pathname.startsWith('/studio-os/docs') ? '/studio-os/docs' : '/docs';
   const rawSlug = pathname.slice(base.length).replace(/^\/+|\/+$/g, '');
   let slug;
   try { slug = decodeURIComponent(rawSlug); } catch { slug = rawSlug; }
-  return { base, slug };
+  return { base: IS_COMMERCIAL_DEPLOYMENT ? '/studio-os/docs' : base, slug };
 }
 
 function Toc({ guide, mobile = false }) {
@@ -62,9 +62,9 @@ function GuideLink({ guide, base, compact = false }) {
   return <a className={compact ? 'docs-guide-link is-compact' : 'docs-guide-link'} href={`${base}/${encodeURIComponent(guide.slug)}`}><div><h3>{guide.title}</h3>{!compact && <p>{guide.summary}</p>}</div><ArrowUpRight size={19} aria-hidden="true" /></a>;
 }
 
-export default function ProductDocs() {
-  const { base, slug } = docsRoute();
-  const homeHref = base === '/studio-os/docs' ? '/studio-os' : '/';
+export default function ProductDocs({ pathname }) {
+  const { base, slug } = docsRoute(pathname);
+  const homeHref = IS_COMMERCIAL_DEPLOYMENT || base === '/docs' ? '/' : '/studio-os';
   const guide = guideBySlug.get(slug);
   const isHub = !slug;
   const params = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search);
@@ -75,7 +75,8 @@ export default function ProductDocs() {
   const menuButton = useRef(null), searchInput = useRef(null), resultsStatus = useRef(null);
   const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
   const filteredGuides = DOC_GUIDES.filter(item => (category === 'all' || item.category === category) && terms.every(term => guideSearch.get(item.slug).includes(term)));
-  const pageTitle = isHub ? 'Guides · Studio X OS' : guide ? `${guide.title} · Studio X OS Guides` : 'Guide not found · Studio X OS';
+  const metadata = IS_COMMERCIAL_DEPLOYMENT && (guide || isHub) ? guideMetadata(guide) : null;
+  const pageTitle = metadata?.title ?? (isHub ? 'Guides · Studio X OS' : guide ? `${guide.title} · Studio X OS Guides` : 'Guide not found · Studio X OS');
 
   useEffect(() => {
     // Guide articles mount after route loading, including when opened from the workspace.
@@ -101,14 +102,14 @@ export default function ProductDocs() {
     let description = document.querySelector('meta[name="description"]');
     const created = !description, previousDescription = description?.getAttribute('content');
     if (!description) { description = document.createElement('meta'); description.name = 'description'; document.head.appendChild(description); }
-    description.content = guide?.summary || 'Step-by-step Studio X OS guides for studio owners, teams and clients, with screenshots and clear instructions.';
+    description.content = metadata?.description || guide?.summary || 'Step-by-step Studio X OS guides for studio owners, teams and clients, with screenshots and clear instructions.';
     return () => {
       document.title = previousTitle;
       if (created) description.remove();
       else if (previousDescription === null) description.removeAttribute('content');
       else description.setAttribute('content', previousDescription);
     };
-  }, [pageTitle, guide]);
+  }, [pageTitle, guide, metadata?.description]);
   useEffect(() => { try { localStorage.setItem(screenshotThemeKey, imageTheme); } catch { /* Screenshot controls still work without storage. */ } }, [imageTheme]);
   useEffect(() => {
     if (!isHub) return;

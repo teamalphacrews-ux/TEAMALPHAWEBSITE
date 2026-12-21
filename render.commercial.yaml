@@ -59,7 +59,7 @@ services:
     routes:
       - type: rewrite
         source: /*
-        destination: /index.html
+        destination: /studio-app.html
     headers:
       - path: /*
         name: X-Content-Type-Options
@@ -68,5 +68,8 @@ services:
         name: Referrer-Policy
         value: strict-origin-when-cross-origin
       - path: /index.html
+        name: Cache-Control
+        value: no-cache
+      - path: /studio-app.html
         name: Cache-Control
         value: no-cache

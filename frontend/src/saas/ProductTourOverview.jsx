@@ -20,6 +20,7 @@ export default function ProductTourOverview({ active = true, framed = true, clas
   const video = useRef(null);
   const userPaused = useRef(false);
   const [status, setStatus] = useState(() => {
+    if (typeof window === 'undefined') return 'still';
     const limited = window.matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)').matches
       || navigator.connection?.saveData;
     return limited ? 'still' : 'ready';

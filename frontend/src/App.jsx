@@ -190,7 +190,7 @@ function App() {
             <Route path="/studio-os" element={<ProductHome />} />
             {Object.entries(PRODUCT_HELP_LINKS).map(([page, path]) => (
               <Fragment key={page}>
-                <Route path={path} element={<ProductHelpPage page={page} />} />
+                <Route path={path} element={<ProductHelpPage page={page} homeHref={IS_COMMERCIAL_DEPLOYMENT ? "/" : "/studio-os"} />} />
                 {IS_COMMERCIAL_DEPLOYMENT && <Route path={'/' + page} element={<Navigate to={path} replace />} />}
               </Fragment>
             ))}

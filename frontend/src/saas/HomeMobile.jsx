@@ -20,7 +20,7 @@ const pinQuery = '(max-width: 700px) and (min-height: 705px) and (prefers-reduce
 
 export default function HomeMobile() {
   const [selected, setSelected] = useState(0);
-  const [pinned, setPinned] = useState(() => matchMedia(pinQuery).matches);
+  const [pinned, setPinned] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(pinQuery).matches);
   const { runway, pin, jump } = usePhoneTourScroll(pinned, views.length, setSelected);
   useEffect(() => {
     const query = matchMedia(pinQuery);

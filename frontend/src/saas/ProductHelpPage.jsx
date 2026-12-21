@@ -59,7 +59,7 @@ function Policy({ policy }) {
   </main>;
 }
 
-export default function ProductHelpPage({ page }) {
+export default function ProductHelpPage({ page, homeHref = '/studio-os' }) {
   const policy = productPolicies[page];
   useEffect(() => {
     const previous = document.title;
@@ -71,12 +71,12 @@ export default function ProductHelpPage({ page }) {
 
   return <div className="xh xh-help">
     <header className="xh-head xh-wrap">
-      <HomeBrand href="/studio-os" />
+      <HomeBrand href={homeHref} />
       <a className="xh-btn" href="/studio-os/login">Sign in <ArrowUpRight size={16} aria-hidden="true" /></a>
     </header>
     {policy ? <Policy policy={policy} /> : <Support />}
     <footer className="xh-wrap xh-foot">
-      <a className="xh-brand" href="/studio-os">Studio X OS</a>
+      <a className="xh-brand" href={homeHref}>Studio X OS</a>
       <nav aria-label="Legal and support">
         <a href={PRODUCT_HELP_LINKS.privacy} aria-current={page === 'privacy' ? 'page' : undefined}>Privacy</a>
         <a href={PRODUCT_HELP_LINKS.terms} aria-current={page === 'terms' ? 'page' : undefined}>Terms</a>

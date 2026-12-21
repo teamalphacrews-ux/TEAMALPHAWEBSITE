@@ -29,8 +29,8 @@ test('commercial HTML starts with product identity and does not preload personal
   assert.ok(html.includes(`<title>${PRODUCT_METADATA.title}</title>`));
   assert.ok(html.includes(`href="${STUDIO_X_FAVICON}"`));
   assert.ok(html.includes(`href="${STUDIO_X_TOUCH_ICON}"`));
-  assert.ok(html.includes('Explore the commercial product preview.'));
-  assert.ok(html.includes('client smart link.'));
+  assert.ok(html.includes(`property="og:description" content="${PRODUCT_METADATA.socialDescription}"`));
+  assert.ok(html.includes(`name="description" content="${PRODUCT_METADATA.description}"`));
   assert.ok(html.includes(`content="${PRODUCT_METADATA.themeColor}"`));
   assert.doesNotMatch(html, /team-alpha-(?:favicon|apple-touch)|The Wedding Artist|assets\/banner\//);
   assert.match(html, /name="viewport"/);

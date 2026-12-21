@@ -5,7 +5,7 @@ import './homeGallery.css';
 
 const sizes = { desktop: [1440, 900], tablet: [820, 1180], phone: [393, 852] };
 const devices = { desktop: Monitor, tablet: Tablet, phone: Smartphone };
-const autoDevice = () => window.innerWidth <= 640 ? 'phone' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
+const autoDevice = () => typeof window === 'undefined' ? 'desktop' : window.innerWidth <= 640 ? 'phone' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
 
 function useDevice() {
   const [device, setDevice] = useState(autoDevice);
@@ -100,7 +100,7 @@ export function WorkspaceGallery() {
   return <section className="xh-gallery xh-section" id="product-demo" aria-labelledby="xh-workspace">
     <div className="xh-wrap" id="for-photographers">
       <h2 id="xh-workspace">Inside the workspace.</h2>
-      <p className="xh-lead">Follow a booking from the first call to the final album in a sample studio.</p>
+      <p className="xh-lead">See how a photography studio in India tracks enquiries, schedules shoots and delivers albums.</p>
       <div className="xh-tools" id="workflow">
         <div className="xh-chooser">
           <select aria-label="Choose a workspace screen" value={key} onChange={e => setIndex(screens.findIndex(([k]) => k === e.target.value))}>

@@ -1,0 +1,29 @@
+@font-face{font-family:Manrope;src:url('/assets/fonts/manrope-latin-variable.woff2') format('woff2');font-weight:200 800;font-display:swap}
+*{box-sizing:border-box}
+body{font:450 16px/1.6 Inter,system-ui,sans-serif;letter-spacing:-.015em;margin:auto;color:#18181a;width:min(1100px,100% - 2 * max(22px,5vw,env(safe-area-inset-left),env(safe-area-inset-right)))}
+header,footer,aside,.wf-brand{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+header{min-height:72px;padding-top:env(safe-area-inset-top)}
+a{display:inline-flex;align-items:center;color:#065ec1;min-height:44px;font-weight:550;text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:.2em}
+a:focus-visible{outline:3px solid #1581ed;outline-offset:4px}
+.wf-brand{margin-right:auto;gap:7px;font:800 21px/1 Manrope,sans-serif;letter-spacing:-.04em;color:#18181a}
+.wf-button{color:white;background:#18181a;border-radius:99px;font-size:14px;padding:8px 18px}
+.wf-opening,.wf-steps{display:grid;gap:clamp(24px,4vw,56px);padding:clamp(46px,7vw,100px) 0}
+.wf-opening{grid-template-columns:4fr 5fr;align-items:center}
+nav,figcaption,footer{font-size:14px;color:#626267}
+h1,h2{margin:0;font:800 clamp(26px,2.1vw,34px)/1.13 Manrope,sans-serif;letter-spacing:-.04em;text-wrap:balance}
+h1{font-size:clamp(36px,4.3vw,60px);margin-top:12px}
+p{color:#525258;text-wrap:pretty}
+.wf-opening p{font-size:clamp(17px,1.4vw,20px);line-height:1.5}
+figure{margin:0;text-align:center}
+figure a{display:block;border-radius:18px;overflow:hidden;box-shadow:0 12px 45px #18181a1c,0 0 0 1px #18181a15}
+figure img{display:block;width:100%;height:auto}
+figcaption{margin-top:18px;font-size:13px}
+.wf-steps{border-top:1px solid #ddd;grid-template-columns:repeat(3,1fr)}
+section{display:flex;flex-direction:column;align-items:flex-start}
+section a{margin-top:auto}
+aside{padding:clamp(22px,4vw,56px);background:#f5f5f7;border-radius:24px;justify-content:space-between}
+footer{padding:40px 0 max(28px,env(safe-area-inset-bottom));gap:5px 20px}
+footer a{color:inherit}
+@media(max-width:840px){.wf-opening,.wf-steps{grid-template-columns:1fr}.wf-opening{padding-top:24px}footer .wf-brand{width:100%}aside{gap:8px}section p{margin-bottom:0}}
+@media(max-width:660px){figure{width:min(80%,260px);margin:auto}.wf-brand{font-size:17px;gap:4px}.wf-brand img{width:28px;height:28px}.wf-button{font-size:13px;padding:8px 13px}header{gap:8px}}

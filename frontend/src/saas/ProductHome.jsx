@@ -15,18 +15,21 @@ import HomeMobile from './HomeMobile';
 const guides = [
   ['getting-started', BookOpen, 'Set up your studio', 'Add your first client and project.'],
   ['quotations', FileText, 'Prepare a quotation', 'Build, preview and share a quote.'],
-  ['client-guide', Link2, 'Use a Client Smart Link', 'Find project updates and payment details.'],
+  ['client-smart-link', Link2, 'Share a Client Smart Link', 'Choose what clients see and share their link.'],
 ];
 
 const questions = [
+  ...(import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial' ? [
+    ['How do I manage a wedding booking?', <>Start with the <a href="/photography-crm">photography CRM</a> to save the enquiry and brief. Prepare a <a href="/photography-quotations-invoices">quotation and invoice</a>, then <a href="/photography-workflow">schedule the shoot and track delivery</a>.</>],
+  ] : []),
   ['Can I start using Studio X OS today?', 'Use your Google account to create a studio and start a 14-day Starter trial. Existing members can still sign in with their password.'],
-  ['Does my client need an account?', 'No. The Smart Link opens their project without a client login. Keep the link private and share it only with the intended client.'],
-  ['What happens when a client accepts a quote?', 'An accepted quote can generate a draft invoice. Your team reviews and issues it before the invoice and payment schedule appear on the same Smart Link.'],
+  ['Does my client need an account?', <>No. Clients can <a href="/studio-os/docs/client-guide">open their project with a Smart Link</a> without signing in. Share the link only with the intended client.</>],
+  ['What happens when a client accepts a quote?', <>An accepted quote can generate a draft invoice. Your team <a href="/studio-os/docs/invoices">reviews and issues the invoice</a> before it appears on the same Smart Link.</>],
   ['Can I use Studio X OS on my phone?', 'Yes. Open it in your phone’s browser. Dedicated iOS and Android apps are planned.'],
   ['Can my team work together?', 'Each studio has a separate workspace with owner, administrator and staff roles. The owner can choose which parts of the workspace each person can access.'],
   ['How do user and device limits work?', 'The owner and each active team member count as users. A pending invitation reserves a seat. The whole studio shares the device limit. Each signed-in browser profile counts as one device, even on the same computer. Sign out to free a device slot.'],
   ['Can I keep my WhatsApp Business number?', 'Yes. Manual sharing opens your existing WhatsApp app. Your number stays with you, and conversations do not sync automatically.'],
-  ['How do client payments work?', 'Clients can use the UPI and bank instructions your studio provides. Your team confirms receipts. Client payments are separate from your Studio X OS subscription.'],
+  ['How do client payments work?', <>Your studio sets the <a href="/studio-os/docs/payment-schedules">payment schedule</a> and provides UPI or bank details. Your team verifies transfers before confirming receipts. Client payments are separate from your Studio X OS subscription.</>],
   ['What data is shown in the tour?', 'The screenshots show the real Studio X OS interface with fictional projects, contacts and payment records from a sample studio.'],
 ];
 

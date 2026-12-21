@@ -66,6 +66,7 @@ html:has(.xh), body:has(.xh) { margin: 0; background: #fff; color-scheme: light;
   box-shadow: -3px 1px 10px #ffad7459, 3px 1px 10px #846de950;
 }
 .xh-hero { text-align: center; padding: clamp(28px, 3.6vh, 60px) 0 76px; overflow: clip; }
+.xh-shot-picker { display: none; }
 .xh-hero h1 { font-size: clamp(42px, 4vw, 66px); padding-inline: 12px; }
 .xh-hero p { margin: 16px auto 0; color: var(--soft); font-size: clamp(17px,1.32vw,20px); line-height: 1.35; font-weight: 500; text-wrap: balance; }
 .xh-ensemble { width: min(85%, 1050px, max(720px, 105svh)); position: relative; aspect-ratio: 2.07; margin: clamp(28px,3.6vh,54px) auto 30px; }
@@ -117,6 +118,7 @@ html:has(.xh), body:has(.xh) { margin: 0; background: #fff; color-scheme: light;
   .xh-ensemble { width: min(100%, 510px); aspect-ratio: 1.08; margin: 32px auto; }
   .xh-hero .xh-ensemble { height: clamp(322px, min(49svh, 117vw), 550px); aspect-ratio: auto; margin: 24px auto 18px; }
   .xh-open-shot svg { display: block; position: absolute; right: -46px; bottom: 0; width: 44px; height: 44px; padding: 13px; color: var(--soft); background: var(--paper); border-radius: 50%; }
+  .xh-hero .xh-print { display: none; }
   .xh-shot-picker { display: inline-flex; background: var(--paper); padding: 3px; border-radius: 999px; margin: 0 auto 18px; }
   .xh-shot-picker button { min-height: 44px; border-radius: 999px; padding: 0 clamp(12px, 4vw, 22px); font-size: 14px; font-weight: 550; color: var(--soft); }
   .xh-shot-picker button[aria-pressed=true] { color: var(--ink); background: white; box-shadow: 0 1px 5px #14141a24; }
@@ -156,6 +158,7 @@ html:has(.xh), body:has(.xh) { margin: 0; background: #fff; color-scheme: light;
 .xh-answers details[open] summary svg:last-child { transform: rotate(45deg); }
 .xh-answers details p { margin: -4px 30px 23px 0; color: #54545a; line-height: 1.6; text-wrap: pretty; }
 .xh-answers .xh-icon-list p { margin-inline-start: 42px; }
+.xh-answers p a { color: var(--blue); text-decoration: underline; text-underline-offset: .16em; }
 .xh .xh-plan-heading { text-align: center; }
 .xh-plan-heading .xh-lead { margin-inline: auto; max-width: 35em; text-wrap: balance; }
 .xh-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 42px; gap: clamp(12px, 2vw, 26px); }

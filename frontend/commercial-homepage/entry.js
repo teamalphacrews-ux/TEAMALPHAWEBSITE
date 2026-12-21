@@ -10,6 +10,15 @@ function runScript(source) {
 }
 
 async function openApp() {
+  // While a host still falls back to the homepage, never retain its public
+  // metadata for an unrecognised path or a private client document.
+  document.head.querySelectorAll('link[rel="canonical"],meta[property^="og:"],meta[name^="twitter:"],meta[name="description"],script[type="application/ld+json"]').forEach(el => el.remove());
+  const robots = document.head.querySelector('meta[name="robots"]');
+  if (robots) robots.content = 'noindex, nofollow';
+  document.title = 'Studio X OS';
+  const root = document.getElementById('studio-home-root');
+  root.replaceChildren();
+  root.id = 'root';
   const styles = [];
   const scripts = [...assets.content.querySelectorAll('script')];
   for (const script of scripts) {
@@ -30,28 +39,14 @@ async function openApp() {
   await Promise.all(styles);
   for (const source of scripts) runScript(source);
   assets.remove();
-  document.getElementById('studio-home-document')?.remove();
-}
-
-function openHome() {
-  const source = JSON.parse(document.getElementById('studio-home-document').textContent);
-  const page = new DOMParser().parseFromString(source, 'text/html');
-  if (!page.querySelector('#studio-home-root')) throw new Error('Homepage unavailable');
-  const scripts = [...page.querySelectorAll('script:not([type="application/json"])')];
-  for (const script of scripts) script.remove();
-  document.documentElement.replaceChildren(document.adoptNode(page.head), document.adoptNode(page.body));
-  for (const script of scripts) runScript(script);
 }
 
 if (isHome) {
-  try {
-    openHome();
-  } catch {
-    const retry = document.createElement('a');
-    retry.href = location.href;
-    retry.textContent = 'Reload the Studio X OS homepage';
-    document.getElementById('root')?.replaceChildren(retry);
-  }
+  const module = document.querySelector('script[data-home]').dataset.home;
+  assets.remove();
+  // If the interactive tour fails to load, the document still contains links,
+  // product information and pricing.
+  import(module).catch(() => console.warn('Studio X OS tour unavailable.'));
 } else {
   openApp();
 }
