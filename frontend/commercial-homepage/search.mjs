@@ -50,8 +50,8 @@ const helpPages = [
   })),
   {
     path: PRODUCT_HELP_LINKS.support, label: 'Contact support', template: 'help', slug: 'support',
-    title: withTitle('Contact support'),
-    description: 'Get help with Studio X OS accounts, studio setup, billing and the client workflow.',
+    title: withTitle(PRODUCT_SUPPORT.title),
+    description: 'Get help signing in, finding projects and invoices, opening a Client Smart Link or checking your subscription. Contact Studio X OS by email or phone.',
   },
 ];
 

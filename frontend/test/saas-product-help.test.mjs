@@ -21,7 +21,7 @@ runInNewContext(code, {
 const render = page => renderToStaticMarkup(createElement(module.exports.default, { page }));
 
 test('Studio X OS help and policies link to public product pages on the same site', () => {
-  const titles = { privacy: 'Privacy Policy', terms: 'Terms of Service', support: 'Contact support' };
+  const titles = { privacy: 'Privacy Policy', terms: 'Terms of Service', support: 'Studio X OS support' };
   for (const [page, title] of Object.entries(titles)) {
     const html = render(page);
     assert.ok(html.includes('<h1>' + title + '</h1>'));

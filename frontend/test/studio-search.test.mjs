@@ -69,6 +69,21 @@ test('the first response includes the actual tour, prices, guides and policies',
   assert.equal(markup.has('/signup'), false);
 });
 
+test('the initial support HTML includes self-service help and working guide destinations', () => {
+  const support = markup.get('/studio-os/support');
+  assert.match(support, /<h1>Studio X OS support<\/h1>/);
+  assert.match(support, /href="\/studio-os\/forgot-password"/);
+  assert.match(support, /href="tel:\+919110603953"/);
+  assert.match(support, /id="topics"/);
+  for (const slug of ['troubleshooting', 'client-guide', 'team-access#plan']) {
+    const target = '/studio-os/docs/' + slug;
+    assert.ok(support.includes('href="' + target + '"'), target);
+    const [path, anchor] = target.split('#');
+    assert.ok(markup.has(path), path);
+    if (anchor) assert.ok(markup.get(path).includes('id="' + anchor + '"'), anchor);
+  }
+});
+
 test('all public HTML has distinct metadata, valid breadcrumbs and existing preview assets', async () => {
   const { existsSync } = await import('node:fs');
   const { home, routes } = studioSearchPages;
@@ -96,7 +111,7 @@ test('product walkthroughs and all public pages are reachable by following stati
   for (const path of reached) {
     for (const [, href] of markup.get(path).matchAll(/href="(\/[^"#?]*)/g)) {
       if (pages.has(href)) reached.add(href);
-      else assert.ok(href.startsWith('/assets/') || ['/studio-os/login', '/signup'].includes(href), href);
+      else assert.ok(href.startsWith('/assets/') || ['/studio-os/login', '/studio-os/forgot-password', '/signup'].includes(href), href);
     }
   }
   assert.deepEqual(reached, new Set(pages.keys()));

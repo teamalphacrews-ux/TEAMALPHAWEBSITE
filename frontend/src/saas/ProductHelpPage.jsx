@@ -1,19 +1,46 @@
 import { useEffect } from 'react';
-import { ArrowRight, ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react';
 import { HomeBrand } from './HomeOpening';
 import { PRODUCT_HELP_LINKS, PRODUCT_SUPPORT } from './productLinks';
 import { productPolicies } from './productPolicies';
 import './homeEditorial.css';
 import './productHelp.css';
 
+const supportTopics = [
+  {
+    title: 'Sign in to your studio',
+    text: 'If you joined with Google, choose Continue with Google and select the email you used to join. If you use a password, you can reset it by email.',
+    href: '/studio-os/forgot-password',
+    action: 'Reset your password',
+  },
+  {
+    title: 'Find a project or invoice',
+    text: 'Check that you’re in the right studio, then clear the search and filters. If a teammate can see the record and you can’t, ask the owner to check your access.',
+    href: '/studio-os/docs/troubleshooting',
+    action: 'Troubleshoot workspace access',
+  },
+  {
+    title: 'Open a Client Smart Link',
+    text: 'Use the private link your photographer sent you. Open Invoice to review an issued invoice or Post-production for delivery updates. Ask your photographer about a payment or folder access.',
+    href: '/studio-os/docs/client-guide',
+    action: 'Read the client guide',
+  },
+  {
+    title: 'Check your plan and billing',
+    text: 'Open Workspace & plan, then Subscription to check your plan and monthly usage. The studio owner manages plan changes. For a billing question, include the charge date and amount in your email.',
+    href: '/studio-os/docs/team-access#plan',
+    action: 'Review subscription limits',
+  },
+];
+
 function Support() {
   const { email, phone, phoneLabel, office, street, city } = PRODUCT_SUPPORT;
   return <main className="xh-wrap xh-contact">
-    <div>
-      <h1>Contact support</h1>
-      <p>Tell us your studio name, what you were trying to do and what went wrong.</p>
+    <div className="xh-contact-intro">
+      <h1>Studio X OS support</h1>
+      <p>Email or call us for help with your workspace. Tell us your studio name, which screen you’re on and what you’d like to do.</p>
       <p>Keep passwords, sign-in codes and private client files out of your message.</p>
-      <a className="xh-help-link" href="/studio-os/docs">Browse studio guides <ArrowRight size={17} aria-hidden="true" /></a>
+      <a className="xh-help-link" href="#topics">Find help by topic <ArrowDown size={17} aria-hidden="true" /></a>
     </div>
     <address aria-label="Studio X OS support">
       <a href={'mailto:' + email}>
@@ -31,6 +58,19 @@ function Support() {
         <span><small>Office address</small>{office}<span className="xh-office-lines">{street}<br />{city}</span></span>
       </div>
     </address>
+    <section className="xh-support-topics" aria-labelledby="topics">
+      <header>
+        <h2 id="topics" tabIndex={-1}>Help by topic</h2>
+        <a className="xh-help-link" href="/studio-os/docs">Browse all guides <ArrowRight size={17} aria-hidden="true" /></a>
+      </header>
+      <div>
+        {supportTopics.map(({ title, text, href, action }) => <section key={href}>
+          <h3>{title}</h3>
+          <p>{text}</p>
+          <a className="xh-help-link" href={href}>{action} <ArrowRight size={17} aria-hidden="true" /></a>
+        </section>)}
+      </div>
+    </section>
   </main>;
 }
 
@@ -63,9 +103,9 @@ export default function ProductHelpPage({ page, homeHref = '/studio-os' }) {
   const policy = productPolicies[page];
   useEffect(() => {
     const previous = document.title;
-    document.title = (policy?.title ?? 'Contact support') + ' · Studio X OS';
+    document.title = (policy?.title ?? PRODUCT_SUPPORT.title) + ' · Studio X OS';
     // Deep links can arrive before the lazy-loaded section exists.
-    if (policy && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     return () => { document.title = previous; };
   }, [policy]);
 
