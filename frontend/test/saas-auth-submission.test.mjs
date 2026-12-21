@@ -17,7 +17,7 @@ function find(node, predicate) {
   if (predicate(node)) return node;
   for (const child of [node.props?.children].flat(Infinity)) { const found = find(child, predicate); if (found) return found; }
 }
-function harness({ config = ready, loading = false, error = '', hash = '', request = async () => { throw new Error('unavailable'); } } = {}) {
+function harness({ config = ready, loading = false, error = '', hash = '', now = Date.now, request = async () => { throw new Error('unavailable'); } } = {}) {
   const requests = [], sessions = [], storage = new Map(), navigations = [], listeners = new Map(), cleanups = [];
   const hooks = { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useRef: initial => ({ current: initial }), useCallback: callback => callback, useId: () => 'test-id', useEffect: callback => { cleanups.push(callback()); } };
   const window = { history: { replaceState() { window.location.hash = ''; } }, setTimeout: () => 1, clearTimeout() {}, addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name), location: { hash, assign: value => navigations.push(value) } };
@@ -32,12 +32,13 @@ function harness({ config = ready, loading = false, error = '', hash = '', reque
     './PlanEmblem': { PlanName: component('PlanName') },
     './socialAuthFlow': socialFlow, './publicAuthConfig': providerConfig, './signupIntent': signupIntent,
     './usePublicConfig': { usePublicConfig: () => ({ config, loading, error, retry() {} }) },
+    './publicConfigService': { getPublicConfig: ({ signal }) => mocks['./api'].saasRequest('/config', { signal, publicRequest: true }) },
     './productLinks': { PRODUCT_HELP_LINKS: { support: 'https://example.test/support' } },
     './PublicConfigStatus': { default: component('PublicConfigStatus') }, './useSignupPlan': { useSignupPlan: () => 'scale' }, './release': { IS_COMMERCIAL_DEPLOYMENT: true }, './saas.css': {},
   };
   const load = name => {
     const module = { exports: {} };
-    runInNewContext(compiled[name], { module, exports: module.exports, require: name => { assert.ok(Object.hasOwn(mocks, name), 'unexpected import: ' + name); return mocks[name]; }, window, sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, AbortController, URL, URLSearchParams, TextEncoder });
+    runInNewContext(compiled[name], { module, exports: module.exports, require: name => { assert.ok(Object.hasOwn(mocks, name), 'unexpected import: ' + name); return mocks[name]; }, window, sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, Date: class extends Date { static now() { return now(); } }, AbortController, URL, URLSearchParams, TextEncoder });
     return module.exports;
   };
   const social = load('SocialAuth'); mocks['./SocialAuth'] = social;
@@ -245,6 +246,53 @@ test('provider start aborts its pending request when the component unmounts', as
   h.cleanup(); await pending;
   assert.equal(h.requests[0].signal.aborted, true);
   assert.equal(h.navigations.length, 0); assert.equal(h.storage.size, 0);
+});
+
+test('an idle sign-in page waits for the account service and opens Google once', async () => {
+  let now = 1000, availability;
+  const h = harness({ now: () => now, request: path => {
+    if (path === '/config') return new Promise(resolve => { availability = resolve; });
+    return Promise.resolve({ browserProof: 'a'.repeat(64), authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=example' });
+  } });
+  const buttons = h.SocialAuthButtons({ config: ready, purpose: 'login' });
+  now += 16 * 60 * 1000;
+  const google = find(buttons, node => node.props?.className?.includes('is-google'));
+  const opening = google.props.onClick();
+  await google.props.onClick();
+  assert.deepEqual(h.requests.map(r => r.path), ['/config']);
+  assert.equal(h.navigations.length, 0);
+  availability(ready);
+  await opening;
+  assert.deepEqual(h.requests.map(r => [r.path, r.method]), [['/config', undefined], ['/oauth/google/start', 'POST']]);
+  assert.equal(h.navigations.length, 1);
+  h.cleanup();
+});
+
+test('an idle Google signup respects a newly closed registration gate', async () => {
+  let now = 1000;
+  const h = harness({ now: () => now, request: async () => ({ ...googleSignup, enabled: false }) });
+  const buttons = h.SocialAuthButtons({ config: googleSignup, purpose: 'signup' });
+  now += 16 * 60 * 1000;
+  await find(buttons, node => node.props?.className?.includes('is-google')).props.onClick();
+  assert.deepEqual(h.requests.map(r => r.path), ['/config']);
+  assert.equal(h.navigations.length, 0);
+  assert.equal(h.storage.size, 0);
+  h.cleanup();
+});
+
+test('leaving a sleeping sign-in page cannot open a late Google redirect', async () => {
+  let now = 1000, availability;
+  const h = harness({ now: () => now, request: () => new Promise(resolve => { availability = resolve; }) });
+  const buttons = h.SocialAuthButtons({ config: ready, purpose: 'login' });
+  now += 16 * 60 * 1000;
+  const opening = find(buttons, node => node.props?.className?.includes('is-google')).props.onClick();
+  h.cleanup();
+  availability(ready);
+  await opening;
+  assert.deepEqual(h.requests.map(r => r.path), ['/config']);
+  assert.equal(h.requests[0].signal.aborted, true);
+  assert.equal(h.navigations.length, 0);
+  assert.equal(h.storage.size, 0);
 });
 
 

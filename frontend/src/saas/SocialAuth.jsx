@@ -8,6 +8,7 @@ import { AuthMethodSwitch, EmailCodeForm } from './EmailCodeForm';
 import { isWorkspaceSession, openWorkspaceSession, saasRequest } from './api';
 import { socialCallbackState, safeAuthorizationUrl, SOCIAL_FLOW_KEY, validSocialCode, validateWorkspaceDetails } from './socialAuthFlow';
 import { socialProviderState } from './publicAuthConfig';
+import { getPublicConfig } from './publicConfigService';
 import { usePublicConfig } from './usePublicConfig';
 import PublicConfigStatus from './PublicConfigStatus';
 import { useSignupPlan } from './useSignupPlan';
@@ -19,6 +20,7 @@ function saveFlow(flow) {
   catch { throw new Error('Allow session storage in this browser to finish signing in, then try again.'); }
 }
 const errorMessage = error => error?.message === 'Failed to fetch' ? 'We could not connect. Please check your connection and try again.' : error?.message || 'Sign-in could not be completed. Please try again.';
+const recheckAfterMs = 10 * 60 * 1000;
 
 async function completeSocialSignIn(body) {
   const controller = new AbortController();
@@ -32,39 +34,67 @@ async function completeSocialSignIn(body) {
 
 export function SocialAuthButtons({ config, loading = false, purpose = 'signup', plan = 'starter', disabled = false, onStart, onFinish }) {
   const [busy, setBusy] = useState(''), [error, setError] = useState('');
+  const [checking, setChecking] = useState(false);
   const statusId = useId();
   const actionLock = useRef(false);
   const pendingRequest = useRef(null);
+  const checkedAt = useRef(null);
   const state = provider => socialProviderState(config, provider, purpose, loading);
   const available = provider => state(provider) === 'ready';
   const openSignup = purpose === 'signup' && (config?.signupMode === undefined || config.signupMode === 'all');
   const visible = provider => openSignup ? config?.oauth?.[provider]?.enabled === true : available(provider);
+  useEffect(() => { checkedAt.current = Date.now(); }, [config]);
   useEffect(() => {
+    const cancelPending = () => {
+      const request = pendingRequest.current;
+      pendingRequest.current = null;
+      if (request) { request.abort(); clearFlow(); }
+    };
     const returned = event => {
       if (!event.persisted) return;
-      actionLock.current = false; setBusy(''); setError(''); clearFlow(); onFinish?.();
+      cancelPending();
+      actionLock.current = false; setBusy(''); setChecking(false); setError(''); clearFlow(); onFinish?.();
     };
     window.addEventListener('pageshow', returned);
-    return () => { window.removeEventListener('pageshow', returned); pendingRequest.current?.abort(); };
+    return () => { window.removeEventListener('pageshow', returned); cancelPending(); };
   }, [onFinish]);
   const start = async provider => {
     if (disabled || !available(provider) || actionLock.current) return;
     if (onStart && !onStart()) return;
     actionLock.current = true; setBusy(provider); setError('');
     const controller = new AbortController(); pendingRequest.current = controller;
-    const timeout = window.setTimeout(() => controller.abort(), 20000);
+    let timeout;
     try {
       // This must survive the round trip in this tab; no credentials are put in a URL.
       clearFlow();
       saveFlow({ pending: true });
+      const now = Date.now();
+      const age = now - (checkedAt.current ?? now);
+      if (age >= recheckAfterMs || age < 0) {
+        setChecking(true);
+        const latest = await getPublicConfig({ signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (socialProviderState(latest, provider, purpose) !== 'ready') {
+          throw new Error('This sign-in method is unavailable. Reload this page to see your options.');
+        }
+        checkedAt.current = Date.now();
+        setChecking(false);
+      }
+      timeout = window.setTimeout(() => controller.abort(), 20000);
       const result = await saasRequest('/oauth/' + provider + '/start', { method: 'POST', publicRequest: true, body: { purpose }, signal: controller.signal });
+      if (pendingRequest.current !== controller) return;
+      controller.signal.throwIfAborted();
       const url = safeAuthorizationUrl(result.authorizationUrl, provider);
       if (!url || !validSocialCode(result.browserProof)) throw new Error('The sign-in service returned an unexpected response. Please try again.');
       saveFlow({ browserProof: result.browserProof, purpose, provider, createdAt: Date.now(), ...(signupPlanId(plan) ? { plan } : {}) });
       window.location.assign(url);
     } catch (failure) {
-      clearFlow(); setError(failure.name === 'AbortError' ? 'Sign-in took too long to open. Check your connection and try again.' : errorMessage(failure)); actionLock.current = false; setBusy(''); onFinish?.();
-    } finally { window.clearTimeout(timeout); pendingRequest.current = null; }
+      if (pendingRequest.current !== controller) return;
+      clearFlow(); setError(failure.name === 'AbortError' ? 'Sign-in took too long to open. Check your connection and try again.' : errorMessage(failure)); actionLock.current = false; setBusy(''); setChecking(false); onFinish?.();
+    } finally {
+      window.clearTimeout(timeout);
+      if (pendingRequest.current === controller) pendingRequest.current = null;
+    }
   };
   return <div className="saas-social-auth">
     <div className="saas-social-buttons">
@@ -80,7 +110,7 @@ export function SocialAuthButtons({ config, loading = false, purpose = 'signup',
       </button>}
     </div>
     <div className="saas-social-status" id={statusId} aria-live="polite">
-      {busy ? <p>Continue in {busy === 'google' ? 'Google' : 'Apple'} to finish signing in.</p> : <p>{purpose === 'signup' && 'We use your name and email to identify your account. '}Gmail, Calendar and Drive connect separately.</p>}
+      {busy ? <p>{checking ? 'Starting Studio X OS. Sign-in will continue when the account service is ready.' : busy === 'google' ? 'Connecting to Google…' : 'Connecting to Apple…'}</p> : <p>{purpose === 'signup' && 'We use your name and email to identify your account. '}Gmail, Calendar and Drive connect separately.</p>}
     </div>
     {error && <p className="saas-error" role="alert">{error}</p>}
   </div>;

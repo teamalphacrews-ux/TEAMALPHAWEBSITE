@@ -1,15 +1,17 @@
-// The public account service can need a cold start. Keep the request bounded,
-// but don't turn the observed ~33s startup into a false failure at 10s.
-export const PUBLIC_CONFIG_TIMEOUT_MS = 45000;
+// Render's free API can take about a minute to wake. One deadline covers the
+// initial availability request and any retries while the service starts.
+export const PUBLIC_CONFIG_TIMEOUT_MS = 75000;
 export const PUBLIC_CONFIG_SLOW_MS = 8000;
 export const PUBLIC_CONFIG_CACHE_MS = 15000;
 
+// The API sends Retry-After: 30 while its database and indexes are starting.
+const retryDelayMs = new Map([[502, 3000], [503, 30000], [504, 3000]]);
 const cancelledError = () => Object.assign(new Error('Account availability check was cancelled.'), { name: 'AbortError' });
 
 // A failed availability check must never be interpreted as registration being closed.
 export async function loadPublicConfig(request, { signal, timeoutMs = PUBLIC_CONFIG_TIMEOUT_MS } = {}) {
   const controller = new AbortController();
-  let timer, cancel;
+  let timer, retryTimer, cancel;
   const cancelled = new Promise((_, reject) => { cancel = reject; });
   const abort = () => {
     controller.abort();
@@ -21,9 +23,21 @@ export async function loadPublicConfig(request, { signal, timeoutMs = PUBLIC_CON
     controller.abort();
     cancel(Object.assign(new Error('The account availability check took too long. Please try again.'), { name: 'TimeoutError' }));
   }, timeoutMs);
+  const checkAvailability = async () => {
+    for (let attempt = 1; ; attempt++) {
+      controller.signal.throwIfAborted();
+      try {
+        return await request('/config', { publicRequest: true, signal: controller.signal });
+      } catch (error) {
+        const delay = retryDelayMs.get(error?.status);
+        if (attempt === 3 || !delay || controller.signal.aborted) throw error;
+        await new Promise(resolve => { retryTimer = setTimeout(resolve, delay); });
+      }
+    }
+  };
   try {
     const config = await Promise.race([
-      signal?.aborted ? cancelled : request('/config', { publicRequest: true, signal: controller.signal }),
+      signal?.aborted ? cancelled : checkAvailability(),
       cancelled,
     ]);
     if (!config || typeof config !== 'object' || Array.isArray(config)
@@ -34,6 +48,7 @@ export async function loadPublicConfig(request, { signal, timeoutMs = PUBLIC_CON
     return config;
   } finally {
     clearTimeout(timer);
+    clearTimeout(retryTimer);
     signal?.removeEventListener('abort', abort);
   }
 }

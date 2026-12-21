@@ -451,7 +451,7 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/saas/MemberPermissions.jsx | 63a115cba7ef
 ../frontend/src/saas/PasswordRecoveryPage.jsx | 19da21028193, 50ebaa0ae973, a7c96f25c376
 ../frontend/src/saas/RecordAllowance.jsx | 13c1328c9afb
-../frontend/src/saas/SocialAuth.jsx | 22ea4eb13239, 29902ee243ad, 345c120344ca, 493844a3b3c0, 8f2f3b05fb52, 9efc649f73ce, ae6c9c11af90, b3f2fe63c159
+../frontend/src/saas/SocialAuth.jsx | 22ea4eb13239, 29902ee243ad, 345c120344ca, 493844a3b3c0, 8f2f3b05fb52, 9efc649f73ce, ae6c9c11af90, b3f2fe63c159, c715fae8a994
 ../frontend/src/saas/StudioSetup.jsx | 1c846977a116, 29dd90819342, 4fe4412e25bd, 7a7165cfab94, b2dbdcace86f, c5830e171618, d208f8718854
 ../frontend/src/saas/StudioSetupRoute.jsx | ee13745ccd88
 ../frontend/src/saas/WorkspacePage.jsx | 08f9f1cbb82e, 4c689551eec4, 6d296689d6a1, a7903a002e56, add42b065ba7, ddb099e9793e, e9669d28d70c, edeb43c4f9e2, f58db6deb03f, f70f90e85619

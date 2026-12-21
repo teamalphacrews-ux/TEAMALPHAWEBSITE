@@ -14,16 +14,45 @@ test('an explicit closed-registration response is a successful availability chec
   }), closed);
 });
 
-test('a failed check can be retried without treating failure as closed registration', async () => {
+test('a starting service recovers without another click or closed-registration state', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   let attempts = 0;
   const request = async () => {
     attempts++;
     if (attempts === 1) throw Object.assign(new Error('Service unavailable'), { status: 503 });
     return openConfig;
   };
-  await assert.rejects(loadPublicConfig(request), /Service unavailable/);
-  assert.equal(await loadPublicConfig(request), openConfig);
+  const pending = loadPublicConfig(request);
+  await new Promise(setImmediate);
+  t.mock.timers.tick(29999);
+  assert.equal(attempts, 1);
+  t.mock.timers.tick(1);
+  assert.equal(await pending, openConfig);
   assert.equal(attempts, 2);
+});
+
+test('an explicit rate limit is surfaced without automatic retries', async () => {
+  let attempts = 0;
+  await assert.rejects(loadPublicConfig(async () => {
+    attempts++;
+    throw Object.assign(new Error('Too many requests'), { status: 429 });
+  }), { status: 429 });
+  assert.equal(attempts, 1);
+});
+
+test('cancelling during startup backoff prevents later requests', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const controller = new AbortController();
+  let attempts = 0;
+  const pending = loadPublicConfig(async () => {
+    attempts++;
+    throw Object.assign(new Error('Starting up'), { status: 503 });
+  }, { signal: controller.signal });
+  await new Promise(setImmediate);
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+  t.mock.timers.tick(80000);
+  assert.equal(attempts, 1);
 });
 
 test('a hung check is bounded and aborts its network request', async () => {
@@ -64,12 +93,12 @@ const deferred = () => {
   return { promise, resolve, reject };
 };
 
-test('a response after the observed 33-second startup resolves without a false timeout', async t => {
+test('a response after a 65-second startup resolves without restarting sign-in', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const reply = deferred();
   let requestSignal;
   const pending = loadPublicConfig((_path, { signal }) => { requestSignal = signal; return reply.promise; });
-  t.mock.timers.tick(33000);
+  t.mock.timers.tick(65000);
   assert.equal(requestSignal.aborted, false);
   reply.resolve(openConfig);
   assert.equal(await pending, openConfig);
@@ -141,7 +170,7 @@ test('validated flags expire quickly and an explicit retry bypasses the cache', 
 test('failed speculative checks stay silent and do not poison the next account visit', async () => {
   let calls = 0;
   const resource = createPublicConfigResource(async () => {
-    if (++calls === 1) throw Object.assign(new Error('Starting up'), { status: 503 });
+    if (++calls === 1) throw new Error('Network unavailable');
     return openConfig;
   });
   assert.equal(await resource.prefetch(), undefined);
