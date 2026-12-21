@@ -104,3 +104,25 @@ test('product walkthroughs and all public pages are reachable by following stati
     assert.equal(applyStudioSearchHead(fixture, alias), applyStudioSearchHead(fixture, pages.get(alias.path)));
   }
 });
+
+test('Render maps every clean sitemap URL to its generated file ahead of the private fallback', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const blueprint = await readFile(new URL('../../render.commercial.yaml', import.meta.url), 'utf8');
+  const routes = blueprint.split('runtime: static')[1].split('headers:')[0];
+  const rules = [...routes.matchAll(/- type: rewrite\s+source: (\S+)\s+destination: (\S+)/g)];
+  function resolve(url) {
+    if (url === '/') return '/index.html';
+    for (const [, source, dest] of rules) {
+      if (source === '/*' || source === url) return dest;
+      if (source.endsWith('/:slug') && url.slice(0, url.lastIndexOf('/')) === source.slice(0, -6)) {
+        return dest.replace(':slug', url.split('/').at(-1));
+      }
+    }
+  }
+  for (const url of markup.keys()) {
+    assert.equal(resolve(url), url === '/' ? '/index.html' : url + '/index.html', url);
+  }
+  for (const path of ['/admin/projects', '/platform', '/quote/example', '/invoice/example', '/studio-os/auth/callback']) {
+    assert.equal(resolve(path), '/studio-app.html', path);
+  }
+});

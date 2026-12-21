@@ -43,19 +43,23 @@ Login, workspace, client document and unknown routes carry a noindex directive.
    Deploy only the static site for this change. Leave the existing API service
    and its compute settings unchanged.
 2. Before switching the fallback, verify that `/studio-app.html` serves the app
-   with `noindex, nofollow` and that `/studio-os/docs/quotations` includes the guide
+   with `noindex, nofollow` and that `/studio-os/docs/quotations/` includes the guide
    in its HTML. Confirm the sitemap serves XML and the robots file serves text.
-3. On the static service change the last rewrite from `/* → /index.html` to
-   `/* → /studio-app.html` and set `Cache-Control` to `no-cache` on that file.
-   The public files should take precedence. Recheck the homepage, guides, a
+3. On the static service apply the ordered public rewrites from
+   `render.commercial.yaml` above the final `/* → /studio-app.html` rewrite.
+   Render serves directory indexes automatically for trailing slashes. Clean URLs
+   such as `/photography-crm` require a rule or the catch-all serves the app.
+   Set `Cache-Control` to `no-cache` on the fallback file.
+4. Test every sitemap URL exactly as listed, without appending a slash. Check
+   the title, canonical and visible content in the first response. Recheck a
    sign-in page and a signed-out workspace deep link. Confirm a made-up private
    URL has no public canonical and carries noindex in its initial HTML.
-4. Once verified, submit `https://studioxos.com/sitemap.xml` in the verified
+5. Once verified, submit `https://studioxos.com/sitemap.xml` in the verified
    Search Console property. Check coverage of public URLs and the retirement
    of old `/assets/commercial-home-*.html` results after recrawling.
 
-For a rollback, restore the old `/* → /index.html` rewrite before redeploying
-an older frontend that lacks `studio-app.html`.
+For a rollback, remove the public rewrites and restore `/* → /index.html`
+before deploying a frontend without the static pages and `studio-app.html`.
 
 ## Release gates
 

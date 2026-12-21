@@ -57,6 +57,34 @@ services:
       - key: VITE_SITE_ORIGIN
         value: https://studioxos.com
     routes:
+      # Match canonical URLs without a trailing slash before the SPA fallback.
+      - type: rewrite
+        source: /studio-os/docs/:slug
+        destination: /studio-os/docs/:slug/index.html
+      - type: rewrite
+        source: /studio-os/docs
+        destination: /studio-os/docs/index.html
+      - type: rewrite
+        source: /studio-os/privacy
+        destination: /studio-os/privacy/index.html
+      - type: rewrite
+        source: /studio-os/terms
+        destination: /studio-os/terms/index.html
+      - type: rewrite
+        source: /studio-os/support
+        destination: /studio-os/support/index.html
+      - type: rewrite
+        source: /photography-crm
+        destination: /photography-crm/index.html
+      - type: rewrite
+        source: /photography-quotations-invoices
+        destination: /photography-quotations-invoices/index.html
+      - type: rewrite
+        source: /photography-workflow
+        destination: /photography-workflow/index.html
+      - type: rewrite
+        source: /studio-os
+        destination: /index.html
       - type: rewrite
         source: /*
         destination: /studio-app.html
