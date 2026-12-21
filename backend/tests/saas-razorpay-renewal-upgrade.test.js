@@ -33,6 +33,7 @@ function fixture(t) {
     paid_count: 1, remaining_count: 119, has_scheduled_changes: false, notes: { workspaceId, planId: 'starter' },
     start_at: startsAt - 30 * 86400, current_start: startsAt - 30 * 86400, current_end: startsAt, charge_at: startsAt };
   const next = { id: 'sub_Plus', status: 'created', paid_count: 0, remaining_count: 120, has_scheduled_changes: false };
+  const instant = { ...next, id: 'sub_InstantPlus', start_at: null, customer_id: null, payment_method: null };
   const invoice = { id: 'inv_Plus', subscription_id: next.id, payment_id: 'pay_Renewal', status: 'paid',
     amount: 39900, amount_paid: 39900, amount_due: 0, currency: 'INR', paid_at: startsAt + 5 };
   const payment = { id: invoice.payment_id, invoice_id: invoice.id, status: 'captured', captured: true,
@@ -49,20 +50,24 @@ function fixture(t) {
         if (price) return Response.json({ id: route.slice(6), period: 'monthly', interval: 1, item: { amount: price, currency: 'INR' } });
         if (route === 'subscriptions/' + current.id) return Response.json(current);
         if (route === 'subscriptions/' + next.id) return Response.json(next);
+        if (route === 'subscriptions/' + instant.id) return Response.json(instant);
         if (route === 'payments/' + payment.id) return Response.json(payment);
         if (route.startsWith('subscriptions?') && new URL(url).searchParams.get('plan_id') === 'plan_Plus')
           return Response.json({ entity: 'collection', count: provider.subscriptions.length, items: provider.subscriptions });
-        if (route.startsWith('invoices?') && new URL(url).searchParams.get('subscription_id') === next.id)
+        if (route.startsWith('invoices?') && [next.id, instant.id].includes(new URL(url).searchParams.get('subscription_id')))
           return Response.json({ entity: 'collection', count: provider.invoices.length, items: provider.invoices });
       }
       if (request.method === 'POST') {
         const body = JSON.parse(request.body);
         writes.push({ route, body, renewalStopped: workspace.pendingUpgrade?.renewalStopped });
         // A provider may create the mandate even if its response is lost.
-        if (route === 'subscriptions') Object.assign(next, body);
+        const created = body.notes?.upgradeTiming === 'now' ? instant : next;
+        if (route === 'subscriptions') Object.assign(created, body);
+        if (route === 'subscriptions/' + next.id + '/cancel') Object.assign(next, { status: 'cancelled' }, provider.concurrentAuthorization);
         if (provider.fail === route) return Response.json({ error: 'unavailable' }, { status: 502 });
         if (route === 'subscriptions/' + current.id + '/cancel') return Response.json(provider.acknowledgement || current);
-        if (route === 'subscriptions') return Response.json(next);
+        if (route === 'subscriptions/' + next.id + '/cancel') return Response.json(next);
+        if (route === 'subscriptions') return Response.json(created);
       }
     }
     unexpected.push([request.method, url]);
@@ -132,7 +137,8 @@ function fixture(t) {
   }
   const receipt = { razorpay_subscription_id: next.id, razorpay_payment_id: 'pay_Auth',
     razorpay_signature: sign(env.RAZORPAY_KEY_SECRET, 'pay_Auth|' + next.id) };
-  return { request, webhook, renew, advanceToRenewal, current, next, terms, account, workspace, fetch, writes, receipt, events, provider, invoice, payment };
+  return { request, webhook, renew, advanceToRenewal, current, next, instant, terms, account, workspace, fetch, writes,
+    receipt, events, provider, invoice, payment, now };
 }
 
 function assertStarter(workspace) {
@@ -245,7 +251,7 @@ test('only owners see the pending change, without provider IDs or internal reque
   await success(request(upgrade, terms));
   const owner = await success(request('/workspace'));
   assert.deepEqual(owner.billing.upgrade, {
-    planId: 'studio', startsAt: terms.startsAt, renewalStopped: true, status: 'pending',
+    planId: 'studio', startsAt: terms.startsAt, renewalStopped: true, status: 'pending', instantReplacementAvailable: true,
   });
   assert.equal(owner.billing.upgradeEligible, undefined);
   assert.ok(!JSON.stringify(owner).includes(workspace.pendingUpgrade.requestId));
@@ -396,4 +402,119 @@ test('only a settled UPI renewal for the right subscription can replace an ended
   assert.equal(workspace.subscriptionStatus, 'active');
   assert.equal(workspace.razorpaySubscriptionId, next.id);
   assert.equal(writes.length, 2);
+});
+
+test('the immediate checkout charges the full first plan payment and promotes access before the old cycle end', async t => {
+  const { request, workspace, current, instant, terms, writes, provider, invoice, payment, webhook, now } = fixture(t);
+  const immediate = { ...terms, timing: 'now' };
+  assert.equal((await request(upgrade, null, 'staff', immediate)).status, 403);
+  assert.equal((await request(upgrade, { ...terms, timing: 'yesterday' })).status, 400);
+  assert.equal((await request(upgrade, { ...immediate, replaceScheduled: true })).status, 409);
+  const quote = await success(request(upgrade, null, 'owner', immediate));
+  assert.equal(quote.timing, 'now');
+  assert.equal(quote.monthlyAmount, 399);
+  assert.equal(quote.startsAt, current.current_end);
+  assert.equal(quote.expiresAt, current.current_end - 600);
+  assert.equal(writes.length, 0);
+  const opened = await success(request(upgrade, immediate));
+  assert.equal(opened.subscriptionId, instant.id);
+  assert.equal(opened.timing, 'now');
+  assert.deepEqual(writes.map(item => item.route), ['subscriptions/' + current.id + '/cancel', 'subscriptions']);
+  assert.deepEqual(writes[0].body, { cancel_at_cycle_end: true });
+  assert.equal(writes[1].renewalStopped, true);
+  assert.equal(writes[1].body.start_at, undefined);
+  assert.equal(writes[1].body.addons, undefined);
+  assert.equal(writes[1].body.expire_by, quote.expiresAt);
+  assert.equal(writes[1].body.notes.upgradeTiming, 'now');
+  assert.deepEqual(await success(request(upgrade, immediate)), opened);
+  assert.equal((await request(upgrade, terms)).status, 409);
+  assert.equal((await success(request('/workspace'))).billing.upgrade.timing, 'now');
+
+  Object.assign(instant, { status: 'authenticated', payment_method: 'upi', customer_id: 'cust_Plus' });
+  assert.equal((await success(request(statusPath, {}))).checkoutStatus, 'processing');
+  assertStarter(workspace);
+  Object.assign(instant, { status: 'active', paid_count: 1, start_at: now });
+  Object.assign(invoice, { subscription_id: instant.id, paid_at: now });
+  Object.assign(payment, { created_at: now });
+  assert.equal((await request(statusPath, {})).status, 503);
+  provider.invoices = [{ ...invoice, amount_paid: 500, amount: 500 }];
+  assert.equal((await request(statusPath, {})).status, 503);
+  provider.invoices = [invoice];
+  for (const patch of [{ created_at: now - 60 }, { invoice_id: 'inv_Wrong' }, { invoice_id: null },
+    { amount: 500 }, { amount_refunded: 50 }]) {
+    const original = { ...payment };
+    Object.assign(payment, patch);
+    assert.equal((await request(statusPath, {})).status, 409);
+    assertStarter(workspace);
+    Object.assign(payment, original);
+  }
+  current.current_end += 86400;
+  assert.equal((await request(statusPath, {})).status, 503);
+  current.current_end -= 86400;
+  await success(webhook('evt_instant_capture', instant));
+  assert.equal(workspace.planId, 'studio');
+  assert.equal(workspace.razorpaySubscriptionId, instant.id);
+  assert.equal(workspace.seatLimit, 3);
+  assert.equal(workspace.pendingUpgrade, undefined);
+  assert.equal(writes.length, 2);
+});
+
+test('an unpaid scheduled Plus checkout needs separate consent and one exact cancellation to become immediate', async t => {
+  const { request, workspace, next, instant, current, terms, writes } = fixture(t);
+  await success(request(upgrade, terms));
+  const immediate = { ...terms, timing: 'now' };
+  const quote = await success(request(upgrade, null, 'owner', immediate));
+  assert.equal(quote.replaceScheduled, true);
+  assert.equal((await request(upgrade, immediate)).status, 409);
+  assert.equal(writes.length, 2);
+  assert.equal((await success(request(upgrade, { ...immediate, replaceScheduled: true }))).subscriptionId, instant.id);
+  assert.deepEqual(writes.map(({ route, body }) => [route, body.cancel_at_cycle_end]), [
+    ['subscriptions/' + current.id + '/cancel', true], ['subscriptions', undefined],
+    ['subscriptions/' + next.id + '/cancel', false], ['subscriptions', undefined],
+  ]);
+  assert.equal(next.status, 'cancelled');
+  assert.equal(workspace.pendingSubscriptionId, instant.id);
+  assert.equal(workspace.pendingUpgrade.renewalStopped, true);
+  assert.equal(workspace.pendingUpgrade.replacingScheduled, undefined);
+  assertStarter(workspace);
+});
+
+test('an already authorized scheduled checkout is blocked from conversion', async t => {
+  const { request, next, terms, writes, provider, workspace } = fixture(t);
+  await success(request(upgrade, terms));
+  const immediate = { ...terms, timing: 'now', replaceScheduled: true };
+  assert.equal((await request(upgrade, { ...immediate, planId: 'scale', monthlyAmount: 699 })).status, 409);
+  next.customer_id = 'cust_Approved';
+  assert.equal((await request(upgrade, immediate)).status, 409);
+  assert.equal(writes.length, 2);
+  delete next.customer_id;
+  provider.concurrentAuthorization = { customer_id: 'cust_ConcurrentlyApproved', payment_method: 'upi' };
+  assert.equal((await request(upgrade, immediate)).status, 409);
+  assert.equal(workspace.pendingSubscriptionId, next.id);
+  assert.equal(workspace.checkoutState, 'reconcile');
+  assert.equal((await success(request(statusPath, {}))).checkoutStatus, 'ended');
+  assert.equal((await request(upgrade, immediate)).status, 409);
+  assert.equal(writes.length, 3);
+  assertStarter(workspace);
+});
+
+test('a canceled unpaid scheduled checkout recovers from a lost cancellation response without repeating cancellation', async t => {
+  const { request, next, instant, terms, writes, provider, workspace } = fixture(t);
+  await success(request(upgrade, terms));
+  const immediate = { ...terms, timing: 'now', replaceScheduled: true };
+  provider.fail = 'subscriptions/' + next.id + '/cancel';
+  assert.equal((await request(upgrade, immediate)).status, 409);
+  assert.equal(workspace.checkoutState, 'reconcile');
+  assert.equal(workspace.pendingSubscriptionId, next.id);
+  assert.equal(workspace.pendingUpgrade.replacingScheduled, true);
+  assert.equal((await request(upgrade, immediate)).status, 409);
+  assert.equal(writes.length, 3);
+  provider.fail = null;
+  assert.equal((await success(request(statusPath, {}))).checkoutStatus, 'processing');
+  assert.equal((await request(upgrade, terms)).status, 409);
+  const quote = await success(request(upgrade, null, 'owner', immediate));
+  assert.equal(quote.replaceScheduled, true);
+  assert.equal((await success(request(upgrade, immediate))).subscriptionId, instant.id);
+  assert.equal(writes.length, 4);
+  assertStarter(workspace);
 });

@@ -112,9 +112,9 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const billingOwner = canManage && !previewMode && !user?.isPreview && Boolean(token);
   const viewingBilling = currentTab === 'subscription' && billingOwner;
   const upgradeHere = () => mounted.current && localStorage.getItem('token') === token;
-  const canUpgrade = item => viewingBilling && !loading && !awaitingActivation &&
+  const canUpgrade = (item, timing) => viewingBilling && !loading && !awaitingActivation &&
     Boolean(workspaceId(workspace)) && workspaceId(workspace) === workspaceId(activeWorkspace) &&
-    upgradeTarget(workspace, data?.billing, item, unpaidUpgrade);
+    upgradeTarget(workspace, data?.billing, item, unpaidUpgrade, timing);
   const canCheckUpgrade = viewingBilling && Boolean(upgrade);
   const activePlan = workspace?.subscriptionStatus === 'active';
   const savedPlan = checkoutInfo?.status === 'pending' && data?.plans?.find(item => item.id === checkoutInfo.planId);
@@ -130,13 +130,14 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
     feedback?.scrollIntoView({ block: 'center' });
     if (!error && upgrade) feedback?.focus({ preventScroll: true });
   }, [busy, error, upgrade, viewingBilling]);
-  const reviewUpgrade = async item => {
-    if (!canUpgrade(item) || actionLock.current || !upgradeHere()) return;
+  const reviewUpgrade = async (item, timing) => {
+    if (!canUpgrade(item, timing) || actionLock.current || !upgradeHere()) return;
     actionLock.current = true; setBusy('quote:' + item.id); setError('');
     try {
-      const quote = await saasRequest('/billing/upgrade?planId=' + encodeURIComponent(item.id), { expectedToken: token });
+      const query = '/billing/upgrade?planId=' + encodeURIComponent(item.id) + (timing === 'now' ? '&timing=now' : '');
+      const quote = await saasRequest(query, { expectedToken: token });
       if (!upgradeHere()) return;
-      if (!validUpgradeQuote(quote, workspace, data.billing, item)) throw new Error('The upgrade terms changed. Refresh your plan and review them again.');
+      if (!validUpgradeQuote(quote, workspace, data.billing, item, timing)) throw new Error('The upgrade terms changed. Refresh your plan and review them again.');
       setUpgradeReview({ quote, target: item, studioId: workspaceId(workspace), token });
     } catch (failure) {
       if (upgradeHere()) {
@@ -160,10 +161,11 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
       const latest = await load();
       if (!upgradeHere() || !latest) return;
       const next = latest.billing?.upgrade;
-      // Only a fresh, unpaid provider checkout for this exact renewal may resume.
+      // Only a fresh, unpaid provider checkout for this exact upgrade may resume.
       if (result.checkoutStatus === 'created' && next?.status === 'pending' &&
-          next.planId === upgrade.planId && next.startsAt === upgrade.startsAt && latest.billing.mode === billingMode) {
-        setUnpaidUpgrade({ planId: next.planId, startsAt: next.startsAt });
+          next.planId === upgrade.planId && next.startsAt === upgrade.startsAt && next.timing === upgrade.timing &&
+          latest.billing.mode === billingMode) {
+        setUnpaidUpgrade({ planId: next.planId, startsAt: next.startsAt, timing: next.timing });
       }
     } catch (failure) {
       if (upgradeHere()) {
@@ -222,8 +224,10 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
     plan.configured && Boolean(planPrice(plan));
   const subscribe = async (plan, review = null) => {
     if (actionLock.current) return;
+    const instant = review?.quote.timing === 'now';
     if (review) {
-      if (!canUpgrade(plan) || !upgradeHere() || review.token !== token || review.studioId !== workspaceId(workspace)) return;
+      if (!canUpgrade(plan, review.quote.timing) || !upgradeHere() ||
+          review.token !== token || review.studioId !== workspaceId(workspace)) return;
       showUpgradeResult.current = true;
       setUpgradeReview(null);
     } else if (!canSubscribe(plan)) return;
@@ -234,7 +238,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
       const Razorpay = await loadRazorpayCheckout();
       if (!mounted.current) { finish(); return; }
       if (review) {
-        if (!upgradeHere() || !validUpgradeQuote(review.quote, workspace, data.billing, plan)) {
+        if (!upgradeHere() || !validUpgradeQuote(review.quote, workspace, data.billing, plan, review.quote.timing)) {
           throw new Error('This upgrade quote expired. Review the plan again before continuing.');
         }
         setUnpaidUpgrade(null);
@@ -244,6 +248,8 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
       const subscription = await saasRequest(review ? '/billing/upgrade' : '/billing/checkout', { method: 'POST', expectedToken: token, body: {
         planId: plan.id, mode: billingMode, monthlyAmount: plan.monthlyAmount,
         ...(review ? { startsAt: review.quote.startsAt, acceptedRenewalChange: true } : {}),
+        ...(instant ? { timing: 'now' } : {}),
+        ...(review?.quote.replaceScheduled === true ? { replaceScheduled: true } : {}),
       } });
       if (subscription.mode !== billingMode || typeof subscription.keyId !== 'string' ||
           /^rzp_(test|live)_[A-Za-z0-9]+$/.exec(subscription.keyId)?.[1] !== billingMode ||
@@ -251,14 +257,19 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
           subscription.currency !== 'INR' || subscription.billingCycles !== 120 ||
           subscription.monthlyAmount !== plan.monthlyAmount ||
           (review && (subscription.startsAt !== review.quote.startsAt || subscription.planId !== plan.id ||
-            subscription.currentPlanId !== workspace.planId || !upgradeHere()))) {
+            subscription.currentPlanId !== workspace.planId || subscription.timing !== review.quote.timing ||
+            (instant && subscription.expiresAt !== review.quote.expiresAt) ||
+            (subscription.replaceScheduled === true) !== (review.quote.replaceScheduled === true) ||
+            !validUpgradeQuote(review.quote, workspace, data.billing, plan, review.quote.timing) ||
+            !upgradeHere()))) {
         throw new Error('The checkout details changed. Refresh your plan before continuing.');
       }
       if (!mounted.current) { finish(); return; }
       let verifying = false;
       const payment = new Razorpay({
         key: subscription.keyId, subscription_id: subscription.subscriptionId, name: 'Studio X OS',
-        description: (testBilling ? 'Test mode · ' : '') + plan.name + ' subscription',
+        description: (testBilling ? 'Test mode · ' : '') + plan.name +
+          (instant ? ' · ' + planPrice(plan) + ' today and monthly' : ' subscription'),
         ...(review ? { config: upiCheckoutConfig() } : {}),
         prefill: { name: memberName(user), email: user.email || '' }, theme: { color: '#272e23' },
         handler: async response => {
@@ -270,14 +281,26 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
             const result = await saasRequest('/billing/verify', { method: 'POST', expectedToken: token, body: { razorpay_subscription_id: response.razorpay_subscription_id, razorpay_payment_id: response.razorpay_payment_id, razorpay_signature: response.razorpay_signature } });
             if (result.status !== 'verified') throw new Error('The payment has not been confirmed yet. Refresh your subscription status shortly.');
             if (mounted.current && (!review || upgradeHere())) {
-              if (review) toast('UPI checkout verified. Check your upgrade status for the next step.');
-              else if (result.subscriptionStatus === 'active') toast.success(testBilling ? 'Test subscription active' : 'Subscription active');
-              else toast('Checkout verified. You can check activation shortly.');
-              await load();
+              if (instant) {
+                const latest = await load();
+                if (!upgradeHere()) return;
+                if (latest?.workspace.planId === plan.id && latest.workspace.subscriptionStatus === 'active' && !latest.billing?.upgrade) {
+                  toast.success(plan.name + ' is active');
+                } else {
+                  toast('Payment confirmation is in progress. Check your upgrade status shortly.');
+                }
+              } else {
+                if (review) toast('UPI checkout verified. Check your upgrade status for the next step.');
+                else if (result.subscriptionStatus === 'active') toast.success(testBilling ? 'Test subscription active' : 'Subscription active');
+                else toast('Checkout verified. You can check activation shortly.');
+                await load();
+              }
             }
           } catch (failure) {
             if (review && upgradeHere()) await load();
-            if (mounted.current && (!review || upgradeHere())) setError(review ? 'UPI authorization could not be confirmed. Check the upgrade status before continuing.' : failure.message);
+            if (mounted.current && (!review || upgradeHere())) setError(review
+              ? (instant ? 'Payment could not be confirmed.' : 'UPI authorization could not be confirmed.') + ' Check the upgrade status before continuing.'
+              : failure.message);
           }
           finally { checkout.current = null; finish(); }
         },
@@ -290,7 +313,8 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
       });
       payment.on('payment.failed', response => {
         if (mounted.current && checkout.current === payment && !verifying)
-          setError(review ? 'UPI authorization failed. Check the upgrade status before continuing.' : response?.error?.description || 'Your payment was not completed. Please retry from the checkout.');
+          setError(review && !instant ? 'UPI authorization failed. Check the upgrade status before continuing.' :
+            response?.error?.description || 'Your payment was not completed. Please retry from the checkout.');
       });
       checkout.current = payment; payment.open();
     } catch (failure) {
@@ -309,12 +333,16 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const featuresOf = item => Array.isArray(item?.features) ? item.features : [];
   const included = featuresOf(plans[0]).filter(feature => plans.every(item => featuresOf(item).includes(feature)));
   const plan = plans.find(item => item.id === workspace?.planId);
-  const higherPlan = plans.some(canUpgrade);
+  const higherPlan = plans.some(item => canUpgrade(item, 'now'));
   const changePlan = upgrade && plans.find(item => item.id === upgrade.planId);
   const upgradeNotice = upgrade && upgradeStatusText(upgrade, changePlan?.name || 'Plan');
-  const resuming = upgrade && changePlan && canUpgrade(changePlan);
-  const reviewing = upgradeReview && canUpgrade(upgradeReview.target) && upgradeReview.token === token &&
+  const resuming = changePlan && canUpgrade(changePlan, upgrade.timing);
+  const replacement = changePlan && upgrade.timing === undefined && canUpgrade(changePlan, 'now');
+  const reviewing = upgradeReview && canUpgrade(upgradeReview.target, upgradeReview.quote.timing) && upgradeReview.token === token &&
     upgradeReview.studioId === workspaceId(workspace);
+  const instantReview = reviewing && upgradeReview.quote.timing === 'now';
+  const resumeInstantReview = instantReview && upgrade?.timing === 'now';
+  const reviewPlanName = reviewing && upgradeNames[upgradeReview.target.id];
   const billedPlan = owner && plans.find(item => item.id === checkoutInfo?.billedPlanId && item.id !== workspace?.planId);
   const daysLeft = trialDaysLeft(workspace?.trialEndsAt);
   const isTrial = ['trialing', 'trial'].includes(workspace?.subscriptionStatus);
@@ -414,13 +442,17 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
             <CreditCard size={20} aria-hidden="true" />
             <div>
               <strong role="status">{upgradeNotice.title}</strong>
-              <p>{resuming ? 'Razorpay confirmed that this mandate still needs authorization. Your current plan will not renew automatically.' : upgradeNotice.text}{' '}
+              <p>{resuming && upgrade.timing === undefined
+                ? 'Razorpay confirmed that this mandate still needs authorization. Your current plan will not renew automatically.'
+                : upgradeNotice.text}{' '}
                 <a href={PRODUCT_HELP_LINKS.support} target="_blank" rel="noopener noreferrer">Contact support</a>
               </p>
             </div>
             {canCheckUpgrade && <div className="saas-upgrade-actions">
-              {resuming && <button type="button" className="studio-button primary" aria-haspopup="dialog" disabled={Boolean(busy)}
-                onClick={() => reviewUpgrade(changePlan)}>{busy === 'quote:' + changePlan.id ? 'Checking…' : 'Resume upgrade'}<ArrowRight size={15} aria-hidden="true" /></button>}
+              {replacement && <button type="button" className="studio-button primary" aria-haspopup="dialog" disabled={Boolean(busy)}
+                onClick={() => reviewUpgrade(changePlan, 'now')}>{'Upgrade to ' + upgradeNames[changePlan.id] + ' now'}<ArrowRight size={15} aria-hidden="true" /></button>}
+              {resuming && <button type="button" className={'studio-button' + (replacement ? '' : ' primary')} aria-haspopup="dialog" disabled={Boolean(busy)}
+                onClick={() => reviewUpgrade(changePlan, upgrade.timing)}>{upgrade.timing === 'now' ? 'Resume payment' : 'Resume upgrade'}<ArrowRight size={15} aria-hidden="true" /></button>}
               <button type="button" className="studio-button" onClick={checkUpgrade} disabled={loading || Boolean(busy)}>
                 {busy === 'upgrade-status' ? 'Checking…' : 'Check upgrade status'}<RefreshCw size={15} aria-hidden="true" />
               </button>
@@ -438,7 +470,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
             <a className="studio-button small" href={PRODUCT_HELP_LINKS.support} target="_blank" rel="noopener noreferrer">Contact support<ArrowUpRight size={14} /></a>
           </aside>}
           <div className="saas-plan-heading"><h2>Compare plans</h2><p>Monthly limits apply separately to enquiries, client contacts, projects, quotations and invoices. The owner uses one seat. Devices are shared across the studio.</p></div>
-          {!upgrade && higherPlan && <p className="saas-help">Upgrade at your next renewal with UPI AutoPay. Review the date and monthly amount before changing your current renewal.</p>}
+          {!upgrade && higherPlan && <p className="saas-help">Upgrade with UPI AutoPay. Your new plan starts as soon as your first monthly payment is confirmed.</p>}
           {canManage && !previewMode && !requiresSupport && data.billing?.configured && <p className="saas-help">
             {testBilling ? 'Test checkout simulates monthly renewal for up to 120 months.'
               : 'Razorpay will charge the selected price every month for up to 120 months unless you cancel. Contact support to cancel.'}
@@ -458,9 +490,9 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
               <p>{item.deviceLimit ? planAllowance(item) : item.seatLimit + ' studio seats'}</p>
               <PlanHighlights planId={item.id} />
               {extras.length > 0 && <ul>{extras.map(feature => <li key={feature}><Check size={15} />{feature}</li>)}</ul>}
-              {!upgrade && canUpgrade(item) && <button type="button" className="studio-button primary saas-upgrade-button"
-                aria-haspopup="dialog" disabled={Boolean(busy)} onClick={() => reviewUpgrade(item)}>
-                {busy === 'quote:' + item.id ? 'Checking renewal…' : 'Upgrade to ' + upgradeNames[item.id]}<ArrowRight size={15} aria-hidden="true" />
+              {!upgrade && canUpgrade(item, 'now') && <button type="button" className="studio-button primary saas-upgrade-button"
+                aria-haspopup="dialog" disabled={Boolean(busy)} onClick={() => reviewUpgrade(item, 'now')}>
+                {busy === 'quote:' + item.id ? 'Checking price…' : 'Upgrade to ' + upgradeNames[item.id] + ' now'}<ArrowRight size={15} aria-hidden="true" />
               </button>}
               {showAction && <button type="button" className={'studio-button' + (current ? ' primary' : '')}
                 disabled={!canSubscribe(item) || Boolean(busy)} onClick={() => subscribe(item)}>
@@ -479,21 +511,34 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
     </>}
     {dialog?.type === 'invite' && <WorkspaceDialog title="Invite someone to your studio" busy={Boolean(busy)} error={formError} onClose={closeDialog} onSubmit={invite} submitLabel="Create invitation"><label className="studio-field">Email address<input type="email" className="studio-input" value={inviteForm.email} onChange={event => setInviteForm(previous => ({ ...previous, email: event.target.value }))} required maxLength={254} autoComplete="email" placeholder="person@yourstudio.com" /></label><label className="studio-field">Workspace role<select className="studio-input" value={inviteForm.role} onChange={event => setInviteForm(previous => ({ ...previous, role: event.target.value }))}><option value="staff">Team member</option><option value="admin">Administrator</option></select></label><p className="saas-help">You’ll receive a private invitation link to share. This does not send an email automatically. The invited person signs in with their own account.</p></WorkspaceDialog>}
     {dialog && dialog.type !== 'invite' && <WorkspaceDialog title={dialog.type === 'revoke' ? 'Revoke this invitation?' : dialog.role === 'removed' ? 'Remove studio access?' : 'Change workspace role?'} busy={Boolean(busy)} error={formError} onClose={closeDialog} footer={<><button type="button" className="studio-button" onClick={closeDialog} disabled={previewMode || Boolean(busy)}>Cancel</button><button type="button" className="studio-button primary" onClick={changeAccess} disabled={previewMode || Boolean(busy)}>{busy ? 'Updating…' : dialog.type === 'revoke' ? 'Revoke invitation' : dialog.role === 'removed' ? 'Remove access' : 'Change role'}</button></>}><p className="saas-help">{dialog.type === 'revoke' ? `${dialog.invitation.email} will no longer be able to use this invitation link.` : dialog.role === 'removed' ? `${memberName(dialog.member)} will lose access to this studio. Their project records remain in the studio.` : `${memberName(dialog.member)} will become a ${roleLabel(dialog.role).toLowerCase()} in this studio.`}</p></WorkspaceDialog>}
-    {reviewing && <WorkspaceDialog title={(upgrade ? 'Resume upgrade to ' : 'Upgrade to ') + upgradeNames[upgradeReview.target.id] + '?'}
+    {reviewing && <WorkspaceDialog title={resumeInstantReview || !instantReview
+      ? 'Resume upgrade to ' + reviewPlanName + '?' : 'Upgrade to ' + reviewPlanName + ' now?'}
       busy={Boolean(busy)} onClose={() => setUpgradeReview(null)} footer={<>
         <button type="button" className="studio-button" disabled={Boolean(busy)} onClick={() => setUpgradeReview(null)}>Cancel</button>
         <button type="button" className="studio-button primary" disabled={Boolean(busy)} onClick={() => subscribe(upgradeReview.target, upgradeReview)}>
-          {upgrade ? 'Resume UPI AutoPay' : 'Stop renewal and continue'}
+          {instantReview ? 'Continue to payment' : 'Resume UPI AutoPay'}
         </button>
       </>}>
       <div className="saas-upgrade-review">
         {testBilling && <strong>Razorpay test mode</strong>}
-        <p>Your paid access to {plan?.name} continues until <strong>{renewalDate(upgradeReview.quote.startsAt)}</strong>.</p>
-        <p>Starting then, Razorpay will charge <strong>{planPrice(upgradeReview.target)} per month</strong> for {upgradeReview.target.name} for up to 120 months unless cancelled. Your upgrade starts after the first monthly payment succeeds.</p>
-        <p className="saas-upgrade-warning"><strong>{upgrade ? 'Your current automatic renewal has stopped.' : 'Continuing stops automatic renewal of your current plan.'}</strong>{' '}
-          If you leave without authorizing the new UPI AutoPay mandate, your current plan won’t renew.</p>
-        <p>You may see a small refundable authorization charge in your UPI app. The full monthly charge is due only on the scheduled date.</p>
-        {renewalDate(upgradeReview.quote.expiresAt) && <p>Authorize by {renewalDate(upgradeReview.quote.expiresAt)}.</p>}
+        {instantReview ? <>
+          <p><strong>{planPrice(upgradeReview.target)} due today</strong></p>
+          <p>Your new monthly cycle starts once Razorpay confirms payment. UPI AutoPay then charges <strong>{planPrice(upgradeReview.target)} per month</strong> for up to 120 months unless cancelled.</p>
+          <p>Your remaining {plan?.name} time carries no credit toward this payment.</p>
+          {upgradeReview.quote.replaceScheduled === true &&
+            <p>Continuing cancels your unpaid scheduled {reviewPlanName} upgrade and opens a new checkout for payment today.</p>}
+          <p className="saas-upgrade-warning"><strong>{upgrade?.renewalStopped
+            ? 'Automatic renewal for your current plan has stopped.'
+            : 'Continuing stops automatic renewal for your current plan.'}</strong>{' '}
+            If you leave without paying, your current plan stays active until {renewalDate(upgradeReview.quote.startsAt)}, when it expires.</p>
+        </> : <>
+          <p>Your paid access to {plan?.name} continues until <strong>{renewalDate(upgradeReview.quote.startsAt)}</strong>.</p>
+          <p>Starting then, Razorpay will charge <strong>{planPrice(upgradeReview.target)} per month</strong> for {upgradeReview.target.name} for up to 120 months unless cancelled. Your upgrade starts after the first monthly payment succeeds.</p>
+          <p className="saas-upgrade-warning"><strong>Your current automatic renewal has stopped.</strong>{' '}
+            If you leave without authorizing the new UPI AutoPay mandate, your current plan won’t renew.</p>
+          <p>You may see a small refundable authorization charge in your UPI app. The full monthly charge is due on the scheduled date.</p>
+          {renewalDate(upgradeReview.quote.expiresAt) && <p>Authorize by {renewalDate(upgradeReview.quote.expiresAt)}.</p>}
+        </>}
       </div>
     </WorkspaceDialog>}
   </div>;

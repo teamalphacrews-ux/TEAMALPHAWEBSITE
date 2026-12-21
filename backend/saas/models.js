@@ -76,6 +76,8 @@ const workspace = new Schema({
     requestId: { type: String, required: true },
     renewalStopped: { type: Boolean, required: true },
     authorization: { type: String, enum: ['received', 'ended'] },
+    timing: { type: String, enum: ['now'] },
+    replacingScheduled: Boolean,
   }, { _id: false }),
   billingEventAt: { type: Number, default: 0 },
   checkoutState: { type: String, enum: ['creating', 'pending', 'reconcile'] }, checkoutRequestedAt: Date,

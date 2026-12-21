@@ -27,7 +27,7 @@ function find(node, predicate) {
 
 const startsAt = Math.floor(Date.now() / 1000) + 86400;
 async function render({ role = 'owner', frozen = false, response = {}, status = 'trialing', current = 'trialing', checkout, access = {},
-  refreshStatus = 'processing', billing = {}, isPreview = false, quote = {}, upgradeStatus = 'processing' } = {}) {
+  refreshStatus = 'processing', billing = {}, isPreview = false, quote = {}, upgradeStatus = 'processing', chargeConfirmed = false } = {}) {
   const data = {
     role, members: [], workspace: { id: 'fixture-workspace', planId: 'studio', subscriptionStatus: current, ...access },
     billing: { provider: 'razorpay', mode: 'test', configured: true, checkout, ...billing },
@@ -49,14 +49,25 @@ async function render({ role = 'owner', frozen = false, response = {}, status = 
     saasRequest: async (path, options) => {
       assert.equal(options?.expectedToken, 'fixture-owner-session');
       requests.push({ path, body: options?.body });
-      if (path === '/workspace') return data;
-      if (path.startsWith('/billing/upgrade?planId=')) return { ...terms(path.split('=')[1]), ...quote };
+      if (path === '/workspace') return structuredClone(data);
+      if (path.startsWith('/billing/upgrade?planId=')) {
+        const query = new URLSearchParams(path.split('?')[1]);
+        const instant = query.get('timing') === 'now';
+        return {
+          ...terms(query.get('planId')),
+          ...(instant ? { timing: 'now' } : {}),
+          ...(instant && data.billing.upgrade?.instantReplacementAvailable ? { replaceScheduled: true } : {}),
+          ...quote,
+        };
+      }
       if (path === '/billing/upgrade/status') return { status: 'verified', checkoutStatus: upgradeStatus };
       if (path === '/billing/upgrade') {
-        const { planId } = options.body;
-        data.billing.upgrade = { planId, startsAt, status: 'pending', renewalStopped: true };
+        const { planId, timing, replaceScheduled } = options.body;
+        data.billing.upgrade = { planId, startsAt, status: 'pending', renewalStopped: true, timing };
         data.billing.upgradeEligible = false;
-        return { ...terms(planId), keyId: 'rzp_test_fixture', subscriptionId: 'sub_Upgrade', billingCycles: 120, ...response };
+        return {
+          ...terms(planId), timing, replaceScheduled, keyId: 'rzp_test_fixture', subscriptionId: 'sub_Upgrade', billingCycles: 120, ...response,
+        };
       }
       if (path === '/billing/refresh') {
         if (refreshStatus === 'active' || refreshStatus === 'webhook') {
@@ -71,7 +82,12 @@ async function render({ role = 'owner', frozen = false, response = {}, status = 
       };
       if (path === '/billing/verify') {
         if (data.billing.upgrade) {
-          data.billing.upgrade.status = 'authorized';
+          if (chargeConfirmed && data.billing.upgrade.timing === 'now') {
+            data.workspace.planId = data.billing.upgrade.planId;
+            delete data.billing.upgrade;
+          } else {
+            data.billing.upgrade.status = 'authorized';
+          }
           return { status: 'verified', subscriptionStatus: 'active' };
         }
         data.workspace.subscriptionStatus = status;
@@ -126,43 +142,45 @@ const paidStarter = { current: 'active', access: { planId: 'starter' }, checkout
 
 test('only eligible owners can review a higher plan, without starting a checkout or changing renewal', async () => {
   const starter = await render(paidStarter);
-  assert.ok(starter.button('Upgrade to Pro'));
-  await starter.button('Upgrade to Plus').onClick();
+  assert.ok(starter.button('Upgrade to Pro now'));
+  await starter.button('Upgrade to Plus now').onClick();
   starter.rerender();
-  assert.ok(starter.button('Stop renewal and continue'));
+  assert.ok(starter.button('Continue to payment'));
   assert.ok(find(starter.tree, node => node.props?.className === 'saas-upgrade-warning'));
+  assert.ok(find(starter.tree, node => node.type === 'strong' && node.props.children.join?.('') === '₹399 due today'));
+  assert.ok(find(starter.tree, node => node.type === 'strong' && node.props.children.join?.('') === '₹399 per month'));
   starter.button('Cancel').onClick();
   starter.rerender();
-  assert.equal(starter.button('Stop renewal and continue'), undefined);
-  assert.deepEqual(starter.requests.map(r => r.path), ['/workspace', '/billing/upgrade?planId=studio']);
+  assert.equal(starter.button('Continue to payment'), undefined);
+  assert.deepEqual(starter.requests.map(r => r.path), ['/workspace', '/billing/upgrade?planId=studio&timing=now']);
   assert.equal(starter.requests[1].body, undefined);
   assert.equal(starter.opened.length, 0);
   const plus = await render({ ...paidStarter, access: { planId: 'studio' } });
-  assert.ok(plus.button('Upgrade to Pro'));
-  assert.equal(plus.button('Upgrade to Plus'), undefined);
+  assert.ok(plus.button('Upgrade to Pro now'));
+  assert.equal(plus.button('Upgrade to Plus now'), undefined);
   for (const override of [
     { frozen: true }, { role: 'staff' }, { role: 'admin' }, { isPreview: true }, { access: { planId: 'scale' } },
     { current: 'trialing' }, { current: 'past_due' }, { billing: {} }, { billing: { upgradeEligible: true, provider: 'other' } },
     { checkout: { status: 'active', billedPlanId: 'studio' } }, { checkout: { status: 'pending', planId: 'scale' } },
   ]) {
     const page = await render({ ...paidStarter, ...override });
-    assert.equal(page.button('Upgrade to Plus'), undefined);
-    assert.equal(page.button('Upgrade to Pro'), undefined);
+    assert.equal(page.button('Upgrade to Plus now'), undefined);
+    assert.equal(page.button('Upgrade to Pro now'), undefined);
     assert.deepEqual(page.requests.map(r => r.path), ['/workspace']);
   }
 });
 
-test('upgrade sends reviewed terms once, requests UPI alone and waits for the first monthly charge', async () => {
+test('instant upgrade sends reviewed terms once, requests UPI alone and waits for the first monthly charge', async () => {
   const page = await render(paidStarter);
   const { button, rerender, requests, opened, successes, messages } = page;
-  const quote = button('Upgrade to Pro');
+  const quote = button('Upgrade to Pro now');
   await Promise.all([quote.onClick(), quote.onClick()]);
   rerender();
-  const approve = button('Stop renewal and continue');
+  const approve = button('Continue to payment');
   await Promise.all([approve.onClick(), approve.onClick()]);
   assert.equal(opened.length, 1);
-  assert.deepEqual(requests.map(r => r.path), ['/workspace', '/billing/upgrade?planId=scale', '/billing/upgrade']);
-  assert.deepEqual({ ...requests[2].body }, { planId: 'scale', monthlyAmount: 699, mode: 'test', startsAt, acceptedRenewalChange: true });
+  assert.deepEqual(requests.map(r => r.path), ['/workspace', '/billing/upgrade?planId=scale&timing=now', '/billing/upgrade']);
+  assert.deepEqual({ ...requests[2].body }, { planId: 'scale', monthlyAmount: 699, mode: 'test', startsAt, acceptedRenewalChange: true, timing: 'now' });
   assert.equal(opened[0].subscription_id, 'sub_Upgrade');
   assert.deepEqual(opened[0].config.display, {
     blocks: { upiOnly: { name: 'UPI AutoPay', instruments: [{ method: 'upi' }] } },
@@ -174,33 +192,103 @@ test('upgrade sends reviewed terms once, requests UPI alone and waits for the fi
   assert.deepEqual(requests.slice(3).map(r => r.path), ['/billing/verify', '/workspace']);
   assert.deepEqual({ ...requests[3].body }, receipt);
   assert.deepEqual(successes, []);
-  assert.match(messages[0], /UPI checkout verified/);
-  assert.ok(find(page.tree, node => node.props?.children === 'Studio X Pro upgrade scheduled'));
+  assert.match(messages[0], /Payment confirmation is in progress/);
+  assert.ok(find(page.tree, node => node.props?.children === 'Studio X Pro payment processing'));
   assert.equal(page.data.workspace.planId, 'starter');
-  assert.equal(button('Upgrade to Plus'), undefined);
+  assert.equal(button('Upgrade to Plus now'), undefined);
   assert.equal(button('Resume upgrade'), undefined);
 });
 
-test('stale session, date, mode, amount or plan prevent opening an upgrade checkout', async () => {
+test('the instant upgrade appears active after the workspace confirms the new plan', async () => {
+  const { button, rerender, opened, data, successes } = await render({ ...paidStarter, chargeConfirmed: true });
+  await button('Upgrade to Plus now').onClick();
+  rerender();
+  await button('Continue to payment').onClick();
+  assert.match(opened[0].description, /₹399 today and monthly/);
+  await opened[0].handler({ razorpay_subscription_id: 'sub_Upgrade', razorpay_payment_id: 'pay_FirstMonth', razorpay_signature: 'signed' });
+  assert.deepEqual(successes, ['Studio X Plus is active']);
+  assert.equal(data.workspace.planId, 'studio');
+  assert.equal(data.billing.upgrade, undefined);
+});
+
+test('stale session, date, mode, amount, timing or plan prevent opening an upgrade checkout', async () => {
   for (const quote of [
     { planId: 'scale' }, { currentPlanId: 'studio' }, { startsAt: 1 }, { expiresAt: 1 },
-    { currency: 'USD' }, { mode: 'live' }, { monthlyAmount: 499 },
+    { currency: 'USD' }, { mode: 'live' }, { monthlyAmount: 499 }, { expiresAt: undefined },
+    { timing: undefined }, { replaceScheduled: true },
   ]) {
     const { button, rerender, requests } = await render({ ...paidStarter, quote });
-    await button('Upgrade to Plus').onClick();
+    await button('Upgrade to Plus now').onClick();
     rerender();
-    assert.equal(button('Stop renewal and continue'), undefined);
+    assert.equal(button('Continue to payment'), undefined);
     assert.equal(requests.length, 2);
   }
-  for (const response of [{ startsAt: startsAt + 1 }, { planId: 'scale' }, { currentPlanId: 'studio' }, { monthlyAmount: 199 }, null]) {
+  for (const response of [
+    { startsAt: startsAt + 1 }, { planId: 'scale' }, { currentPlanId: 'studio' }, { monthlyAmount: 199 },
+    { expiresAt: startsAt - 1200 }, { timing: undefined }, { replaceScheduled: true }, null,
+  ]) {
     const { button, rerender, requests, opened, session } = await render({ ...paidStarter, response });
-    await button('Upgrade to Plus').onClick();
+    await button('Upgrade to Plus now').onClick();
     rerender();
     if (!response) session.token = 'another-session';
-    await button('Stop renewal and continue').onClick();
+    await button('Continue to payment').onClick();
     assert.equal(opened.length, 0);
     assert.deepEqual(requests.slice(2).map(r => r.path), response ? ['/billing/upgrade', '/workspace'] : []);
   }
+});
+
+test('an unpaid scheduled upgrade is replaced only after reviewing the same target and accepting the change', async () => {
+  const upgrade = { status: 'pending', startsAt, planId: 'studio', renewalStopped: true, instantReplacementAvailable: true };
+  const page = await render({ ...paidStarter, billing: { upgrade } });
+  const { button, rerender, requests, opened } = page;
+  assert.equal(button('Upgrade to Pro now'), undefined);
+  await button('Upgrade to Plus now').onClick();
+  rerender();
+  assert.ok(find(page.tree, node => node.type === 'p' && node.props.children.join?.('').includes('cancels your unpaid scheduled Plus upgrade')));
+  assert.equal(opened.length, 0);
+  button('Cancel').onClick();
+  rerender();
+  assert.deepEqual(requests.map(r => r.path), ['/workspace', '/billing/upgrade?planId=studio&timing=now']);
+  await button('Upgrade to Plus now').onClick();
+  rerender();
+  await button('Continue to payment').onClick();
+  assert.equal(opened.length, 1);
+  assert.deepEqual({ ...requests.at(-1).body }, {
+    planId: 'studio', monthlyAmount: 399, mode: 'test', startsAt, acceptedRenewalChange: true, timing: 'now', replaceScheduled: true,
+  });
+  await opened[0].modal.ondismiss();
+  rerender();
+  assert.equal(page.data.workspace.planId, 'starter');
+  assert.ok(button('Check upgrade status'));
+
+  const authorized = await render({ ...paidStarter, billing: { upgrade: { ...upgrade, planId: 'scale', status: 'authorized' } } });
+  assert.equal(authorized.button('Upgrade to Plus now'), undefined);
+  assert.equal(authorized.button('Upgrade to Pro now'), undefined);
+  assert.ok(find(authorized.tree, node => node.props?.children === 'Studio X Pro upgrade scheduled'));
+  assert.deepEqual(authorized.requests.map(r => r.path), ['/workspace']);
+
+  const changed = await render({ ...paidStarter, billing: { upgrade }, quote: { replaceScheduled: undefined } });
+  await changed.button('Upgrade to Plus now').onClick();
+  changed.rerender();
+  assert.equal(changed.button('Continue to payment'), undefined);
+  assert.equal(changed.opened.length, 0);
+});
+
+test('an incomplete instant upgrade resumes only after a status check and keeps payment due immediately', async () => {
+  const upgrade = { status: 'pending', startsAt, planId: 'studio', renewalStopped: true, timing: 'now' };
+  const { button, rerender, requests, opened } = await render({ ...paidStarter, billing: { upgrade }, upgradeStatus: 'created' });
+  assert.equal(button('Resume payment'), undefined);
+  assert.equal(button('Upgrade to Plus now'), undefined);
+  await button('Check upgrade status').onClick();
+  rerender();
+  assert.equal(button('Resume upgrade'), undefined);
+  await button('Resume payment').onClick();
+  rerender();
+  await button('Continue to payment').onClick();
+  assert.equal(requests[3].path, '/billing/upgrade?planId=studio&timing=now');
+  assert.equal(requests[4].body.timing, 'now');
+  assert.equal(requests[4].body.replaceScheduled, undefined);
+  assert.equal(opened.length, 1);
 });
 
 test('resuming requires a fresh unpaid status for the same pending upgrade and another confirmation', async () => {
@@ -214,7 +302,7 @@ test('resuming requires a fresh unpaid status for the same pending upgrade and a
     await button('Check upgrade status').onClick();
     rerender();
     assert.equal(button('Resume upgrade'), undefined);
-    assert.equal(button('Upgrade to Pro'), undefined);
+    assert.equal(button('Upgrade to Pro now'), undefined);
     assert.equal(opened.length, 0);
   }
   const { button, rerender, requests, opened } = await render({ ...paidStarter, billing: { upgrade }, upgradeStatus: 'created' });
@@ -224,7 +312,7 @@ test('resuming requires a fresh unpaid status for the same pending upgrade and a
   rerender();
   assert.deepEqual(requests.map(r => r.path), ['/workspace', '/billing/upgrade/status', '/workspace']);
   assert.deepEqual({ ...requests[1].body }, {});
-  assert.equal(button('Upgrade to Pro'), undefined);
+  assert.equal(button('Upgrade to Pro now'), undefined);
   await button('Resume upgrade').onClick();
   rerender();
   assert.equal(opened.length, 0);

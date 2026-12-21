@@ -334,7 +334,7 @@ router.patch('/members/:id', owner, guarded(async (req, res) => {
 router.get('/billing/upgrade', owner, guarded(async (req, res) => {
   if (req.saas.account.frozen) throw failure(403, 'This account has read-only access.');
   res.set('Cache-Control', 'no-store');
-  res.json(await renewalUpgrade.upgradeQuote(req.saas.workspace, req.query?.planId));
+  res.json(await renewalUpgrade.upgradeQuote(req.saas.workspace, req.query?.planId, process.env, req.query?.timing));
 }));
 router.post('/billing/upgrade', owner, guarded(async (req, res) => {
   res.set('Cache-Control', 'no-store');
