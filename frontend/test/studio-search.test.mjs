@@ -122,7 +122,7 @@ test('Render maps every clean sitemap URL to its generated file ahead of the pri
   for (const url of markup.keys()) {
     assert.equal(resolve(url), url === '/' ? '/index.html' : url + '/index.html', url);
   }
-  for (const path of ['/admin/projects', '/platform', '/quote/example', '/invoice/example', '/studio-os/auth/callback']) {
+  for (const path of ['/admin/projects', '/platform', '/quote/example', '/invoice/example', '/studio-os/auth/callback', '/studio-os/docs/unknown-article']) {
     assert.equal(resolve(path), '/studio-app.html', path);
   }
 });

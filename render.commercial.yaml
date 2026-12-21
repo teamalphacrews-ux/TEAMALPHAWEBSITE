@@ -58,9 +58,74 @@ services:
         value: https://studioxos.com
     routes:
       # Match canonical URLs without a trailing slash before the SPA fallback.
+      # A missing dynamic rewrite target returns an empty 200 on Render.
+      # Only match generated articles. Unknown links should reach the app.
       - type: rewrite
-        source: /studio-os/docs/:slug
-        destination: /studio-os/docs/:slug/index.html
+        source: /studio-os/docs/getting-started
+        destination: /studio-os/docs/getting-started/index.html
+      - type: rewrite
+        source: /studio-os/docs/overview-appearance
+        destination: /studio-os/docs/overview-appearance/index.html
+      - type: rewrite
+        source: /studio-os/docs/contacts
+        destination: /studio-os/docs/contacts/index.html
+      - type: rewrite
+        source: /studio-os/docs/enquiries
+        destination: /studio-os/docs/enquiries/index.html
+      - type: rewrite
+        source: /studio-os/docs/projects-crew
+        destination: /studio-os/docs/projects-crew/index.html
+      - type: rewrite
+        source: /studio-os/docs/quotations
+        destination: /studio-os/docs/quotations/index.html
+      - type: rewrite
+        source: /studio-os/docs/invoices
+        destination: /studio-os/docs/invoices/index.html
+      - type: rewrite
+        source: /studio-os/docs/payment-schedules
+        destination: /studio-os/docs/payment-schedules/index.html
+      - type: rewrite
+        source: /studio-os/docs/client-smart-link
+        destination: /studio-os/docs/client-smart-link/index.html
+      - type: rewrite
+        source: /studio-os/docs/client-guide
+        destination: /studio-os/docs/client-guide/index.html
+      - type: rewrite
+        source: /studio-os/docs/post-production-delivery
+        destination: /studio-os/docs/post-production-delivery/index.html
+      - type: rewrite
+        source: /studio-os/docs/calendar-shoot-day
+        destination: /studio-os/docs/calendar-shoot-day/index.html
+      - type: rewrite
+        source: /studio-os/docs/finance
+        destination: /studio-os/docs/finance/index.html
+      - type: rewrite
+        source: /studio-os/docs/team-access
+        destination: /studio-os/docs/team-access/index.html
+      - type: rewrite
+        source: /studio-os/docs/studio-settings
+        destination: /studio-os/docs/studio-settings/index.html
+      - type: rewrite
+        source: /studio-os/docs/client-support
+        destination: /studio-os/docs/client-support/index.html
+      - type: rewrite
+        source: /studio-os/docs/email
+        destination: /studio-os/docs/email/index.html
+      - type: rewrite
+        source: /studio-os/docs/whatsapp
+        destination: /studio-os/docs/whatsapp/index.html
+      - type: rewrite
+        source: /studio-os/docs/integrations-ai
+        destination: /studio-os/docs/integrations-ai/index.html
+      - type: rewrite
+        source: /studio-os/docs/backups
+        destination: /studio-os/docs/backups/index.html
+      - type: rewrite
+        source: /studio-os/docs/offline-drafts-activity
+        destination: /studio-os/docs/offline-drafts-activity/index.html
+      - type: rewrite
+        source: /studio-os/docs/troubleshooting
+        destination: /studio-os/docs/troubleshooting/index.html
       - type: rewrite
         source: /studio-os/docs
         destination: /studio-os/docs/index.html
@@ -98,6 +163,9 @@ services:
       - path: /index.html
         name: Cache-Control
         value: no-cache
+      - path: /assets/commercial-home-*.html
+        name: X-Robots-Tag
+        value: noindex
       - path: /studio-app.html
         name: Cache-Control
         value: no-cache

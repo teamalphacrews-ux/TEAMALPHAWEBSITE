@@ -49,7 +49,12 @@ Login, workspace, client document and unknown routes carry a noindex directive.
    `render.commercial.yaml` above the final `/* → /studio-app.html` rewrite.
    Render serves directory indexes automatically for trailing slashes. Clean URLs
    such as `/photography-crm` require a rule or the catch-all serves the app.
-   Set `Cache-Control` to `no-cache` on the fallback file.
+   Keep each article rule in sync with the generated guides. An unknown
+   article matched by a dynamic rule returns an empty HTTP 200 on Render.
+   Verify that an unknown guide instead serves the noindex app fallback.
+   Set `Cache-Control` to `no-cache` on the fallback file. Apply the scoped
+   `X-Robots-Tag: noindex` header to old `/assets/commercial-home-*.html`
+   copies that Render can still serve from previous deployments.
 4. Test every sitemap URL exactly as listed, without appending a slash. Check
    the title, canonical and visible content in the first response. Recheck a
    sign-in page and a signed-out workspace deep link. Confirm a made-up private
