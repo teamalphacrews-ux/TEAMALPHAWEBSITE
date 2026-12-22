@@ -5,7 +5,7 @@ const channels = require('../services/teamChatChannels');
 const preferences = require('../services/teamChatPreferences');
 const calls = require('../services/teamChatCall');
 const updates = require('../services/teamChatUpdates');
-const { observeChatStorage, prepareChatStorage, report } = require('../services/teamChatStorage');
+const { observeChatStorage, prepareChatStorage, report, capacityError } = require('../services/teamChatStorage');
 
 // server.js applies the workspace, session and module checks before this router.
 // Resolve room membership again on every operation, including read receipts.
@@ -19,7 +19,7 @@ const route = handler => async (req, res) => {
     const ephemeral = ['/calls', '/group-calls', '/typing'].includes(req.route.path);
     if (req.method !== 'GET' && req.method !== 'HEAD' && !ephemeral) {
       stage = 'storage';
-      await prepareChatStorage();
+      await prepareChatStorage(req.route.path);
     } else if (req.method === 'GET') observeChatStorage();
     stage = req.method + ' ' + req.route.path;
     const result = await handler(ctx, req, res);
@@ -28,6 +28,10 @@ const route = handler => async (req, res) => {
     if (res.headersSent) return res.end();
     const known = [400, 403, 404, 409, 413, 415].includes(err.status);
     if (!known) report(stage, err);
+    if (!known && capacityError(err)) {
+      return res.status(503).json({ code: 'CHAT_STORAGE_LIMIT',
+        error: 'Team chat storage is full. Please contact Studio X OS support.' });
+    }
     res.status(known ? err.status : 503).json({ error: known ? err.message : 'Team chat is temporarily unavailable. Please retry.' });
   }
 };

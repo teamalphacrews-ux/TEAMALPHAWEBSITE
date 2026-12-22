@@ -1,6 +1,13 @@
 const { currentWorkspace } = require('./tenantContext');
 
 const installations = new WeakMap();
+// The personal installation owns these models. Independent studios use
+// ProjectMessage, TeamChat, SaaS membership and the workspace reset routes.
+// Never fall back to the personal database or allocate its collections per studio.
+const PERSONAL_ONLY = new Set([
+  'AdminSettings', 'SheetConfig', 'Message', 'ChatRoom',
+  'StudioArchive', 'StudioArchiveChunk', 'DriveBackupConnection', 'DriveBackupOAuthNonce',
+]);
 const GLOBAL_MODELS = new Set(['SaaSAccount', 'SaaSWorkspace', 'SaaSMembership', 'SaaSInvitation', 'SaaSBillingEvent', 'SaaSOAuthFlow', 'SaaSPlatformSession', 'SaaSPlatformHistory', 'SaaSSupportIssue', 'SaaSSupportAudit', 'SaaSSupportArticle', 'SaaSPlatformTicket', 'SaaSPlatformBulletin', 'SaaSRegistrationPolicy', 'SaaSRegistrationRequest', 'SaaSCalendarBinding', 'SaaSResetAsset', 'StudioPushDevice', 'StudioArchiveState']);
 
 /**
@@ -16,10 +23,10 @@ function installTenantModels(mongoose = require('mongoose')) {
   let registering = 0;
 
   function ensureWorkspaceModels(connection) {
-    // Register every known schema, not merely the requested one: populate()
+    // Register every workspace schema, not merely the requested one: populate()
     // must resolve all references on the same database connection.
     for (const [name, model] of Object.entries(legacyModels)) {
-      if (GLOBAL_MODELS.has(name) || !model?.schema || connection.models[name]) continue;
+      if (GLOBAL_MODELS.has(name) || PERSONAL_ONLY.has(name) || !model?.schema || connection.models[name]) continue;
       const tenantModel = connection.model(name, model.schema, model.collection.name);
       require('./recordLimits').installRecordLimits(tenantModel);
       require('./templateLimits').installTemplateLimits(tenantModel);
@@ -29,6 +36,7 @@ function installTenantModels(mongoose = require('mongoose')) {
   function resolveModel(legacyModel) {
     const workspace = currentWorkspace();
     if (registering || !workspace || GLOBAL_MODELS.has(legacyModel.modelName)) return legacyModel;
+    if (PERSONAL_ONLY.has(legacyModel.modelName)) throw new Error('Personal model unavailable in workspace.');
     const connection = mongoose.connection.useDb(workspace.databaseName, { useCache: true });
     ensureWorkspaceModels(connection);
     const model = connection.models[legacyModel.modelName];

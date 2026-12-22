@@ -46,7 +46,7 @@ Route | Navigation label | Related articles
 /admin/studio-projects | Projects | gallery-stalled, projects
 /admin/studio-projects/:id | — | gallery-stalled, projects
 /admin/subscription | — | subscriptions
-/admin/team-chat | Team chat | team-chat, project-chat
+/admin/team-chat | Team chat | team-chat, team-chat-storage, project-chat
 /admin/templates | — | templates
 /admin/users | Team & access | team
 /admin/whatsapp | WhatsApp | whatsapp
@@ -82,6 +82,7 @@ connection | integrations | integrations | owner, admin | Read | /docs/integrati
 email | email | email | owner, admin | Read | /docs/email#connect · Connect the mailbox when available → Open Email → Choose Connect Gmail → Verify the account
 whatsapp | whatsapp | whatsapp | owner, admin, staff | Connected WhatsApp provider calls are restricted in independent studios. | /docs/whatsapp#identify-route · Identify your provider workflow → Open WhatsApp → Check the intended contact → Read the available controls
 team-chat | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Plan a meeting → Share a file or ask for a vote → React or save a message → Call a teammate → Start or join a group call
+team-chat-storage | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Plan a meeting → Share a file or ask for a vote → React or save a message → Call a teammate → Start or join a group call
 project-chat | team-chat | teamChat + projects | owner, admin | Writable | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Plan a meeting → Share a file or ask for a vote → React or save a message → Call a teammate → Start or join a group call
 client-support | support | support | owner, admin, staff | Read | /docs/client-support#find-thread · Find the existing conversation → Open Client support → Read the context → Check the next step
 notifications | notifications | activity | owner, admin, staff | Full | /docs/offline-drafts-activity#activity · Read activity as notifications → Open Activity → Manage attention → Clear only intentionally
@@ -163,6 +164,7 @@ calendar_busy | CALENDAR_BUSY | calendar-connection
 calendar_changed | CALENDAR_CHANGED | calendar-connection
 calendar_in_use | CALENDAR_IN_USE | calendar-connection
 cancelled | CANCELLED | Gap — Generic cancellation. During social sign-in restart the flow only if intended. For other actions verify their status.
+CHAT_STORAGE_LIMIT | CHAT_STORAGE_LIMIT | team-chat-storage
 coexistence_required | COEXISTENCE_REQUIRED | whatsapp
 connect_error | CONNECT_ERROR | timeout
 CREW_REMINDER_UNAVAILABLE | CREW_REMINDER_UNAVAILABLE | crew
@@ -310,7 +312,7 @@ saas/supportArticles.js | 0cae3152c18b, 2e531bb6d72b, c41b6d544f51, deb232104ecb
 saas/supportChat.js | 0a9e9f266c3e, 2081fe5e5a9a, 286fc43f87f7, 5a1ebbe7ad27, 6bec297f742a, 8f8c124c0a92, 918d85caf81c, 91abcb0e27ca, ab0f1daa0df8, bd67b529209e, c83b24137184, ed60e6114a00
 saas/supportCore.js | 3944bcfa00b1, acc27e044814, d9e7631fd044, dea468a9cac3
 saas/supportTickets.js | 082b04830028, 1d174814bac2, 1f4317a820a4, 355a0b04ab3f, 39422a62bda8, 4513337eb539, 4d6fc073be9b, 629334462d3b, 81dab035e069, 91abcb0e27ca, bc6ac282502c, d1ca48f096aa, f081e2176bdb, fd0dc5f8a3a5
-saas/tenantModels.js | ad66e77efffe
+saas/tenantModels.js | 02d0efca6a4f, ad66e77efffe
 saas/workspaceReset.js | 1346ce341111, 2a358be4a794, 44b620c95031, 5d3329feedb4, cee747e62383, d6e04f375d5a
 saas/workspaceResetAssets.js | 243b89bf5c0e, 6203ad1fe948, 6351fc45c1fc, 6d6c5c8ba127, 7fd3e4a64511, 9ebb3b2885cb, d9501efbd4f6, f7d638ec78e8
 saas/workspaceResetBackupFile.js | b5cfe1dea781
@@ -347,6 +349,7 @@ routes/studioPreferencesRoutes.js | 931edca2c568
 routes/studioRoutes.js | 53af04e0ef45, a4406faf7cd2
 routes/studioSecurityRoutes.js | 0d8b0cf2daf3, 1e3dd83895b0, 37c08ac1e02f, 63065751c7d1, 813a5dd4816c, c992d63ff02d
 routes/taskRoutes.js | 8870c89cd5cf, 9c0fab976b3f
+routes/teamChatRoutes.js | dffbf9713a7f
 services/GoogleSheetsService.js | 15f4069a6d92, 2006dd344bd8, 2d4040ed77f6, 4858b1eb9865, 4c001cef6837, 835cd1867e2c, a79e375ba1f9, b6e73c49fbed, b7523ee894c9, c676587295db, cd60afe4ab0d, d05ed0b3a257, fcab091db5bf
 services/ReminderService.js | 3898d2b9a5a9, a63286899067, db8c844b9771
 services/clientProject.js | 29ca6b285771, 36e8f6db1e7f, 4a2c165b8781, 4e233533aaa6, 6b1daeda79ed, aa1767d919c9, cf86a858f86f

@@ -136,3 +136,20 @@ test('schemas first registered during a request remain legacy-defined and route 
   runInWorkspace(B, () => assert.equal(Later.find().model.db.name, B.databaseName));
   runInWorkspace(A, () => assert.equal(Later.find().model.db.name, A.databaseName));
 });
+
+test('personal installation storage is neither provisioned nor reachable inside a studio', () => {
+  const { mongoose, Client } = fixture();
+  const personal = ['AdminSettings', 'SheetConfig', 'Message', 'ChatRoom',
+    'StudioArchive', 'StudioArchiveChunk', 'DriveBackupConnection', 'DriveBackupOAuthNonce'];
+  const tenant = ['ProjectMessage', 'TeamPost', 'TeamChannel', 'TeamRead', 'StudioBackup'];
+  const define = name => mongoose.model(name, new mongoose.Schema({ value: String }));
+  const personalModels = personal.map(define);
+  tenant.forEach(define);
+  for (const workspace of [A, B]) runInWorkspace(workspace, () => {
+    const db = Client.db;
+    for (const name of tenant) assert.equal(db.models[name].db.name, workspace.databaseName);
+    for (const name of personal) assert.equal(db.models[name], undefined);
+    for (const model of personalModels) assert.throws(() => model.find(), /Personal model unavailable/);
+  });
+  for (const model of personalModels) assert.equal(model.find().model.db.name, 'legacy');
+});

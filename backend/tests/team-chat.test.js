@@ -89,13 +89,47 @@ test('internal team chat with real workspace sessions', {
     assert.equal(denied.error, 'Team chat is temporarily unavailable. Please retry.');
     assert.equal((await view(owner, 'general')).messages.length, 0);
     assert.equal((await api(south, 'team-chat')).room.key, 'general');
-    await Promise.all(['Recovery A', 'Recovery B'].map(name =>
-      api(owner, 'team-chat/channels', { name })));
+    const room = await api(owner, 'team-chat/channels', { name: 'Recovery A' });
+    assert.equal(attempts, 1, 'creating a channel does not require post storage');
+    const nonce = randomUUID();
+    await Promise.all([1, 2].map(() => post(owner, room.key, 'Recovered', { nonce })));
+    assert.equal((await view(owner, room.key)).messages.length, 1);
     assert.equal(attempts, 2);
     await api(owner, 'team-chat/channels', { name: 'Recovery A' }, 409);
     assert.equal(attempts, 2);
     assert.ok(errors.mock.calls.some(c => c.arguments.includes(91)));
     assert.doesNotMatch(JSON.stringify(errors.mock.calls.map(c => c.arguments)), /private document/);
+  });
+
+  await t.test('a collection cap blocks missing storage, then a retry uses verified tenant indexes', async check => {
+    const { workspace: target, session } = await studio('Storage');
+    const { Post } = require('../models/TeamChat');
+    const { TeamPost, TeamRead, TeamChannel } = runInWorkspace(target, () => Post.db.models);
+    const errors = check.mock.method(console, 'error', () => {});
+    const full = Object.assign(new Error('already using 500 collections of 500 private-details'), {
+      code: 8000, name: 'MongoServerError',
+    });
+    const denied = async () => { throw full; };
+    for (const model of [TeamPost, TeamChannel, TeamRead]) {
+      check.mock.method(model, 'init', denied);
+      check.mock.method(model, 'createCollection', denied);
+    }
+    const absent = () => ({ toArray: async () => { throw Object.assign(new Error(), { code: 26 }); } });
+    check.mock.method(TeamRead.collection, 'listIndexes', absent);
+    const missing = check.mock.method(TeamPost.collection, 'listIndexes', absent);
+    const nonce = randomUUID();
+    const result = await post(session, 'general', 'Keep this draft', { nonce }, 503);
+    assert.equal(result.code, 'CHAT_STORAGE_LIMIT');
+    assert.equal((await view(session, 'general')).messages.length, 0);
+    missing.mock.restore();
+    const verify = check.mock.method(TeamPost.collection, 'listIndexes');
+    const saved = await Promise.all([1, 2].map(() => post(session, 'general', 'Keep this draft', { nonce })));
+    assert.equal(saved[0].message.id, saved[1].message.id);
+    assert.equal(verify.mock.callCount(), 1);
+    assert.equal((await view(session, 'general')).messages.length, 1);
+    assert.equal((await view(south, 'general')).messages.length, 0);
+    assert.equal((await api(session, 'team-chat/preferences', { room: 'general', favorite: true }, 503, 'PATCH')).code, 'CHAT_STORAGE_LIMIT');
+    assert.doesNotMatch(JSON.stringify([result, errors.mock.calls.map(c => c.arguments)]), /private-details/);
   });
 
   await t.test('only chat-enabled members appear in the directory and can use channels', async () => {

@@ -28,6 +28,7 @@
   "CALENDAR_CHANGED": "calendar-connection",
   "CALENDAR_IN_USE": "calendar-connection",
   "CANCELLED": null,
+  "CHAT_STORAGE_LIMIT": "team-chat-storage",
   "COEXISTENCE_REQUIRED": "whatsapp",
   "CONNECT_ERROR": "timeout",
   "CREW_REMINDER_UNAVAILABLE": "crew",

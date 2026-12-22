@@ -170,6 +170,12 @@ article('team-chat','team-chat','team-chat','teamChat','team-access#team-chat',
   'Open Communication → Team chat. On a phone, open More first. Tap the channel title to see Members. Owners, administrators and channel creators in the chat can choose Everyone or Selected, add or remove teammates and save changes. Tap a name to see their profile and role. Direct messages are visible only to the two participants.',
   'Check that you are in the intended workspace and conversation.|Use the smiley for emoji, the microphone for voice notes or the plus for files up to 8 MB and polls. Hold a message to react or star it privately.|To call one teammate, open a direct message while both of you have Team chat open.|Use Search messages to find an update. For a meeting, select Add to calendar and import the downloaded file in your calendar app.',
   'The selected conversation shows the expected update or meeting details.');
+article('team-chat-storage','team-chat','team-chat','teamChat','team-access#team-chat',
+  'Team chat storage is full','chat storage full cannot send message chat storage limit',
+  'The service could not allocate the storage it needs to save a chat update.',
+  'Keep your draft open. Contact Studio X OS support with the error wording and time. Leave out the conversation and any attachments.',
+  'Do not delete messages or reset your studio.|After support confirms service is restored, check the conversation for your message before trying again.',
+  'Your message appears once and stays visible when you reopen the conversation.');
 article('project-chat','team-chat','team-chat','teamChat projects','team-access#team-chat',
   'Assign teammates in project chat','project chat assign team assignments discussion responsibility',
   'Teammates need both Team chat and Projects access to appear in the assignment list.',
