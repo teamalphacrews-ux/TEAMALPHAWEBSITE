@@ -110,11 +110,14 @@ function createGroupCalls({ namespace, validateDescription, current, setupMs, id
     return keys;
   }
 
-  // Directory metadata is added only to rooms returned by chat.conversation.
-  function state(ctx, room) {
+  // Directory metadata is added only to rooms returned by the authorized room list.
+  function state(ctx, room, { alerts = false } = {}) {
     if (room.startsWith('project_') && !ctx.canProject) return;
     const call = prune(rooms.get(namespace(ctx) + room), ctx);
-    if (call) return { id: call.id, kind: call.kind, count: call.peers.size, limit };
+    if (call) return {
+      id: call.id, kind: call.kind, count: call.peers.size, limit,
+      ...(alerts ? { startedAt: call.startedAt, joined: occupied.get(call.space + ctx.me) === call } : {}),
+    };
   }
 
   function roster(ctx, call, self, since = Infinity) {
@@ -161,7 +164,8 @@ function createGroupCalls({ namespace, validateDescription, current, setupMs, id
       if (call?.peers.size >= limit) throw failure(409, 'This call is full. Try again when a place opens up.');
       if (occupied.size >= 2000) throw failure(409, 'Calls are busy. Please try again shortly.');
       if (!call) {
-        call = { id: randomUUID(), room, space, kind, project: room.startsWith('project_'), peers: new Map(), links: new Map() };
+        call = { id: randomUUID(), room, space, kind, startedAt: Date.now(),
+          project: room.startsWith('project_'), peers: new Map(), links: new Map() };
         rooms.set(space + room, call);
       }
       const key = randomUUID();

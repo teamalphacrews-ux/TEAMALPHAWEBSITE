@@ -2,6 +2,57 @@
 .sx-meeting-dialog :is(.ops-modal-body, .studio-modal-header) { overflow-wrap: anywhere; }
 .sx-meeting-dialog [role="alert"] { color: var(--studio-danger-ink); font-size: 14px; }
 .sx-meeting-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.sx-meeting-audience { border: none; margin: 0; padding: 0; min-width: 0; }
+.sx-meeting-audience legend { color: var(--studio-text); font-size: 14px; font-weight: 600; padding: 0 0 7px; }
+.sx-meeting-audience > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  background: color-mix(in srgb, var(--studio-text) 6%, transparent);
+  border-radius: var(--studio-radius-control);
+}
+.sx-meeting-audience label { position: relative; min-width: 0; }
+.sx-meeting-audience input[type=radio] {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.sx-meeting-audience span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 6px;
+  padding: 4px;
+  border-radius: calc(var(--studio-radius-control) - 2px);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--studio-muted);
+  text-align: center;
+}
+.sx-meeting-audience input:checked + span {
+  color: var(--studio-text);
+  background: var(--studio-canvas);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 10%);
+}
+.sx-meeting-audience input:checked + span svg { color: var(--studio-focus); }
+.sx-meeting-audience input:focus-visible + span { outline: 2px solid var(--studio-focus); }
+.sx-meeting-audience input:disabled + span { opacity: .55; }
+.sx-meeting-person { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.sx-meeting-person select.studio-input { appearance: none; grid-area: 2 / 1; width: 100%; text-overflow: ellipsis; }
+.studio-app.sx-meeting-dialog .sx-meeting-form .studio-field.sx-meeting-person > select.studio-input { padding-inline-end: 38px; }
+.sx-meeting-person svg {
+  grid-area: 2 / 1;
+  place-self: center end;
+  margin-inline-end: 12px;
+  pointer-events: none;
+  color: var(--studio-muted);
+}
+.sx-meeting-time label { min-width: 0; }
 .sx-meeting-time { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; }
 .sx-meeting-time label:first-child { flex: 2 1 240px; }
 .sx-meeting-time label:last-child { flex: 1 1 150px; }
@@ -27,6 +78,12 @@
 .sx-meeting-label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .sx-meeting-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; max-width: 100%; }
 .sx-meeting-actions .studio-button { min-height: 44px; gap: 6px; }
+@media (max-width: 360px) {
+  .sx-meeting-audience svg { display: none; }
+}
+@media (forced-colors: active) {
+  .sx-meeting-audience input:checked + span { border: 2px solid Highlight; }
+}
 @media (max-width: 480px) {
   .sx-meeting-actions, .sx-meeting-actions .studio-button { width: 100%; }
   .sx-meeting-dialog .studio-modal-footer { flex-wrap: wrap; }

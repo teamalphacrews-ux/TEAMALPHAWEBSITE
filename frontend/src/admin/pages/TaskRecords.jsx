@@ -29,7 +29,9 @@ function TaskContext({ task, getProject, groupName }) {
 }
 
 function Assignee({ task, crew }) {
-  const name = task.assignee?.name || crew.find(person => person._id === task.assignee)?.name;
+  const name = task.chatAssignment
+    ? '@' + task.chatAssignment.name
+    : task.assignee?.name || crew.find(person => person._id === task.assignee)?.name;
   return <span className="task-assignee"><UserRound size={14} aria-hidden="true" /><span>{name || (task.assignee ? 'Assigned crew' : 'Unassigned')}</span></span>;
 }
 
@@ -82,7 +84,7 @@ function TaskCard({ task, clientName, lane, dragged, setDragged, finishDrag, ...
     <header><TaskTitle task={task} {...options} /><TaskContext task={task} groupName={clientName} getProject={getProject} /></header>
     <div className="task-record-descriptors">
       {stage !== lane.title && <Stage task={task} />}
-      {canCrew && <Assignee task={task} crew={crew} />}
+      {(canCrew || task.chatAssignment) && <Assignee task={task} crew={crew} />}
     </div>
     <footer><Due task={task} dueFor={dueFor} /><TaskActions task={task} {...options} /></footer>
   </article>;
@@ -142,6 +144,7 @@ export function TaskList({ groups, ...options }) {
       </th></tr>
       {group.tasks.map(task => <tr role="row" key={task._id} data-record-key={task._id} aria-busy={busyId === task._id}>
         <td className="task-table-identity" role="cell"><TaskTitle task={task} {...options} /><TaskContext task={task} groupName={group.name} getProject={getProject} />
+          {!canCrew && task.chatAssignment && <Assignee task={task} />}
         </td>
         {canCrew && <td className="task-table-assignee" role="cell"><Assignee task={task} crew={crew} /></td>}
         <td className="task-table-due" role="cell"><Due task={task} dueFor={dueFor} /></td>

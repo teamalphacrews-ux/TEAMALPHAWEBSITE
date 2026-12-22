@@ -1,6 +1,6 @@
 import { createElement, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowUpRight, Bell, BellOff, CalendarDays, CalendarPlus, ChartNoAxesColumn,
+import { Archive, ArchiveRestore, ArrowUpRight, Bell, BellOff, CalendarDays, CalendarPlus, ListTodo, Volume2, VolumeX,
   Check, ChevronDown, ChevronLeft, Ellipsis, Folder, Hash, Heart, Images, LockKeyhole, Phone, Pin, Plus, Search, Star, Trash2, UsersRound, Video, X } from 'lucide-react';
 import { OperationsModal } from '../operations/OperationsUI';
 import StudioButton from '../common/StudioButton';
@@ -15,7 +15,7 @@ const categories = [
 ];
 const filters = [
   ['pinned', 'Pinned', Pin], ['meetings', 'Meetings', CalendarDays], ['starred', 'Starred', Star],
-  ['media', 'Media & files', Images], ['polls', 'Polls', ChartNoAxesColumn],
+  ['media', 'Media & files', Images], ['tasks', 'Tasks', ListTodo],
 ];
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
@@ -33,7 +33,7 @@ function RoomIcon({ room }) {
     {room.kind === 'project' ? <Folder size={18} /> : room.restricted ? <LockKeyhole size={17} /> : <Hash size={18} />}</span>;
 }
 
-export function Directory({ view, choose, create, writable, drafts, phone }) {
+export function Directory({ view, choose, create, writable, drafts, phone, sounds }) {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState('All');
   const term = query.toLowerCase().trim();
@@ -53,6 +53,7 @@ export function Directory({ view, choose, create, writable, drafts, phone }) {
     <div className="tc-brand"><h1>{phone ? 'Conversations' : 'Team chat'}</h1>
       <div className="tc-brand-actions">
         <IconButton icon={UsersRound} label="Team directory" aria-haspopup="dialog" onClick={() => create('directory')} />
+        {writable && <IconButton icon={sounds ? Volume2 : VolumeX} label="Alert sounds" aria-haspopup="dialog" onClick={() => create('sounds')} />}
         <IconButton icon={Archive} label="Archived conversations" aria-pressed={tab === 'Archived'}
           onClick={() => setTab(tab === 'Archived' ? 'All' : 'Archived')} />
       </div>
@@ -159,7 +160,8 @@ function Options({ room, description, filter, select, close, refresh, writable, 
       <button disabled={busy} onClick={() => preference('favorite')}><Heart size={18} />
         {room.favorite ? 'Remove from favorites' : 'Add to favorites'}</button>
       <button disabled={busy} onClick={() => preference('muted')}>{room.muted ? <Bell size={18} /> : <BellOff size={18} />}
-        {room.muted ? 'Unmute unread badges' : 'Mute unread badges'}</button>
+        {room.muted ? 'Unmute conversation' : 'Mute conversation'}</button>
+      <button disabled={busy} aria-haspopup="dialog" onClick={() => { close(); create('sounds'); }}><Volume2 size={18} />Alert sounds</button>
       <button disabled={busy} onClick={() => preference('archived')}>{room.archived ? <ArchiveRestore size={18} /> : <Archive size={18} />}
         {room.archived ? 'Unarchive conversation' : 'Archive conversation'}</button>
       {room.latest && <button className="tc-danger" disabled={busy} aria-haspopup="dialog"

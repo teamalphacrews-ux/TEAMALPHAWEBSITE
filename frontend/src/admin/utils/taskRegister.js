@@ -71,7 +71,8 @@ export function buildTaskRegister(tasks, {
     const leadId = getLeadId(task);
     if (projectFilter === 'unassigned' ? leadId : projectFilter !== 'all' && leadId !== projectFilter) return false;
     const project = getProject(task);
-    return !search || [task.title, clients.get(task._id).name, taskProjectLabel(task, project)].some(value => text(value).includes(search));
+    return !search || [task.title, clients.get(task._id).name, taskProjectLabel(task, project),
+      task.chatAssignment && '@' + task.chatAssignment.name].some(value => text(value).includes(search));
   });
   if (sort === 'newest') {
     filteredTasks.sort((a, b) => {

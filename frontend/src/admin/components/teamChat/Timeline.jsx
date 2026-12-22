@@ -10,6 +10,7 @@ import { Attachment } from './Media';
 import { Sticker, ContactCard, MessageContent, ProfileButton } from './ShareCards';
 import { chatLink } from './chatLink';
 import { MeetingCard } from './Meeting';
+import { TaskCard } from './TaskAssignment';
 
 const emoji = ['👍', '❤️', '🎉', '👀', '✅', '😂'];
 const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -74,7 +75,7 @@ function follows(previous, item) {
     Date.parse(item.createdAt) - Date.parse(previous.createdAt) < 180000;
 }
 
-function Entry({ item, continuation, roomKey, me, author, group, action, patch, writable, phone }) {
+function Entry({ item, continuation, roomKey, me, author, group, action, patch, writable, phone, refresh }) {
   const color = useMemberColor(item.authorId);
   const quoted = useMemberColor(item.reply?.authorId);
   const [open, setOpen] = useState(false);
@@ -142,7 +143,8 @@ function Entry({ item, continuation, roomKey, me, author, group, action, patch, 
       </ProfileButton>}
       {item.forwarded && <span className="tc-forwarded"><Forward size={14} />Forwarded</span>}
       {item.reply && <blockquote style={group ? quoted : undefined}>{item.reply.author && <strong>{item.reply.author}</strong>}{item.reply.text}</blockquote>}
-      {item.meeting ? <MeetingCard message={item} onCancel={writable && own ? () => patch(item, { cancelled: true }) : undefined} /> :
+      {item.task ? <TaskCard item={item} action={action} writable={writable} refresh={refresh} /> :
+        item.meeting ? <MeetingCard message={item} onCancel={writable && own ? () => patch(item, { cancelled: true }) : undefined} /> :
         item.poll ? <PollCard item={item} own={own} writable={writable} onUpdate={values => patch(item, values)} /> :
         item.kind === 'sticker' ? <Sticker label={item.text} /> :
         item.kind === 'contact' ? <ContactCard member={item.contact} me={me} action={action} /> :
@@ -190,7 +192,7 @@ function Empty({ room, q, filter }) {
   const [title, body] = q ? ['No matching messages', 'Try a shorter phrase.'] :
     filter === 'starred' ? ['No starred messages', 'Star a message to save it here just for you.'] :
     filter === 'media' ? ['No shared files', 'Photos, videos, voice notes and documents will appear here.'] :
-    filter === 'polls' ? ['No polls yet', 'Select Attach, then Poll to ask the team.'] :
+    filter === 'tasks' ? ['No tasks yet', 'Tasks assigned in this conversation will appear here.'] :
     filter === 'pinned' ? ['No pinned messages', 'Open the actions on a message and choose Pin message.'] :
     filter === 'meetings' ? ['No meetings yet', 'Meetings scheduled in this conversation will appear here.'] : copy[room.kind];
   return <div className="tc-empty"><span><Icon size={22} /></span><strong>{title}</strong><p>{body}</p></div>;
@@ -262,7 +264,7 @@ export default function Timeline({ view, q, filter, action, patch, writable, ref
             {unread.more ? 'Unread messages' : unread.count === 1 ? '1 unread message' : unread.count + ' unread messages'}
           </div>}
           <Entry continuation={!q && !filter && (!phone || unread?.id !== item.id) && follows(messages[index - 1], item)} roomKey={room.key} group={room.kind !== 'dm'} item={item} me={me} author={members.get(item.authorId)}
-            action={action} patch={patch} writable={writable} phone={phone} />
+            action={action} patch={patch} writable={writable} phone={phone} refresh={refresh} />
         </div>)}
       </div>
       {!historical && away && <button className="tc-latest" onClick={() => { panel.current.scrollTop = panel.current.scrollHeight; }}>

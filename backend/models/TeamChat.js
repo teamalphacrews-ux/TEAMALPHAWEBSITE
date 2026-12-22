@@ -39,7 +39,12 @@ const post = new Schema({
     votes: [new Schema({ by: ref, choice: Number }, { _id: false })],
   }, { _id: false }),
   replyTo: ref,
-  kind: { type: String, enum: ['message', 'meeting', 'assignment', 'poll', 'sticker', 'contact'], default: 'message' },
+  kind: { type: String, enum: ['message', 'meeting', 'assignment', 'poll', 'sticker', 'contact', 'task'], default: 'message' },
+  task: new Schema({
+    taskId: { type: ref, required: true },
+    assigneeId: { type: ref, required: true },
+    dueDate: String,
+  }, { _id: false }),
   meeting: new Schema({ start: Date, minutes: Number, url: String, cancelled: Boolean }, { _id: false }),
   pinned: { type: Boolean, default: false },
   reactions: { type: [new Schema({ by: ref, emoji: String }, { _id: false })], default: [] },

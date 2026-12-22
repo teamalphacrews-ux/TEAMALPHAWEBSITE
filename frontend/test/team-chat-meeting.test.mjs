@@ -1,10 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarFile, localTimeValue, meetingLink, prepareMeeting } from '../src/admin/components/teamChat/meetingCalendar.js';
+import { conversationPeers } from '../src/admin/components/teamChat/conversationPeers.js';
+import { calendarFile, localTimeValue, meetingDestination, meetingLink, prepareMeeting } from '../src/admin/components/teamChat/meetingCalendar.js';
 
 const now = Date.parse('2026-03-01T08:30Z');
 const start = localTimeValue(new Date(now + 3600000));
 const form = { title: '  Planning  ', start, link: '', duration: '60' };
+
+test('task tags and meeting invitees stay inside the selected conversation', () => {
+  const members = [
+    { id: 'me', name: 'Asha', canProject: true },
+    { id: '1', name: 'Priya', canProject: true },
+    { id: '2', name: 'Mira', canProject: false },
+  ];
+  const peers = room => conversationPeers({ room, me: 'me', members }).map(person => person.id);
+  assert.deepEqual(peers({ kind: 'dm', key: 'dm_2' }), ['2']);
+  assert.deepEqual(peers({ kind: 'dm', key: 'dm_missing' }), []);
+  assert.deepEqual(peers({ kind: 'channel', memberIds: ['me', '2', 'missing'] }), ['2']);
+  assert.deepEqual(peers({ kind: 'channel', memberIds: ['me', '1', '2'] }), ['2', '1']);
+  assert.deepEqual(peers({ kind: 'project' }), ['1']);
+  assert.deepEqual(peers({ kind: 'channel' }), []);
+  assert.deepEqual(peers(null), []);
+});
+
+test('a direct invitation is always addressed to the current peer', () => {
+  const room = { kind: 'dm', key: 'dm_mira' };
+  const peers = [{ id: 'mira' }, { id: 'priya' }];
+  assert.equal(meetingDestination(room, peers, 'group'), 'dm_mira');
+  assert.equal(meetingDestination(room, peers, 'person', 'priya'), 'dm_mira');
+  assert.equal(meetingDestination(room, [{ id: 'priya' }], 'person', 'priya'), null);
+});
+
+test('group and project invitations use either the original room or a single private conversation', () => {
+  const peers = [{ id: 'mira' }, { id: 'priya' }];
+  for (const room of [{ kind: 'channel', key: 'general' }, { kind: 'project', key: 'project_42' }]) {
+    assert.equal(meetingDestination(room, peers, 'group'), room.key);
+    assert.equal(meetingDestination(room, peers, 'person', 'priya'), 'dm_priya');
+    assert.equal(meetingDestination(room, peers, 'person', ''), null);
+    assert.equal(meetingDestination(room, peers.slice(0, 1), 'person', 'priya'), null);
+    assert.equal(meetingDestination(room, peers, 'unexpected', 'mira'), null);
+  }
+});
 
 test('the device date and time are converted to a precise UTC instant with an optional HTTPS URL', () => {
   const expected = { text: 'Planning', meeting: { start: '2026-03-01T09:30:00.000Z', minutes: 60 } };

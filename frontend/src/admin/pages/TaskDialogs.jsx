@@ -19,6 +19,10 @@ function FormFeedback({ error }) {
   return error ? <div ref={message} tabIndex={-1}><OperationsError>{error}</OperationsError></div> : null;
 }
 
+function ChatAssignee({ assignment }) {
+  return <div className="task-form-wide"><dt>Assigned in Team chat</dt><dd>@{assignment.name}</dd></div>;
+}
+
 export function TaskEditorDialog({
   task, form, setForm, onSave, onClose, saving, error, linkNotice, leads, projectLabel,
   crew, canCrew, crewLocked, projectsLoading, crewLoading, projectError, crewError, retryProjects, retryCrew,
@@ -73,15 +77,19 @@ export function TaskEditorDialog({
             {stages.map(stage => <option key={stage}>{stage}</option>)}
           </StudioSelect>
         </label>
-        {crewLocked && <div className="task-form-wide"><PlanLock feature="crew">Assign crew</PlanLock></div>}
-        {canCrew && <label className="studio-field task-form-wide"><span>Assigned crew member</span>
-          <StudioSelect title="Assigned crew member" name="assignee" className="studio-input" value={form.assignee} disabled={Boolean(crewError || crewLoading)} onChange={event => change('assignee', event.currentTarget.value)}>
-            <option value="">Not assigned</option>
-            {form.assignee && !crew.some(person => person._id === form.assignee) && <option value={form.assignee}>{task?.assignee?.name || 'Current assigned crew member'}</option>}
-            {crew.map(person => <option key={person._id} value={person._id}>{[person.name, person.specialty].filter(Boolean).join(' · ')}</option>)}
-          </StudioSelect>
-        </label>}
-        {crewError && canCrew && <div className="task-form-wide"><OperationsError onRetry={retryCrew}>{crewError}</OperationsError></div>}
+        {task?.chatAssignment ? (
+          <dl className="task-read-details task-form-wide"><ChatAssignee assignment={task.chatAssignment} /></dl>
+        ) : <>
+          {crewLocked && <div className="task-form-wide"><PlanLock feature="crew">Assign crew</PlanLock></div>}
+          {canCrew && <label className="studio-field task-form-wide"><span>Assigned crew member</span>
+            <StudioSelect title="Assigned crew member" name="assignee" className="studio-input" value={form.assignee} disabled={Boolean(crewError || crewLoading)} onChange={event => change('assignee', event.currentTarget.value)}>
+              <option value="">Not assigned</option>
+              {form.assignee && !crew.some(person => person._id === form.assignee) && <option value={form.assignee}>{task?.assignee?.name || 'Current assigned crew member'}</option>}
+              {crew.map(person => <option key={person._id} value={person._id}>{[person.name, person.specialty].filter(Boolean).join(' · ')}</option>)}
+            </StudioSelect>
+          </label>}
+          {crewError && canCrew && <div className="task-form-wide"><OperationsError onRetry={retryCrew}>{crewError}</OperationsError></div>}
+        </>}
       </fieldset>
       <fieldset className="task-form-group task-visibility-group" disabled={saving}>
         <legend className="sr-only">Client visibility</legend>
@@ -124,7 +132,8 @@ export function TaskDetailsDialog({ task, projectLabel, dueLabel, crewName, onCl
       <div><dt>Due date</dt><dd>{dueLabel || 'No due date'}</dd></div>
       <div><dt>Deliverable</dt><dd>{task.deliveryType || 'Other'}</dd></div>
       <div><dt>Status</dt><dd>{task.status === 'completed' ? 'Completed' : task.productionStage || 'Not started'}</dd></div>
-      {crewName && <div><dt>Assigned crew member</dt><dd>{crewName}</dd></div>}
+      {task.chatAssignment ? <ChatAssignee assignment={task.chatAssignment} />
+        : crewName && <div><dt>Assigned crew member</dt><dd>{crewName}</dd></div>}
       <div><dt>Visibility</dt><dd>{task.clientVisible ? 'Client-visible' : 'Studio only'}</dd></div>
       {task.clientVisible && task.clientTitle && <div className="task-form-wide"><dt>Client-facing title</dt><dd>{task.clientTitle}</dd></div>}
       {task.clientUpdate && <div className="task-form-wide"><dt>Client update</dt><dd>{task.clientUpdate}</dd></div>}

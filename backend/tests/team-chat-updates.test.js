@@ -101,7 +101,7 @@ test('a channel removal suppresses an in-flight hint based on stale membership',
   assert.deepEqual(recipient.replies, []);
 });
 
-test('only successful sends, rings and group starts wake listeners, never negotiation or errors', async t => {
+test('sends, rings, caller cancellations and group starts wake listeners, never negotiation or errors', async t => {
   const chat = require('../services/teamChat');
   const calls = require('../services/teamChatCall');
   const router = require('../routes/teamChatRoutes');
@@ -134,6 +134,12 @@ test('only successful sends, rings and group starts wake listeners, never negoti
   assert.deepEqual(direct.replies, []);
   await post('/calls', { room: dm, action: 'ring' });
   assert.deepEqual(direct.replies, [{ wake: true }]);
+  t.mock.method(calls, 'state', () => ({ id: 'live', phase: 'ringing', incoming: false, peer: { id: guest } }));
+  const cancellations = listen(t, guest);
+  await post('/calls', { id: 'old', action: 'end', fail: true });
+  assert.deepEqual(cancellations.replies, []);
+  await post('/calls', { id: 'live', action: 'end' });
+  assert.deepEqual(cancellations.replies, [{ wake: true }]);
   const message = listen(t, guest);
   await post('/messages', { room: dm });
   assert.deepEqual(message.replies, [{ wake: true }]);

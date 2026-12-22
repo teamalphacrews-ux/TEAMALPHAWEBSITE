@@ -6,6 +6,7 @@ import { workspacePageNames } from './workspaceNavigation';
 import { studioText } from '../../../utils/studioTranslations';
 import Sidebar from './Sidebar';
 import SupportProvider from './SupportProvider';
+import ChatAlertProvider from '../teamChat/ChatAlertProvider';
 import HelpWithError from './HelpWithError';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
 import { isWorkspaceAccountFrozen, isWorkspaceSubscriptionReadOnly } from '../../../utils/workspaceActions';
@@ -314,5 +315,5 @@ export default function Layout() {
 
 function StudioHelpLayout() {
   const { preferences } = useStudioPreferences();
-  return <SupportProvider language={preferences.language}><StudioLayout /></SupportProvider>;
+  return <SupportProvider language={preferences.language}><ChatAlertProvider><StudioLayout /></ChatAlertProvider></SupportProvider>;
 }

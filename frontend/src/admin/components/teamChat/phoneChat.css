@@ -306,7 +306,6 @@ html[data-studio-appearance=dark] .tc-shell[data-phone=true] .tc-conversation {
   & .tc-write .tc-icon svg { width: 23px; height: 23px; stroke-width: 1.85; }
   & .tc-write > .tc-icon:first-child { color: var(--chat-ink); background: var(--chat-glass); }
   & .tc-write > .tc-icon:first-child svg { width: 30px; height: 30px; stroke-width: 1.7; }
-  & .tc-write .tc-icon .lucide-indian-rupee { border: 2px solid currentColor; border-radius: 50%; padding: 2px; stroke-width: 2.7; }
   & .tc-write .tc-send { color: #031a0c; background: var(--chat-green); }
   & .tc-write .tc-send:disabled { background: var(--desk-control); color: var(--desk-muted); }
   & .tc-write .tc-send svg { width: 22px; height: 22px; }
@@ -338,4 +337,9 @@ html[data-studio-appearance=dark] .tc-shell[data-phone=true] .tc-link-card { bac
 }
 @media (forced-colors: active) {
   .tc-shell[data-phone=true] .tc-log-wrap::before { display: none; }
+}
+
+@media (max-width: 360px) {
+  .tc-shell[data-phone=true] .tc-brand h1 { font-size: 20px; }
+  :is(.tc-sound-sheet, .sx-meeting-dialog) .ops-modal .studio-modal-footer > button:last-child { flex-grow: 1.85; }
 }

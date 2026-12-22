@@ -1,5 +1,6 @@
 const { Types } = require('mongoose');
 const channelsAccess = require('./teamChatChannels');
+const chatTasks = require('./teamChatTasks');
 const { Membership, Account } = require('../saas/models');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { validId, failure } = require('../saas/access');
@@ -40,7 +41,9 @@ async function context(req) {
       !validId(me) || String(req.saas?.membership?.localUserId) !== me ||
       !hasModule(req.user, 'teamChat')) throw forbidden();
   const canProject = hasModule(req.user, 'projects');
-  const canAssign = canProject && ['owner', 'admin'].includes(req.saas.membership.role);
+  const managesTeam = ['owner', 'admin'].includes(req.saas.membership.role);
+  const canAssign = canProject && managesTeam;
+  const canUseTasks = hasModule(req.user, 'production');
   // Never derive the directory from client logins, invitation email or supplied IDs.
   const memberships = await Membership.find({ workspaceId: studio._id, state: 'active' })
     .select('accountId localUserId role createdAt').lean();
@@ -64,7 +67,8 @@ async function context(req) {
     }
   }
   if (!members.has(me)) throw forbidden();
-  return { me, members, frozenMembers, canProject, canAssign, sessionId: req.sessionId };
+  return { me, members, frozenMembers, canProject, canAssign, canUseTasks,
+    canAssignTask: canUseTasks && managesTeam, sessionId: req.sessionId };
 }
 
 function assignees(ctx, channel) {
@@ -136,6 +140,7 @@ const stickerLabels = new Set(['Love it', 'Great shot', 'On my way', 'Thank you'
 const mediaLabel = { voice: 'Voice message', image: 'Photo', video: 'Video', audio: 'Audio', file: 'File' };
 
 function preview(row) {
+  if (row.kind === 'task') return 'Task · ' + row.text;
   if (row.kind === 'sticker') return 'Sticker · ' + row.text;
   const label = mediaLabel[row.attachment?.kind] || (row.kind === 'poll' ? 'Poll' : row.kind === 'meeting' ? 'Meeting' : '');
   const text = row.text?.replace(/\s+/g, ' ').trim();
@@ -155,7 +160,7 @@ async function memberReads(ctx, peers) {
   return new Map(reads.map(read => [read._id.slice(prefix.length), read]));
 }
 
-async function listRooms(ctx, key, peers, pointers, liveProjects) {
+async function listRooms(ctx, key, peers, pointers, liveProjects, { alertsOnly = false } = {}) {
   const permitted = [{ _id: /^ch_/ }, { _id: { $in: ['general', ...peers.keys()] } }];
   if (ctx.canProject) permitted.push({ _id: /^project_/ });
   const channels = await Channel.find({ $or: permitted }).lean();
@@ -193,7 +198,8 @@ async function listRooms(ctx, key, peers, pointers, liveProjects) {
   const active = channels.filter(c => c.latest && visible.has(c._id) &&
     String(c.latest) > String(pointers.get(c._id)?.clearedThrough || ''));
   const match = { hiddenFor: { $ne: new Types.ObjectId(ctx.me) } };
-  const project = { room: 1, createdAt: 1, authorId: 1, kind: 1, 'attachment.kind': 1, text: { $substrCP: ['$text', 0, 100] } };
+  const project = { room: 1, createdAt: 1, authorId: 1 };
+  if (!alertsOnly) Object.assign(project, { kind: 1, 'attachment.kind': 1, text: { $substrCP: ['$text', 0, 100] } });
   const latest = active.length ? await Post.aggregate([
     { $match: { ...match, _id: { $in: active.map(c => c.latest) }, room: { $in: active.map(c => c._id) } } },
     { $project: project },
@@ -215,13 +221,15 @@ async function listRooms(ctx, key, peers, pointers, liveProjects) {
   for (const post of latest) {
     const room = visible.get(post.room);
     room.latest = String(post._id);
-    room.preview = preview(post);
+    if (!alertsOnly) room.preview = preview(post);
     room.updatedAt = post.createdAt;
     room.unread = String(post.authorId) !== ctx.me && room.latest > String(pointers.get(post.room)?.latest || '');
   }
   for (const [key, room] of visible) {
     if (!room.latest && pointers.get(key)?.clearedThrough) room.cleared = true;
   }
+  if (alertsOnly) return rooms.map(({ key, latest, unread, updatedAt, muted, archived }) =>
+    ({ key, latest, unread, updatedAt: updatedAt ?? null, muted, archived }));
   return rooms.sort(byNewest);
 }
 
@@ -237,7 +245,7 @@ function pollSummary(poll, me) {
   return { options, multiple: poll.multiple, voters: voters.size, closed: poll.closed };
 }
 
-function present(ctx, post, parent) {
+function present(ctx, post, parent, tasks) {
   const author = p => ctx.members.get(String(p.authorId))?.name || 'Former member';
   // Resolve contact cards at read time so removed teammates lose their link.
   const contact = post.kind === 'contact' && ctx.members.get(String(post.teammateId));
@@ -251,7 +259,7 @@ function present(ctx, post, parent) {
   return {
     id: String(post._id), authorId: String(post.authorId), author: author(post), text: post.text, kind: post.kind,
     createdAt: post.createdAt, editedAt: post.editedAt, pinned: post.pinned,
-    meeting: post.meeting, reactions: [...reactions.values()],
+    meeting: post.meeting, task: tasks?.get(String(post._id)), reactions: [...reactions.values()],
     starred: Boolean(post.stars?.some(id => String(id) === ctx.me)),
     forwarded: post.forwarded === true,
     contact: contact ? { id: contact.id, name: contact.name } : undefined,
@@ -266,11 +274,22 @@ function present(ctx, post, parent) {
   };
 }
 
+function directPeers(ctx) {
+  return new Map([...ctx.members.values()].filter(m => m.id !== ctx.me)
+    .map(m => [dmKey(ctx.me, m.id), m]));
+}
+
+// The background alert feed has no selected room, post content or read side effects.
+async function alertRooms(ctx, liveProjects = []) {
+  const peers = directPeers(ctx);
+  return listRooms(ctx, '', peers, await memberReads(ctx, peers), liveProjects, { alertsOnly: true });
+}
+
 async function conversation(ctx, params, liveProjects = []) {
   const key = params.room ?? 'general';
-  const peers = new Map([...ctx.members.values()].filter(m => m.id !== ctx.me)
-    .map(m => [dmKey(ctx.me, m.id), m]));
-  const directory = { me: ctx.me, canAssign: ctx.canAssign, canProject: ctx.canProject, members: [...ctx.members.values()] };
+  const peers = directPeers(ctx);
+  const directory = { me: ctx.me, canAssign: ctx.canAssign, canAssignTask: ctx.canAssignTask,
+    canProject: ctx.canProject, members: [...ctx.members.values()] };
   // The default view must keep the directory and DM picker usable if the
   // caller is no longer in General. Never auto-open another private chat.
   let initialRooms;
@@ -296,6 +315,7 @@ async function conversation(ctx, params, liveProjects = []) {
   if (params.filter === 'polls') criteria.kind = 'poll';
   if (params.filter === 'pinned') criteria.pinned = true;
   if (params.filter === 'meetings') criteria.kind = 'meeting';
+  if (params.filter === 'tasks') criteria.kind = 'task';
   const [rooms, rows] = await Promise.all([initialRooms || listRooms(ctx, key, peers, pointers, liveProjects),
     Post.find(criteria).sort({ _id: after ? 1 : -1 }).limit(51).lean()]);
   const room = rooms.find(item => item.key === key);
@@ -316,10 +336,11 @@ async function conversation(ctx, params, liveProjects = []) {
   const ids = page.map(row => row.replyTo).filter(id => id && (!cutoff || String(id) > String(cutoff)));
   const parents = ids.length ? await Post.find({ room: dbKey, _id: { $in: ids }, hiddenFor: { $ne: ctx.me } }).select('authorId text attachment.kind').lean() : [];
   const replies = new Map(parents.map(post => [String(post._id), post]));
+  const tasks = await chatTasks.summaries(ctx, page);
   return { ...directory, unreadStart,
     rooms, room, hasMore: after ? !atBoundary && page.length > 0 : rows.length > 50,
     hasNewer: after ? rows.length > 50 : Boolean(before) && !room.cleared,
-    messages: page.map(row => present(ctx, row, replies.get(String(row.replyTo)))) };
+    messages: page.map(row => present(ctx, row, replies.get(String(row.replyTo)), tasks)) };
 }
 
 async function createChannel(ctx, body) {
@@ -371,6 +392,7 @@ async function append(ctx, record, session, extra = {}) {
   // Check again in the same transaction that updates the room's latest
   // message. Concurrent membership edits invalidate a stale write on retry.
   if (channelsAccess.isChannel(record.room)) await channelsAccess.checkAccess(ctx, record.room, session);
+  if (record.task) await chatTasks.create(ctx, record, session);
   const [post] = await Post.create([{ ...record, authorId: ctx.me }], { session });
   await Channel.updateOne({ _id: record.room }, { $set: {
     latest: post._id, lastAuthor: ctx.me, ...extra,
@@ -419,7 +441,7 @@ async function forwardText(ctx, source) {
 }
 
 async function send(ctx, body) {
-  fields(body, ['room', 'text', 'nonce', 'meeting', 'replyTo', 'poll', 'forward', 'sticker', 'teammateId']);
+  fields(body, ['room', 'text', 'nonce', 'meeting', 'replyTo', 'poll', 'forward', 'sticker', 'teammateId', 'task']);
   const history = await memberHistory(ctx, body.room);
   const { room } = history;
   const { nonce, replyTo } = body;
@@ -427,16 +449,17 @@ async function send(ctx, body) {
   const forwarded = body.forward !== undefined;
   if (forwarded && Object.keys(body).length !== 3) throw invalid();
   const { sticker, teammateId } = body;
-  if ([body.poll, body.meeting, sticker, teammateId].filter(v => v !== undefined).length > 1) throw invalid();
+  if ([body.poll, body.meeting, sticker, teammateId, body.task].filter(v => v !== undefined).length > 1) throw invalid();
+  const task = body.task === undefined ? undefined : chatTasks.prepare(ctx, body.room, body.task);
   if ((sticker !== undefined || teammateId !== undefined) && body.text !== undefined) throw invalid();
   if (sticker !== undefined && !stickerLabels.has(sticker)) throw invalid('Choose a studio sticker.');
   if (teammateId !== undefined && !ctx.members.has(teammateId)) throw unavailable();
   const poll = body.poll === undefined ? undefined : pollInput(body.poll);
   const meeting = body.meeting === undefined ? undefined : meetingInput(body.meeting);
-  const kind = meeting ? 'meeting' : poll ? 'poll' : sticker ? 'sticker' : teammateId ? 'contact' : 'message';
+  const kind = task ? 'task' : meeting ? 'meeting' : poll ? 'poll' : sticker ? 'sticker' : teammateId ? 'contact' : 'message';
   const text = forwarded ? await forwardText(ctx, body.forward) : sticker || (teammateId ? 'Team contact' :
-    clean(body.text, meeting ? 140 : poll ? 200 : 4000));
-  const record = { room, nonce, text, meeting, replyTo, poll, forwarded, kind, teammateId };
+    clean(body.text, meeting ? 140 : poll || task ? 200 : 4000));
+  const record = { room, nonce, text, meeting, replyTo, poll, forwarded, kind, teammateId, task };
   const dedupe = { room, authorId: ctx.me, nonce };
   const parent = replyTo ? await Post.findOne(history.where(replyTo)).lean() : null;
   if (replyTo !== undefined && !parent) throw unavailable();
@@ -454,12 +477,13 @@ async function send(ctx, body) {
   if (history.cleared(post._id) || post.hiddenFor?.some(id => String(id) === ctx.me)) throw unavailable();
   if (post.attachment || post.kind !== record.kind || String(post.teammateId) !== String(teammateId) ||
       Boolean(post.forwarded) !== forwarded ||
+      String(post.task?.assigneeId) !== String(task?.assigneeId) || post.task?.dueDate !== task?.dueDate ||
       post.poll?.multiple !== poll?.multiple || JSON.stringify(post.poll?.options) !== JSON.stringify(poll?.options) ||
       post.text !== text || String(post.replyTo) !== String(replyTo) ||
       post.meeting?.start?.getTime() !== meeting?.start?.getTime() ||
       post.meeting?.minutes !== meeting?.minutes || post.meeting?.url !== meeting?.url)
     throw failure(409, 'That send request has already been used.');
-  return { message: present(ctx, post, parent) };
+  return { message: present(ctx, post, parent, await chatTasks.summaries(ctx, [post])) };
 }
 
 async function markRead(ctx, body) {
@@ -522,7 +546,7 @@ async function change(ctx, id, body) {
   if (body.hidden) return { ok: true };
   const parent = updated.replyTo && !history.cleared(updated.replyTo) && await Post.findOne(history.where(String(updated.replyTo)))
     .select('authorId text attachment.kind').lean();
-  return { message: present(ctx, updated, parent) };
+  return { message: present(ctx, updated, parent, await chatTasks.summaries(ctx, [updated])) };
 }
 
 async function remove(ctx, id, key) {
@@ -541,5 +565,5 @@ async function remove(ctx, id, key) {
   return { ok: true };
 }
 
-module.exports = { resolveRoom, memberHistory, append, present, context, conversation, clearConversation,
+module.exports = { resolveRoom, memberHistory, append, present, context, conversation, alertRooms, clearConversation,
   createChannel, projects, projectTeam, assign, send, markRead, change, remove };

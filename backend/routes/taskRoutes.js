@@ -24,6 +24,8 @@ const wrap = (fn) => async (req, res) => {
 async function saveTaskEdit(task, patch, session) {
   const body = patch || { status: task.status === "completed" ? "pending" : "completed" };
   const values = taskValues({ ...body, lead: task.lead }, task.toObject());
+  if (task.chatAssignment && values.assignee)
+    throw Object.assign(new Error("This task is assigned to a workspace teammate."), { status: 400 });
   await validateTaskLinks(values, session);
   const completedNow = task.status !== "completed" && values.status === "completed";
   if (session) {
@@ -78,6 +80,8 @@ router.patch(
     const task = await Task.findById(req.params.id);
     if (!task) return res.status(404).json({ error: "Task not found." });
     const patch = req.body && Object.keys(req.body).length ? req.body : null;
+    if (patch && Object.keys(patch).some(key => key === 'chatAssignment' || key.startsWith('chatAssignment.')))
+      return res.status(400).json({ error: "Workspace assignments are set in Team chat." });
     const updatesStatus = !patch || Object.hasOwn(patch, "status") || Object.hasOwn(patch, "productionStage");
     const result = task.lead && updatesStatus
       ? await Task.db.transaction(async session => {

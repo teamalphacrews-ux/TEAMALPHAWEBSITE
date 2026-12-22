@@ -56,7 +56,7 @@ function current(space, member, members) {
   return call;
 }
 
-function state(ctx) {
+function state(ctx, { alerts = false } = {}) {
   const call = current(namespace(ctx), ctx.me, ctx.members);
   if (!call) return { id: null };
   const caller = call.caller === ctx.me;
@@ -65,6 +65,7 @@ function state(ctx) {
   const peer = ctx.members.get(caller ? call.recipient : call.caller);
   return {
     id: call.id, phase: call.phase, kind: call.kind, incoming: !caller, peer: { id: peer.id, name: peer.name },
+    ...(alerts && !caller && call.phase === 'ringing' ? { expiresAt: call.started + ringMs } : {}),
   };
 }
 

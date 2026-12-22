@@ -1,6 +1,6 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bold, CalendarPlus, Camera, ChartNoAxesColumn, Code, FileText, Images, Italic, MapPin, Mic, Plus,
-  ContactRound, IndianRupee, SendHorizontal, Smile, Sticker, Strikethrough, X } from 'lucide-react';
+import { Bold, CalendarPlus, Camera, Code, FileText, Images, Italic, MapPin, Mic, Plus,
+  ContactRound, ListTodo, SendHorizontal, Smile, Sticker, Strikethrough, X } from 'lucide-react';
 import { OperationsModal } from '../operations/OperationsUI';
 import StudioButton from '../common/StudioButton';
 import { useMemberColor } from './chatColors';
@@ -10,13 +10,13 @@ import { chatRequest, failureText } from './chatData';
 
 const attachments = [
   ['photo', 'Photo or video', Images], ['camera', 'Camera', Camera], ['file', 'Document', FileText],
-  ['voice', 'Voice message', Mic], ['poll', 'Poll', ChartNoAxesColumn], ['meeting', 'Schedule meeting', CalendarPlus],
+  ['voice', 'Voice message', Mic], ['meeting', 'Create meeting', CalendarPlus], ['task', 'Assign task', ListTodo],
   ['location', 'Location', MapPin], ['teammate', 'Teammate', ContactRound], ['sticker', 'Stickers', Sticker],
 ];
 
-export function ShareDialog({ close, open }) {
+export function ShareDialog({ close, open, canAssignTask }) {
   return <OperationsModal title="Share in chat" className="tc-sheet" onClose={close}>
-    <div className="tc-add-grid">{attachments.map(([mode, label, icon]) =>
+    <div className="tc-add-grid">{attachments.filter(([mode]) => mode !== 'task' || canAssignTask).map(([mode, label, icon]) =>
       <button type="button" key={mode} onClick={() => open(mode)}>
         <span>{createElement(icon, { size: 22 })}</span>{label}
       </button>)}</div>
@@ -77,7 +77,7 @@ function useTyping(room) {
 }
 
 const styles = [['*', 'Bold', Bold], ['_', 'Italic', Italic], ['~', 'Strikethrough', Strikethrough], ['`', 'Code', Code]];
-export default function Composer({ room, onSend, drafts, reply, clearReply, inputRef, open, phone }) {
+export default function Composer({ room, onSend, drafts, reply, clearReply, inputRef, open, phone, canAssignTask }) {
   const quoted = useMemberColor(reply?.authorId);
   const [text, setText] = useState(() => drafts.get(room.key) || '');
   const [busy, setBusy] = useState(false);
@@ -157,8 +157,8 @@ export default function Composer({ room, onSend, drafts, reply, clearReply, inpu
                 (event.ctrlKey || event.metaKey || window.matchMedia('(pointer: fine)').matches)) submit(event);
             }} />
         </div>
-        {phone && !text.trim() && <IconButton icon={IndianRupee} label="Insert rupee symbol" disabled={busy}
-          onClick={() => { inputRef.current.focus({ preventScroll: true }); insert('₹'); focus(); }} />}
+        {canAssignTask && !text.trim() && <IconButton icon={ListTodo} label="Assign task" disabled={busy}
+          aria-haspopup="dialog" onClick={() => open('task')} />}
         {!text.trim() && <IconButton icon={Camera} label="Camera" disabled={busy} onClick={() => open('camera')} />}
         {text.trim() ? <button className="tc-send" aria-label="Send message" disabled={busy} type="submit"><SendHorizontal size={20} /></button> :
           <button className="tc-send" aria-label="Voice message" type="button" title="Voice message"

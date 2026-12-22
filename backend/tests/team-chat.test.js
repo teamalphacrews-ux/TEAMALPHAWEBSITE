@@ -8,7 +8,7 @@ test('internal team chat with real workspace sessions', {
   skip: !process.env.STUDIO_AUDIT_MONGOD && 'Requires a disposable local Mongo replica set',
 }, async t => {
   await require('./platformRegistry').startRegistry(t);
-  Object.assign(process.env, { SAAS_ENABLED: 'true', JWT_SECRET: randomUUID(), FRONTEND_URL: 'https://example.test' });
+  Object.assign(process.env, { SAAS_ENABLED: 'true', JWT_SECRET: randomUUID(), BACKUP_SECRET: randomUUID(), FRONTEND_URL: 'https://example.test' });
   require('../saas/tenantModels').installTenantModels();
   const { Account, Membership, Workspace } = require('../saas/models');
   const { issueSession, provisionWorkspace, localMember } = require('../saas/service');
@@ -18,6 +18,8 @@ test('internal team chat with real workspace sessions', {
   app.use(express.json(), require('../saas/access').createWorkspaceMiddleware());
   app.use('/api/team-chat', require('../middleware/auth'), require('../middleware/requireAdmin'),
     require('../middleware/requireTeamChat'), require('../routes/teamChatRoutes'));
+  require('../models/Photographer'); // Task listings populate the crew reference.
+  app.use('/api/tasks', require('../routes/taskRoutes'));
   app.use('/api', require('../routes/contactRoutes'));
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -590,6 +592,7 @@ test('internal team chat with real workspace sessions', {
     assert.equal((await view(manager, room)).messages.at(-1).text, 'Lighting plan');
     await view(chatOnly, room, 403);
     await post(chatOnly, room, 'No access', {}, 403);
+    await post(owner, room, 'Private request', { task: { assigneeId: chatOnly.user.id } }, 400);
     await api(chatOnly, path, undefined, 403);
     await api(chatOnly, 'team-chat/projects', undefined, 403);
     const matches = await api(manager, 'team-chat/projects?q=Private');
@@ -620,6 +623,63 @@ test('internal team chat with real workspace sessions', {
     assert.deepEqual((await api(owner, path)).assignees, []);
   });
 
+  await t.test('background alerts contain only authorized room metadata and preserve unread state', async () => {
+    const path = 'team-chat/alerts';
+    await api(null, path, undefined, 401);
+    await api(noChat, path, undefined, 403);
+    const { key } = await api(owner, 'team-chat/channels', {
+      name: 'Private alerts', memberIds: [owner.user.id, staff.user.id],
+    });
+    const { message } = await post(owner, key, 'Private post contents');
+    await api(staff, 'team-chat/preferences', { room: key, muted: true }, 200, 'PATCH');
+    await api(staff, 'team-chat/preferences', { room: key, archived: true }, 200, 'PATCH');
+    const before = Date.now();
+    const feed = await api(staff, path);
+    assert.deepEqual(Object.keys(feed).sort(), ['call', 'me', 'rooms', 'serverTime']);
+    assert.equal(feed.me, staff.user.id);
+    assert.deepEqual(feed.call, { id: null });
+    assert.ok(Number.isSafeInteger(feed.serverTime) && feed.serverTime >= before && feed.serverTime <= Date.now());
+    for (const room of feed.rooms) {
+      assert.deepEqual(Object.keys(room).sort(), ['archived', 'key', 'latest', 'muted', 'unread', 'updatedAt']);
+    }
+    assert.doesNotMatch(JSON.stringify(feed), /Private alerts|Private post contents|Crew|Owner|@example\.test/);
+    const current = await view(staff, key);
+    assert.ok(Number.isSafeInteger(current.serverTime) && current.serverTime >= feed.serverTime);
+    assert.ok(current.room.unread);
+    assert.deepEqual(feed.rooms.find(r => r.key === key), {
+      key, latest: message.id, updatedAt: current.room.updatedAt, muted: true, archived: true, unread: true,
+    });
+    assert.equal((await api(owner, path)).rooms.find(r => r.key === key).unread, false);
+    for (const actor of [manager, chatOnly, south]) {
+      const denied = await api(actor, path + '?room=' + key);
+      assert.ok(!denied.rooms.some(r => r.key === key || r.latest === message.id));
+    }
+  });
+
+  await t.test('only an incoming unanswered call exposes the original ring deadline in both feeds', async () => {
+    const path = 'team-chat/alerts';
+    const before = Date.now();
+    const { id } = await api(owner, 'team-chat/calls', { action: 'ring', room: 'dm_' + staff.user.id, kind: 'video' });
+    const latestDeadline = Date.now() + 40000;
+    try {
+      const { call, serverTime } = await api(staff, path);
+      assert.ok(Number.isSafeInteger(call.expiresAt) && call.expiresAt >= before + 40000 &&
+        call.expiresAt <= latestDeadline && call.expiresAt > serverTime);
+      assert.deepEqual(call, { id, phase: 'ringing', incoming: true, kind: 'video',
+        peer: { id: owner.user.id, name: 'Owner' }, expiresAt: call.expiresAt });
+      assert.deepEqual((await view(staff, 'general')).call, call);
+      assert.equal((await api(owner, path)).call.expiresAt, undefined);
+      for (const actor of [manager, south]) assert.deepEqual((await api(actor, path)).call, { id: null });
+      await api(staff, 'team-chat/calls', { action: 'accept', id });
+      const answered = await api(staff, path);
+      assert.equal(answered.call.phase, 'joining');
+      assert.equal(answered.call.expiresAt, undefined);
+    } finally {
+      await api(owner, 'team-chat/calls', { action: 'end', id });
+    }
+    assert.deepEqual((await api(staff, path)).call, { id: null });
+  });
+
   await t.test('group calls are discoverable only by authorized studio members without exposing signaling', async () => {
     const room = 'general';
     const start = { action: 'start', room, kind: 'voice' };
@@ -628,7 +688,9 @@ test('internal team chat with real workspace sessions', {
     await groupCall(owner, { ...start, room: 'dm_' + staff.user.id }, 400);
     await groupCall(owner, { ...start, kind: 'other' }, 400);
     await groupCall(staff, { ...start, userId: owner.user.id }, 400);
+    const before = Date.now();
     const a = await groupCall(owner, start);
+    const after = Date.now();
     assert.deepEqual(a.peers, []);
     assert.ok(a.id && a.self);
     const join = { action: 'join', room, id: a.id };
@@ -639,8 +701,15 @@ test('internal team chat with real workspace sessions', {
     assert.equal(b.peers[0].key, a.self);
     assert.equal(b.peers[0].id, owner.user.id);
     const c = await groupCall(manager, join);
-    const summary = { id: a.id, kind: 'voice', count: 3, limit: 12 };
     const inbox = await view(chatOnly, room);
+    const { startedAt } = inbox.room.groupCall;
+    assert.ok(Number.isSafeInteger(startedAt) && startedAt >= before && startedAt <= after);
+    const summary = { id: a.id, kind: 'voice', count: 3, limit: 12, startedAt, joined: false };
+    const alerts = async who => (await api(who, 'team-chat/alerts')).rooms.find(r => r.key === room).groupCall;
+    assert.deepEqual(await alerts(chatOnly), summary);
+    assert.deepEqual(await alerts(owner), { ...summary, joined: true });
+    assert.deepEqual(await alerts(staff), { ...summary, joined: true });
+    assert.equal(await alerts(south), undefined);
     assert.equal(inbox.groupCallLimit, summary.limit);
     assert.deepEqual(inbox.room.groupCall, summary);
     assert.deepEqual(inbox.rooms.find(r => r.key === room).groupCall, summary);
@@ -649,6 +718,7 @@ test('internal team chat with real workspace sessions', {
     const leave = self => ({ action: 'leave', id: a.id, self, room });
     await groupCall(chatOnly, leave(a.self), 409);
     await groupCall(owner, leave(a.self));
+    assert.deepEqual(await alerts(owner), { ...summary, count: 2 });
     assert.equal((await view(staff, room)).room.groupCall.count, 2);
     await groupCall(staff, leave(b.self));
     await groupCall(manager, leave(c.self));
@@ -668,6 +738,10 @@ test('internal team chat with real workspace sessions', {
     const directory = await view(manager, 'general');
     assert.equal(directory.rooms.find(r => r.key === room).groupCall.id, call.id);
     assert.equal(directory.rooms.find(r => r.key === channel).groupCall.id, other.id);
+    const feed = await api(manager, 'team-chat/alerts');
+    assert.deepEqual(feed.rooms.find(r => r.key === room).groupCall, directory.rooms.find(r => r.key === room).groupCall);
+    assert.ok(!(await api(chatOnly, 'team-chat/alerts')).rooms.some(r => r.key === room));
+    assert.ok(!(await api(south, 'team-chat/alerts')).rooms.some(r => r.key === room));
     const restricted = await view(chatOnly, channel);
     assert.equal(restricted.room.groupCall.id, other.id);
     assert.ok(!JSON.stringify(restricted).includes(call.id));
@@ -703,6 +777,132 @@ test('internal team chat with real workspace sessions', {
     await api(staff, 'team-chat/messages/' + sticker.id + '?room=general', undefined, 200, 'DELETE');
   });
 
+  const supervisor = await member('Supervisor', ['teamChat', 'production'], 'admin');
+  const artist = await member('Artist', ['teamChat', 'production']);
+  const assign = (actor, room, assigneeId, status = 200) =>
+    post(actor, room, 'Review footage', { task: { assigneeId } }, status);
+  const board = actor => api(actor, 'tasks');
+  const edit = (actor, id, patch, status) => api(actor, 'tasks/' + id, patch, status, 'PATCH');
+
+  await t.test('assignments require both management role and Tasks access, with an eligible recipient in the room', async () => {
+    for (const actor of [owner, supervisor]) assert.equal((await view(actor, 'general')).canAssignTask, true);
+    for (const actor of [artist, manager, chatOnly]) {
+      assert.equal((await view(actor, 'general')).canAssignTask, false);
+      await assign(actor, 'general', staff.user.id, 403);
+    }
+    await assign(noChat, 'general', staff.user.id, 403);
+    await api(chatOnly, 'tasks', undefined, 403);
+    for (const id of [owner.user.id, south.user.id, noChat.user.id, 'invalid', null, { id: artist.user.id }])
+      await assign(owner, 'general', id, 400);
+    await assign(owner, 'dm_' + artist.user.id, staff.user.id, 400);
+    const { key } = await api(owner, 'team-chat/channels', {
+      name: 'Task access', memberIds: [owner.user.id, staff.user.id],
+    });
+    await assign(owner, key, artist.user.id, 404);
+    await assign(supervisor, key, staff.user.id, 404);
+    assert.deepEqual((await view(owner, key)).messages, []);
+    assert.deepEqual(await board(owner), []);
+  });
+
+  await t.test('chat tasks validate calendar dates, titles and fields before writing', async () => {
+    const task = { assigneeId: artist.user.id };
+    for (const dueDate of ['2027-02-29', '2027-04-31', '2026-12-22T10:00:00Z', '', 123, null])
+      await post(owner, 'general', 'Edit film', { task: { ...task, dueDate } }, 400);
+    for (const field of [{ assignedBy: staff.user.id }, { name: 'Override' }, { clientVisible: true }, { taskId: south.user.id }])
+      await post(owner, 'general', 'Edit film', { task: { ...task, ...field } }, 400);
+    await post(owner, 'general', 'Edit film', { task, poll: { options: ['A', 'B'] } }, 400);
+    for (const title of [' ', 'a'.repeat(201)]) await post(owner, 'general', title, { task }, 400);
+    assert.deepEqual(await board(owner), []);
+    assert.deepEqual((await api(owner, 'team-chat?room=general&filter=tasks')).messages, []);
+  });
+
+  await t.test('simultaneous direct assignments create one internal task and one card for that studio', async () => {
+    const room = 'dm_' + artist.user.id;
+    const task = { assigneeId: artist.user.id, dueDate: '2028-02-29' };
+    const nonce = randomUUID();
+    const send = () => post(owner, room, 'Colour grade', { task, nonce });
+    const [{ message }, retry] = await Promise.all([send(), send()]);
+    assert.equal(retry.message.id, message.id);
+    assert.equal(message.kind, 'task');
+    const id = message.task.editId;
+    assert.match(id, /^[a-f0-9]{24}$/);
+    assert.deepEqual(message.task, { ...task, name: 'Artist', status: 'pending', editId: id });
+    await post(owner, room, 'Colour grade', { nonce, task: { ...task, dueDate: '2028-03-01' } }, 409);
+    await post(owner, room, 'Different title', { nonce, task }, 409);
+    await post(owner, room, 'Colour grade', { nonce }, 409);
+    const inbox = await api(artist, 'team-chat?room=dm_' + owner.user.id + '&filter=tasks');
+    assert.deepEqual(inbox.messages.map(m => m.task), [message.task]);
+    const tasks = await board(artist);
+    assert.equal(tasks.length, 1);
+    const [saved] = tasks;
+    assert.equal(saved._id, id);
+    assert.equal(saved.title, 'Colour grade');
+    assert.equal(saved.clientVisible, false);
+    assert.equal(saved.lead, null);
+    assert.equal(saved.assignee, undefined, 'crew fields remain hidden');
+    assert.equal(saved.dueDate.slice(0, 10), task.dueDate);
+    assert.deepEqual(saved.chatAssignment, { assigneeId: artist.user.id, assignedBy: owner.user.id, name: 'Artist' });
+    assert.deepEqual(await board(south), []);
+    await edit(south, id, { status: 'completed' }, 404);
+    await edit(chatOnly, id, { status: 'completed' }, 403);
+    await edit(owner, id, { chatAssignment: null }, 400);
+    await edit(owner, id, { 'chatAssignment.assigneeId': staff.user.id }, 400);
+    const reassignment = await edit(owner, id, { assignee: staff.user.id }, 400);
+    assert.match(reassignment.error, /workspace teammate/);
+    await edit(owner, id, { clientVisible: true, lead: staff.user.id }, 400);
+    await change(owner, message.id, { room, text: 'Edited in chat' }, 400);
+    const done = await edit(artist, id, { status: 'completed' });
+    assert.deepEqual(done.chatAssignment, saved.chatAssignment);
+    assert.equal((await send()).message.task.status, 'completed');
+    assert.equal((await view(owner, room)).messages.at(-1).task.status, 'completed');
+    assert.equal((await board(owner)).length, 1);
+  });
+
+  await t.test('admin group assignments tag one member, preserve the shared title and expose only permitted actions', async () => {
+    const { key: room } = await api(owner, 'team-chat/channels', {
+      name: 'Review group', memberIds: [owner.user.id, supervisor.user.id, artist.user.id, chatOnly.user.id],
+    });
+    const nonce = randomUUID();
+    const send = (actor, status) => post(supervisor, room, 'Select frames', { nonce, task: { assigneeId: actor.user.id } }, status);
+    const { message } = await send(chatOnly);
+    const id = message.task.editId;
+    assert.ok(id);
+    await send(artist, 409);
+    assert.equal((await board(owner)).filter(task => task.title === 'Select frames').length, 1);
+    const updated = await edit(supervisor, id, { title: 'Private revision', productionStage: 'Delivered' });
+    assert.equal(updated.chatAssignment.assignedBy, supervisor.user.id);
+    assert.equal(updated.status, 'completed');
+    for (const actor of [chatOnly, artist]) {
+      const [card] = (await view(actor, room)).messages;
+      assert.equal(card.text, 'Select frames');
+      assert.deepEqual(card.task, { name: 'Editor', assigneeId: chatOnly.user.id, status: 'completed' });
+      assert.doesNotMatch(JSON.stringify(card), /Private revision/);
+    }
+    const starred = await change(owner, message.id, { room, starred: true });
+    assert.equal(starred.message.task.editId, id);
+    await api(owner, 'tasks/' + id, undefined, 200, 'DELETE');
+    const unavailable = (await view(supervisor, room)).messages[0].task;
+    assert.equal(unavailable.status, 'unavailable');
+    assert.equal(unavailable.editId, undefined);
+    assert.equal((await send(chatOnly)).message.task.status, 'unavailable');
+    assert.ok(!(await board(owner)).some(task => task._id === id));
+  });
+
+  await t.test('failure to persist the card rolls back the task and the same submission can be retried', async check => {
+    const { Post } = require('../models/TeamChat');
+    const model = runInWorkspace(workspace, () => Post.db.models.TeamPost);
+    const nonce = randomUUID();
+    const { key } = await api(owner, 'team-chat/channels', { name: 'Assignment retries' });
+    const send = status => post(owner, key, 'Reshoot', { nonce, task: { assigneeId: artist.user.id } }, status);
+    check.mock.method(console, 'error', () => {});
+    const create = check.mock.method(model, 'create', async () => { throw new Error('Simulated post failure'); }, { times: 1 });
+    await send(503);
+    assert.equal(create.mock.callCount(), 1);
+    assert.ok(!(await board(owner)).some(task => task.title === 'Reshoot'));
+    const { message } = await send(200);
+    assert.deepEqual((await board(owner)).filter(task => task.title === 'Reshoot').map(task => task._id), [message.task.editId]);
+  });
+
   await t.test('frozen and removed members cannot write with a previously valid session', async () => {
     await api(staff, 'team-chat/typing', { room: 'general', active: true });
     const call = await groupCall(staff, { action: 'start', room: 'general', kind: 'voice' });
@@ -710,6 +910,7 @@ test('internal team chat with real workspace sessions', {
     assert.equal(joined.peers[0].id, staff.user.id);
     const heartbeat = { action: 'heartbeat', room: 'general', id: call.id, self: call.self, muted: false, cameraOff: true };
     await Account.updateOne({ _id: staff.user.accountId }, { $set: { frozen: true } });
+    await assign(owner, 'general', staff.user.id, 400);
     await post(staff, 'general', 'Frozen', {}, 403);
     await groupCall(staff, heartbeat, 403);
     assert.deepEqual((await groupCall(owner, { ...heartbeat, self: joined.self })).peers, []);
@@ -719,6 +920,7 @@ test('internal team chat with real workspace sessions', {
     await groupCall(owner, { action: 'leave', room: 'general', id: call.id, self: joined.self });
     assert.ok(!(await view(owner, 'general')).room.groupCall);
     await Membership.updateOne({ workspaceId: workspace._id, localUserId: staff.user.id }, { $set: { state: 'removed' } });
+    await assign(owner, 'general', staff.user.id, 400);
     await view(staff, 'general', 401);
     await groupCall(staff, heartbeat, 401);
     await view(chatOnly, 'dm_' + staff.user.id, 404);

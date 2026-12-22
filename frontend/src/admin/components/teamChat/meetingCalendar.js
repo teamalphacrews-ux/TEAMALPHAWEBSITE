@@ -3,6 +3,16 @@ export function localTimeValue(date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
+// Never let a stale private selection fall back to broadcasting in the group.
+export function meetingDestination(room, peers, audience, teammateId) {
+  if (room.kind === 'dm') {
+    return peers.some(person => 'dm_' + person.id === room.key) ? room.key : null;
+  }
+  if (audience === 'group') return room.key;
+  if (audience === 'person' && peers.some(person => person.id === teammateId)) return 'dm_' + teammateId;
+  return null;
+}
+
 export function meetingLink(input) {
   if (!input || input.length > 500 || /[\s\\]/u.test(input) || !/^https:\/\//i.test(input)) return '';
   try {

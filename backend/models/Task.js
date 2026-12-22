@@ -12,7 +12,16 @@ const taskSchema = new mongoose.Schema({
     productionStage: { type: String, enum: ['Not started', 'In progress', 'Editing', 'In review', 'Awaiting your selection', 'Ready', 'Uploaded to Drive', 'Delivered'], default: 'Not started' },
     clientUpdate: { type: String, default: '' },
     deliveryUrl: { type: String, default: '' },
-    assignee: { type: mongoose.Schema.Types.ObjectId, ref: 'Photographer', default: null }
+    assignee: { type: mongoose.Schema.Types.ObjectId, ref: 'Photographer', default: null },
+    // Workspace memberships and production crew belong to different directories.
+    chatAssignment: {
+        type: new mongoose.Schema({
+            assigneeId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+            assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+            name: { type: String, required: true },
+        }, { _id: false }),
+        immutable: true,
+    }
 }, { timestamps: true });
 
 taskSchema.index({ lead: 1, templateKey: 1 }, { unique: true, partialFilterExpression: { lead: { $type: 'objectId' }, templateKey: { $type: 'string' } } });

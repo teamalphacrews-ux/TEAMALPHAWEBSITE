@@ -43,21 +43,38 @@ const announce = (handler, action) => route(async (ctx, req, res) => {
   return result;
 });
 
-router.get('/updates', updates.wait);
-router.get('/', route(async (ctx, req) => {
-  const view = await chat.conversation(ctx, req.query, calls.group.projectRooms(ctx));
+function withCalls(ctx, view) {
   // The selected room is also an entry in the authorized directory.
   for (const room of view.rooms) {
-    const live = calls.group.state(ctx, room.key);
+    const live = calls.group.state(ctx, room.key, { alerts: true });
     if (live) room.groupCall = live;
   }
-  view.groupCallLimit = calls.group.limit;
-  view.call = await calls.state(ctx);
-  view.typing = view.room ? preferences.typists(ctx, view.room) : [];
+  view.call = calls.state(ctx, { alerts: true });
+  view.serverTime = Date.now();
   return view;
+}
+
+router.get('/updates', updates.wait);
+router.get('/alerts', route(async ctx => {
+  const rooms = await chat.alertRooms(ctx, calls.group.projectRooms(ctx));
+  return withCalls(ctx, { me: ctx.me, rooms });
 }));
-router.post('/calls', announce((ctx, req, res) =>
-  calls.signal(ctx, req.body, () => res.emit('teamChatWaiting')), 'ring'));
+router.get('/', route(async (ctx, req) => {
+  const view = await chat.conversation(ctx, req.query, calls.group.projectRooms(ctx));
+  view.groupCallLimit = calls.group.limit;
+  view.typing = view.room ? preferences.typists(ctx, view.room) : [];
+  return withCalls(ctx, view);
+}));
+router.post('/calls', announce(async (ctx, req, res) => {
+  // Ending a ringing call has no client-supplied room. Wake the verified
+  // recipient promptly so their phone stops ringing when the caller cancels.
+  const previous = req.body?.action === 'end' && calls.state(ctx);
+  const result = await calls.signal(ctx, req.body, () => res.emit('teamChatWaiting'));
+  if (previous?.phase === 'ringing' && !previous.incoming && previous.id === req.body.id) {
+    updates.notify(ctx, 'dm_' + previous.peer.id).catch(() => {});
+  }
+  return result;
+}, 'ring'));
 router.post('/group-calls', announce((ctx, req, res) =>
   calls.group.signal(ctx, req.body, () => res.emit('teamChatWaiting')), 'start'));
 router.patch('/preferences', route((ctx, req) => preferences.setPreference(ctx, req.body)));

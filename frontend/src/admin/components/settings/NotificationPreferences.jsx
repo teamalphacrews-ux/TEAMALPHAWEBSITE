@@ -56,7 +56,7 @@ export default function NotificationPreferences() {
         <StudioButton type="button" onClick={testSound} icon={Volume2} disabled={volume === 0}>Play test sound</StudioButton>
         <span>{volume === 0 ? 'Volume is muted.' : 'Plays once, even when sounds are off or quiet hours are active.'}</span>
       </div>
-      <p className="settings-help">Your device’s volume and silent settings still apply. Your browser may need a click before alerts can play.</p>
+      <p className="settings-help">Team chat rings for direct calls and chimes for messages and group calls while Studio X OS is open and visible. Tap Test sound to enable audio in your browser. Your device’s volume and silent settings still apply.</p>
       {notice && <p className="settings-personal-note" role="status">{notice}</p>}
     </SettingsGroup>
     <SettingsGroup title="Alert categories" description="Choose which studio activity reaches you.">

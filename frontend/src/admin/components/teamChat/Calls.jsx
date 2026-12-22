@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { ChatAlertContext } from './chatAlertContext';
 import { Phone, Video } from 'lucide-react';
 import { OperationsModal } from '../operations/OperationsUI';
 import StudioButton from '../common/StudioButton';
@@ -10,6 +11,7 @@ import { prepareAudioMeter } from './audioLevels';
 import './calls.css';
 
 function CallDialog({ details, me, onStart, onClose }) {
+  const alerts = useContext(ChatAlertContext);
   const { kind, room, invitation, name, id } = details;
   const video = kind === 'video';
   const allowed = Boolean(navigator.mediaDevices?.getUserMedia && window.RTCPeerConnection);
@@ -28,12 +30,14 @@ function CallDialog({ details, me, onStart, onClose }) {
   }, []);
 
   const close = () => {
+    if (invitation) alerts?.dismiss(invitation.id);
     if (session.current) session.current.end();
     else if (invitation) chatRequest('post', '/calls', { data: { action: 'end', id: invitation.id } }).catch(() => {});
     onClose();
   };
   const start = () => {
     if (session.current) return;
+    if (invitation) alerts?.dismiss(invitation.id);
     prepareAudioMeter();
     onStart();
     session.current = directCall({

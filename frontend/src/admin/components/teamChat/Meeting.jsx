@@ -1,15 +1,23 @@
 import { useId, useRef, useState } from 'react';
-import { CalendarPlus, CalendarDays, Video } from 'lucide-react';
+import { CalendarPlus, CalendarDays, ChevronDown, UserRound, UsersRound, Video } from 'lucide-react';
 import { OperationsModal } from '../operations/OperationsUI';
 import { operationError } from '../operations/operationsUtils';
 import StudioButton from '../common/StudioButton';
-import { calendarFile, localTimeValue, meetingLink, prepareMeeting } from './meetingCalendar';
+import { calendarFile, localTimeValue, meetingDestination, meetingLink, prepareMeeting } from './meetingCalendar';
+import { conversationPeers } from './conversationPeers';
 import './meeting.css';
 
 const halfHour = 30 * 60000;
 
-export function MeetingDialog({ onClose, onSchedule, roomTitle }) {
+export function MeetingDialog({ onClose, onSchedule, roomTitle, view }) {
   const formId = useId();
+  const direct = view.room.kind === 'dm';
+  const [audience, setAudience] = useState('group');
+  const [teammateId, setTeammateId] = useState('');
+  const peers = conversationPeers(view);
+  const destination = meetingDestination(view.room, peers, audience, teammateId);
+  const teammate = peers.find(person => person.id === teammateId);
+  const privateName = direct ? roomTitle : teammate?.name;
   const [initialStart] = useState(() =>
     localTimeValue(new Date(Math.ceil((Date.now() + 5 * 60000) / halfHour) * halfHour)));
   const [error, setError] = useState('');
@@ -18,14 +26,14 @@ export function MeetingDialog({ onClose, onSchedule, roomTitle }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || !destination) return;
     const payload = prepareMeeting(Object.fromEntries(new FormData(event.currentTarget)));
     if (payload.error) return setError(payload.error);
     pending.current = true;
     setBusy(true);
     setError('');
     try {
-      await onSchedule(payload);
+      await onSchedule(payload, destination);
       onClose();
     } catch (err) {
       setError(operationError(err, 'Couldn’t schedule this meeting. Check the conversation before trying again.'));
@@ -35,15 +43,43 @@ export function MeetingDialog({ onClose, onSchedule, roomTitle }) {
     }
   }
 
-  return <OperationsModal title="Schedule meeting" className="sx-meeting-dialog" busy={busy} onClose={onClose}
-    description={<>Visible to everyone in <strong>{roomTitle}</strong>. Each person can add it to their calendar.</>}
+  return <OperationsModal title="Create meeting" className="sx-meeting-dialog" busy={busy} onClose={onClose}
+    description={!direct && audience === 'group' ? <>Everyone in <strong>{roomTitle}</strong> will see the invitation.</> :
+      privateName ? <>The invitation goes to your private chat with <strong>{privateName}</strong>.</> :
+        'Choose a teammate for a private invitation.'}
     footer={<>
       <StudioButton type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</StudioButton>
-      <StudioButton type="submit" form={formId} variant="primary" loading={busy} loadingLabel="Scheduling meeting">
+      <StudioButton type="submit" form={formId} variant="primary" disabled={!destination} loading={busy} loadingLabel="Scheduling meeting">
         Schedule meeting
       </StudioButton>
     </>}>
     <form className="sx-meeting-form" onSubmit={submit} id={formId}>
+      {!direct && <fieldset className="sx-meeting-audience" disabled={busy}>
+        <legend>Invite</legend>
+        <div>
+          <label>
+            <input type="radio" name="audience" value="group" checked={audience === 'group'}
+              onChange={() => { setAudience('group'); setTeammateId(''); setError(''); }} />
+            <span><UsersRound size={16} aria-hidden="true" />Whole group</span>
+          </label>
+          <label>
+            <input type="radio" name="audience" value="person" checked={audience === 'person'} disabled={!peers.length}
+              onChange={() => { setAudience('person'); setError(''); }} />
+            <span><UserRound size={16} aria-hidden="true" />One person</span>
+          </label>
+        </div>
+      </fieldset>}
+      {!direct && audience === 'person' && <label className="studio-field sx-meeting-person"><span>Teammate</span>
+        <select className="studio-input" required disabled={busy} value={teammate?.id || ''}
+          onChange={event => { setTeammateId(event.target.value); setError(''); }}>
+          <option value="" disabled>Choose a teammate</option>
+          {peers.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+        </select>
+        <ChevronDown size={18} aria-hidden="true" />
+      </label>}
+      {!destination && (direct || teammateId) && <div role="alert">
+        {direct ? 'This teammate is no longer available.' : 'This teammate is no longer in the chat. Choose another person.'}
+      </div>}
       <label className="studio-field"><span>Meeting title</span>
         <input name="title" className="studio-input" required maxLength={140} disabled={busy} placeholder="Shoot planning" />
       </label>

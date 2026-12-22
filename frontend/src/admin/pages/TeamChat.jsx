@@ -15,18 +15,18 @@ import { Directory, ForwardDialog, IconButton, RoomHeader } from '../components/
 import Composer, { LocationDialog, ShareDialog } from '../components/teamChat/Composer';
 import { CardDialog } from '../components/teamChat/ShareCards';
 import { MediaDialog } from '../components/teamChat/Media';
-import { PollDialog } from '../components/teamChat/MessageTools';
+import { TaskAssignmentDialog } from '../components/teamChat/TaskAssignment';
 import Timeline from '../components/teamChat/Timeline';
 import { MeetingDialog } from '../components/teamChat/Meeting';
+import AlertSoundsDialog from '../components/teamChat/AlertSoundsDialog';
+import { chatSoundsEnabled } from '../components/teamChat/chatAlerts';
+import { phoneQuery, isPhone } from '../components/teamChat/chatViewport';
+import { useStudioPreferences } from '../components/common/StudioPreferences';
 import './studioOperations.css';
 import '../components/teamChat/teamChat.css';
 import '../components/teamChat/phoneChat.css';
 
-const directoryDialogs = new Set(['project', 'dm', 'channel', 'directory']);
-// A phone on its side can be wider than a tablet. Give it the same single-pane
-// navigation and keep the active conversation mounted across rotation.
-const phoneQuery = '(max-width: 768px), (pointer: coarse) and (max-height: 500px) and (max-width: 1024px)';
-const isPhone = () => window.matchMedia(phoneQuery).matches;
+const directoryDialogs = new Set(['project', 'dm', 'channel', 'directory', 'sounds']);
 function observePhone(change) {
   const media = window.matchMedia(phoneQuery);
   media.addEventListener('change', change);
@@ -34,6 +34,7 @@ function observePhone(change) {
 }
 
 function Conversation({ roomKey, choose, selected, writable, drafts }) {
+  const { preferences } = useStudioPreferences();
   const phone = useSyncExternalStore(observePhone, isPhone);
   const { setIsFocusMode } = useOutletContext();
   const reading = phone && selected;
@@ -81,13 +82,20 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
     const resize = () => {
       const viewport = window.visualViewport;
       const height = viewport ? viewport.height + viewport.offsetTop : window.innerHeight;
-      el.style.setProperty('--tc-space', Math.round(height - el.getBoundingClientRect().top) + 'px');
+      const next = Math.round(height - el.getBoundingClientRect().top) + 'px';
+      if (el.style.getPropertyValue('--tc-space') !== next) el.style.setProperty('--tc-space', next);
     };
     resize();
     // Page entry can translate the workspace after its first layout without
     // changing the header's size. Measure again once the transition settles.
     const settled = window.setTimeout(resize, 560);
-    const observer = new ResizeObserver(resize);
+    // Re-entering desktop mode mounts the toolbar while the message list
+    // is being measured. Defer resizing the list to the next layout frame.
+    let frame;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(resize);
+    });
     const tip = document.querySelector('.sx-first-band');
     if (tip) observer.observe(tip);
     observer.observe(document.querySelector('.studio-topbar') || document.body);
@@ -97,6 +105,7 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
     return () => {
       window.clearTimeout(settled);
       observer.disconnect();
+      cancelAnimationFrame(frame);
       window.removeEventListener('resize', resize);
       window.visualViewport?.removeEventListener('resize', resize);
       window.visualViewport?.removeEventListener('scroll', resize);
@@ -176,7 +185,7 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
     {(error || reading) && backButton}
   </div>;
   return <MemberHues.Provider value={memberHues(view.members)}><div ref={panel} className="tc-shell" data-selected={selected} data-phone={phone}>
-    <Directory view={view} drafts={drafts} choose={choose} create={open} writable={writable} phone={phone} />
+    <Directory view={view} drafts={drafts} choose={choose} create={open} writable={writable} phone={phone} sounds={chatSoundsEnabled(preferences)} />
     {!view.room ? <section className="tc-conversation tc-empty-room">
       {reading ? backButton : <p>Choose a conversation or start a new one.</p>}
       <CallControls view={view} writable={writable} refresh={refresh} />
@@ -202,26 +211,31 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
         canRead={selected || !phone} phone={phone} patch={patch} writable={writable} refresh={refresh} /> :
         <div className="tc-log-wrap" role="status">{error ?
           <button className="tc-older" onClick={() => setCursor({})}>Latest messages</button> : 'Loading messages…'}</div>}
-      {writable ? <Composer phone={phone} open={open} room={view.room} onSend={send} drafts={drafts} inputRef={inputRef}
+      {writable ? <Composer phone={phone} open={open} room={view.room} onSend={send} drafts={drafts} inputRef={inputRef} canAssignTask={view.canAssignTask}
         reply={reply} clearReply={() => setReply(null)} /> : <p className="tc-readonly">This workspace is read-only.</p>}
     </section>}
     {dialog && (['channel', 'members', 'directory'].includes(dialog.type) ?
       <MembersDialog key={dialog.type === 'members' ? String(writable && view.room.canManageMembers) : dialog.type}
         type={dialog.type} view={view} writable={writable} close={close} onSave={save}
         choose={key => { close(); choose(key); }} /> :
+      dialog.type === 'sounds' ? <AlertSoundsDialog onClose={close} /> :
       dialog.type === 'profile' ?
       <MemberProfile memberId={dialog.memberId || dialog.message?.id} view={view} close={close}
         choose={key => { close(); choose(key); }} /> :
       ['project', 'dm'].includes(dialog.type) ?
       <Picker type={dialog.type} view={view} choose={key => { close(); choose(key); }} close={close} /> :
-      dialog.type === 'share' ? <ShareDialog open={open} close={close} /> :
+      dialog.type === 'share' ? <ShareDialog open={open} close={close} canAssignTask={writable && view.canAssignTask} /> :
       dialog.type === 'forward' ? <ForwardDialog view={view} item={dialog.message} send={send} onClose={close} /> :
-      dialog.type === 'poll' ? <PollDialog onSend={share} onClose={close} /> :
+      dialog.type === 'task' ? writable && view.canAssignTask && <TaskAssignmentDialog view={view} onAssign={send} onClose={close} /> :
       ['sticker', 'teammate'].includes(dialog.type) ? <CardDialog type={dialog.type} view={view} send={share} close={close} /> :
       dialog.type === 'location' ? <LocationDialog room={view.room} send={share} close={close} /> :
       ['voice', 'photo', 'file', 'camera'].includes(dialog.type) ?
         <MediaDialog mode={dialog.type} onClose={close} onSend={share} /> :
-      dialog.type === 'meeting' ? <MeetingDialog roomTitle={view.room.title} onClose={close} onSchedule={send} /> :
+      dialog.type === 'meeting' ? writable && <MeetingDialog view={view} roomTitle={view.room.title} onClose={close}
+        onSchedule={async (payload, destination) => {
+          await send(payload, destination);
+          if (destination !== roomKey) choose(destination);
+        }} /> :
         <ChangeDialog {...dialog} view={view} close={close} onSave={save} />)}
   </div></MemberHues.Provider>;
 }

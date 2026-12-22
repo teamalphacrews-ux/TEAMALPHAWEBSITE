@@ -3,7 +3,7 @@ export const NOTIFICATION_CATEGORIES = [
   { id: 'calendar', label: 'Calendar & crew', description: 'Events, meetings and assignments.' },
   { id: 'tasks', label: 'Production & tasks', description: 'Delivery updates and task deadlines.' },
   { id: 'finance', label: 'Quotes & payments', description: 'Quotations, invoices and payments.' },
-  { id: 'messages', label: 'Client messages', description: 'New client support conversations.' },
+  { id: 'messages', label: 'Messages & calls', description: 'Team chat messages, calls and client support conversations.' },
   { id: 'system', label: 'Studio updates', description: 'General activity and studio briefings.' },
 ];
 export const NOTIFICATION_TONES = [
@@ -51,37 +51,64 @@ export function collectNewNotifications(items, previouslySeen) {
   return { fresh: previouslySeen ? [...unique.values()].filter(item => !previouslySeen.has(item._id) && !item.isRead) : [], seen: new Set([...(previouslySeen || []), ...unique.keys()].slice(-500)) };
 }
 
-// One short sound per batch. No media downloads or third-party sound services.
-let audioContext;
-export async function prepareNotificationAudio() {
-  try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) return false;
-    audioContext ||= new AudioContext();
-    if (audioContext.state === 'suspended') await audioContext.resume();
-    return audioContext.state === 'running';
-  } catch { return false; }
+// One shared context, unlocked by a gesture. Each alert owns only its own notes.
+function browserAudioContext() {
+  const AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext;
+  return AudioContext && new AudioContext();
 }
+
+export function createNotificationAudio(createContext = browserAudioContext) {
+  let context;
+  const ready = () => context?.state === 'running';
+  async function prepare() {
+    try {
+      if (!context || context.state === 'closed') context = createContext();
+      if (context?.state === 'suspended' || context?.state === 'interrupted') await context.resume();
+      return ready();
+    } catch { return false; }
+  }
+  function play(tone, volume) {
+    const level = notificationVolume(volume);
+    if (!level || !ready()) return;
+    const active = new Set();
+    const stop = () => { for (const cancel of active) cancel(); };
+    try {
+      const now = context.currentTime;
+      tone.notes.forEach((frequency, index) => {
+        const oscillator = context.createOscillator(), gain = context.createGain();
+        const disconnect = () => {
+          active.delete(cancel);
+          oscillator.onended = null;
+          oscillator.disconnect();
+          gain.disconnect();
+        };
+        function cancel() {
+          try { oscillator.stop(); } catch { /* Already ended or never started. */ }
+          disconnect();
+        }
+        active.add(cancel);
+        oscillator.onended = disconnect;
+        const start = now + index * tone.spacing;
+        oscillator.type = 'sine'; oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(level / 100 * .12, start + .012);
+        gain.gain.exponentialRampToValueAtTime(.0001, start + tone.duration);
+        oscillator.connect(gain); gain.connect(context.destination);
+        oscillator.start(start); oscillator.stop(start + tone.duration + .02);
+      });
+      return stop;
+    } catch { stop(); }
+  }
+  return { prepare, ready, play };
+}
+
+export const notificationAudio = createNotificationAudio();
+export const prepareNotificationAudio = notificationAudio.prepare;
+export const notificationTone = tone => NOTIFICATION_TONES.find(item => item.value === tone) || NOTIFICATION_TONES[0];
 export async function playNotificationSound(tone = 'chime', volume = 50, { userGesture = false } = {}) {
-  const level = notificationVolume(volume);
-  if (!level) return false;
+  if (!notificationVolume(volume)) return false;
   if (userGesture && !await prepareNotificationAudio()) return false;
-  if (!audioContext || audioContext.state !== 'running') return false;
-  try {
-    const selected = NOTIFICATION_TONES.find(item => item.value === tone) || NOTIFICATION_TONES[0];
-    selected.notes.forEach((frequency, index) => {
-      const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
-      const start = audioContext.currentTime + index * selected.spacing;
-      oscillator.type = 'sine'; oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(level / 100 * .12, start + .012);
-      gain.gain.exponentialRampToValueAtTime(.0001, start + selected.duration);
-      oscillator.connect(gain); gain.connect(audioContext.destination);
-      oscillator.start(start); oscillator.stop(start + selected.duration + .02);
-      oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
-    });
-    return true;
-  } catch { return false; }
+  return !!notificationAudio.play(notificationTone(tone), volume);
 }
 
 // Share only notification IDs across local tabs. The lock avoids simultaneous

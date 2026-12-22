@@ -1,5 +1,6 @@
 import axios from 'axios';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ChatAlertContext } from './chatAlertContext';
 import { operationAPI, operationAuth } from '../operations/operationsUtils';
 import { watchChatUpdates } from './chatUpdates.js';
 
@@ -16,6 +17,7 @@ export async function chatRequest(method, path, { data, params, signal, response
 // A wake hint carries no conversation data. Use the current selection and
 // the same authorized request as a manual or periodic refresh.
 export function useConversation(room, q, filter, cursor, releaseRoom) {
+  const alerts = useContext(ChatAlertContext);
   const [view, setView] = useState(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -45,10 +47,12 @@ export function useConversation(room, q, filter, cursor, releaseRoom) {
         const data = await chatRequest('get', '', { signal: controller.signal, params: { room, q, filter, before, after } });
         if (generation !== change.current || controller.signal.aborted) return;
         if (!data.room) releaseRoom();
+        alerts?.receive(data);
         setView({ ...data, selection });
         setError('');
       } catch (err) {
         if (generation !== change.current || controller.signal.aborted) return;
+        alerts?.pause();
         setError(failureText(err));
         if ([401, 403, 404].includes(err.response?.status)) {
           releaseRoom();
@@ -72,7 +76,7 @@ export function useConversation(room, q, filter, cursor, releaseRoom) {
       document.removeEventListener('visibilitychange', load);
       window.removeEventListener('online', load);
     };
-  }, [room, q, filter, revision, selection, before, after, releaseRoom]);
+  }, [room, q, filter, revision, selection, before, after, releaseRoom, alerts]);
   function forgetHistory() {
     // A response already in flight must not put cleared messages back on screen,
     // even if the next request fails. Drafts stay in the separate workspace map.

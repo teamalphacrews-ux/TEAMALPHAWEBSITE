@@ -240,7 +240,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
         dueDate: form.dueDate || null,
       };
       if (editing && form.productionStage === (editing.productionStage || 'Not started')) delete body.productionStage;
-      if (!canCrew || (editing && (editing.assignee?._id || editing.assignee || '') === form.assignee)) delete body.assignee;
+      if (!canCrew || editing?.chatAssignment || (editing && (editing.assignee?._id || editing.assignee || '') === form.assignee)) delete body.assignee;
       if (!form.clientVisible && form.deliveryUrl && !deliveryHref(form.deliveryUrl)) delete body.deliveryUrl;
       let response;
       if (editing) {
