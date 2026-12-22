@@ -331,7 +331,7 @@ export default function Settings() {
         aria-current={!browsing && tab === section.id ? 'page' : undefined}>
         {(!compact || IS_COMMERCIAL_DEPLOYMENT) && (
           <SettingsIcon id={section.id} icon={section.icon} tone={section.tone}
-            size={compact ? 28 : IS_COMMERCIAL_DEPLOYMENT ? 36 : 32} />
+            size={compact ? 28 : IS_COMMERCIAL_DEPLOYMENT ? 40 : 32} />
         )}
         <span className="settings-row-label">
           <strong lang={preferences.language} dir="auto">{t(section.title)}</strong>

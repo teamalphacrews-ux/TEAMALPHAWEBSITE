@@ -6,7 +6,7 @@ import { hasFeature } from '../../../saas/planAccess';
 import { PlanBadge } from '../../../saas/PlanLock';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
-import StudioAppIcon from '../common/StudioAppIcon';
+import SettingsIcon from './SettingsIcon';
 import IntegrationLogo from '../integrations/IntegrationLogo';
 import './settingsConnections.css';
 
@@ -18,8 +18,8 @@ const communication = [
 ];
 const studioServices = [
   { to: '/admin/integrations#drive', title: 'Google Drive', copy: 'Connect Drive to store encrypted recovery copies.', brand: 'drive' },
-  { to: '/admin/integrations', title: 'Website enquiries', copy: 'Manage the webhook that brings website enquiries into your studio.', icon: Webhook, tone: 'violet' },
-  { to: '/admin/users', title: 'Team & access', copy: 'Manage studio team accounts.', icon: UsersRound, tone: 'cyan' },
+  { to: '/admin/integrations', title: 'Website enquiries', copy: 'Manage the webhook that brings website enquiries into your studio.', symbol: 'website', icon: Webhook, tone: 'violet' },
+  { to: '/admin/users', title: 'Team & access', copy: 'Manage studio team accounts.', symbol: 'team', icon: UsersRound, tone: 'cyan' },
 ];
 const assistants = [
   { to: assistantsPath, title: 'ChatGPT', copy: 'Set up OpenAI drafting for client replies, quotes and project updates.', brand: 'openai', feature: 'aiDrafting' },
@@ -32,10 +32,10 @@ function ConnectionGroup({ title, entries, workspace }) {
   return <section className="settings-connection-group" aria-labelledby={titleId}>
     <h2 id={titleId}>{title}</h2>
     <ul>
-      {entries.map(({ to, title, copy, brand, icon, tone, feature }) => (
+      {entries.map(({ to, title, copy, brand, symbol, icon, tone, feature }) => (
         <li key={title}>
           <Link className="settings-connection-row" to={to}>
-            {brand ? <IntegrationLogo brand={brand} size={34} /> : <StudioAppIcon icon={icon} tone={tone} size={34} />}
+            {brand ? <IntegrationLogo brand={brand} size={34} /> : <SettingsIcon id={symbol} icon={icon} tone={tone} size={34} />}
             <span className="settings-connection-label">
               <strong>{title}{feature && !hasFeature(workspace, feature) && <> <PlanBadge feature={feature} /></>}</strong>
               <span>{copy}</span>
