@@ -1,10 +1,11 @@
 import { captureConstraints, tunePeer } from './callQuality.js';
+import { callCamera, remoteMedia } from './callCamera.js';
 import { createPeer, localDescription, watchCall } from './callTransport.js';
 import { captureSpeech, releaseSpeech, setSpeechMuted } from './speechCapture.js';
 
 const noConnection = 'These networks could not connect directly. Try a meeting link instead.';
 
-export function directCall({ invitation, kind, room, request, update }) {
+export function directCall({ invitation, kind, room, audioOnly = false, startMuted = false, request, update }) {
   const abort = new AbortController();
   let id = invitation?.id;
   let local, peer, deadline, disconnect;
@@ -12,8 +13,9 @@ export function directCall({ invitation, kind, room, request, update }) {
   let joined = false;
   let connectedBefore = false;
   let retrying = false;
-  let muted = false;
-  let cameraOff = kind !== 'video';
+  let muted = startMuted;
+  let camera;
+  let cameraOff = kind !== 'video' || audioOnly;
 
   function status() {
     if (abort.signal.aborted) return;
@@ -46,8 +48,9 @@ export function directCall({ invitation, kind, room, request, update }) {
 
   function connect(iceServers) {
     const pc = createPeer(iceServers);
+    const receive = remoteMedia();
     pc.ontrack = event => {
-      if (!abort.signal.aborted && event.streams[0]) update({ remote: event.streams[0] });
+      if (!abort.signal.aborted) update({ remote: receive(event) });
     };
     pc.onconnectionstatechange = () => {
       if (abort.signal.aborted) return;
@@ -66,7 +69,7 @@ export function directCall({ invitation, kind, room, request, update }) {
       }
     };
     peer = pc;
-    for (const track of local.getTracks()) pc.addTrack(track, local);
+    for (const track of local.getAudioTracks()) pc.addTrack(track, local);
   }
 
   async function sync(state) {
@@ -90,6 +93,8 @@ export function directCall({ invitation, kind, room, request, update }) {
       if (state.phase !== 'offered' || !state.sdp) return;
       await peer.setRemoteDescription({ type: 'offer', sdp: state.sdp });
     } else if (state.phase !== 'joining') return;
+    if (abort.signal.aborted) return;
+    camera?.attach(peer);
     await peer.setLocalDescription(invitation ? await peer.createAnswer() : await peer.createOffer());
     if (invitation && !abort.signal.aborted) tunePeer(peer, 2);
     const sdp = await localDescription(peer, abort.signal);
@@ -103,9 +108,21 @@ export function directCall({ invitation, kind, room, request, update }) {
     started = true;
     try {
       update({ status: 'Waiting for permission…' });
-      local = await captureSpeech(captureConstraints(kind, 2));
+      local = await captureSpeech(captureConstraints(cameraOff ? 'voice' : kind, 2));
       if (abort.signal.aborted) return releaseSpeech(local);
-      for (const track of local.getTracks()) track.onended = () => end('Your camera or microphone disconnected.');
+      setSpeechMuted(local, muted);
+      for (const track of local.getAudioTracks()) track.onended = () => end('Your microphone disconnected.');
+      if (kind === 'video') camera = callCamera({
+        stream: local, signal: abort.signal, count: () => 2,
+        peers: () => peer ? [peer] : [],
+        update(changes) {
+          if (changes.cameraOff !== undefined && cameraOff !== changes.cameraOff) {
+            cameraOff = changes.cameraOff;
+            watch.refresh();
+          }
+          update(changes);
+        },
+      });
       update({ local, status: invitation ? 'Connecting…' : 'Calling…' });
       deadline = setTimeout(() => end('Call unanswered'), 42000);
       const data = invitation ? { action: 'accept', id } : { action: 'ring', room, kind };
@@ -118,7 +135,7 @@ export function directCall({ invitation, kind, room, request, update }) {
       }
       await watch.start();
     } catch (error) {
-      const denied = kind === 'video' ? 'camera and microphone' : 'microphone';
+      const denied = cameraOff ? 'microphone' : 'camera and microphone';
       end(error.response?.data?.error || (local ? 'Could not start the call. Try again.' :
         'Check ' + denied + ' access in your browser and try again.'));
     }
@@ -130,12 +147,9 @@ export function directCall({ invitation, kind, room, request, update }) {
     watch.refresh();
   }
 
-  function setCameraOff(value) {
-    if (!local?.getVideoTracks().length) return;
-    cameraOff = value;
-    local.getVideoTracks().forEach(track => { track.enabled = !cameraOff; });
-    watch.refresh();
-  }
-
-  return { start, end, setMuted, setCameraOff };
+  return {
+    start, end, setMuted,
+    setCameraOff: value => camera?.setCameraOff(value),
+    flipCamera: () => camera?.flipCamera(),
+  };
 }

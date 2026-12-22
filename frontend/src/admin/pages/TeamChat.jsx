@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
@@ -20,10 +20,28 @@ import Timeline from '../components/teamChat/Timeline';
 import { MeetingDialog } from '../components/teamChat/Meeting';
 import './studioOperations.css';
 import '../components/teamChat/teamChat.css';
+import '../components/teamChat/phoneChat.css';
 
 const directoryDialogs = new Set(['project', 'dm', 'channel', 'directory']);
+// A phone on its side can be wider than a tablet. Give it the same single-pane
+// navigation and keep the active conversation mounted across rotation.
+const phoneQuery = '(max-width: 768px), (pointer: coarse) and (max-height: 500px) and (max-width: 1024px)';
+const isPhone = () => window.matchMedia(phoneQuery).matches;
+function observePhone(change) {
+  const media = window.matchMedia(phoneQuery);
+  media.addEventListener('change', change);
+  return () => media.removeEventListener('change', change);
+}
 
 function Conversation({ roomKey, choose, selected, writable, drafts }) {
+  const phone = useSyncExternalStore(observePhone, isPhone);
+  const { setIsFocusMode } = useOutletContext();
+  const reading = phone && selected;
+  useLayoutEffect(() => {
+    if (!reading) return;
+    setIsFocusMode(true);
+    return () => setIsFocusMode(false);
+  }, [reading, setIsFocusMode]);
   const [cursor, setCursor] = useState({});
   const [filter, changeFilter] = useState('');
   const setFilter = next => { changeFilter(next); setCursor({}); };
@@ -57,11 +75,12 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
 
   useLayoutEffect(() => {
     const el = panel.current;
-    if (!el) return;
+    // On phones the workspace already tracks the visual viewport. Measuring
+    // from a scrolled page here used to grow the chat on every Safari scroll.
+    if (!el || phone) return;
     const resize = () => {
       const viewport = window.visualViewport;
       const height = viewport ? viewport.height + viewport.offsetTop : window.innerHeight;
-      el.dataset.keyboard = String(window.innerHeight - (viewport?.height || window.innerHeight) > 128);
       el.style.setProperty('--tc-space', Math.round(height - el.getBoundingClientRect().top) + 'px');
     };
     resize();
@@ -82,7 +101,7 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
       window.visualViewport?.removeEventListener('resize', resize);
       window.visualViewport?.removeEventListener('scroll', resize);
     };
-  }, [view?.me]);
+  }, [view?.me, phone]);
 
   function action(type, message) {
     if (type === 'reply') {
@@ -118,7 +137,7 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
       setQuery(''); setQ(''); setSearch(false); setFilter(''); setNotice('');
       forgetHistory();
       toast.success('Chat deleted for you');
-      if (selected && window.matchMedia('(max-width: 768px)').matches) choose('');
+      if (reading) choose('');
       return;
     }
     refresh();
@@ -150,18 +169,19 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
   function share(payload) {
     return send(reply ? { ...payload, replyTo: reply.id } : payload);
   }
-  if (!view) return <div className="tc-fallback" role="status">
+  const backButton = <button className="studio-button" onClick={() => choose('')}>All conversations</button>;
+  if (!view) return <div className="tc-fallback" role="status" data-reading={reading}>
     {error || 'Opening Team chat…'}
-    {error && <><button className="studio-button" onClick={refresh}>Retry</button>
-      <button className="studio-button" onClick={() => choose('')}>All conversations</button></>}
+    {error && <button className="studio-button" onClick={refresh}>Retry</button>}
+    {(error || reading) && backButton}
   </div>;
-  return <MemberHues.Provider value={memberHues(view.members)}><div ref={panel} className="tc-shell" data-selected={selected}>
-    <Directory view={view} drafts={drafts} choose={choose} create={open} writable={writable} />
+  return <MemberHues.Provider value={memberHues(view.members)}><div ref={panel} className="tc-shell" data-selected={selected} data-phone={phone}>
+    <Directory view={view} drafts={drafts} choose={choose} create={open} writable={writable} phone={phone} />
     {!view.room ? <section className="tc-conversation tc-empty-room">
-      <p>Choose a conversation or start a new one.</p>
+      {reading ? backButton : <p>Choose a conversation or start a new one.</p>}
       <CallControls view={view} writable={writable} refresh={refresh} />
     </section> : <section aria-label="Conversation" className="tc-conversation">
-      <RoomHeader view={view} refresh={refresh} back={() => choose('')} create={open} writable={writable}
+      <RoomHeader view={view} refresh={refresh} back={() => choose('')} create={open} writable={writable} phone={phone}
         filter={filter} setFilter={setFilter} showSearch={showSearch} search={() => { setSearch(!showSearch); setQuery(''); }} />
       {showSearch && <div className="tc-search-row">
         <label className="tc-search"><Search size={16} /><input aria-label="Search this conversation" type="search" autoFocus
@@ -171,7 +191,7 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
               event.preventDefault();
               setSearch(false);
               setQuery('');
-              panel.current?.querySelector('[aria-label="Search messages"]')?.focus({ preventScroll: true });
+              panel.current?.querySelector(phone ? '[aria-label="Conversation options"]' : '[aria-label="Search messages"]')?.focus({ preventScroll: true });
             }
           }} /></label>
         <IconButton icon={X} label="Close search" onClick={() => { setSearch(false); setQuery(''); }} />
@@ -179,10 +199,10 @@ function Conversation({ roomKey, choose, selected, writable, drafts }) {
       {(error || notice) && <div className="tc-warn" role="alert">{error || notice}
         <button onClick={() => { setNotice(''); refresh(); }}>Retry</button></div>}
       {current ? <Timeline key={view.selection} cursor={cursor} navigate={setCursor} view={view} filter={filter} q={q} action={action}
-        canRead={selected || window.matchMedia('(min-width: 769px)').matches} patch={patch} writable={writable} refresh={refresh} /> :
+        canRead={selected || !phone} phone={phone} patch={patch} writable={writable} refresh={refresh} /> :
         <div className="tc-log-wrap" role="status">{error ?
           <button className="tc-older" onClick={() => setCursor({})}>Latest messages</button> : 'Loading messages…'}</div>}
-      {writable ? <Composer open={open} room={view.room} onSend={send} drafts={drafts} inputRef={inputRef}
+      {writable ? <Composer phone={phone} open={open} room={view.room} onSend={send} drafts={drafts} inputRef={inputRef}
         reply={reply} clearReply={() => setReply(null)} /> : <p className="tc-readonly">This workspace is read-only.</p>}
     </section>}
     {dialog && (['channel', 'members', 'directory'].includes(dialog.type) ?

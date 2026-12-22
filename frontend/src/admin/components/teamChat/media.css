@@ -78,3 +78,40 @@
   .tc-media-form .studio-input { font-size: 16px; }
   .tc-media-review { padding-inline: 9px; }
 }
+
+/* Keep the whole portrait visible. The viewer retains the full filename and
+   download action without requiring a second card below each picture. */
+.tc-shell[data-phone=true] .tc-entry .tc-body:has(.tc-picture) {
+  width: fit-content;
+  padding: 5px;
+  min-width: min(124px, 100%);
+}
+.tc-shell[data-phone=true] .tc-entry .tc-body:has(.tc-picture) > :not(.tc-media-item) { margin-inline: 6px; }
+.tc-shell[data-phone=true] .tc-entry .tc-body:has(.tc-picture) > .tc-text { margin-top: 6px; }
+.tc-shell[data-phone=true] .tc-media-item:has(.tc-picture) {
+  display: block;
+  position: relative;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 100%;
+}
+.tc-shell[data-phone=true] .tc-picture img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(44dvh, 330px);
+  border-radius: 12px;
+}
+.tc-shell[data-phone=true] .tc-picture + .tc-file {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  gap: 5px;
+  background: rgb(0 0 0 / 65%);
+  color: white;
+  border-radius: 24px;
+}
+.tc-shell[data-phone=true] .tc-picture + .tc-file span { display: none; }
+.tc-shell[data-phone=true] .tc-picture + .tc-file small { color: inherit; font-size: 12px; }

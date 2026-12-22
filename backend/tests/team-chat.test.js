@@ -294,6 +294,29 @@ test('internal team chat with real workspace sessions', {
     assert.doesNotMatch(JSON.stringify(await view(owner, 'general')), /Meet at gate \[3\]/);
   });
 
+  await t.test('the unread divider counts only visible incoming posts after my own receipt on the latest page', async () => {
+    const { key: room } = await api(owner, 'team-chat/channels', { name: 'Unread review' });
+    const previous = (await post(staff, room, 'Already read')).message;
+    await api(owner, 'team-chat/read', { room, messageId: previous.id });
+    const hidden = (await post(staff, room, 'Hidden')).message;
+    await change(owner, hidden.id, { room, hidden: true });
+    const first = (await post(manager, room, 'First new')).message;
+    await change(owner, first.id, { room, pinned: true });
+    await post(owner, room, 'My own message');
+    const last = (await post(staff, room, 'Second new')).message;
+    const mine = await view(owner, room);
+    assert.deepEqual(mine.unreadStart, { id: first.id, count: 2, more: false });
+    assert.ok(!JSON.stringify(mine).includes(hidden.id));
+    for (const suffix of ['q=new', 'filter=pinned', 'before=' + last.id, 'after=' + previous.id]) {
+      const filtered = await view(owner, room + '&' + suffix);
+      assert.ok(filtered.messages.length);
+      assert.equal(filtered.unreadStart, undefined);
+    }
+    await api(owner, 'team-chat/read', { room, messageId: last.id });
+    assert.equal((await view(owner, room)).unreadStart, undefined);
+    assert.deepEqual((await view(chatOnly, room)).unreadStart, { id: previous.id, count: 5, more: false });
+  });
+
   await t.test('history stays ordered across new arrivals, edits and deletions', async () => {
     const { key } = await api(owner, 'team-chat/channels', { name: 'Album review' });
     const path = 'team-chat?room=' + key;
@@ -407,6 +430,8 @@ test('internal team chat with real workspace sessions', {
     const { message } = await post(staff, room, 'Check this list');
     assert.equal(message.seen, false);
     const incoming = await view(manager, reverse);
+    assert.deepEqual(incoming.unreadStart, { id: message.id, count: 1, more: false });
+    assert.equal((await view(staff, room)).unreadStart, undefined);
     assert.equal(incoming.messages.at(-1).seen, undefined);
     assert.equal(incoming.room.preview, message.text);
     assert.equal(incoming.room.updatedAt, message.createdAt);
@@ -449,6 +474,9 @@ test('internal team chat with real workspace sessions', {
     const boundary = (await post(owner, room, 'Send to print')).message;
     const opened = await view(staff, room);
     assert.ok(opened.hasMore);
+    assert.deepEqual((await view(manager, room)).unreadStart, { id: opened.messages[0].id, count: 50, more: true });
+    await api(manager, 'team-chat/read', { room, messageId: first.id });
+    assert.deepEqual((await view(manager, room)).unreadStart, { id: opened.messages[0].id, count: 50, more: false });
     const confirmed = opened.room.latest;
     assert.equal(confirmed, boundary.id);
 
@@ -458,6 +486,7 @@ test('internal team chat with real workspace sessions', {
     await clearChat(staff, room, confirmed);
     const mine = await view(staff, room);
     assert.deepEqual(mine.messages.map(m => m.id), [later.id]);
+    assert.deepEqual(mine.unreadStart, { id: later.id, count: 1, more: false });
     assert.deepEqual((await view(staff, room + '&after=' + first.id)).messages.map(m => m.id), [later.id]);
     assert.deepEqual(mine.messages[0].reply, { text: 'Message removed' });
     const reacted = await change(staff, later.id, { room, reaction: '👍' });

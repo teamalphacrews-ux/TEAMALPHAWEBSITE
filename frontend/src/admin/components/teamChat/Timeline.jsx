@@ -8,6 +8,7 @@ import { chatRequest, failureText } from './chatData';
 import { PollCard, EmojiDialog } from './MessageTools';
 import { Attachment } from './Media';
 import { Sticker, ContactCard, MessageContent, ProfileButton } from './ShareCards';
+import { chatLink } from './chatLink';
 import { MeetingCard } from './Meeting';
 
 const emoji = ['👍', '❤️', '🎉', '👀', '✅', '😂'];
@@ -73,11 +74,13 @@ function follows(previous, item) {
     Date.parse(item.createdAt) - Date.parse(previous.createdAt) < 180000;
 }
 
-function Entry({ item, continuation, roomKey, me, author, group, action, patch, writable }) {
+function Entry({ item, continuation, roomKey, me, author, group, action, patch, writable, phone }) {
   const color = useMemberColor(item.authorId);
   const quoted = useMemberColor(item.reply?.authorId);
   const [open, setOpen] = useState(false);
   const own = item.authorId === me;
+  const link = phone && item.kind === 'message' && !item.attachment && chatLink(item.text);
+  const showAuthor = !own && !continuation && item.kind !== 'assignment' && (group || !phone);
   const touch = useRef(null);
   const body = useRef(null);
   const cancelPress = () => {
@@ -129,12 +132,12 @@ function Entry({ item, continuation, roomKey, me, author, group, action, patch, 
   }
   return <article className="tc-entry" style={!own ? color : undefined}
     data-continuation={continuation} data-group={group} data-own={own} data-kind={item.kind}>
-    {!own && !continuation && item.kind !== 'assignment' && <ProfileButton member={author} action={action} avatar>
+    {showAuthor && <ProfileButton member={author} action={action} avatar>
       <Avatar id={item.authorId} name={item.author} />
     </ProfileButton>}
     <div ref={body} className="tc-body" data-gestures={writable} {...gesture}>
-      {continuation && !own && <span className="tc-sr-only">{item.author}</span>}
-      {!own && !continuation && item.kind !== 'assignment' && <ProfileButton member={author} action={action}>
+      {!own && !showAuthor && <span className="tc-sr-only">{item.author}</span>}
+      {showAuthor && <ProfileButton member={author} action={action}>
         <strong className="tc-author">{item.author}</strong>
       </ProfileButton>}
       {item.forwarded && <span className="tc-forwarded"><Forward size={14} />Forwarded</span>}
@@ -145,7 +148,7 @@ function Entry({ item, continuation, roomKey, me, author, group, action, patch, 
         item.kind === 'contact' ? <ContactCard member={item.contact} me={me} action={action} /> :
         item.kind === 'assignment' ? <div className="tc-assignment"><UserCheck size={16} />{item.text}</div> : <>
           {item.attachment && <Attachment item={item} roomKey={roomKey} />}
-          {item.text && <MessageContent text={item.text} />}
+          {item.text && <MessageContent text={item.text} link={link} />}
         </>}
       <div className="tc-by">
         {item.pinned && <span className="tc-pin"><Pin size={12} />Pinned</span>}
@@ -155,13 +158,17 @@ function Entry({ item, continuation, roomKey, me, author, group, action, patch, 
         {own && typeof item.seen === 'boolean' && <span className="tc-seen" role="img"
           aria-label={item.seen ? 'Read' : 'Sent'} title={item.seen ? 'Read' : 'Sent'}>
           {item.seen ? <CheckCheck size={17} /> : <Check size={15} />}</span>}
+        {phone && writable && <button type="button" className="tc-message-menu" aria-label="Message actions"
+          aria-haspopup="dialog" onClick={() => setOpen(true)} />}
       </div>
       {!!item.reactions.length && <div className="tc-emotes">{item.reactions.map(({ emoji, count, mine }) =>
         <button key={emoji} disabled={!writable} aria-pressed={mine} onClick={() => update({ reaction: emoji })}>
           {emoji} {count}
         </button>)}</div>}
     </div>
-    {writable && <div className="tc-entry-tools">
+    {writable && link && <button type="button" aria-label="Forward message" aria-haspopup="dialog" className="tc-link-forward"
+      onClick={() => action('forward', item)}><Forward size={18} fill="currentColor" /></button>}
+    {writable && !phone && <div className="tc-entry-tools">
       <button className="tc-icon" type="button" aria-label="Message actions" aria-haspopup="dialog"
         title="Message actions" onClick={() => setOpen(true)}><Ellipsis size={18} /></button>
       <button className="tc-icon tc-quick-reply" type="button" aria-label="Reply" title="Reply"
@@ -189,10 +196,12 @@ function Empty({ room, q, filter }) {
   return <div className="tc-empty"><span><Icon size={22} /></span><strong>{title}</strong><p>{body}</p></div>;
 }
 
-export default function Timeline({ view, q, filter, action, patch, writable, refresh, canRead, cursor, navigate }) {
+export default function Timeline({ view, q, filter, action, patch, writable, refresh, canRead, cursor, navigate, phone }) {
   const { room, messages, me } = view;
   const members = new Map(view.members.map(member => [member.id, member]));
   const historical = Boolean(cursor.before || cursor.after);
+  // Keep the entry boundary stable when marking the latest post as read.
+  const [unread] = useState(() => canRead && !historical && !q && !filter ? view.unreadStart : null);
   const [away, setAway] = useState(false);
   const panel = useRef(null);
   const stick = useRef(true);
@@ -249,8 +258,11 @@ export default function Timeline({ view, q, filter, action, patch, writable, ref
         {messages.map((item, index) => <div key={item.id}>
           {(!index || dayLabel(messages[index-1].createdAt) !== dayLabel(item.createdAt)) &&
             <div className="tc-day">{dayLabel(item.createdAt)}</div>}
-          <Entry continuation={!q && !filter && follows(messages[index - 1], item)} roomKey={room.key} group={room.kind !== 'dm'} item={item} me={me} author={members.get(item.authorId)}
-            action={action} patch={patch} writable={writable} />
+          {phone && unread?.id === item.id && <div className="tc-unread-divider">
+            {unread.more ? 'Unread messages' : unread.count === 1 ? '1 unread message' : unread.count + ' unread messages'}
+          </div>}
+          <Entry continuation={!q && !filter && (!phone || unread?.id !== item.id) && follows(messages[index - 1], item)} roomKey={room.key} group={room.kind !== 'dm'} item={item} me={me} author={members.get(item.authorId)}
+            action={action} patch={patch} writable={writable} phone={phone} />
         </div>)}
       </div>
       {!historical && away && <button className="tc-latest" onClick={() => { panel.current.scrollTop = panel.current.scrollHeight; }}>

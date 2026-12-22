@@ -1,6 +1,6 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bold, CalendarPlus, Camera, ChartNoAxesColumn, Code, FileText, Images, Italic, MapPin, Mic, Plus,
-  ContactRound, SendHorizontal, Smile, Sticker, Strikethrough, X } from 'lucide-react';
+  ContactRound, IndianRupee, SendHorizontal, Smile, Sticker, Strikethrough, X } from 'lucide-react';
 import { OperationsModal } from '../operations/OperationsUI';
 import StudioButton from '../common/StudioButton';
 import { useMemberColor } from './chatColors';
@@ -77,7 +77,7 @@ function useTyping(room) {
 }
 
 const styles = [['*', 'Bold', Bold], ['_', 'Italic', Italic], ['~', 'Strikethrough', Strikethrough], ['`', 'Code', Code]];
-export default function Composer({ room, onSend, drafts, reply, clearReply, inputRef, open }) {
+export default function Composer({ room, onSend, drafts, reply, clearReply, inputRef, open, phone }) {
   const quoted = useMemberColor(reply?.authorId);
   const [text, setText] = useState(() => drafts.get(room.key) || '');
   const [busy, setBusy] = useState(false);
@@ -144,17 +144,21 @@ export default function Composer({ room, onSend, drafts, reply, clearReply, inpu
           onClick={() => { insert(symbol, true); focus(); }} />)}</div>}
       <div className="tc-write" role="group" aria-label="Message tools">
         <IconButton icon={Plus} label="Attach" disabled={busy} aria-haspopup="dialog" onClick={() => open('share')} />
-        <IconButton icon={Smile} label="Add emoji" disabled={busy} aria-haspopup="dialog" onClick={() => {
-          caret.current = [inputRef.current.selectionStart, inputRef.current.selectionEnd];
-          setEmoji(true);
-        }} />
-        <textarea ref={inputRef} rows={1} maxLength={4000} value={text} readOnly={busy} aria-label="Message"
-          placeholder="Message" onChange={e => update(e.target.value)} onBlur={stop}
-          onSelect={e => setSelection(e.target.selectionStart !== e.target.selectionEnd)}
-          onKeyDown={event => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing &&
-              (event.ctrlKey || event.metaKey || window.matchMedia('(pointer: fine)').matches)) submit(event);
+        <div className="tc-message-field">
+          <IconButton icon={phone ? Sticker : Smile} label="Add emoji" disabled={busy} aria-haspopup="dialog" onClick={() => {
+            caret.current = [inputRef.current.selectionStart, inputRef.current.selectionEnd];
+            setEmoji(true);
           }} />
+          <textarea ref={inputRef} rows={1} maxLength={4000} value={text} readOnly={busy} aria-label="Message"
+            placeholder="Message" onChange={e => update(e.target.value)} onBlur={stop}
+            onSelect={e => setSelection(e.target.selectionStart !== e.target.selectionEnd)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing &&
+                (event.ctrlKey || event.metaKey || window.matchMedia('(pointer: fine)').matches)) submit(event);
+            }} />
+        </div>
+        {phone && !text.trim() && <IconButton icon={IndianRupee} label="Insert rupee symbol" disabled={busy}
+          onClick={() => { inputRef.current.focus({ preventScroll: true }); insert('₹'); focus(); }} />}
         {!text.trim() && <IconButton icon={Camera} label="Camera" disabled={busy} onClick={() => open('camera')} />}
         {text.trim() ? <button className="tc-send" aria-label="Send message" disabled={busy} type="submit"><SendHorizontal size={20} /></button> :
           <button className="tc-send" aria-label="Voice message" type="button" title="Voice message"

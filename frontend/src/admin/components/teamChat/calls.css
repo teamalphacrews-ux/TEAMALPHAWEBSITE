@@ -55,7 +55,7 @@
   border-radius: 16px;
   background: var(--tc-call-bg);
 }
-.tc-call-type button, .tc-no-camera, .tc-call-audience {
+.tc-call-type button, .tc-call-setup button, .tc-call-audience {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -79,8 +79,41 @@
 .tc-call-type button[aria-pressed=true] svg, .tc-call-audience svg { color: var(--studio-focus); }
 .tc-call-audience { min-height: 32px; }
 .tc-call-audience svg { flex-shrink: 0; }
-.tc-no-camera { cursor: pointer; font-size: 14px; }
-.tc-no-camera input { width: 18px; height: 18px; margin: 0; accent-color: var(--studio-accent); }
+.tc-call-setup {
+  display: grid;
+  border: 1px solid var(--studio-border);
+  border-radius: 14px;
+  padding: 0 14px;
+}
+.tc-call-audience + .tc-call-setup { margin-top: 12px; }
+.tc-call-setup button {
+  background: transparent;
+  padding: 0;
+  min-height: 52px;
+  cursor: pointer;
+  color: var(--studio-text);
+}
+.tc-call-setup button + button { border-top: 1px solid var(--studio-border); }
+.tc-call-setup button span {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--studio-muted);
+}
+.tc-call-setup button span::after {
+  content: '';
+  width: 38px;
+  height: 24px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 12px, white 8px, transparent 9px) var(--studio-muted);
+}
+.tc-call-setup button[aria-checked=true] span::after {
+  background: radial-gradient(circle at 26px, white 8px, transparent 9px) var(--studio-accent);
+}
+.tc-call-setup button[aria-checked=true] svg { color: var(--studio-focus); }
 
 /* Keep controls outside the scrolling participant grid. */
 .tc-call-actions, .tc-call-tools, .tc-call-count, .tc-call-state {
@@ -88,11 +121,51 @@
   align-items: center;
   justify-content: center;
 }
-.tc-call-actions { width: 100%; flex-wrap: wrap; gap: 12px; }
-.tc-call-actions .studio-button[aria-pressed=true] {
-  --studio-button-surface: var(--studio-warning-surface, var(--tc-call-bg));
-  --studio-text: var(--studio-warning-ink, var(--studio-focus));
+.tc-call-actions {
+  width: 100%;
+  margin: auto;
+  max-width: 26rem;
+  gap: clamp(2px, 1vw, 10px);
 }
+.tc-call-actions button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 80px;
+  border: 0;
+  background: transparent;
+  border-radius: 12px;
+  padding: 0;
+  color: var(--studio-text);
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.tc-call-actions button > span {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tc-call-bg);
+  border: 1px solid var(--studio-border);
+}
+.tc-call-actions button[data-off=true] > span {
+  background: var(--studio-text);
+  color: var(--studio-surface);
+}
+.tc-call-actions .tc-hang-up > span { color: white; background: #c72d40; border: none; }
+.tc-call-actions button:disabled { opacity: .5; cursor: default; }
+.tc-call-actions button:enabled:active > span { opacity: .8; }
+.tc-call :is(.tc-call-actions, .tc-call-setup, .tc-call-type) button:focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+.tc-camera-error { width: 100%; text-align: center; color: var(--studio-danger-ink); }
 .tc-call-tools {
   flex: none;
   gap: 6px 12px;
@@ -156,7 +229,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tc-participant video[hidden] { display: none; }
+.tc-participant .tc-remote-audio { display: none; }
 .tc-participant[data-video=true] { background: #111215; }
 .tc-participant[data-video=true] video {
   display: block;
@@ -166,7 +239,7 @@
   width: 100%;
   height: 100%;
 }
-.tc-self-video { transform: scaleX(-1); }
+.tc-self-video:not([data-rear=true]) { transform: scaleX(-1); }
 .tc-participant[data-video=true] :is(.tc-participant-label,.tc-participant-state) {
   position: absolute;
   left: 8px;
@@ -187,16 +260,16 @@
 
 .tc-direct-video .studio-modal.ops-modal { max-width: 47rem; }
 .tc-direct-video .tc-call-stage { position: relative; }
-.tc-direct-video .tc-participant[data-local=false] {
+.tc-direct-video .tc-participant[data-preview=false] {
   flex-basis: 100%;
   aspect-ratio: 16 / 10;
   height: auto;
   min-height: 180px;
   max-height: 58dvh;
 }
-.tc-direct-video .tc-participant[data-local=false] video { object-fit: contain; }
-.tc-direct-video .tc-participant[data-local=false] .tc-participant-label { max-width: 60%; }
-.tc-direct-video .tc-participant[data-local=true] {
+.tc-direct-video .tc-participant[data-preview=false] video { object-fit: contain; }
+.tc-direct-video .tc-participant[data-preview=false] .tc-participant-label { max-width: 60%; }
+.tc-direct-video .tc-participant[data-preview=true] {
   position: absolute;
   z-index: 1;
   right: 10px;
@@ -210,7 +283,7 @@
   box-shadow: 0 0 0 1px #ffffff60, 0 2px 8px #0003;
   gap: 3px;
 }
-.tc-direct-video .tc-participant[data-local=true] .tc-face { width: 28px; height: 28px; font-size: 11px; }
+.tc-direct-video .tc-participant[data-preview=true] .tc-face { width: 28px; height: 28px; font-size: 11px; }
 
 /* Leave room for the header, status, footer and safe-area insets. The tile
    list scrolls independently in landscape or at larger system text sizes. */
@@ -251,5 +324,105 @@
     left: 5px;
     bottom: 5px;
     padding: 2px 5px;
+  }
+}
+
+/* A focus change only changes layout. Every peer's media stays attached. */
+.tc-participant .tc-expand-video {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: inherit;
+}
+.tc-expand-video svg {
+  display: block;
+  min-width: 26px;
+  min-height: 25px;
+  width: 28px;
+  height: 25px;
+  padding: 4px;
+  border-radius: 10px;
+  color: white;
+  background: #101014bf;
+}
+.tc-expand-video:focus-visible { outline: 3px solid var(--studio-focus); outline-offset: -3px; }
+.tc-participant-label, .tc-participant-state, .tc-call-muted { pointer-events: none; }
+.tc-participant:has(.tc-expand-video) .tc-participant-state { top: 38px; }
+.tc-participants[data-focused=true] .tc-participant[data-expanded=false] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  visibility: hidden;
+}
+.tc-participants[data-focused=true] .tc-participant[data-expanded=true] {
+  flex-basis: 100%;
+  height: clamp(130px, var(--tc-call-height) - 290px, 58dvh);
+}
+.tc-participant[data-expanded=true] video { object-fit: contain; }
+.tc-direct-video .tc-participant[data-preview=true][data-video=false] .tc-expand-video { padding: 4px; }
+.tc-direct-video .tc-participant[data-preview=true][data-video=false] .tc-expand-video svg { width: 21px; height: 21px; }
+.tc-direct-video .tc-participant[data-preview=true][data-video=false] .tc-participant-label { display: none; }
+
+@media (max-width: 659px), (max-height: 510px) {
+  .studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay.tc-call {
+    align-items: flex-end;
+    justify-content: center;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay.tc-call > .studio-modal.ops-modal {
+    width: 100%;
+    max-height: calc(var(--studio-visible-height, 100dvh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+  }
+  .studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay.tc-call .ops-modal > .studio-modal-header {
+    padding: 12px 14px;
+    gap: 8px;
+    align-items: center;
+  }
+  .tc-call .ops-modal .studio-modal-header .studio-muted { margin: 3px 0 0; }
+  .studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay.tc-call .ops-modal > .studio-modal-footer {
+    padding: 12px 8px;
+  }
+  .studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay.tc-call-active .ops-modal > .ops-modal-body {
+    padding: 10px;
+  }
+  .tc-call .studio-modal-footer > button { flex: 1 1 0; min-width: 0; }
+  .tc-call .studio-modal-footer > button + button { flex-grow: 1.4; }
+  .tc-call .ops-modal-body p { font-size: 14px; }
+  .tc-call .ops-modal-body p + p { font-size: 13px; }
+  .tc-call ul + .tc-call-tools { margin-top: 10px; }
+  .tc-direct-video .tc-participant[data-preview=false] {
+    aspect-ratio: auto;
+    height: clamp(144px, var(--tc-call-height) - 263px, 68dvh);
+    min-height: 100px;
+  }
+  .tc-direct-video .tc-participant[data-preview=true] { aspect-ratio: 3/4; }
+  /* Keep an entire landscape feed visible without a tall empty frame. */
+  .tc-call-active .tc-participant:is([data-preview=false], [data-expanded=true]):has(video[data-wide=true]) {
+    max-height: min(85vw, 58dvh);
+  }
+  .tc-direct-video .tc-call-stage:has([data-preview=false] video[data-wide=true]) [data-preview=true] {
+    aspect-ratio: 1 / 1;
+  }
+  .tc-call-active:not(.tc-direct-video) .tc-call-stage .tc-participant { height: clamp(110px, 31dvh, 250px); }
+}
+@media (max-height: 510px) {
+  .studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay.tc-call .ops-modal > :is(.studio-modal-header, .studio-modal-footer) {
+    padding-block: 4px;
+  }
+  .tc-call .studio-modal-header :is(h2,p) { -webkit-line-clamp: 1; }
+  .tc-call .tc-call-actions button { gap: 1px; }
+  .tc-call .tc-call-actions button > span { height: 40px; width: 40px; }
+  .tc-direct-video .tc-participant[data-preview=true] { max-height: 84px; max-width: 110px; }
+  .tc-direct-video .tc-participant[data-preview=false],
+  .tc-participants[data-focused=true] .tc-participant[data-expanded=true] {
+    height: max(100px, var(--tc-call-height) - 208px);
   }
 }

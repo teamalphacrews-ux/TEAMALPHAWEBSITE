@@ -1,4 +1,5 @@
 import { cameraProfile, captureConstraints, resizeCapture, tunePeer } from './callQuality.js';
+import { callCamera, remoteMedia } from './callCamera.js';
 import { createPeer, localDescription, watchCall } from './callTransport.js';
 import { captureSpeech, releaseSpeech, setSpeechMuted } from './speechCapture.js';
 
@@ -6,7 +7,7 @@ export const isLargeCall = count => count > 6;
 
 // A call owns one local capture stream. Each remote participant gets a separate
 // connection; a participant key changes on rejoin, even on the same device.
-export function groupCall({ room, kind, invitation, audioOnly = false, request, update }) {
+export function groupCall({ room, kind, invitation, audioOnly = false, startMuted = false, request, update }) {
   const abort = new AbortController();
   const links = new Map();
   let local, id, self, watch;
@@ -14,7 +15,8 @@ export function groupCall({ room, kind, invitation, audioOnly = false, request, 
   let started = false;
   let rejoining = false;
   let retrying = false;
-  let muted = false;
+  let muted = startMuted;
+  let camera;
   let cameraOff = kind !== 'video' || audioOnly;
   let connectedBefore = false;
   let count = (invitation?.count ?? 0) + 1;
@@ -66,9 +68,10 @@ export function groupCall({ room, kind, invitation, audioOnly = false, request, 
   function connect(link) {
     const pc = createPeer(iceServers);
     link.pc = pc;
+    const receive = remoteMedia();
     pc.ontrack = event => {
       if (link.abort.signal.aborted) return;
-      link.stream = event.streams[0];
+      link.stream = receive(event);
       publish();
     };
     pc.onconnectionstatechange = () => {
@@ -86,9 +89,7 @@ export function groupCall({ room, kind, invitation, audioOnly = false, request, 
         publish();
       }
     };
-    for (const track of local.getTracks()) pc.addTrack(track, local);
-    if (kind === 'video' && !local.getVideoTracks().length)
-      pc.addTransceiver('video', { direction: 'recvonly' });
+    for (const track of local.getAudioTracks()) pc.addTrack(track, local);
     return pc;
   }
 
@@ -112,6 +113,8 @@ export function groupCall({ room, kind, invitation, audioOnly = false, request, 
       }
       const pc = connect(link);
       if (!offers) await pc.setRemoteDescription({ type: 'offer', sdp });
+      if (signal.aborted) return;
+      camera?.attach(pc);
       await pc.setLocalDescription(offers ? await pc.createOffer() : await pc.createAnswer());
       if (!offers && !signal.aborted) tunePeer(pc, count);
       const description = await localDescription(pc, signal);
@@ -195,7 +198,19 @@ export function groupCall({ room, kind, invitation, audioOnly = false, request, 
       update({ status: 'Waiting for permission…' });
       local = await captureSpeech(captureConstraints(cameraOff ? 'voice' : kind, count));
       if (abort.signal.aborted) return releaseSpeech(local);
-      for (const track of local.getTracks()) track.onended = () => end('Your camera or microphone disconnected.');
+      setSpeechMuted(local, muted);
+      for (const track of local.getAudioTracks()) track.onended = () => end('Your microphone disconnected.');
+      if (kind === 'video') camera = callCamera({
+        stream: local, signal: abort.signal, count: () => count,
+        peers: () => [...links.values()].map(link => link.pc).filter(Boolean),
+        update(changes) {
+          if (changes.cameraOff !== undefined && cameraOff !== changes.cameraOff) {
+            cameraOff = changes.cameraOff;
+            watch?.refresh();
+          }
+          update(changes);
+        },
+      });
       update({ local, status: invitation ? 'Joining…' : 'Starting call…' });
       // Don't abort this request. If permission or the server was slow, we
       // still need its returned keys to release the reserved seat immediately.
@@ -213,12 +228,9 @@ export function groupCall({ room, kind, invitation, audioOnly = false, request, 
     watch?.refresh();
   }
 
-  function setCameraOff(value) {
-    if (!local?.getVideoTracks().length) return;
-    cameraOff = value;
-    local.getVideoTracks().forEach(track => { track.enabled = !cameraOff; });
-    watch?.refresh();
-  }
-
-  return { start, end, rejoin, setMuted, setCameraOff };
+  return {
+    start, end, rejoin, setMuted,
+    setCameraOff: value => camera?.setCameraOff(value),
+    flipCamera: () => camera?.flipCamera(),
+  };
 }

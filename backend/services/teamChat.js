@@ -302,10 +302,21 @@ async function conversation(ctx, params, liveProjects = []) {
   if (!room) throw unavailable();
   const page = rows.slice(0, 50);
   if (!after) page.reverse();
+  // Only count the caller's visible, incoming posts. The lookahead row can
+  // signal older unread history without ever exposing its ID or the receipt.
+  let unreadStart;
+  if (room.unread && !before && !after && !params.q && !params.filter) {
+    const readThrough = String(pointers.get(dbKey)?.latest || '');
+    const incoming = page.filter(row => String(row.authorId) !== ctx.me && String(row._id) > readThrough);
+    if (incoming.length) unreadStart = {
+      id: String(incoming[0]._id), count: incoming.length,
+      more: rows.length > page.length && String(rows[page.length]._id) > readThrough,
+    };
+  }
   const ids = page.map(row => row.replyTo).filter(id => id && (!cutoff || String(id) > String(cutoff)));
   const parents = ids.length ? await Post.find({ room: dbKey, _id: { $in: ids }, hiddenFor: { $ne: ctx.me } }).select('authorId text attachment.kind').lean() : [];
   const replies = new Map(parents.map(post => [String(post._id), post]));
-  return { ...directory,
+  return { ...directory, unreadStart,
     rooms, room, hasMore: after ? !atBoundary && page.length > 0 : rows.length > 50,
     hasNewer: after ? rows.length > 50 : Boolean(before) && !room.cleared,
     messages: page.map(row => present(ctx, row, replies.get(String(row.replyTo)))) };

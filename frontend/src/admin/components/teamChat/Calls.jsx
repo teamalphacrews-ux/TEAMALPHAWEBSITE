@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, Phone, Video } from 'lucide-react';
+import { Phone, Video } from 'lucide-react';
 import { OperationsModal } from '../operations/OperationsUI';
 import StudioButton from '../common/StudioButton';
 import { chatRequest } from './chatData';
 import { directCall } from './directCall';
-import { CallActions, CallStatus, Participant } from './CallMedia';
+import { CallActions, CallSetup, CallStatus, Participant } from './CallMedia';
 import { GroupButton, GroupDialog } from './GroupCallPanel';
 import { prepareAudioMeter } from './audioLevels';
 import './calls.css';
@@ -13,9 +13,10 @@ function CallDialog({ details, me, onStart, onClose }) {
   const { kind, room, invitation, name, id } = details;
   const video = kind === 'video';
   const allowed = Boolean(navigator.mediaDevices?.getUserMedia && window.RTCPeerConnection);
-  const [{ local, remote, status, ended, connectedBefore, remoteMuted, remoteCameraOff }, setCall] = useState({});
-  const [muted, setMuted] = useState(false);
-  const [cameraOff, setCameraOff] = useState(false);
+  const [call, setCall] = useState({ muted: false, cameraOff: false });
+  const { local, remote, status, ended, connectedBefore, remoteMuted, remoteCameraOff, muted, cameraOff } = call;
+  const [swapped, setSwapped] = useState(false);
+  const update = values => setCall(old => ({ ...old, ...values }));
   const session = useRef(null);
   useEffect(() => {
     const leave = () => session.current?.end('Call ended');
@@ -36,46 +37,39 @@ function CallDialog({ details, me, onStart, onClose }) {
     prepareAudioMeter();
     onStart();
     session.current = directCall({
-      invitation, room, kind, request: chatRequest, update: values => setCall(old => ({ ...old, ...values })),
+      invitation, room, kind, request: chatRequest, startMuted: muted, audioOnly: video && cameraOff, update,
     });
     session.current.start();
   };
-  const toggleAudio = () => {
-    session.current.setMuted(!muted);
-    setMuted(!muted);
-  };
-  const toggleVideo = () => {
-    session.current.setCameraOff(!cameraOff);
-    setCameraOff(!cameraOff);
-  };
+  const swap = () => setSwapped(value => !value);
   const type = video ? 'Video call' : 'Voice call';
   const message = ended || (!allowed && 'Use a browser that supports calls on a secure connection.');
   const footer = message ? <StudioButton onClick={close}>Close</StudioButton> : status ?
-    <CallActions local={local} muted={muted} cameraOff={cameraOff} toggleAudio={toggleAudio} toggleVideo={toggleVideo} leave={close} /> : <>
+    <CallActions call={call} session={session} video={video} update={update} leave={close} /> : <>
       <StudioButton variant="ghost" onClick={close}>{invitation ? 'Decline' : 'Cancel'}</StudioButton>
       <StudioButton icon={video ? Video : Phone} variant="primary" onClick={start}>{invitation ? 'Answer call' : 'Start call'}</StudioButton>
     </>;
 
   return <OperationsModal title={type + (invitation && !status ? ' from ' : ' with ') + name} onClose={close}
-    className={'tc-call' + (local && video ? ' tc-direct-video' : '')} footer={footer}>
+    className={'tc-call' + (local ? ' tc-call-active' + (video ? ' tc-direct-video' : '') : '')} footer={footer}>
     {message ? <p role="status">{message}</p> : status ? <>
       {local && <ul className="tc-call-stage tc-call-levels" aria-label="Call participants">
-        <Participant person={{ ...me, stream: local, muted, cameraOff: !video || cameraOff }} local />
-        <Participant person={{ name, id, stream: remote, muted: remoteMuted, cameraOff: !video || remoteCameraOff }} />
+        <Participant person={{ ...me, stream: local, muted, cameraOff: !video || cameraOff }} local rear={call.rear}
+          preview={video && !swapped} expand={video && !swapped ? swap : undefined} />
+        <Participant person={{ name, id, stream: remote, muted: remoteMuted, cameraOff: !video || remoteCameraOff }}
+          quiet={call.quiet} preview={video && swapped} expand={video && swapped ? swap : undefined} />
       </ul>}
-      <CallStatus status={status} connectedBefore={connectedBefore} />
+      <CallStatus cameraError={call.cameraError} status={status} connectedBefore={connectedBefore} />
     </> : <>
-      <div className="tc-call-audience">
-        {video ? <Video size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
-        {video ? 'Camera and microphone' : 'Microphone only'}
-      </div>
-      <p>Keep this chat open during the call. If you can’t connect, share a meeting link.</p>
+      <CallSetup video={video} muted={muted} cameraOff={cameraOff}
+        toggleAudio={() => update({ muted: !muted })} toggleVideo={() => update({ cameraOff: !cameraOff })} />
+      <p>Allow {video && !cameraOff ? 'camera and microphone' : 'microphone'} access and keep this chat open.</p>
       <p>A direct connection may share your IP address with {name}.</p>
     </>}
   </OperationsModal>;
 }
 
-export function CallControls({ view, writable, refresh }) {
+export function CallControls({ view, writable, refresh, phone }) {
   const [active, setActive] = useState(null);
   const [dismissed, setDismissed] = useState(null);
   const { call, room } = view;
@@ -84,15 +78,22 @@ export function CallControls({ view, writable, refresh }) {
     { invitation: call, name: call.peer.name, id: call.peer.id, kind: call.kind } : null;
   const details = active || incoming;
   const me = details && (view.members.find(person => person.id === view.me) || { name: 'You', id: view.me });
-  const begin = kind => setActive({ kind, name: room.title, id: room.key.slice(3), room: room.key });
+  const direct = room?.kind === 'dm';
+  const begin = kind => setActive(direct ? { kind, name: room.title, id: room.key.slice(3), room: room.key } : { group: true, kind });
+  const videoLabel = direct ? 'Video call' : 'Group video call';
+  const voiceLabel = direct ? 'Voice call' : 'Group voice call';
   return <>
-    {room?.kind === 'dm' && <span id="tc-call-buttons">
-      <button type="button" title="Voice call" aria-label="Voice call" aria-haspopup="dialog" className="tc-icon" onClick={() => begin('voice')}><Phone size={18} /></button>
-      <button type="button" title="Video call" aria-label="Video call" aria-haspopup="dialog" className="tc-icon" onClick={() => begin('video')}><Video size={19} /></button>
+    {room && (direct || !room.groupCall) && <span id="tc-call-buttons">
+      {(phone ? ['video', 'voice'] : ['voice', 'video']).map(kind => {
+        const label = kind === 'video' ? videoLabel : voiceLabel;
+        return <button key={kind} type="button" title={label} aria-label={label} aria-haspopup="dialog"
+          className="tc-icon" onClick={() => begin(kind)}>
+          {kind === 'video' ? <Video size={19} /> : <Phone size={18} />}
+        </button>;
+      })}
     </span>}
-    {room && room.kind !== 'dm' && <GroupButton call={room.groupCall}
-      onClick={() => setActive({ group: true })} />}
-    {active?.group ? <GroupDialog room={room} limit={view.groupCallLimit} me={me} refresh={refresh}
+    {!direct && room?.groupCall && <GroupButton call={room.groupCall} onClick={begin} />}
+    {active?.group ? <GroupDialog initialKind={active.kind} room={room} limit={view.groupCallLimit} me={me} refresh={refresh}
       close={() => { setActive(null); refresh(); }} /> : details && <CallDialog key={details.invitation?.id || 'dial'} details={details} me={me} onStart={() => setActive(details)}
       onClose={() => { setDismissed(details.invitation?.id); setActive(null); refresh(); }} />}
   </>;

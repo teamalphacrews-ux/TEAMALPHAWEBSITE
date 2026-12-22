@@ -404,7 +404,8 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
 .tc-compose .tc-reply { margin-top: 0; padding-block: 2px; }
 .tc-format { margin-bottom: 6px; }
 .tc-write .tc-icon { align-self: flex-end; }
-.tc-write .tc-icon:first-child { background: var(--tc-well); color: var(--desk-ink); }
+.tc-message-field { display: contents; }
+.tc-write > .tc-icon:first-child { background: var(--tc-well); color: var(--desk-ink); }
 .tc-shell .tc-write .tc-icon { height: 44px; width: 44px; }
 .tc-write .tc-icon:nth-child(2) svg, .tc-write .tc-icon:first-child svg { width: 21px; height: 21px; }
 .tc-write textarea::placeholder { color: var(--desk-muted); opacity: 1; }
@@ -592,68 +593,6 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
   .tc-tools :is(a,button[aria-pressed=false]):hover, .tc-choices :is(button,label):hover, .tc-reactions button:hover {
     background: color-mix(in srgb, currentColor 7%, transparent);
   }
-}
-@media (max-width: 768px) {
-  /* Keep the page tip in the directory and the full height for an open chat. */
-  #sx-workspace-shell:has(.tc-shell[data-selected=true]) .sx-first-band { display: none; }
-  #sx-workspace-shell:has(.tc-shell) .sx-first-card { display: flex; align-items: center; padding: 10px 42px 10px 12px; }
-  #sx-workspace-shell:has(.tc-shell) .sx-first-meta { display: none; }
-  #sx-workspace-shell:has(.tc-shell) .sx-first-copy p { margin: 0; }
-  #sx-workspace-shell:has(.tc-shell) .sx-first-actions { flex-shrink: 0; }
-  .tc-shell {
-    grid-template-columns: minmax(0,1fr);
-    height: max(270px, calc(var(--tc-space, 80dvh) - var(--workspace-dock-height, 86px) - 6px));
-    --tc-gutter: 10px;
-    border-radius: 18px;
-  }
-  .tc-shell[data-selected=false] .tc-conversation, .tc-shell[data-selected=true] .tc-directory { display: none; }
-  .tc-directory { border: 0; }
-  .tc-shell .tc-back { display: inline-flex; }
-  .tc-brand { padding: 10px 0 10px 4px; }
-  .tc-brand h1 { font-size: 21px; }
-  .tc-tabs button { min-height: 38px; font-size: 14px; }
-  .tc-shell .tc-room { padding: 10px 5px; gap: 12px; }
-  .tc-room .tc-line strong { font-size: 16px; }
-  .tc-room .tc-line + .tc-line { font-size: 14px; }
-  .tc-room :is(.tc-symbol,.tc-face) { height: 41px; width: 41px; }
-  .tc-category { padding-left: 5px; }
-  .tc-list section + section { margin-top: 10px; }
-  .tc-directory { background: var(--studio-canvas); }
-  .tc-shell .tc-start { min-height: 44px; }
-  .tc-shell .tc-icon { height: 44px; width: 44px; }
-  .tc-heading { padding: 9px 4px 3px 1px; gap: 0; }
-  .tc-heading :is(.tc-face,.tc-symbol) { height: 34px; width: 34px; margin-inline: 0 6px; }
-  .tc-heading .tc-call-shortcuts { margin-inline: 3px; }
-  .tc-title h2 svg { width: 13px; }
-  .tc-heading .tc-title p { line-height: 1.3; }
-  .tc-tools { justify-content: space-between; }
-  .tc-heading .tc-icon { width: 44px; }
-  .tc-title { margin-inline: 2px; }
-  .tc-tools .tc-schedule span { display: none; }
-  .tc-shell .tc-tools .tc-schedule { margin-left: 0; }
-  .tc-shell .tc-tools :is(a,button) { min-height: 44px; }
-  .tc-title h2 { font-size: 18px; }
-  .tc-title p { font-size: 13px; }
-  .tc-tools { gap: 2px; padding: 0 6px 4px; }
-  .tc-tools :is(button,a) { min-height: 40px; font-size: 13px; padding: 6px; gap: 5px; }
-  .tc-entry { gap: 5px; }
-  .tc-body { padding: 9px 11px 6px; max-width: calc(100% - 74px); }
-  .tc-entry[data-own=true] .tc-body { max-width: calc(100% - 44px); }
-  .tc-entry .tc-face { width: 30px; height: 30px; font-size: 11px; }
-  .tc-shell .tc-entry-tools .tc-icon { width: 42px; margin-inline: -5px; }
-  .tc-shell .tc-entry[data-own=false] .tc-profile-avatar .tc-face { width: 30px; height: 30px; }
-  .tc-entry[data-continuation=true][data-own=false] { padding-inline-start: 35px; }
-  .tc-text { font-size: 16px; line-height: 1.4; }
-  .tc-day { margin-block: 12px 8px; }
-  .tc-entry .tc-body:has(.sx-meeting-card,.tc-poll,.tc-media-item) { width: min(100%, 400px); }
-  .tc-emotes button { min-height: 36px; }
-  .tc-search input[type=search] { font-size: 16px; min-height: 44px; }
-  .tc-compose { padding: 8px; }
-  .tc-write { padding: 3px; gap: 0; }
-  .tc-shell .tc-write textarea { padding-inline: 4px; }
-  .tc-shell[data-keyboard=true] { height: max(200px, calc(var(--tc-space) - 6px)); }
-  .tc-shell[data-keyboard=true] .tc-write textarea { max-height: 82px; }
-  .tc-shell[data-keyboard=true] .tc-tools { display: none; }
 }
 /* The conversation can be narrow beside the directory on smaller tablets. */
 @container (max-width: 460px) {

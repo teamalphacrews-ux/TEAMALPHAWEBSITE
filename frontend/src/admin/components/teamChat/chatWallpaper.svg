@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="312" height="314" viewBox="0 0 312 314" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1">
+  <defs>
+    <g id="shine"><path d="M0-7Q1-1 6 0Q1 1 0 7Q-1 1-6 0Q-1-1 0-7Z"/></g>
+    <g id="camera"><path d="M-21-6Q-21-10-17-10H-11L-8-15H6L10-10H17Q21-10 21-6V11Q21 15 17 15H-17Q-21 15-21 11Z"/><circle cy="2" r="10"/><circle cy="2" r="7"/><path d="M-5 1Q-4-2-1-3M13-6h4m-34 0h3"/></g>
+    <g id="dots"><circle r="2"/><circle cx="8" r="1.5"/><circle cy="7" r="1.5"/></g>
+    <g id="heart"><path d="M0 10C-21-3-7-13 0-6C7-13 21-3 0 10Z"/></g>
+    <g id="film"><rect width="50" height="32" rx="3"/><path d="M6 0v32M44 0v32M6 5h38M6 27h38M3 4v2m0 4v2m0 4v2m0 4v2m0 4v1M47 4v2m0 4v2m0 4v2m0 4v2m0 4v1M21 10l10 6-10 6Z"/></g>
+    <g id="bubble"><path d="M-14 7q-7-15 7-20h13q12 1 11 13t-13 12H-6l-9 4Z"/><path d="M-8-4H8M-8 2H4"/></g>
+    <g id="planet"><circle r="15"/><path d="M-14-3c-26 8 9 16 32 7q11-4-3-8M-10-6l3-3M4 11l4-2"/></g>
+    <g id="polaroid"><rect x="-17" y="-20" width="34" height="40" rx="3"/><rect x="-13" y="-16" width="26" height="25" rx="2"/><path d="M-13 6l9-10L7 9M3 4l5-6 5 6M-5 14h10"/><circle cx="5" cy="-9" r="3"/></g>
+    <g id="smile"><circle r="14"/><path d="M-7 4q7 8 14 0M-5-5v3M5-5v3"/></g>
+    <g id="note"><path d="M-7 6v-14l16-5V2M-7-4l16-5"/><ellipse cx="-11" cy="8" rx="4.5" ry="3.5"/><ellipse cx="5" cy="4" rx="4.5" ry="3.5"/></g>
+  </defs>
+  <use href="#camera" transform="translate(31 28) rotate(-18)"/>
+  <use href="#shine" x="64" y="12"/><use href="#dots" x="74" y="33"/>
+  <use href="#heart" transform="translate(101 19) rotate(12)"/>
+  <use href="#film" transform="translate(129 4) rotate(13)"/>
+  <use href="#note" transform="translate(202 25) rotate(-14)"/>
+  <use href="#bubble" transform="translate(247 25) rotate(13)"/>
+  <use href="#smile" transform="translate(291 20) rotate(24)"/>
+  <use href="#dots" x="5" y="54"/><use href="#shine" x="32" y="58"/>
+  <use href="#planet" transform="translate(66 70) rotate(-21)"/>
+  <use href="#polaroid" transform="translate(110 64) rotate(15)"/>
+  <path d="m150 68 39-22-14 40-7-14-12 7 3-10 20-15-15 17m4 1 10-13z"/>
+  <use href="#camera" transform="translate(214 70) rotate(17)"/>
+  <use href="#shine" x="249" y="61"/><use href="#dots" x="302" y="45"/>
+  <use href="#heart" transform="translate(277 65) rotate(-16) scale(1.35)"/>
+  <use href="#bubble" transform="translate(25 92) rotate(-19)"/>
+  <use href="#dots" x="64" y="101"/><use href="#note" transform="translate(92 114) rotate(15)"/>
+  <use href="#shine" x="133" y="91"/>
+  <g transform="translate(137 122) rotate(-24)"><path d="M-18-12Q-18-16-14-16H6Q10-16 10-12V6Q10 10 6 10H-14Q-18 10-18 6ZM10-6l11-7V8L10 2M-12-10h7"/></g>
+  <use href="#smile" transform="translate(181 108) rotate(-12)"/>
+  <use href="#dots" x="207" y="98"/><use href="#shine" x="216" y="118"/>
+  <use href="#film" transform="translate(232 102) rotate(-14)"/>
+  <use href="#note" transform="translate(303 112) rotate(-9)"/>
+  <use href="#polaroid" transform="translate(35 145) rotate(-15)"/>
+  <use href="#heart" transform="translate(73 144) rotate(20)"/>
+  <use href="#dots" x="110" y="144"/><use href="#shine" x="138" y="160"/>
+  <use href="#camera" transform="translate(181 157) rotate(16)"/>
+  <use href="#bubble" transform="translate(226 158) rotate(-18)"/>
+  <use href="#planet" transform="translate(278 152) rotate(13)"/>
+  <use href="#dots" x="4" y="177"/><use href="#smile" transform="translate(45 193) rotate(-12)"/>
+  <use href="#film" transform="translate(69 176) rotate(-8)"/>
+  <use href="#heart" transform="translate(143 192) rotate(-30)"/>
+  <use href="#shine" x="180" y="194"/><use href="#dots" x="203" y="190"/>
+  <use href="#note" transform="translate(241 199) rotate(8)"/>
+  <use href="#polaroid" transform="translate(283 201) rotate(24)"/>
+  <use href="#camera" transform="translate(28 239) rotate(11)"/>
+  <use href="#shine" x="61" y="219"/><use href="#bubble" transform="translate(86 236) rotate(19)"/>
+  <use href="#planet" transform="translate(132 234) rotate(-24)"/>
+  <use href="#polaroid" transform="translate(180 232) rotate(-11)"/>
+  <use href="#smile" transform="translate(225 236) rotate(22)"/>
+  <use href="#dots" x="253" y="225"/><use href="#shine" x="291" y="245"/>
+  <use href="#note" transform="translate(22 287) rotate(-25)"/>
+  <use href="#heart" transform="translate(60 271) rotate(8)"/><use href="#dots" x="78" y="300"/>
+  <use href="#film" transform="translate(90 260) rotate(17)"/>
+  <use href="#shine" x="149" y="286"/>
+  <use href="#bubble" transform="translate(181 287) rotate(10)"/>
+  <use href="#camera" transform="translate(234 282) rotate(-19)"/>
+  <use href="#heart" transform="translate(290 286) rotate(10) scale(1.45)"/>
+</svg>

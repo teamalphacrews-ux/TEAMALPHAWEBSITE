@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Check, MapPin, MessageCircle } from 'lucide-react';
+import { ArrowUpRight, Check, Link2, MapPin, MessageCircle } from 'lucide-react';
 import { OperationsModal } from '../operations/OperationsUI';
 import StudioButton from '../common/StudioButton';
 import { MessageText } from './MessageTools';
@@ -41,9 +41,12 @@ export function ContactCard({ member, me, action }) {
   </div>;
 }
 
-// Only our fixed-format map links get a card. No map service is contacted
-// unless the recipient explicitly opens the link.
-export function MessageContent({ text }) {
+export function MessageContent({ text, link }) {
+  if (link) return <a className="tc-link-card" href={link.href} target="_blank" rel="noopener noreferrer" dir="ltr">
+    <span aria-hidden="true">{link.studio ? <img src="/assets/studio-x-os/symbol-color-144-20261108.webp"
+      width="48" height="48" alt="" /> : <Link2 size={27} />}</span>
+    <span><strong>{text}</strong><small><Link2 size={14} />{link.host}</small></span>
+  </a>;
   if (!isLocation(text)) return <MessageText text={text} />;
   const coordinates = text.split('=')[1];
   return <a className="tc-location" href={'https://maps.google.com/?q=' + coordinates}

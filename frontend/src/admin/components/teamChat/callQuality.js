@@ -57,7 +57,14 @@ export async function resizeCapture(stream, participantCount) {
   const camera = stream?.getVideoTracks?.()[0];
   if (!camera?.applyConstraints) return;
   await adjust(camera, cameraProfile(participantCount), profile => {
-    if (camera.readyState !== 'ended') return camera.applyConstraints(cameraConstraints(profile));
+    if (camera.readyState === 'ended') return;
+    // applyConstraints replaces the complete constraint set. Keep the lens
+    // selected by Flip when the group changes resolution tiers.
+    const { deviceId, facingMode } = camera.getConstraints?.() || {};
+    return camera.applyConstraints({
+      ...cameraConstraints(profile),
+      ...(deviceId && { deviceId }), ...(facingMode && { facingMode }),
+    });
   });
 }
 

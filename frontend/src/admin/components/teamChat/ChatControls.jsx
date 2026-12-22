@@ -1,7 +1,7 @@
 import { createElement, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowLeft, ArrowUpRight, Bell, BellOff, CalendarDays, CalendarPlus, ChartNoAxesColumn,
-  Check, ChevronDown, Ellipsis, Folder, Hash, Heart, Images, LockKeyhole, Phone, Pin, Plus, Search, Star, Trash2, UsersRound, Video, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUpRight, Bell, BellOff, CalendarDays, CalendarPlus, ChartNoAxesColumn,
+  Check, ChevronDown, ChevronLeft, Ellipsis, Folder, Hash, Heart, Images, LockKeyhole, Phone, Pin, Plus, Search, Star, Trash2, UsersRound, Video, X } from 'lucide-react';
 import { OperationsModal } from '../operations/OperationsUI';
 import StudioButton from '../common/StudioButton';
 import { Avatar } from './ChatDialogs';
@@ -33,7 +33,7 @@ function RoomIcon({ room }) {
     {room.kind === 'project' ? <Folder size={18} /> : room.restricted ? <LockKeyhole size={17} /> : <Hash size={18} />}</span>;
 }
 
-export function Directory({ view, choose, create, writable, drafts }) {
+export function Directory({ view, choose, create, writable, drafts, phone }) {
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState('All');
   const term = query.toLowerCase().trim();
@@ -50,7 +50,7 @@ export function Directory({ view, choose, create, writable, drafts }) {
   const finding = tab !== 'All' || query.trim();
   const unread = view.rooms.filter(r => r.unread && !r.archived && !r.muted && !r.cleared).length;
   return <aside className="tc-directory" aria-label="Conversations">
-    <div className="tc-brand"><h1>Team chat</h1>
+    <div className="tc-brand"><h1>{phone ? 'Conversations' : 'Team chat'}</h1>
       <div className="tc-brand-actions">
         <IconButton icon={UsersRound} label="Team directory" aria-haspopup="dialog" onClick={() => create('directory')} />
         <IconButton icon={Archive} label="Archived conversations" aria-pressed={tab === 'Archived'}
@@ -78,7 +78,7 @@ export function Directory({ view, choose, create, writable, drafts }) {
             {add && <IconButton icon={Plus} label={label} onClick={() => create(kind)} />}
           </div>
           {options.map(r => {
-            const selected = view.room?.key === r.key;
+            const selected = !phone && view.room?.key === r.key;
             const draft = !selected && drafts.get(r.key)?.trim();
             const assigned = r.assignees?.some(m => m.id === view.me);
             return <button key={r.key} className="tc-room" aria-label={r.title}
@@ -114,7 +114,20 @@ function openPeople(room, create) {
   else create('members');
 }
 
-function Options({ room, filter, select, close, refresh, writable, create }) {
+function RoomActions({ room, writable, canAssign, create, inMenu }) {
+  return <>
+    {room.kind === 'project' && <>
+      <Link to={'/admin/studio-projects/' + room.key.slice(8)}>Project <ArrowUpRight size={14} /></Link>
+      {writable && canAssign && <button onClick={() => create('assign')}><UsersRound size={15} />Assign team</button>}
+    </>}
+    {writable && <button className="tc-schedule" type="button" title="Schedule meeting" aria-label="Schedule meeting"
+      aria-haspopup="dialog" onClick={() => create('meeting')}>
+      <CalendarPlus size={18} /><span>{inMenu ? 'Schedule meeting' : 'Schedule'}</span>
+    </button>}
+  </>;
+}
+
+function Options({ room, description, filter, select, close, refresh, writable, create, phone, search, showSearch, canAssign }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function preference(field) {
@@ -126,9 +139,16 @@ function Options({ room, filter, select, close, refresh, writable, create }) {
     } catch (err) { setError(failureText(err)); }
     finally { setBusy(false); }
   }
-  return <OperationsModal title="Conversation options" onClose={close} busy={busy} className="tc-sheet">
+  return <OperationsModal title={phone ? room.title : 'Conversation options'} description={phone ? description : undefined}
+    onClose={close} busy={busy} className="tc-sheet">
+    {phone && <div className="tc-choices tc-room-actions" inert={busy}>
+      <button disabled={busy} onClick={() => { close(); search(); }}>
+        <Search size={18} />{showSearch ? 'Close search' : 'Search messages'}
+      </button>
+      <RoomActions inMenu room={room} writable={writable} canAssign={canAssign} create={type => { close(); create(type); }} />
+    </div>}
     <div className="tc-choices tc-browse">
-      <button aria-haspopup="dialog" onClick={() => { close(); openPeople(room, create); }}>
+      <button disabled={busy} aria-haspopup="dialog" onClick={() => { close(); openPeople(room, create); }}>
         <UsersRound size={18} />{room.kind === 'dm' ? 'View profile' : 'Members'}
       </button>
       {filters.map(([id, label, icon]) => <button key={id} disabled={busy} aria-pressed={id === filter}
@@ -149,7 +169,7 @@ function Options({ room, filter, select, close, refresh, writable, create }) {
   </OperationsModal>;
 }
 
-export function RoomHeader({ view, back, create, writable, filter, setFilter, showSearch, search, refresh }) {
+export function RoomHeader({ view, back, create, writable, filter, setFilter, showSearch, search, refresh, phone }) {
   const [options, setOptions] = useState(false);
   const { room, canAssign, typing } = view;
   const isProject = room.kind === 'project';
@@ -161,10 +181,20 @@ export function RoomHeader({ view, back, create, writable, filter, setFilter, sh
       (room.restricted ? ' · Private channel' : ' · Everyone');
   return <>
     <header className="tc-heading">
-      <button className="tc-back tc-icon" aria-label="All conversations" onClick={back}><ArrowLeft size={20} />
+      <button className="tc-back tc-icon" aria-label="All conversations" onClick={back}><ChevronLeft size={28} strokeWidth={3.6} />
         {view.rooms.some(r => r.unread && !r.muted && !r.archived && r.key !== room.key) &&
           <span className="tc-unread" aria-label="Unread messages" role="img" />}
       </button>
+      {phone ? <button type="button" className="tc-identity" aria-label="Conversation options" aria-describedby="tc-room-title"
+        aria-expanded={options} aria-haspopup="dialog" title={room.title} onClick={() => setOptions(true)}>
+        <RoomIcon room={room} />
+        <span className="tc-crop" id="tc-room-title">
+          <strong className="tc-crop" dir="auto">{room.title}</strong>
+          {typing?.length ? <span className="tc-typing tc-crop" role="status">
+            <i /><i /><i />{isDM || typing.length > 1 ? 'Typing…' : typing[0] + ' is typing…'}
+          </span> : <span className="tc-sr-only">{description}</span>}
+        </span>
+      </button> : <>
       <RoomIcon room={room} />
       <div className="tc-title">
         <h2 title={room.title}><span className="tc-crop">{room.title}</span><ChevronDown size={15} aria-hidden="true" /></h2>
@@ -176,29 +206,24 @@ export function RoomHeader({ view, back, create, writable, filter, setFilter, sh
         <button className="tc-open-members" type="button" aria-label={isDM ? 'View profile' : 'Members'}
           title={isDM ? 'View profile' : 'Members'} aria-haspopup="dialog" onClick={() => openPeople(room, create)} />
       </div>
+      </>}
       <div className="tc-call-shortcuts" role="group" aria-label="Calls">
-        <CallControls view={view} writable={writable} refresh={refresh} />
+        <CallControls view={view} writable={writable} refresh={refresh} phone={phone} />
       </div>
-      <IconButton icon={Search} label="Search messages" aria-expanded={showSearch} onClick={search} />
-      <IconButton icon={Ellipsis} label="Conversation options" aria-haspopup="dialog" onClick={() => setOptions(true)} />
+      {!phone && <IconButton icon={Search} label="Search messages" aria-expanded={showSearch} onClick={search} />}
+      {!phone && <IconButton icon={Ellipsis} label="Conversation options" aria-haspopup="dialog" onClick={() => setOptions(true)} />}
     </header>
-    <div className="tc-tools" role="group" aria-label="Conversation tools">
+    {(!phone || filter) && <div className="tc-tools" role="group" aria-label="Conversation tools">
       {filter ? <button className="tc-active-filter" aria-label={filters.find(([id]) => id === filter)[1]}
         aria-pressed="true" onClick={() => setFilter('')}>
         {filters.find(([id]) => id === filter)[1]}<X size={15} /></button> :
         filters.slice(0, isProject ? 2 : 3).map(([id, label, icon]) =>
           <button key={id} type="button" aria-pressed="false" onClick={() => select(id)}>
             {createElement(icon, { size: 15 })}{label}</button>)}
-      {isProject && <>
-        <Link to={'/admin/studio-projects/' + room.key.slice(8)}>Project <ArrowUpRight size={14} /></Link>
-        {writable && canAssign && <button onClick={() => create('assign')}><UsersRound size={15} />Assign team</button>}
-      </>}
-      {writable && <button className="tc-schedule" type="button" title="Schedule meeting" aria-label="Schedule meeting"
-        aria-haspopup="dialog" onClick={() => create('meeting')}>
-        <CalendarPlus size={18} /><span>Schedule</span>
-      </button>}
-    </div>
-    {options && <Options create={create} room={room} filter={filter} select={select} close={() => setOptions(false)} refresh={refresh} writable={writable} />}
+      {!phone && <RoomActions room={room} canAssign={canAssign} writable={writable} create={create} />}
+    </div>}
+    {options && <Options create={create} room={room} filter={filter} select={select} close={() => setOptions(false)}
+      description={description} phone={phone} canAssign={canAssign} search={search} showSearch={showSearch} refresh={refresh} writable={writable} />}
   </>;
 }
 
