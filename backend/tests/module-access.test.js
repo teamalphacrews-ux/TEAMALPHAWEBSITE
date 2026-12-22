@@ -35,6 +35,15 @@ test('restricted users cannot bypass via alternate verbs, paths, aggregates, exp
  }
  for(const path of ['/api/auth/me','/api/studio/preferences','/api/studio/security/access','/api/studio/security/logout'])assert.equal((await authorize(actor([]),path)).passed,true,path);
 });
+test('team chat grants are separate from team administration, projects and client support',()=>{
+ const req={saas:{},method:'POST',originalUrl:'/api/team-chat/messages'};
+ assert.equal(modules.requestAllowed(actor(['teamChat']),req),true);
+ assert.equal(modules.requestAllowed(actor(['teamChat']),{...req,saas:undefined}),false);
+ assert.equal(modules.requestAllowed(actor(['team','support','projects']),req),false);
+ assert.equal(modules.requestAllowed(actor(['teamChat']),{...req,originalUrl:'/api/team-chat-export'}),false);
+ assert.equal(modules.requestAllowed(actor(['teamChat']),{...req,originalUrl:'/api/studio-projects'}),false);
+ assert.equal(modules.canManageTeam(actor(['teamChat'])),false);
+});
 test('legacy administrators and the saved studio owner retain existing full access',async()=>{
  for(const saved of [actor(null),{...actor([]),studioOwner:true}])assert.equal((await authorize(saved,'/api/dashboard/studio-overview')).passed,true);
  assert.equal((await authorize(actor(['unknown']),'/api/finance')).passed,false);

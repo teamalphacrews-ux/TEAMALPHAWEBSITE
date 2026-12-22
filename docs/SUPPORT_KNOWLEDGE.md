@@ -46,6 +46,7 @@ Route | Navigation label | Related articles
 /admin/studio-projects | Projects | gallery-stalled, projects
 /admin/studio-projects/:id | — | gallery-stalled, projects
 /admin/subscription | — | subscriptions
+/admin/team-chat | Team chat | team-chat, project-chat
 /admin/templates | — | templates
 /admin/users | Team & access | team
 /admin/whatsapp | WhatsApp | whatsapp
@@ -80,6 +81,8 @@ team | team | team | owner, admin | Full | /docs/team-access#invitations · Use 
 connection | integrations | integrations | owner, admin | Read | /docs/integrations-ai#readiness · Read connection status first → Open Integrations → Save the provider connection → Test the configured connection
 email | email | email | owner, admin | Read | /docs/email#connect · Connect the mailbox when available → Open Email → Choose Connect Gmail → Verify the account
 whatsapp | whatsapp | whatsapp | owner, admin, staff | Connected WhatsApp provider calls are restricted in independent studios. | /docs/whatsapp#identify-route · Identify your provider workflow → Open WhatsApp → Check the intended contact → Read the available controls
+team-chat | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Plan a meeting → Share a file or ask for a vote → React or save a message → Call a teammate → Start or join a group call
+project-chat | team-chat | teamChat + projects | owner, admin | Writable | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Plan a meeting → Share a file or ask for a vote → React or save a message → Call a teammate → Start or join a group call
 client-support | support | support | owner, admin, staff | Read | /docs/client-support#find-thread · Find the existing conversation → Open Client support → Read the context → Check the next step
 notifications | notifications | activity | owner, admin, staff | Full | /docs/offline-drafts-activity#activity · Read activity as notifications → Open Activity → Manage attention → Clear only intentionally
 backup | data | data | owner, admin | Full | /docs/backups#create · Save a usable backup → Check readiness → Create the archive → Save the file
@@ -107,6 +110,10 @@ cleanup-status | data | settings + data | owner | Full · Managed storage cleanu
 ## Interface controls
 
 - components/common/SupportTickets.jsx — Refresh preview, Submit ticket
+- components/teamChat/ChatControls.jsx — Direct message, Project chat, Assign team, Schedule meeting, Search messages, Media & files, Starred
+- components/teamChat/Composer.jsx — Add emoji, Voice message, Poll, Share location
+- components/teamChat/ChatDialogs.jsx — Save assignments
+- components/teamChat/Meeting.jsx — Add to calendar
 - pages/InvoiceWorkspace.jsx — Review latest invoice, Reload and discard edits, Save invoice
 - pages/Quotations.jsx — Save to studio, Actions, Share quote link, Preview, Share link, Smart client link, Copy link, Share via WhatsApp, Open smart client link
 - components/settings/StudioStartFresh.jsx — Check reset status
@@ -311,6 +318,7 @@ saas/workspaceSetup.js | 1ba4cf85d1e2, 643df2418e6d, 6857a61eb5d6, 791cabf9c499,
 controllers/photographerController.js | 089912a6acaa
 middleware/auth.js | 400924f9f4df, 6871a8d92cf9, cd8edcd35ed6, e2de00da6906
 middleware/requireAdmin.js | 0f91956af6fa, 0fcfb12dfad0
+middleware/requireTeamChat.js | e47a01780c6b
 routes/adminUserRoutes.js | 31c45da8526c, 4a1793e9900c, 5f4f9019b94c, 6425a9242d5e, 6840d0aeaddf, 8c3a952e9a83, 9cea34d0dceb, a459a5b256e0, ae751c7208c0, b4312464c1b7, b6d84f8ffa6e, c2350995d7ae, c7ab5a7db443, d241d536edca, f054b4598730
 routes/auth.js | 1f8d96843636
 routes/calendarRoutes.js | 346be320c80d, 47ed948e9139, 67f0d0f267e5
@@ -358,6 +366,12 @@ services/studioAssistantService.js | 11d656196032, 1200fa34a46e, 1994929e00af, 2
 services/studioMailer.js | 2f0f65ba9031, 35b5c40ec140, c63feafc0777, f77810165ae1
 services/studioRecovery.js | 00a7b82311f6, 0de17b657827, 11f16a485985, 169ffb747e37, 1f9751243e61, 21d535cf143b, 2439e0bbc3f5, 2cf85e6e7eaa, 30902aa140ed, 32de9137efe2, 3aee667bd1f5, 4c4bb071e0a2, 4fd9a748c0cc, 504b23edc336, 73b2057a5ef7, 891d1b6f8ed2, 8e97a7937d80, a8e121ad66a6, b6458b670cce, d13b8a8d1ec5, d188275dbf7a, d8102d273eda
 services/studioSecurity.js | 4dcfc1450258, 70addd235caf, 76530ede8267, 9b4e50d8c978, b399e87790e1, dc50b7901039, ee8d43f145fd, f8440a2b2212
+services/teamChat.js | 1b88873c0d88, 2e4ca5fc5917, 6fb17fa37566, 801e86401bbe, 9a069b0cc67d, c900a5fbeab2
+services/teamChatCall.js | 3a868f4491c1, 5e4d9f3d6ebe, 62a567e2c7e8, 79d5e3a6b6b3, 806306a3f027, df3d556a1405
+services/teamChatChannels.js | 39b6d42f5e6d, 78fea092389d, 801e86401bbe, c585272a57c5, e575fb5e7e9f, ed173aa4a9bf
+services/teamChatGroupCall.js | 0c2349a31065, 2daf23630138, 4f7c06e957e9, 5e4d9f3d6ebe, a624cee0a2d6, cc215c43489a, df3d556a1405
+services/teamChatMedia.js | 156e000773ae, 1b88873c0d88, 36465647efcb, 393bff241d77, 4125af8a96c4, 5db85d2263b6, 69f7346a0dbd, 7331ffaaf656, b1142b07ada8
+services/teamChatPreferences.js | 6b7c5cb8dacd
 services/wabbService.js | 09da79152653, 2b8326c13d76, 31179eace712, 5d77c7dccd0d, 624bc26dbb13, 6c9b2c57f3b4, 7fb14386cffa, 890da919165c, 89fea6a8ba57, 9d7f7b52ef89, a372fdd76d38, bece60c6585d, c2938bf22bc4, e58f30e209be, f289602c6c85, f86ce0c09f12, fd1daa4e7a8b
 services/whatsappService.js | 15051832bcf3, 156e2d9c63f2, 17faf00b33ae, 37ec5ecf73a2, 41357f53b76c, 433c10312084, 4c4bc7a5018d, 5defd87f307d, 6179d6aa898a, 624bc26dbb13, 6d5e2445b189, 6d6505c48871, 6e68555dc67a, 70c2bc93ed4a, 78fcb5e1a668, 7a2c36554922, 7b112c9b3e09, 865bdc700c9c, 906b62718210, 951d4b59c40e, 9f1e87251daa, a0518d186b37, a31226609774, a490d8da013f, a84e09113b1f, af8087ee81e2, c1ccf97203a6, d02f6f88e4fb, d120726a4bbe, d1aa37b3c4b7, d1b1fc0b4785, d7427dd0f614, e5049d8a2e3d, e58f30e209be, e6fc88c8d946, e77c143042f7, e8ee197c65ca, e9ed7034d547, fa20ff74fca6, fa738f24d78e
 utils/adminBootstrap.js | 2e7fd0536dc6, 3d1cff402294, ccebe87ea026
@@ -409,6 +423,11 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/admin/components/settings/WorkspaceBackupPanel.jsx | 2a4a1a58f9c4, f43c51dbe859
 ../frontend/src/admin/components/studio/StudioLeadDetails.jsx | 462a3c32aa36, 84bf5d0c80e6, 888825b32531
 ../frontend/src/admin/components/studio/StudioLeadForm.jsx | 0befe547f427, 30cf67d75d75, 9dda32dae95d, 9eb207026f0e, d7e3bd94b85d
+../frontend/src/admin/components/teamChat/Composer.jsx | d83db5b12e63, d94d260280e0, ee1000690d92
+../frontend/src/admin/components/teamChat/Media.jsx | 29a68140536b
+../frontend/src/admin/components/teamChat/MessageTools.jsx | 4030f19bc9be, b3ce4916ee3b, ba9c16163157
+../frontend/src/admin/components/teamChat/mediaSupport.js | 24176efab7bc, 3d5a05ed79f7, 5c4ec8f82450, 641694782d75, 929d3eef416c, b59873f62fa3, ff5365753114
+../frontend/src/admin/components/teamChat/meetingCalendar.js | 5e4b7036b533, 6ebaee92c19f, d479eb843d61, dd0a397ccf13
 ../frontend/src/admin/pages/ActivityLog.jsx | 3ed78f94c37e, d6da76c6fab0
 ../frontend/src/admin/pages/CRM.jsx | 7f8ceb7028bf
 ../frontend/src/admin/pages/Calendar.jsx | 2d1b9a8f1a6a

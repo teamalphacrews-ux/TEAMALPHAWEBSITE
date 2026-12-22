@@ -119,6 +119,7 @@ test('support context only includes approved record references and machine codes
   assert.deepEqual(supportContext('/admin/quotations', { recordId: id }), { module: 'quotes', recordId: id });
   assert.deepEqual(supportContext('/admin/invoices/new', { code: 'pay_private', requestId: 'bad value' }), { module: 'invoices' });
   assert.deepEqual(supportContext('/admin/unknown/' + id, { code: 'x'.repeat(65), requestId: 'eyJsecret' }), { module: 'overview' });
+  assert.deepEqual(supportContext('/admin/team-chat', { recordId: id, message: 'private' }), { module: 'team-chat' });
   assert.deepEqual(supportContext('/admin/chats/customer-link', { recordId: 'https://host.test/token' }), { module: 'support' });
 });
 

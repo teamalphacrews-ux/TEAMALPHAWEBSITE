@@ -28,6 +28,7 @@ test('freeze takes precedence over owner permissions, setup and all write except
   for (const [method, path] of [
     ['POST', 'saas/workspace/reset'], ['PATCH', 'saas/account'], ['POST', 'saas/account/delete'],
     ['POST', 'saas/workspaces'], ['POST', 'saas/invitations'], ['POST', 'saas/billing/checkout'],
+    ['POST', 'team-chat/messages'], ['PATCH', 'team-chat/projects/' + 'd'.repeat(24)], ['DELETE', 'team-chat/messages/' + 'e'.repeat(24)],
     ['POST', 'saas/help/tickets'], ['PATCH', 'tasks/123'], ['DELETE', 'invoices/123'],
     ['PUT', 'auth/profile'], ['PATCH', 'studio/preferences'], ['POST', 'studio/devices'],
     ['POST', 'studio/security/sessions/revoke-all'], ['POST', 'studio/security/logout/revoke'],

@@ -106,6 +106,7 @@ const AdminCRM = lazy(() => import("./admin/pages/CRM"));
 const AdminFinance = lazy(() => import("./admin/pages/Finance"));
 const AdminCalendarPage = lazy(() => import("./admin/pages/Calendar"));
 const AdminActivityLog = lazy(() => import("./admin/pages/ActivityLog"));
+const TeamChat = IS_COMMERCIAL_DEPLOYMENT ? lazy(() => import("./admin/pages/TeamChat")) : null;
 const AdminChats = lazy(() => import("./admin/pages/ProjectSupport"));
 const PlatformPage = IS_COMMERCIAL_DEPLOYMENT && SAAS_RELEASE_ENABLED ? lazy(() => import('./platform/PlatformPage')) : null;
 const AdminUserManagement = lazy(() => import("./admin/pages/UserManagement"));
@@ -261,6 +262,7 @@ function App() {
                 <Route path="finance" element={<AdminFinance />} />
                 <Route path="calendar" element={<AdminCalendarPage />} />
                 <Route path="activity-log" element={<AdminActivityLog />} />
+                {IS_COMMERCIAL_DEPLOYMENT && <Route path="team-chat" element={<TeamChat />} />}
                 <Route path="chats" element={<AdminChats />} />
                 <Route path="users" element={SAAS_RELEASE_ENABLED && user?.workspace ? <WorkspacePage initialTab="team" /> : <AdminUserManagement />} />
                 {SAAS_RELEASE_ENABLED && <><Route path="workspace" element={<WorkspacePage />} />

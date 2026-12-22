@@ -6,13 +6,14 @@ const { validId } = require('./access');
 const rank = createRanker();
 
 const modules = new Set(
-  'overview quotes invoices projects tasks calendar finance galleries production settings contacts enquiries crew subscriptions integrations notifications client-link email whatsapp team support data account shoot-day offline activity templates setup'.split(
+  'overview quotes invoices projects tasks calendar finance galleries production settings contacts enquiries crew subscriptions integrations notifications client-link email whatsapp team team-chat support data account shoot-day offline activity templates setup'.split(
     ' ',
   ),
 );
 function shortcuts(req, module) {
   const items = [];
   if (req.saas.workspace.setupStep) return ['How do I finish studio setup?', 'Why can’t I see this option?'];
+  if (module === 'team-chat' && hasModule(req.user, 'teamChat')) items.push('How do I find a conversation in Team chat?');
   if (module === 'quotes' && hasModule(req.user, 'quotations')) items.push('How do I share a quote?');
   if (module === 'invoices' && hasModule(req.user, 'invoices')) items.push('Explain this invoice status');
   if (
@@ -72,21 +73,23 @@ const invoiceRef = /(?:^|[\s#])((?:IN(?:V|TA)|Q(?:UOTE|ATA)?)[\w./-]*[-/][\w./-]
 const number = /^#?[a-zA-Z0-9][a-zA-Z0-9_./-]{0,39}$/;
 function infer(message, issue) {
   const text = message.toLowerCase();
-  const module = /\binvoice/.test(text)
-    ? 'invoices'
-    : /\bquo(?:te|tation)/.test(text)
-      ? 'quotes'
-      : /\bproject/.test(text)
-        ? 'projects'
-        : /\b(?:seat|invitation|invite|team)/.test(text)
-          ? 'team'
-          : /\bcalendar/.test(text)
-            ? 'calendar'
-            : /\b(?:task|editing)/.test(text)
-              ? 'tasks'
-              : /\b(?:gallery|galleries)/.test(text)
-                ? 'galleries'
-                : issue.module;
+  const module = /\b(?:team chat|project chat|direct messages?)\b/.test(text)
+    ? 'team-chat'
+    : /\binvoice/.test(text)
+      ? 'invoices'
+      : /\bquo(?:te|tation)/.test(text)
+        ? 'quotes'
+        : /\bproject/.test(text)
+          ? 'projects'
+          : /\b(?:seat|invitation|invite|team)/.test(text)
+            ? 'team'
+            : /\bcalendar/.test(text)
+              ? 'calendar'
+              : /\b(?:task|editing)/.test(text)
+                ? 'tasks'
+                : /\b(?:gallery|galleries)/.test(text)
+                  ? 'galleries'
+                  : issue.module;
   if (
     /(?:button|option|permission|access denied|module_access_denied|can.t see|not visible|no access|role restriction)/.test(
       text,

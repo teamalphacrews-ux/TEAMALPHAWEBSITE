@@ -13,6 +13,7 @@ const assignedActions = [
   ['/admin/invoices', 'Review invoices', 'Check drafts and outstanding payments in the invoice register.'],
   ['/admin/quotations', 'Review quotes', 'Check proposals that are in preparation or awaiting a client.'],
   ['/admin/contacts', 'Find a client', 'Open a client profile to see their linked work.'],
+  ['/admin/team-chat', 'Open team chat', 'Catch up on studio conversations and upcoming meetings.'],
 ];
 
 export function assignedOverviewAction(allowedLinks) {

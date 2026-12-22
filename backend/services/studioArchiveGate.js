@@ -32,9 +32,9 @@ const passiveReads = new Set([
   'dashboard/studio-overview', 'dashboard/stats', 'dashboard/recent-activity',
   'dashboard/upcoming-events', 'contacts', 'studio-projects', 'invoices',
   'invoices/register', 'invoices/delivery-status', 'calendar', 'calendar/sync-status',
-  'tasks', 'leads', 'notifications',
+  'tasks', 'leads', 'notifications', 'team-chat', 'team-chat/projects', 'team-chat/updates',
 ].map(path => '/api/' + path));
-const passiveDetail = /^\/api\/(?:(?:contacts|studio-projects|invoices)\/[a-f0-9]{24}|studio\/quotations\/[a-f0-9]{24}\/(?:client-link|preview|email-history))$/;
+const passiveDetail = /^\/api\/(?:(?:contacts|studio-projects|invoices|team-chat\/projects)\/[a-f0-9]{24}|studio\/quotations\/[a-f0-9]{24}\/(?:client-link|preview|email-history))$/;
 const installations = new WeakSet();
 
 function createArchiveGate({
@@ -484,8 +484,20 @@ function createArchiveGate({
         }
         req.studioDataVersion = context.dataVersion;
         res.set?.('X-Studio-Data-Version', String(context.dataVersion));
-        const done = () => { res.removeListener?.('finish', done); res.removeListener?.('close', done); resolve(); };
+        const done = () => {
+          res.removeListener?.('finish', done);
+          res.removeListener?.('close', done);
+          res.removeListener?.('teamChatWaiting', done);
+          resolve();
+        };
         res.once('finish', done); res.once('close', done);
+        // Only these handlers signal when authorized data access is complete
+        // and the response can contain only a boolean wake hint. Don't hold
+        // up exclusive maintenance while a browser waits for that hint.
+        if ((req.method === 'GET' && path === '/api/team-chat/updates') ||
+            (req.method === 'POST' && ['/api/team-chat/calls', '/api/team-chat/group-calls'].includes(path))) {
+          res.once('teamChatWaiting', done);
+        }
         try { next(); } catch (error) { done(); reject(error); }
       }), { deferEffects: req.method === 'GET' && (passiveReads.has(path) || passiveDetail.test(path)) }).catch(error => {
         if (!res.headersSent) res.status(error.status || 503).json({ error: error.message || 'Workspace checks are unavailable.', code: error.code || 'WORKSPACE_GATE_UNAVAILABLE' });

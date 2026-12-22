@@ -24,7 +24,7 @@ const reference = input => {
 };
 const aliases = new Map(Object.entries({
   invoice: 'invoices', quote: 'quotations', quotes: 'quotations', quotation: 'quotations',
-  project: 'projects', gallery: 'galleries', tasks: 'production', workspace: 'team', leads: 'enquiries',
+  project: 'projects', gallery: 'galleries', 'team-chat': 'teamChat', tasks: 'production', workspace: 'team', leads: 'enquiries',
 }));
 const normalize = name => aliases.get(name) || (modules.MODULE_IDS.includes(name) ? name : '');
 const allowed = (ctx, method, path) =>
@@ -166,6 +166,11 @@ async function permission({ ctx, module }) {
     return checked('Your current role restricts changes in this module. Ask your studio owner to review your access.');
   if (module === 'team' && workspace.seatsReserved >= planLimits(workspace).seatLimit)
     return checked('All team seats are reserved. Review pending invitations in Workspace & plan.');
+  if (module === 'teamChat') {
+    if (!modules.hasModule(ctx.user, 'projects'))
+      return checked('You have Team chat access. Project discussions also require Projects & orders. Ask the owner to review your permissions.');
+    return checked('You have Team chat and Projects access. Only owners and administrators can assign teammates. Direct messages are limited to their two participants.');
+  }
   if (membership.role === 'staff') return checked('Staff access limits some actions. Ask the studio owner to check whether this action is available for your role.');
   return checked('I found no general role or plan block for this page. Some actions depend on the selected record or its status.');
 }

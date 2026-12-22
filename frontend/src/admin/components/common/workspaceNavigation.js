@@ -1,4 +1,4 @@
-import { LayoutDashboard, UsersRound, Wallet, CalendarDays, MessageSquare, Bell, Folder, Clapperboard, Webhook, FileText, ReceiptText, ListTodo, HardDrive, UserRound, Mail, MessageCircle, Layers3 } from 'lucide-react';
+import { LayoutDashboard, UsersRound, Wallet, CalendarDays, MessageSquare, MessagesSquare, Bell, Folder, Clapperboard, Webhook, FileText, ReceiptText, ListTodo, HardDrive, UserRound, Mail, MessageCircle, Layers3 } from 'lucide-react';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
 import { IS_COMMERCIAL_DEPLOYMENT, SAAS_RELEASE_ENABLED } from '../../../saas/release';
 
@@ -13,7 +13,7 @@ export const workspaceIconTones = {
   '/admin/quotations': 'amber', '/admin/contacts': 'slate', '/admin/calendar': 'rose',
   '/admin/finance': 'green', '/admin/invoices': 'green', '/admin/quote-templates': 'amber', '/admin/projects': 'indigo',
   '/admin/crew': 'cyan', '/admin/post-production': 'violet', '/admin/data': 'slate',
-  '/admin/chats': 'blue', '/admin/activity-log': 'rose', '/admin/integrations': 'violet',
+  '/admin/team-chat': 'violet', '/admin/chats': 'blue', '/admin/activity-log': 'rose', '/admin/integrations': 'violet',
   '/admin/settings': 'slate', '/admin/users': 'cyan',
   '/admin/email': 'rose',
   '/admin/whatsapp': 'green',
@@ -48,6 +48,7 @@ export const workspaceNavigationGroups = [
     label: "Communication",
     icon: MessageCircle,
     items: [
+      ...(IS_COMMERCIAL_DEPLOYMENT ? [{ name: "Team chat", path: "/admin/team-chat", icon: MessagesSquare }] : []),
       { name: "Client support", path: "/admin/chats", icon: MessageSquare },
       { name: "Email", path: "/admin/email", icon: Mail },
       { name: "WhatsApp", path: "/admin/whatsapp", icon: MessageCircle },
@@ -84,6 +85,7 @@ const workspacePages = new Map(
 // Both active template routes share the same destination name.
 const templateTitle = 'Quote templates';
 export const workspacePageNames = {
+  ...(IS_COMMERCIAL_DEPLOYMENT ? { 'team-chat': workspacePages.get('/admin/team-chat').name } : {}),
   chats: workspacePages.get('/admin/chats').name,
   data: workspacePages.get('/admin/data').name,
   integrations: workspacePages.get('/admin/integrations').name,

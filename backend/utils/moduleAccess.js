@@ -1,4 +1,4 @@
-const MODULE_IDS = Object.freeze(['overview','enquiries','projects','quotations','invoices','finance','contacts','calendar','crew','production','support','email','whatsapp','settings','data','activity','integrations','team','galleries']);
+const MODULE_IDS = Object.freeze(['overview','enquiries','projects','quotations','invoices','finance','contacts','calendar','crew','production','support','email','whatsapp','settings','data','activity','integrations','team','galleries','teamChat']);
 const ids = new Set(MODULE_IDS);
 const fail = (message,status=403) => Object.assign(new Error(message),{status});
 function parseModuleAccess(value) {
@@ -47,6 +47,7 @@ function requestAllowed(user,req) {
   if(/\/(?:export|exports|backup|backups|recovery)(?:\/|$)/.test(path))return false;
   if(req.saas && ((path==='/api/saas/account' && ['GET','PATCH'].includes(method)) ||
     (path==='/api/saas/account/delete' && method==='POST')))return true;
+  if (req.saas && under(path, '/api/team-chat')) return hasModule(user, 'teamChat');
   if(req.saas && require('../saas/supportAccess').memberPath(method,path))return true;
   if(req.saas && path==='/api/saas/workspace/records' && method==='GET')return true;
   if(path==='/api/saas/setup'&&method==='GET')return true;

@@ -12,7 +12,7 @@ const AdminSession = require('../models/AdminSession');
 // The restricted overview is automatic. Team management, full activity,
 // WhatsApp and galleries are not independently grantable in SaaS.
 const assignable = new Set(['enquiries', 'projects', 'quotations', 'invoices', 'finance', 'contacts',
-  'calendar', 'crew', 'production', 'support', 'email', 'settings', 'data', 'integrations']);
+  'calendar', 'crew', 'production', 'support', 'email', 'settings', 'data', 'integrations', 'teamChat']);
 const modules = MODULE_IDS.filter(id => assignable.has(id));
 const unavailable = () => failure(404, 'This team member is unavailable.');
 

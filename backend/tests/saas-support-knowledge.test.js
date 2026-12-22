@@ -27,6 +27,27 @@ test('retrieval uses the reviewed route and handles synonyms, typos, and exact e
   assert.deepEqual(await search(req,{query:'repair microwave'}),[]);
   assert.deepEqual(await search(req,{query:'client questions',code:'LIMIT_FILE_SIZE'}),[]);
 });
+test('team chat guidance respects its own grant and stays separate from client support and invitations',async()=>{
+  const { shortcuts, modules, infer } = require('../saas/supportDecision');
+  const teammate=member('staff',['teamChat']);
+  const clientSupport=member('staff',['support','team']);
+  const [question]=shortcuts(teammate,'team-chat');
+  assert.ok(modules.has('team-chat'));
+  assert.match(question,/Team chat/);
+  assert.equal(shortcuts(clientSupport,'team-chat').includes(question),false);
+  assert.deepEqual(infer('I can’t see Team chat',{}),{kind:'permission',module:'team-chat'});
+  assert.equal(infer('I can’t see team invitations',{}).module,'team');
+  assert.equal((await lookup(teammate,'team-chat')).path,'/admin/team-chat');
+  assert.equal(await lookup(clientSupport,'team-chat'),null);
+  assert.equal(await lookup(member('admin',['teamChat']),'project-chat'),null);
+  assert.equal(await lookup(member('staff',['teamChat','projects']),'project-chat'),null);
+  assert.equal((await search(member('admin',['teamChat','projects']),{query:'assign team in project chat'}))[0]?.id,'project-chat');
+  assert.equal((await search(member(),{query:question}))[0]?.id,'team-chat');
+  for (const query of [question,'direct message','schedule meeting']) {
+    assert.equal((await search(teammate,{query}))[0]?.id,'team-chat',query);
+  }
+  assert.equal((await search(member(),{query:'client support chat'}))[0]?.id,'client-support');
+});
 test('mixed-case error lookup and invoice recovery obey the same access checks',async()=>{
   const editor=member('admin',['invoices']);
   for(const [value,id] of [

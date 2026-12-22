@@ -4,7 +4,7 @@ import { Edit3, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import API from '../../utils/apiConfig';
-import { STUDIO_MODULE_GROUPS, STUDIO_MODULE_IDS, permittedModules, hasFullModuleAccess, canManageTeam, canEditTeamMember } from '../../utils/moduleAccess';
+import { STUDIO_MODULE_GROUPS, permittedModules, hasFullModuleAccess, canManageTeam, canEditTeamMember } from '../../utils/moduleAccess';
 import { WorkspaceDialog, WorkspaceEmpty, WorkspaceError, WorkspaceHeader, WorkspaceSearch } from '../components/operations/WorkspaceUI';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
 import './studioSettings.css';
@@ -45,7 +45,7 @@ export default function UserManagement() {
     event.preventDefault(); if (busy || !manager || preview || (dialog.type !== 'create' && !canEditTeamMember(actor, dialog.member))) return;
     setBusy(true); setFormError('');
     try {
-      const payload = { firstName: form.firstName.trim(), lastName: form.lastName.trim(), email: form.email.trim(), role: 'admin', moduleAccess: hasFullModuleAccess(actor) && form.moduleAccess.length === STUDIO_MODULE_IDS.length ? null : form.moduleAccess, ...(form.password ? { password: form.password } : {}) };
+      const payload = { firstName: form.firstName.trim(), lastName: form.lastName.trim(), email: form.email.trim(), role: 'admin', moduleAccess: hasFullModuleAccess(actor) && form.moduleAccess.length === grantable.length ? null : form.moduleAccess, ...(form.password ? { password: form.password } : {}) };
       await request(dialog.type === 'create' ? 'post' : 'put', dialog.type === 'create' ? '/api/admin-users/create' : '/api/admin-users/' + dialog.member._id, payload);
       toast.success(dialog.type === 'create' ? 'Team member added' : 'Team member updated');
       setDialog(null); setForm(blankMember()); await load();

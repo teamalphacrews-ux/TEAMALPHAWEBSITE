@@ -164,6 +164,18 @@ article('whatsapp','whatsapp','whatsapp','whatsapp','whatsapp#identify-route',
   'Check the controls shown in WhatsApp. A connected inbox is not available in every workspace.',
   'Check the intended recipient and consent.|If delivery is unclear, verify receipt before repeating the message.',
   'The expected conversation is visible in the intended service.', { gap: 'Connected WhatsApp provider calls are restricted in independent studios.' });
+article('team-chat','team-chat','team-chat','teamChat','team-access#team-chat',
+  'Find a conversation in Team chat','internal channel general direct message teammate meeting schedule reply search messages pin emoji reaction voice note video call poll attachment file star archive',
+  'Shared channels and direct messages have different audiences.',
+  'Open Communication → Team chat. On a phone, open More first. Tap the channel title to see Members. Owners, administrators and channel creators in the chat can choose Everyone or Selected, add or remove teammates and save changes. Tap a name to see their profile and role. Direct messages are visible only to the two participants.',
+  'Check that you are in the intended workspace and conversation.|Use the smiley for emoji, the microphone for voice notes or the plus for files up to 8 MB and polls. Hold a message to react or star it privately.|To call one teammate, open a direct message while both of you have Team chat open.|Use Search messages to find an update. For a meeting, select Add to calendar and import the downloaded file in your calendar app.',
+  'The selected conversation shows the expected update or meeting details.');
+article('project-chat','team-chat','team-chat','teamChat projects','team-access#team-chat',
+  'Assign teammates in project chat','project chat assign team assignments discussion responsibility',
+  'Teammates need both Team chat and Projects access to appear in the assignment list.',
+  'In Team chat, open Project chat and select the project. All teammates with both permissions can read the discussion. Owners and administrators can choose Assign team to record who is responsible.',
+  'Check the project name and select the teammates.|Choose Save assignments. This does not change permissions or crew bookings.',
+  'The selected names appear in the project discussion.', { roles: managers, write: true });
 article('client-support','support','chats','support','client-support#find-thread',
   'Find a client conversation','client support chat conversation thread reply',
   'The client thread belongs to the project context.',

@@ -15,6 +15,7 @@ test('workspace pages and record-specific handoffs open documented steps', () =>
     ['studio-projects/job', '?tab=documents', 'client-smart-link#prepare'],
     ['quotations', '?quote=one', 'quotations#review-share'],
     ['finance', '?view=ledger', 'finance#transactions'],
+    ['team-chat', '?room=general', 'team-access#team-chat'],
     ['workspace', '?tab=team', 'team-access#accounts'],
     ['workspace', '?tab=subscription', 'team-access#plan'],
     ['settings', '?section=automation', 'studio-settings#automation'],

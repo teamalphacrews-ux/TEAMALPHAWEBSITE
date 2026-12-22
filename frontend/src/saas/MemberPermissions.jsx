@@ -40,6 +40,7 @@ function PermissionDialog({ path, name, onClose }) {
       <label><input type="checkbox" checked={access !== null} onChange={e => setAccess(e.target.checked ? options : null)} />Limit access to selected modules</label>
       {access !== null && <>
         <p>Only the selected modules are available. Some tools that combine data across modules will be unavailable.</p>
+        {access.includes('teamChat') && <p>Members see shared channels and their own direct messages in Team chat. Project discussions also require Projects &amp; orders.</p>}
         {STUDIO_MODULE_GROUPS.map(group => {
           const available = group.modules.filter(([id]) => options.includes(id));
           if (!available.length) return null;

@@ -122,10 +122,14 @@ test('commercial reset preserves two-studio access, removes scoped business data
     vaultPassword: 'local-vault-secret', iv: 'local-iv', leadId: new ObjectId(), clearedChats: [{ contactId: 'deleted-contact' }] };
   await aDB.collection('users').updateMany({ _id: { $in: [ownerId, staffId] } }, { $set: operational });
   await aDB.collection('users').updateOne({ _id: staffId }, { $set: { moduleAccess: ['contacts', 'tasks', 'invoices'] } });
-  const businessCollections = ['studiocontacts', 'leads', 'studioprojects', 'quotations', 'invoices', 'finances', 'tasks', 'notifications',
+  const chatCollections = ['teamchannels', 'teamposts', 'teamreads'];
+  const privateBytes = Buffer.from('test-team-attachment-' + nonce);
+  const businessCollections = [...chatCollections, 'studiocontacts', 'leads', 'studioprojects', 'quotations', 'invoices', 'finances', 'tasks', 'notifications',
     'messages', 'galleryimages', 'recoveryrecords', 'studioarchives', 'studioarchivechunks', 'studioassistantconnections', 'future_reset_fixture'];
   for (const name of businessCollections) {
-    await aDB.collection(name).insertOne({ fixture: 'NORTH-' + nonce, secret: 'fixture-business-value', number: 7 });
+    const privateChat = chatCollections.includes(name) ? { text: 'PRIVATE-CHAT-' + nonce } : {};
+    if (name === 'teamposts') privateChat.attachmentBytes = privateBytes;
+    await aDB.collection(name).insertOne({ fixture: 'NORTH-' + nonce, secret: 'fixture-business-value', number: 7, ...privateChat });
     await bDB.collection(name).insertOne({ fixture: 'SOUTH-' + nonce, number: 8 });
   }
   await registry.collection('saascalendarbindings').insertMany([{ _id: 'north-' + nonce, workspaceId: aId }, { _id: 'south-' + nonce, workspaceId: bId }]);
@@ -158,6 +162,9 @@ test('commercial reset preserves two-studio access, removes scoped business data
     const { data: backup } = await call('GET', resetPath + '/backup', a.token);
     assert.ok(JSON.stringify(backup).includes('NORTH-' + nonce));
     assert.ok(!JSON.stringify(backup).includes('SOUTH-' + nonce));
+    assert.ok(!JSON.stringify(backup).includes('PRIVATE-CHAT-' + nonce), 'Business backup excludes private team messages');
+    assert.ok(!JSON.stringify(backup).includes(privateBytes.toString('base64')), 'Business backup excludes private files');
+    for (const name of ['TeamChannel', 'TeamPost', 'TeamRead']) assert.ok(!Object.hasOwn(backup.collections, name), name);
     for (const secret of ['local-access-secret', 'local-refresh-secret', 'local-vault-secret', 'fixture-client-session-' + nonce])
       assert.ok(!JSON.stringify(backup).includes(secret), 'Business backup must omit account/session/provider credentials');
     const { data: otherBackup } = await call('GET', resetPath + '/backup?workspaceId=' + aId, b.token);

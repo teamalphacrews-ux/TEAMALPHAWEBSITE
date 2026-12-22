@@ -44,6 +44,22 @@ test('only completed sign-ins are measured and service health ignores its own po
   });
 });
 
+test('Team Chat waits count requests and errors without including idle time in service latency', () => {
+  const { observe, advance, serviceSnapshot } = instance();
+  for (const path of ['updates', 'calls', 'group-calls']) {
+    const res = Object.assign(new EventEmitter(), { statusCode: path === 'calls' ? 503 : 200 });
+    observe({ originalUrl: '/api/team-chat/' + path, method: path === 'updates' ? 'GET' : 'POST' }, res, () => {});
+    advance(45);
+    res.emit('teamChatWaiting');
+    advance(10000);
+    res.emit('finish');
+  }
+  const metrics = serviceSnapshot();
+  assert.equal(metrics.requests, 3);
+  assert.equal(metrics.serverErrors, 1);
+  assert.equal(metrics.p95Ms, 45);
+});
+
 test('an activity write failure cannot fail or leak the sign-in', async t => {
   const warnings = [];
   t.mock.method(console, 'warn', msg => warnings.push(msg));

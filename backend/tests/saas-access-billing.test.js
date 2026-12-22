@@ -31,6 +31,10 @@ test('role controls and expired trials protect writes while allowing renewal and
   assert.equal(requestAllowed('staff', 'GET', '/api/finance'), true);
   assert.equal(requestAllowed('staff', 'PATCH', '/api/tasks/123'), true);
   assert.equal(requestAllowed('staff', 'DELETE', '/api/calendar/123'), false);
+  for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) {
+    assert.equal(requestAllowed('staff', method, '/api/team-chat/messages'), true);
+  }
+  assert.equal(requestAllowed('staff', 'POST', '/api/team-chat-extra'), false);
   assert.equal(requestAllowed('staff', 'PUT', '/api/studio/settings'), false);
   const expired = { ...workspace(), trialEndsAt: new Date(0) };
   assert.equal(accessStatus(expired), 'read_only');
@@ -38,6 +42,10 @@ test('role controls and expired trials protect writes while allowing renewal and
   const res = response(); let continued = false;
   await middleware({ headers: { authorization: 'Bearer ' + token() }, method: 'POST', originalUrl: '/api/leads' }, res, () => { continued = true; });
   assert.equal(res.code, 402); assert.equal(continued, false);
+  const chat = response();
+  await middleware({ headers: { authorization: 'Bearer ' + token() }, method: 'POST', originalUrl: '/api/team-chat/messages' }, chat,
+    () => assert.fail('expired workspace cannot write to team chat'));
+  assert.equal(chat.code, 402);
   await middleware({ headers: { authorization: 'Bearer ' + token() }, method: 'POST', originalUrl: '/api/saas/billing/checkout' }, response(), () => { continued = true; });
   assert.equal(continued, true);
 });

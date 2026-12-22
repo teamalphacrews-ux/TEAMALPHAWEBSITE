@@ -1,0 +1,40 @@
+.tc-voice-meter {
+  flex: none;
+  display: block;
+  width: 22px;
+  height: 18px;
+  color: var(--studio-muted);
+  pointer-events: none;
+}
+.tc-voice-meter[data-speaking=true] { color: var(--studio-focus); }
+.tc-media-review .tc-record-wave {
+  width: min(100%, 300px);
+  height: 52px;
+  color: var(--studio-focus);
+}
+.tc-timer[data-state=paused] + .tc-record-wave { color: var(--studio-muted); }
+.tc-participant > :is(.tc-voice-meter, .tc-call-muted) {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 20px;
+  height: 16px;
+}
+.tc-participant > .tc-call-muted { color: var(--studio-muted); }
+.tc-participant[data-video=true] > :is(.tc-voice-meter, .tc-call-muted) {
+  width: 30px;
+  height: 22px;
+  padding: 3px 5px;
+  background: #101014c7;
+  border-radius: 12px;
+  color: white;
+}
+.tc-participant[data-video=true] > .tc-voice-meter[data-speaking=true] { color: var(--studio-accent); }
+.tc-participant:has(> .tc-voice-meter[data-speaking=true])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--studio-accent);
+  border-radius: inherit;
+  pointer-events: none;
+}

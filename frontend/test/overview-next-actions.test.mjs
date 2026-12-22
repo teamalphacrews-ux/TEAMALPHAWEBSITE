@@ -67,6 +67,7 @@ test('all-day events respect the saved calendar dates and stay out of time-criti
 
 test('restricted workspace entry uses only links already permitted to the account', () => {
   assert.equal(assignedOverviewAction([]), null);
+  assert.equal(assignedOverviewAction([{ path: '/admin/team-chat', name: 'Team chat' }]).label, 'Open team chat');
   assert.equal(assignedOverviewAction([{ path: '/admin/invoices', name: 'Invoices' }]).label, 'Review invoices');
   assert.equal(assignedOverviewAction([{ path: '/admin/activity-log', name: 'Activity' }]).path, '/admin/activity-log');
 });

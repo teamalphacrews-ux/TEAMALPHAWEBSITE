@@ -21,6 +21,7 @@ import {formatWorkspaceDate,resolveWorkspaceTimezone} from '../../../utils/works
 import {studioDayKey} from '../../../utils/studioTime';
 import {recordId,phoneHref,emailHref,directionsHref,deliveryHref} from '../../../utils/projectWorkspace';
 import {projectChecklistSummary,projectNextStep,projectReadinessActions} from './projectReadiness';
+import ProjectTeamChat from './ProjectTeamChat';
 import './projectWorkspace.css';
 import './projectOperations.css';
 const stages=['Not started','In progress','Editing','In review','Awaiting your selection','Ready','Uploaded to Drive','Delivered'];
@@ -62,7 +63,7 @@ export function ProjectOverview({detail,onTab,refreshing,loadError}){
     {email && <a className="studio-button" href={email}><Mail size={15} aria-hidden="true"/>Email client</a>}
     {directions && <a className="studio-button" href={directions} target="_blank" rel="noreferrer">Directions<ArrowUpRight size={15} aria-hidden="true"/></a>}
    </div>
-
+   {!refreshing && !loadError && <ProjectTeamChat project={project} user={user} />}
   </section>
   {hasModuleAccess(user,'calendar') && <section className="studio-card project-hub-section sx-project-schedule"><header><CalendarDays size={18} aria-hidden="true"/><h2>Shoot schedule</h2></header>{sessions.length ? <ContactSessions sessions={sessions}/> : <p className="studio-muted">No sessions are scheduled for this project yet.</p>}<div className="project-hub-actions" role="group" aria-label="Schedule actions">{canSchedule && <Link className="studio-button" to={'/admin/calendar?'+new URLSearchParams({contact:recordId(contact),project:recordId(project)})}>Schedule a session<Plus size={15} aria-hidden="true"/></Link>}{shootDayAction}</div></section>}
   {hasModuleAccess(user,'production') && <section className="studio-card project-hub-section sx-project-work">

@@ -18,7 +18,8 @@ const deleted = [
   'Clients, contacts, enquiries, bookings, projects and contracts',
   'Quotes, invoices, payments, expenses and financial records',
   'Calendar events, crew schedules and production tasks',
-  'Messages, activity, recovery history and queued deliveries',
+  'Team chat channels, direct messages, meetings and assignments',
+  'Client messages, activity, recovery history and queued deliveries',
   'Branding, document templates and everyone’s personal preferences',
   'Galleries, client links and uploads managed for this studio',
 ];
@@ -184,7 +185,7 @@ export function StudioResetReview({ token, studioId, studioName, onClose, onComp
   const backup = showBackup && <section className="studio-reset-download" aria-labelledby={formId + '-download'}>
     <div>
       <h3 id={formId + '-download'}>Download backup <span>(optional)</span></h3>
-      <p>Keep a JSON copy for your records. It excludes passwords, keys and uploaded files. Save originals separately. This copy can’t restore your studio.</p>
+      <p>Keep a JSON copy for your records. It excludes team chat, passwords, keys and uploaded files. Save originals separately. This copy can’t restore your studio.</p>
     </div>
     <div className="studio-copy-controls">
       <StudioButton type="button" icon={Download} disabled={busy || estimate?.downloadable === false} loading={operation === 'download'} loadingLabel="Preparing and verifying backup" onClick={() => prepareCopy(false)}>{downloaded ? 'Download again' : 'Download backup'}</StudioButton>

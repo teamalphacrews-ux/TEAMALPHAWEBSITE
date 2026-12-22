@@ -61,8 +61,9 @@ test('only active Pro owners can edit scoped module access, with atomic tenant s
   const permissions = await api(owner.token, staff.path);
   assert.equal(permissions.moduleAccess, null);
   assert.ok(permissions.modules.includes('contacts'));
+  assert.ok(permissions.modules.includes('teamChat'));
   assert.ok(!permissions.modules.includes('team'));
-  const change = { moduleAccess: ['contacts', 'calendar'] };
+  const change = { moduleAccess: ['contacts', 'calendar', 'teamChat'] };
   for (const actor of [staff, admin]) {
     await api(actor.token, staff.path, 403);
     await api(actor.token, staff.path, 403, change);
@@ -94,7 +95,7 @@ test('only active Pro owners can edit scoped module access, with atomic tenant s
   assert.deepEqual(restricted.user.moduleAccess, change.moduleAccess);
   await api(restricted.token, 'contacts');
   await api(restricted.token, 'studio-projects', 403);
-  await api(owner.token, staff.path, 200, { moduleAccess: ['calendar', 'contacts'] });
+  await api(owner.token, staff.path, 200, { moduleAccess: ['teamChat', 'calendar', 'contacts'] });
   await api(restricted.token, 'contacts'); // an idempotent retry preserves the current session
   assert.deepEqual(disconnected, ['staff']);
 

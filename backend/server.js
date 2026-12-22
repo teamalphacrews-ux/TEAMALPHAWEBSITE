@@ -346,6 +346,8 @@ app.use('/api/studio', require('./routes/studioRoutes'));
 app.use('/api/public-invoices', require('./routes/publicInvoiceRoutes'));
 app.use('/api/webhooks', require('./routes/webhookRoutes'));
 app.use('/api/chats', chatRoutes);
+if (commercial) app.use('/api/team-chat', auth, requireAdmin,
+    require('./middleware/requireTeamChat'), require('./routes/teamChatRoutes'));
 app.use('/api/project-support', require('./routes/projectSupportRoutes'));
 app.use('/api/leads', leadRoutes);
 app.use('/api/gallery', galleryRoutes);

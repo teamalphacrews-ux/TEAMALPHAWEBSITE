@@ -63,6 +63,13 @@ test('opening review checks status only; the entry is absent for non-owners', as
   const h = harness(); h.render(); await tick(); h.render(); assert.equal(h.requests.length, 1); assert.equal(h.requests[0].method, undefined); assert.equal(h.button('Reset studio data').props.disabled, true); assert.equal(h.fetches.length, 0); assert.equal(h.input().props.maxLength, undefined); h.cleanup();
   for (const user of [{ ...owner, workspaceRole: 'admin' }, { ...owner, workspaceRole: 'staff' }, { ...owner, isPreview: true }]) { const restricted = harness({ user }); assert.equal(restricted.render(true), null); restricted.cleanup(); }
 });
+test('reset review warns that team chat is deleted and excluded from the business backup', async () => {
+  const h = harness(); h.render(); await tick();
+  const dialog = h.render();
+  assert.ok(find(dialog, node => node.type === 'li' && /team chat.*direct messages/i.test(node.props.children)));
+  assert.ok(find(dialog, node => node.type === 'p' && /excludes team chat/i.test(node.props.children)));
+  h.cleanup();
+});
 test('pasting extra text stays invalid rather than truncating into confirmation', async () => {
   const h = harness(); h.render(); await tick(); h.render(); h.type('RESET EXTRA'); assert.equal(h.button('Reset studio data').props.disabled, true); await h.submit(); assert.equal(h.requests.length, 1); h.cleanup();
 });

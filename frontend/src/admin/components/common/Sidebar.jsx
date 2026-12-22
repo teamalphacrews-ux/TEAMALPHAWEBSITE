@@ -31,7 +31,7 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
   const [expanded, setExpanded] = useState({});
   const [query, setQuery] = useState('');
   const searchTerm = compact ? '' : query.trim().toLowerCase();
-  const aliases = { Quotations: 'quotes proposal', Contacts: 'clients address book', Finance: 'invoices payments expenses', Email: 'gmail mail inbox', 'Client support': 'chat messages', 'Crew & scheduling': 'team photographers', Tasks: 'post production editing delivery', Help: 'documentation docs guides' };
+  const aliases = { Quotations: 'quotes proposal', Contacts: 'clients address book', Finance: 'invoices payments expenses', Email: 'gmail mail inbox', 'Team chat': 'internal messages channels direct meetings', 'Client support': 'chat messages', 'Crew & scheduling': 'team photographers', Tasks: 'post production editing delivery', Help: 'documentation docs guides' };
   const matches = item => (item.name + ' ' + t(item.name) + ' ' + (aliases[item.name] || '')).toLowerCase().includes(searchTerm);
   const matchingPrimary = primaryItems.filter(item => canAccessStudioPath(user, item.path) && matches(item));
   const matchingGroups = groups.map(group => ({ ...group, items: group.items.filter(item => canAccessStudioPath(user, item.path) && (matches(item) || matches({ name: group.label }))) })).filter(group => group.items.length);

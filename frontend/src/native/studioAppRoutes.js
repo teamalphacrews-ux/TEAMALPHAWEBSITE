@@ -11,6 +11,7 @@ export const STUDIO_APP_MODULES = [
   { group: 'Workspace', title: 'Finance', path: '/admin/finance' },
   { group: 'Operations', title: 'Crew & scheduling', path: '/admin/crew' },
   { group: 'Operations', title: 'Post production', path: '/admin/post-production' },
+  { group: 'Communication', title: 'Team chat', path: '/admin/team-chat' },
   { group: 'Communication', title: 'Client support', path: '/admin/chats' },
   { group: 'Communication', title: 'Email', path: '/admin/email' },
   { group: 'Communication', title: 'WhatsApp', path: '/admin/whatsapp' },

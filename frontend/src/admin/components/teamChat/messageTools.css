@@ -1,0 +1,105 @@
+.tc-text.tc-emoji-text { font-size: 34px; line-height: 1.35; letter-spacing: .04em; }
+.tc-text code {
+  font: .93em/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  border-radius: 5px;
+  padding: .12em .32em;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  box-decoration-break: clone;
+}
+
+.tc-emoji-dialog .studio-modal.ops-modal { max-width: 480px; }
+.tc-emoji-dialog .ops-modal-body {
+  --tc-picker-height: clamp(220px, calc(var(--studio-visible-height, 100dvh) - 240px), 460px);
+}
+.tc-emoji-dialog .ops-modal-body .EmojiPickerReact {
+  --epr-bg-color: var(--studio-surface);
+  --epr-picker-border-color: transparent;
+  --epr-highlight-color: var(--studio-focus, var(--studio-accent));
+  --epr-category-icon-active-color: var(--studio-text);
+  --epr-category-icon-inactive-color: var(--studio-muted);
+  --epr-category-label-bg-color: var(--studio-surface);
+  --epr-text-color: var(--studio-text);
+  --epr-search-input-bg-color: var(--studio-canvas);
+  --epr-search-input-height: 44px;
+  --epr-search-input-border-radius: var(--studio-radius-control);
+  --epr-search-input-placeholder-color: var(--studio-muted);
+  --epr-emoji-padding: 7px;
+  --epr-horizontal-padding: 4px;
+  --epr-header-padding: 9px var(--epr-horizontal-padding);
+}
+.tc-emoji-dialog .EmojiPickerReact :focus-visible {
+  outline: 2px solid var(--studio-focus, var(--studio-accent));
+  outline-offset: -2px;
+}
+.tc-emoji-dialog .EmojiPickerReact .epr-category-nav { overflow-x: auto; }
+.tc-emoji-dialog .EmojiPickerReact .epr-category-nav button { flex-shrink: 0; }
+.tc-emoji-dialog .EmojiPickerReact .epr-body { overscroll-behavior: contain; }
+
+.tc-poll-dialog .studio-modal.ops-modal { max-width: 490px; }
+.tc-poll-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.tc-poll-form fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.tc-poll-form legend, .tc-poll-form .studio-field { font-size: 14px; font-weight: 600; color: var(--studio-text); }
+.tc-poll-form .studio-input { width: 100%; min-width: 0; min-height: 44px; font-weight: 400; box-sizing: border-box; }
+.tc-poll-form textarea { resize: vertical; }
+.tc-poll-row, .tc-multiple { display: flex; align-items: center; gap: 8px; }
+.tc-poll-row { margin: 8px 0; }
+.tc-poll-row .studio-button { flex-shrink: 0; }
+.tc-multiple { cursor: pointer; font-size: 15px; min-height: 44px; }
+.tc-multiple input { accent-color: var(--studio-accent); width: 20px; height: 20px; }
+.tc-poll-form [role="alert"], .tc-poll [role="alert"] { color: var(--studio-danger-ink); font-size: 14px; }
+
+.tc-poll {
+  display: grid;
+  width: min(100%, 25rem);
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 14px;
+  margin-top: 6px;
+  background: var(--desk-panel);
+  border-radius: 15px;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.tc-poll > strong { font-size: 16px; font-weight: 650; white-space: pre-wrap; }
+.tc-poll-meta, .tc-poll-end {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--desk-muted);
+  font-size: 13px;
+}
+.tc-poll-meta { margin-bottom: 5px; }
+.tc-poll-meta span { margin-left: auto; }
+.tc-shell .tc-poll-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  min-height: 48px;
+  padding: 8px;
+  text-align: start;
+  border-radius: 10px;
+  color: var(--desk-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tc-poll-choice:disabled { opacity: 1; }
+.tc-poll-choice[aria-pressed=true] { background: var(--tc-tint); font-weight: 600; }
+.tc-poll-count { font-variant-numeric: tabular-nums; }
+.tc-poll-track { grid-column: 2 / -1; height: 5px; border-radius: 4px; background: var(--desk-line); }
+.tc-poll-track > span { display: block; height: 100%; border-radius: inherit; background: var(--desk-muted); }
+.tc-poll-choice[aria-pressed=true] .tc-poll-track > span { background: var(--studio-accent); }
+.tc-poll-end { justify-content: end; }
+.tc-poll-end > span { margin-right: auto; }
+.tc-poll-end button { min-height: 40px; padding-inline: 10px; font-weight: 600; }
+.tc-poll-end button:last-child { color: var(--desk-ink); }
+@media (hover: hover) {
+  .tc-poll-choice:not(:disabled):hover, .tc-poll-end button:hover { background: var(--tc-tint); }
+}
+@media (max-width: 540px) {
+  .tc-poll-form .studio-input, .tc-emoji-dialog .EmojiPickerReact input.epr-search { font-size: 16px; }
+  .tc-poll { padding: 11px; }
+  .tc-poll-end button { min-height: 44px; }
+}

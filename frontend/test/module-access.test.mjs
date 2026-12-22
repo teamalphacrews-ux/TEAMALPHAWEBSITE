@@ -1,12 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasFullModuleAccess, hasModuleAccess, canAccessStudioPath, moduleForStudioPath, canEditTeamMember, STUDIO_MODULE_IDS } from '../src/utils/moduleAccess.js';
+import { canWriteWorkspaceModule } from '../src/utils/workspaceActions.js';
+import { permittedModules, hasFullModuleAccess, hasModuleAccess, canAccessStudioPath, moduleForStudioPath, canEditTeamMember, STUDIO_MODULE_IDS } from '../src/utils/moduleAccess.js';
 const member = (moduleAccess, id = 'member') => ({ _id: id, role: 'admin', moduleAccess });
 test('legacy administrators and studio owners keep workspace access', () => {
   assert.equal(hasFullModuleAccess(member(null)), true);
   assert.equal(hasModuleAccess({ ...member([]), studioOwner: true }, 'finance'), true);
   assert.equal(hasModuleAccess(null, 'finance'), false);
 });
+test('team chat is a separate workspace grant from client support, team management and projects', () => {
+  const user = {
+    ...member(['teamChat']), workspaceRole: 'staff', accountId: 'me',
+    workspace: { id: 'studio', state: 'active', subscriptionStatus: 'active' },
+  };
+  assert.equal(moduleForStudioPath('/admin/team-chat/?room=general'), 'teamChat');
+  assert.equal(canAccessStudioPath(user, '/admin/team-chat/?room=general'), true);
+  assert.equal(canWriteWorkspaceModule(user, 'teamChat'), true);
+  assert.equal(canWriteWorkspaceModule({ ...user, frozen: true }, 'teamChat'), false);
+  assert.equal(canWriteWorkspaceModule({ ...user, workspace: { ...user.workspace, subscriptionStatus: 'expired' } }, 'teamChat'), false);
+  for (const path of ['/admin/chats', '/admin/users', '/admin/studio-projects', '/admin/team-chat/nested']) {
+    assert.equal(canAccessStudioPath(user, path), false, path);
+  }
+  for (const outside of [member(null), { ...user, moduleAccess: ['support', 'team', 'projects'] },
+    { ...user, role: 'client' }, { ...user, isPreview: true }, { ...user, accountId: undefined }]) {
+    assert.equal(canAccessStudioPath(outside, '/admin/team-chat'), false);
+    assert.equal(canWriteWorkspaceModule(outside, 'teamChat'), false);
+  }
+  assert.equal(permittedModules(member(null)).includes('teamChat'), false);
+  assert.deepEqual(permittedModules(user), ['teamChat']);
+});
+
 test('assigned invoice access does not grant finance or quotations', () => {
   const user = member(['invoices']);
   assert.equal(canAccessStudioPath(user, '/admin/invoices/new?contact=123'), true);

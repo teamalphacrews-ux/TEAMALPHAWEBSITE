@@ -1,0 +1,255 @@
+#tc-call-buttons { display: inline-flex; gap: 2px; }
+.tc-live-count, .tc-shell .tc-group-join {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 5px;
+  font-weight: 650;
+  border-radius: 20px;
+}
+.tc-live-count {
+  padding: 3px 8px;
+  color: var(--studio-focus);
+  background: var(--studio-canvas);
+  font-size: 13px;
+}
+.tc-shell .tc-group-join {
+  background: var(--studio-accent);
+  color: var(--studio-on-accent);
+  font-size: 14px;
+  min-height: 40px;
+  padding: 6px 14px;
+}
+@media (max-width: 659px) {
+  .tc-shell .tc-group-join { min-width: 44px; min-height: 44px; padding: 5px 10px; }
+  .tc-shell .tc-group-join svg { display: none; }
+}
+@media (max-width: 430px) {
+  #tc-call-buttons { gap: 0; }
+  .tc-shell #tc-call-buttons .tc-icon { width: 40px; }
+}
+
+/* Call setup */
+.tc-call {
+  --tc-call-bg: color-mix(in srgb, var(--studio-text) 5%, var(--studio-surface));
+  --tc-call-height: calc(var(--studio-visible-height, 100dvh) - env(safe-area-inset-bottom, 0px));
+}
+.tc-call .studio-modal.ops-modal { max-width: 30rem; }
+.tc-call .studio-modal-header h2, .tc-call p { overflow-wrap: anywhere; }
+.tc-call .studio-modal-header :is(h2, p) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.tc-call .ops-modal-body p { font-size: 15px; line-height: 1.5; margin: 12px 0 0; }
+.tc-call .ops-modal-body p + p { color: var(--studio-muted); font-size: 14px; margin-top: 8px; }
+.tc-call .ops-modal-body p[role=status] { text-align: center; font-weight: 600; margin: 12px 0; }
+.tc-call .studio-button { min-height: 44px; }
+.tc-call-type {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: var(--tc-call-bg);
+}
+.tc-call-type button, .tc-no-camera, .tc-call-audience {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tc-call-type button {
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--studio-muted);
+  border: 0;
+}
+.tc-call-type button[aria-pressed=true] {
+  background: var(--studio-glass-elevated, var(--studio-canvas));
+  box-shadow: 0 1px 5px #0002;
+  color: var(--studio-text);
+}
+.tc-call-type button[aria-pressed=true] svg, .tc-call-audience svg { color: var(--studio-focus); }
+.tc-call-audience { min-height: 32px; }
+.tc-call-audience svg { flex-shrink: 0; }
+.tc-no-camera { cursor: pointer; font-size: 14px; }
+.tc-no-camera input { width: 18px; height: 18px; margin: 0; accent-color: var(--studio-accent); }
+
+/* Keep controls outside the scrolling participant grid. */
+.tc-call-actions, .tc-call-tools, .tc-call-count, .tc-call-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tc-call-actions { width: 100%; flex-wrap: wrap; gap: 12px; }
+.tc-call-actions .studio-button[aria-pressed=true] {
+  --studio-button-surface: var(--studio-warning-surface, var(--tc-call-bg));
+  --studio-text: var(--studio-warning-ink, var(--studio-focus));
+}
+.tc-call-tools {
+  flex: none;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--studio-muted);
+}
+.tc-call ul + .tc-call-tools { margin-top: 14px; }
+.tc-call-count { gap: 5px; white-space: nowrap; }
+.tc-call-state { font-weight: 600; color: var(--studio-text); gap: 7px; text-align: center; }
+.tc-call-state::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--studio-accent);
+}
+.tc-call-state[data-connected=true]::before { background: var(--studio-success-ink, #23815d); }
+
+/* Direct and group calls share the same media, name and microphone layout. */
+.tc-call-levels, .tc-participants {
+  --tc-gap: 8px;
+  --tc-columns: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--tc-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tc-participant {
+  position: relative;
+  min-width: 0;
+  flex: 0 0 calc((100% + var(--tc-gap)) / var(--tc-columns) - var(--tc-gap));
+  height: clamp(116px, 23dvh, 210px);
+  border-radius: 16px;
+  background: var(--tc-call-bg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+}
+.tc-participant:only-child { flex-basis: 100%; }
+.tc-participant-media { display: grid; place-items: center; }
+.tc-call .tc-participant .tc-face { width: 52px; height: 52px; font-size: 18px; }
+.tc-participant-label, .tc-participant-state {
+  max-width: calc(100% - 16px);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.tc-participant-label strong { display: block; }
+.tc-participant-state {
+  font-size: 12px;
+  color: var(--studio-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-participant video[hidden] { display: none; }
+.tc-participant[data-video=true] { background: #111215; }
+.tc-participant[data-video=true] video {
+  display: block;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+.tc-self-video { transform: scaleX(-1); }
+.tc-participant[data-video=true] :is(.tc-participant-label,.tc-participant-state) {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  color: white;
+  background: #101014bf;
+  border-radius: 8px;
+  padding: 3px 7px;
+  font-size: 13px;
+}
+.tc-participant[data-video=true] .tc-participant-state { top: 8px; bottom: auto; }
+.tc-participant-media .tc-call-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 1;
+}
+
+.tc-direct-video .studio-modal.ops-modal { max-width: 47rem; }
+.tc-direct-video .tc-call-stage { position: relative; }
+.tc-direct-video .tc-participant[data-local=false] {
+  flex-basis: 100%;
+  aspect-ratio: 16 / 10;
+  height: auto;
+  min-height: 180px;
+  max-height: 58dvh;
+}
+.tc-direct-video .tc-participant[data-local=false] video { object-fit: contain; }
+.tc-direct-video .tc-participant[data-local=false] .tc-participant-label { max-width: 60%; }
+.tc-direct-video .tc-participant[data-local=true] {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  bottom: 10px;
+  width: clamp(80px, 28%, 165px);
+  height: auto;
+  min-height: 80px;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  background-color: var(--studio-surface);
+  box-shadow: 0 0 0 1px #ffffff60, 0 2px 8px #0003;
+  gap: 3px;
+}
+.tc-direct-video .tc-participant[data-local=true] .tc-face { width: 28px; height: 28px; font-size: 11px; }
+
+/* Leave room for the header, status, footer and safe-area insets. The tile
+   list scrolls independently in landscape or at larger system text sizes. */
+.tc-group-active .studio-modal.ops-modal { max-width: 43rem; }
+.tc-group-active .ops-modal-body { display: flex; flex-direction: column; }
+.tc-participants {
+  min-height: 88px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.tc-participants:focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 3px; }
+.tc-group-large .studio-modal.ops-modal { max-width: 53rem; }
+.tc-group-large .tc-participants { --tc-columns: 3; }
+.tc-group-large .tc-participant {
+  height: clamp(90px, (var(--tc-call-height) - 322px) / 3, 180px);
+  gap: 4px;
+}
+.tc-group-large .tc-participant .tc-face { width: 36px; height: 36px; font-size: 14px; }
+@media (min-width: 660px) {
+  .tc-participants:is([data-count='5'], [data-count='6']) { --tc-columns: 3; }
+  .tc-participants:is([data-count='10'], [data-count='11'], [data-count='12']) { --tc-columns: 4; }
+}
+@media (max-width: 659px) {
+  .tc-participants:is([data-count='5'], [data-count='6']) .tc-participant {
+    height: clamp(110px, (var(--tc-call-height) - 286px) / 3, 158px);
+  }
+  .tc-group-large .tc-participants { --tc-gap: 6px; }
+  .tc-group-large .tc-participant {
+    height: clamp(88px, (var(--tc-call-height) - 286px) / 4, 134px);
+    border-radius: 12px;
+  }
+  .tc-group-large .tc-participants:is([data-count='7'], [data-count='8'], [data-count='9']) .tc-participant {
+    height: clamp(88px, (var(--tc-call-height) - 286px) / 3, 150px);
+  }
+  .tc-group-large .tc-participant-label { font-size: 13px; max-width: calc(100% - 10px); }
+  .tc-group-large .tc-participant[data-video=true] .tc-participant-label {
+    left: 5px;
+    bottom: 5px;
+    padding: 2px 5px;
+  }
+}

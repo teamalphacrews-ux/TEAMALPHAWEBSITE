@@ -170,10 +170,17 @@ test('Support tools inspect authorized records and recover only an already expir
       assert.match((await run('upload', 'quotes')).answer, /storage is not configured/);
       storage.mock.restore();
     });
+    await t.test('team chat guidance checks both chat and project grants without opening messages', async () => {
+      const teammate = await member(first, 'staff', ['teamChat']);
+      const contributor = await member(first, 'staff', ['teamChat', 'projects']);
+      assert.match((await run('permission', 'team-chat', null, teammate)).answer, /require Projects/);
+      assert.match((await run('permission', 'team-chat', null, contributor)).answer, /Only owners and administrators/);
+    });
     await t.test('access checked again for restricted modules, plan, membership and session revocation', async () => {
       const staff = await member(first, 'staff', ['production']);
       assert.equal(await authorizeTool(staff, opts), false);
       assert.match((await run('permission', 'invoices', null, staff)).answer, /does not include/);
+      assert.match((await run('permission', 'team-chat', null, staff)).answer, /does not include/);
       assert.equal((await run('payment', 'invoices', String(invoice._id), staff)).state, 'unresolved');
       assert.equal(await authorizeTool(staff, { kind: 'link', module: 'quotes' }), false);
       const admin = await member(first, 'admin');

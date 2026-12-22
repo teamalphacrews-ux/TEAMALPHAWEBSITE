@@ -90,6 +90,13 @@ test('only audited reads start passive, including backup, and effectful GETs and
       ['GET', '/api/studio/quotations', 'passive'],
       ['GET', '/api/studio-projects/' + 'b'.repeat(24), 'passive'],
       ['GET', '/api/saas/workspace/reset/backup', 'passive'],
+      ['GET', '/api/team-chat?room=general', 'passive'],
+      ['GET', '/api/team-chat/projects', 'passive'],
+      ['GET', '/api/team-chat/updates', 'passive'],
+      ['GET', '/api/team-chat/projects/' + 'c'.repeat(24), 'passive'],
+      ['POST', '/api/team-chat/messages', 'active'],
+      ['PATCH', '/api/team-chat/projects/' + 'c'.repeat(24), 'active'],
+      ['GET', '/api/team-chat/unknown', 'active'],
       ['GET', '/api/calendar/sync-now', 'active'],
       ['GET', '/api/quotes/test', 'active'],
       ['GET', '/api/future-feature', 'active'],
@@ -101,6 +108,32 @@ test('only audited reads start passive, including backup, and effectful GETs and
       assert.deepEqual((await f.gate.getState()).readers.map(reader => reader.phase), [phase], originalUrl);
       response.emit('finish');
       await new Promise(resolve => setImmediate(resolve));
+    }
+    await f.gate.startDrain();
+  });
+});
+
+test('only a server-confirmed Team Chat wait releases its reader before the response finishes', async () => {
+  const f = commercial();
+  await runInWorkspace(tenant, async () => {
+    for (const [method, path, wait] of [
+      ['GET', 'updates', true], ['POST', 'calls', true], ['POST', 'group-calls', true],
+      ['GET', 'calls', false], ['POST', 'updates', false], ['POST', 'messages', false],
+    ]) {
+      const response = new EventEmitter(), entered = deferred();
+      f.gate.middleware()({ method, originalUrl: '/api/team-chat/' + path }, response, entered.resolve);
+      await entered.promise;
+      const readers = async () => (await f.gate.getState()).readers.map(r => r.phase);
+      assert.deepEqual(await readers(), [method === 'GET' && path === 'updates' ? 'passive' : 'active']);
+      response.emit('teamChatWaiting');
+      await new Promise(resolve => setImmediate(resolve));
+      assert.deepEqual(await readers(), wait ? [] : ['active']);
+      if (wait) await f.gate.withRecordDeletion(() => f.gate.assertExclusive());
+      response.emit('finish');
+      response.emit('close');
+      await new Promise(resolve => setImmediate(resolve));
+      assert.deepEqual(await readers(), []);
+      assert.equal(response.listenerCount('teamChatWaiting'), 0);
     }
     await f.gate.startDrain();
   });

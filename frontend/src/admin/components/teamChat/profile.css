@@ -1,0 +1,38 @@
+.tc-profile { display: grid; justify-items: center; gap: 12px; overflow-wrap: anywhere; }
+.tc-profile .tc-face { width: 72px; height: 72px; font-size: 24px; }
+.tc-profile > strong { font-size: 20px; line-height: 1.25; text-align: center; }
+.tc-profile dl { width: 100%; margin: 8px 0 0; }
+.tc-profile dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-block: 13px;
+  border-top: 1px solid var(--desk-line);
+  font-size: 14px;
+}
+.tc-profile dt { display: inline-flex; align-items: center; gap: 8px; color: var(--studio-muted); }
+.tc-profile dd { margin: 0 0 0 auto; font-weight: 600; }
+.tc-shell .tc-profile-avatar {
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+  position: relative;
+}
+.tc-entry > .tc-profile-avatar :where(.tc-face) { width: 32px; height: 32px; font-size: 11px; }
+.tc-shell .tc-profile-avatar::after { content: ''; position: absolute; inset: -5px; }
+.tc-shell .tc-profile-name {
+  display: block;
+  padding: 0;
+  max-width: 100%;
+  min-height: 24px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+}
+.tc-shell .tc-profile-name:focus-visible { outline-offset: 2px; }
+@media (hover: hover) {
+  .tc-shell .tc-profile-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .tc-shell .tc-profile-avatar:hover { box-shadow: 0 0 0 2px var(--studio-focus); }
+}

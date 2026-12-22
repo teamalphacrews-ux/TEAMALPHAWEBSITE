@@ -14,6 +14,28 @@
     box-shadow: none;
   }
 
+  & .sx-project-team-chat {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    margin-block-start: 12px;
+    min-height: 48px;
+    color: var(--studio-text);
+    text-decoration: none;
+    border-radius: var(--studio-radius-control);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  & .sx-project-team-chat small {
+    display: block;
+    font-size: 13px;
+    color: var(--studio-muted);
+    overflow-wrap: anywhere;
+  }
+  & .sx-project-team-chat:is(:hover,:focus-visible) strong { text-decoration: underline; text-underline-offset: 3px; }
+  & .sx-project-team-chat:focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 4px; }
+
   & .project-hub-crew-actions > :is(.studio-icon-button,.project-hub-crew-remove),
   & .project-delivery-panel :is(.project-task-toggle,.project-task-advanced) {
     background: transparent;

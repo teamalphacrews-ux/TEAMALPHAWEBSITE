@@ -4,7 +4,7 @@ const translations = {
   hi: {
     'Overview': 'सारांश', 'Enquiries': 'पूछताछ', 'Projects': 'प्रोजेक्ट', 'Quotations': 'मूल्य प्रस्ताव', 'Contacts': 'संपर्क', 'Calendar': 'कैलेंडर', 'Finance': 'वित्त',
     'Operations': 'संचालन', 'Communication': 'संचार', 'Studio': 'स्टूडियो', 'Workspace': 'कार्यक्षेत्र', 'Settings': 'सेटिंग्स', 'Quote templates': 'प्रस्ताव टेम्पलेट',
-    'Production projects': 'प्रोडक्शन प्रोजेक्ट', 'Crew & scheduling': 'टीम और समय-सारणी', 'Post production': 'पोस्ट-प्रोडक्शन', 'Client support': 'ग्राहक सहायता', 'Email': 'ईमेल', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'प्रोडक्शन प्रोजेक्ट', 'Crew & scheduling': 'टीम और समय-सारणी', 'Post production': 'पोस्ट-प्रोडक्शन', 'Team chat': 'टीम चैट', 'Client support': 'ग्राहक सहायता', 'Email': 'ईमेल', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'डेटा और बैकअप', 'Activity': 'गतिविधि', 'Integrations': 'इंटीग्रेशन', 'Team & access': 'टीम और पहुँच', 'My workspace': 'मेरा कार्यक्षेत्र',
     'Language & region': 'भाषा और क्षेत्र', 'Sound & notifications': 'ध्वनि और सूचनाएँ', 'Studio profile': 'स्टूडियो प्रोफ़ाइल', 'Brand & documents': 'ब्रांड और दस्तावेज़',
     'Billing & payments': 'बिलिंग और भुगतान', 'Reminders & alerts': 'अनुस्मारक और अलर्ट', 'Email & messages': 'ईमेल और संदेश', 'Production templates': 'प्रोडक्शन टेम्पलेट',
@@ -20,7 +20,7 @@ const translations = {
   bn: {
     'Overview': 'সারসংক্ষেপ', 'Enquiries': 'অনুসন্ধান', 'Projects': 'প্রকল্প', 'Quotations': 'মূল্যপ্রস্তাব', 'Contacts': 'পরিচিতি', 'Calendar': 'ক্যালেন্ডার', 'Finance': 'অর্থব্যবস্থা',
     'Operations': 'পরিচালনা', 'Communication': 'যোগাযোগ', 'Studio': 'স্টুডিও', 'Workspace': 'কর্মক্ষেত্র', 'Settings': 'সেটিংস', 'Quote templates': 'মূল্যপ্রস্তাবের টেমপ্লেট',
-    'Production projects': 'প্রোডাকশন প্রকল্প', 'Crew & scheduling': 'দল ও সময়সূচি', 'Post production': 'পোস্ট-প্রোডাকশন', 'Client support': 'গ্রাহক সহায়তা', 'Email': 'ইমেল', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'প্রোডাকশন প্রকল্প', 'Crew & scheduling': 'দল ও সময়সূচি', 'Post production': 'পোস্ট-প্রোডাকশন', 'Team chat': 'টিম চ্যাট', 'Client support': 'গ্রাহক সহায়তা', 'Email': 'ইমেল', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'তথ্য ও ব্যাকআপ', 'Activity': 'কার্যকলাপ', 'Integrations': 'ইন্টিগ্রেশন', 'Team & access': 'দল ও প্রবেশাধিকার', 'My workspace': 'আমার কর্মক্ষেত্র',
     'Language & region': 'ভাষা ও অঞ্চল', 'Sound & notifications': 'শব্দ ও বিজ্ঞপ্তি', 'Studio profile': 'স্টুডিও প্রোফাইল', 'Brand & documents': 'ব্র্যান্ড ও নথি',
     'Billing & payments': 'বিল ও পেমেন্ট', 'Reminders & alerts': 'অনুস্মারক ও সতর্কতা', 'Email & messages': 'ইমেল ও বার্তা', 'Production templates': 'প্রোডাকশন টেমপ্লেট',
@@ -36,7 +36,7 @@ const translations = {
   mr: {
     'Overview': 'आढावा', 'Enquiries': 'चौकशी', 'Projects': 'प्रकल्प', 'Quotations': 'दरपत्रके', 'Contacts': 'संपर्क', 'Calendar': 'दिनदर्शिका', 'Finance': 'आर्थिक व्यवहार',
     'Operations': 'कामकाज', 'Communication': 'संवाद', 'Studio': 'स्टुडिओ', 'Workspace': 'कार्यक्षेत्र', 'Settings': 'सेटिंग्ज', 'Quote templates': 'दरपत्रक नमुने',
-    'Production projects': 'प्रोडक्शन प्रकल्प', 'Crew & scheduling': 'टीम आणि वेळापत्रक', 'Post production': 'पोस्ट-प्रोडक्शन', 'Client support': 'ग्राहक सहाय्य', 'Email': 'ईमेल', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'प्रोडक्शन प्रकल्प', 'Crew & scheduling': 'टीम आणि वेळापत्रक', 'Post production': 'पोस्ट-प्रोडक्शन', 'Team chat': 'टीम चॅट', 'Client support': 'ग्राहक सहाय्य', 'Email': 'ईमेल', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'डेटा आणि बॅकअप', 'Activity': 'हालचाली', 'Integrations': 'इंटिग्रेशन्स', 'Team & access': 'टीम आणि प्रवेश', 'My workspace': 'माझे कार्यक्षेत्र',
     'Language & region': 'भाषा आणि प्रदेश', 'Sound & notifications': 'ध्वनी आणि सूचना', 'Studio profile': 'स्टुडिओ प्रोफाइल', 'Brand & documents': 'ब्रँड आणि कागदपत्रे',
     'Billing & payments': 'बिलिंग आणि देयके', 'Reminders & alerts': 'स्मरणपत्रे आणि सूचना', 'Email & messages': 'ईमेल आणि संदेश', 'Production templates': 'प्रोडक्शन नमुने',
@@ -52,7 +52,7 @@ const translations = {
   te: {
     'Overview': 'అవలోకనం', 'Enquiries': 'విచారణలు', 'Projects': 'ప్రాజెక్టులు', 'Quotations': 'ధర ప్రతిపాదనలు', 'Contacts': 'పరిచయాలు', 'Calendar': 'క్యాలెండర్', 'Finance': 'ఆర్థిక వ్యవహారాలు',
     'Operations': 'కార్యకలాపాలు', 'Communication': 'సంప్రదింపులు', 'Studio': 'స్టూడియో', 'Workspace': 'కార్యస్థలం', 'Settings': 'సెట్టింగ్‌లు', 'Quote templates': 'ధర ప్రతిపాదన నమూనాలు',
-    'Production projects': 'ప్రొడక్షన్ ప్రాజెక్టులు', 'Crew & scheduling': 'బృందం మరియు షెడ్యూల్', 'Post production': 'పోస్ట్ ప్రొడక్షన్', 'Client support': 'క్లయింట్ సహాయం', 'Email': 'ఇమెయిల్', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'ప్రొడక్షన్ ప్రాజెక్టులు', 'Crew & scheduling': 'బృందం మరియు షెడ్యూల్', 'Post production': 'పోస్ట్ ప్రొడక్షన్', 'Team chat': 'టీమ్ చాట్', 'Client support': 'క్లయింట్ సహాయం', 'Email': 'ఇమెయిల్', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'డేటా మరియు బ్యాకప్‌లు', 'Activity': 'కార్యాచరణ', 'Integrations': 'అనుసంధానాలు', 'Team & access': 'బృందం మరియు ప్రవేశం', 'My workspace': 'నా కార్యస్థలం',
     'Language & region': 'భాష మరియు ప్రాంతం', 'Sound & notifications': 'శబ్దం మరియు నోటిఫికేషన్‌లు', 'Studio profile': 'స్టూడియో ప్రొఫైల్', 'Brand & documents': 'బ్రాండ్ మరియు పత్రాలు',
     'Billing & payments': 'బిల్లింగ్ మరియు చెల్లింపులు', 'Reminders & alerts': 'రిమైండర్‌లు మరియు హెచ్చరికలు', 'Email & messages': 'ఇమెయిల్ మరియు సందేశాలు', 'Production templates': 'ప్రొడక్షన్ నమూనాలు',
@@ -68,7 +68,7 @@ const translations = {
   ta: {
     'Overview': 'கண்ணோட்டம்', 'Enquiries': 'விசாரணைகள்', 'Projects': 'திட்டங்கள்', 'Quotations': 'விலை முன்மொழிவுகள்', 'Contacts': 'தொடர்புகள்', 'Calendar': 'நாட்காட்டி', 'Finance': 'நிதி',
     'Operations': 'செயல்பாடுகள்', 'Communication': 'தகவல் தொடர்பு', 'Studio': 'ஸ்டுடியோ', 'Workspace': 'பணியிடம்', 'Settings': 'அமைப்புகள்', 'Quote templates': 'விலை முன்மொழிவு வார்ப்புருக்கள்',
-    'Production projects': 'தயாரிப்புத் திட்டங்கள்', 'Crew & scheduling': 'குழு மற்றும் அட்டவணை', 'Post production': 'பிந்தைய தயாரிப்பு', 'Client support': 'வாடிக்கையாளர் உதவி', 'Email': 'மின்னஞ்சல்', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'தயாரிப்புத் திட்டங்கள்', 'Crew & scheduling': 'குழு மற்றும் அட்டவணை', 'Post production': 'பிந்தைய தயாரிப்பு', 'Team chat': 'குழு அரட்டை', 'Client support': 'வாடிக்கையாளர் உதவி', 'Email': 'மின்னஞ்சல்', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'தரவு மற்றும் காப்புப்பிரதிகள்', 'Activity': 'செயல்பாடு', 'Integrations': 'ஒருங்கிணைப்புகள்', 'Team & access': 'குழு மற்றும் அணுகல்', 'My workspace': 'எனது பணியிடம்',
     'Language & region': 'மொழி மற்றும் பகுதி', 'Sound & notifications': 'ஒலி மற்றும் அறிவிப்புகள்', 'Studio profile': 'ஸ்டுடியோ சுயவிவரம்', 'Brand & documents': 'பிராண்ட் மற்றும் ஆவணங்கள்',
     'Billing & payments': 'கட்டணங்கள் மற்றும் பணப்பரிமாற்றம்', 'Reminders & alerts': 'நினைவூட்டல்கள் மற்றும் எச்சரிக்கைகள்', 'Email & messages': 'மின்னஞ்சல் மற்றும் செய்திகள்', 'Production templates': 'தயாரிப்பு வார்ப்புருக்கள்',
@@ -84,7 +84,7 @@ const translations = {
   gu: {
     'Overview': 'ઝાંખી', 'Enquiries': 'પૂછપરછ', 'Projects': 'પ્રોજેક્ટ્સ', 'Quotations': 'ભાવપત્રકો', 'Contacts': 'સંપર્કો', 'Calendar': 'કૅલેન્ડર', 'Finance': 'નાણાકીય વ્યવહાર',
     'Operations': 'કામગીરી', 'Communication': 'સંચાર', 'Studio': 'સ્ટુડિયો', 'Workspace': 'કાર્યક્ષેત્ર', 'Settings': 'સેટિંગ્સ', 'Quote templates': 'ભાવપત્રકના નમૂના',
-    'Production projects': 'પ્રોડક્શન પ્રોજેક્ટ્સ', 'Crew & scheduling': 'ટીમ અને સમયપત્રક', 'Post production': 'પોસ્ટ-પ્રોડક્શન', 'Client support': 'ગ્રાહક સહાય', 'Email': 'ઇમેઇલ', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'પ્રોડક્શન પ્રોજેક્ટ્સ', 'Crew & scheduling': 'ટીમ અને સમયપત્રક', 'Post production': 'પોસ્ટ-પ્રોડક્શન', 'Team chat': 'ટીમ ચેટ', 'Client support': 'ગ્રાહક સહાય', 'Email': 'ઇમેઇલ', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'ડેટા અને બૅકઅપ', 'Activity': 'પ્રવૃત્તિ', 'Integrations': 'ઇન્ટિગ્રેશન', 'Team & access': 'ટીમ અને ઍક્સેસ', 'My workspace': 'મારું કાર્યક્ષેત્ર',
     'Language & region': 'ભાષા અને પ્રદેશ', 'Sound & notifications': 'અવાજ અને સૂચનાઓ', 'Studio profile': 'સ્ટુડિયો પ્રોફાઇલ', 'Brand & documents': 'બ્રાન્ડ અને દસ્તાવેજો',
     'Billing & payments': 'બિલિંગ અને ચુકવણી', 'Reminders & alerts': 'રિમાઇન્ડર અને ચેતવણીઓ', 'Email & messages': 'ઇમેઇલ અને સંદેશા', 'Production templates': 'પ્રોડક્શનના નમૂના',
@@ -100,7 +100,7 @@ const translations = {
   ur: {
     'Overview': 'جائزہ', 'Enquiries': 'استفسارات', 'Projects': 'پروجیکٹس', 'Quotations': 'قیمت کی تجاویز', 'Contacts': 'رابطے', 'Calendar': 'کیلنڈر', 'Finance': 'مالیات',
     'Operations': 'عملیات', 'Communication': 'مواصلات', 'Studio': 'اسٹوڈیو', 'Workspace': 'کام کی جگہ', 'Settings': 'ترتیبات', 'Quote templates': 'قیمت کی تجویز کے سانچے',
-    'Production projects': 'پروڈکشن پروجیکٹس', 'Crew & scheduling': 'ٹیم اور شیڈول', 'Post production': 'پوسٹ پروڈکشن', 'Client support': 'کلائنٹ کی معاونت', 'Email': 'ای میل', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'پروڈکشن پروجیکٹس', 'Crew & scheduling': 'ٹیم اور شیڈول', 'Post production': 'پوسٹ پروڈکشن', 'Team chat': 'ٹیم چیٹ', 'Client support': 'کلائنٹ کی معاونت', 'Email': 'ای میل', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'ڈیٹا اور بیک اپ', 'Activity': 'سرگرمی', 'Integrations': 'انضمام', 'Team & access': 'ٹیم اور رسائی', 'My workspace': 'میری کام کی جگہ',
     'Language & region': 'زبان اور خطہ', 'Sound & notifications': 'آواز اور اطلاعات', 'Studio profile': 'اسٹوڈیو پروفائل', 'Brand & documents': 'برانڈ اور دستاویزات',
     'Billing & payments': 'بل اور ادائیگیاں', 'Reminders & alerts': 'یاد دہانیاں اور انتباہات', 'Email & messages': 'ای میل اور پیغامات', 'Production templates': 'پروڈکشن کے سانچے',
@@ -116,7 +116,7 @@ const translations = {
   kn: {
     'Overview': 'ಅವಲೋಕನ', 'Enquiries': 'ವಿಚಾರಣೆಗಳು', 'Projects': 'ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು', 'Quotations': 'ದರ ಪ್ರಸ್ತಾವನೆಗಳು', 'Contacts': 'ಸಂಪರ್ಕಗಳು', 'Calendar': 'ಕ್ಯಾಲೆಂಡರ್', 'Finance': 'ಹಣಕಾಸು',
     'Operations': 'ಕಾರ್ಯಾಚರಣೆಗಳು', 'Communication': 'ಸಂವಹನ', 'Studio': 'ಸ್ಟುಡಿಯೋ', 'Workspace': 'ಕಾರ್ಯಕ್ಷೇತ್ರ', 'Settings': 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು', 'Quote templates': 'ದರ ಪ್ರಸ್ತಾವನೆ ಮಾದರಿಗಳು',
-    'Production projects': 'ಪ್ರೊಡಕ್ಷನ್ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು', 'Crew & scheduling': 'ತಂಡ ಮತ್ತು ವೇಳಾಪಟ್ಟಿ', 'Post production': 'ಪೋಸ್ಟ್ ಪ್ರೊಡಕ್ಷನ್', 'Client support': 'ಗ್ರಾಹಕ ಸಹಾಯ', 'Email': 'ಇಮೇಲ್', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'ಪ್ರೊಡಕ್ಷನ್ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು', 'Crew & scheduling': 'ತಂಡ ಮತ್ತು ವೇಳಾಪಟ್ಟಿ', 'Post production': 'ಪೋಸ್ಟ್ ಪ್ರೊಡಕ್ಷನ್', 'Team chat': 'ತಂಡದ ಚಾಟ್', 'Client support': 'ಗ್ರಾಹಕ ಸಹಾಯ', 'Email': 'ಇಮೇಲ್', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'ಡೇಟಾ ಮತ್ತು ಬ್ಯಾಕಪ್‌ಗಳು', 'Activity': 'ಚಟುವಟಿಕೆ', 'Integrations': 'ಸಂಯೋಜನೆಗಳು', 'Team & access': 'ತಂಡ ಮತ್ತು ಪ್ರವೇಶ', 'My workspace': 'ನನ್ನ ಕಾರ್ಯಕ್ಷೇತ್ರ',
     'Language & region': 'ಭಾಷೆ ಮತ್ತು ಪ್ರದೇಶ', 'Sound & notifications': 'ಧ್ವನಿ ಮತ್ತು ಸೂಚನೆಗಳು', 'Studio profile': 'ಸ್ಟುಡಿಯೋ ಪ್ರೊಫೈಲ್', 'Brand & documents': 'ಬ್ರ್ಯಾಂಡ್ ಮತ್ತು ದಾಖಲೆಗಳು',
     'Billing & payments': 'ಬಿಲ್ಲಿಂಗ್ ಮತ್ತು ಪಾವತಿಗಳು', 'Reminders & alerts': 'ಜ್ಞಾಪನೆಗಳು ಮತ್ತು ಎಚ್ಚರಿಕೆಗಳು', 'Email & messages': 'ಇಮೇಲ್ ಮತ್ತು ಸಂದೇಶಗಳು', 'Production templates': 'ಪ್ರೊಡಕ್ಷನ್ ಮಾದರಿಗಳು',
@@ -132,7 +132,7 @@ const translations = {
   or: {
     'Overview': 'ସାରାଂଶ', 'Enquiries': 'ଅନୁସନ୍ଧାନ', 'Projects': 'ପ୍ରକଳ୍ପ', 'Quotations': 'ମୂଲ୍ୟ ପ୍ରସ୍ତାବ', 'Contacts': 'ଯୋଗାଯୋଗ', 'Calendar': 'କ୍ୟାଲେଣ୍ଡର', 'Finance': 'ଅର୍ଥ ପରିଚାଳନା',
     'Operations': 'କାର୍ଯ୍ୟ ପରିଚାଳନା', 'Communication': 'ବାର୍ତ୍ତାଳାପ', 'Studio': 'ଷ୍ଟୁଡିଓ', 'Workspace': 'କାର୍ଯ୍ୟକ୍ଷେତ୍ର', 'Settings': 'ସେଟିଂସ୍', 'Quote templates': 'ମୂଲ୍ୟ ପ୍ରସ୍ତାବ ନମୁନା',
-    'Production projects': 'ପ୍ରୋଡକ୍ସନ ପ୍ରକଳ୍ପ', 'Crew & scheduling': 'ଦଳ ଓ ସମୟସୂଚୀ', 'Post production': 'ପୋଷ୍ଟ ପ୍ରୋଡକ୍ସନ', 'Client support': 'ଗ୍ରାହକ ସହାୟତା', 'Email': 'ଇମେଲ୍', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'ପ୍ରୋଡକ୍ସନ ପ୍ରକଳ୍ପ', 'Crew & scheduling': 'ଦଳ ଓ ସମୟସୂଚୀ', 'Post production': 'ପୋଷ୍ଟ ପ୍ରୋଡକ୍ସନ', 'Team chat': 'ଟିମ୍ ଚାଟ୍', 'Client support': 'ଗ୍ରାହକ ସହାୟତା', 'Email': 'ଇମେଲ୍', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'ତଥ୍ୟ ଓ ବ୍ୟାକଅପ୍', 'Activity': 'କାର୍ଯ୍ୟକଳାପ', 'Integrations': 'ଏକୀକରଣ', 'Team & access': 'ଦଳ ଓ ପ୍ରବେଶ', 'My workspace': 'ମୋ କାର୍ଯ୍ୟକ୍ଷେତ୍ର',
     'Language & region': 'ଭାଷା ଓ ଅଞ୍ଚଳ', 'Sound & notifications': 'ଧ୍ୱନି ଓ ସୂଚନା', 'Studio profile': 'ଷ୍ଟୁଡିଓ ପ୍ରୋଫାଇଲ୍', 'Brand & documents': 'ବ୍ରାଣ୍ଡ ଓ ଦଲିଲ',
     'Billing & payments': 'ବିଲ୍ ଓ ଦେୟ', 'Reminders & alerts': 'ସ୍ମାରକ ଓ ସତର୍କତା', 'Email & messages': 'ଇମେଲ୍ ଓ ବାର୍ତ୍ତା', 'Production templates': 'ପ୍ରୋଡକ୍ସନ ନମୁନା',
@@ -148,7 +148,7 @@ const translations = {
   ml: {
     'Overview': 'അവലോകനം', 'Enquiries': 'അന്വേഷണങ്ങൾ', 'Projects': 'പ്രോജക്റ്റുകൾ', 'Quotations': 'വില നിർദ്ദേശങ്ങൾ', 'Contacts': 'കോൺടാക്റ്റുകൾ', 'Calendar': 'കലണ്ടർ', 'Finance': 'ധനകാര്യം',
     'Operations': 'പ്രവർത്തനങ്ങൾ', 'Communication': 'ആശയവിനിമയം', 'Studio': 'സ്റ്റുഡിയോ', 'Workspace': 'പ്രവർത്തനസ്ഥലം', 'Settings': 'ക്രമീകരണങ്ങൾ', 'Quote templates': 'വില നിർദ്ദേശ മാതൃകകൾ',
-    'Production projects': 'പ്രൊഡക്ഷൻ പ്രോജക്റ്റുകൾ', 'Crew & scheduling': 'ടീമും സമയക്രമവും', 'Post production': 'പോസ്റ്റ് പ്രൊഡക്ഷൻ', 'Client support': 'ഉപഭോക്തൃ സഹായം', 'Email': 'ഇമെയിൽ', 'WhatsApp': 'WhatsApp',
+    'Production projects': 'പ്രൊഡക്ഷൻ പ്രോജക്റ്റുകൾ', 'Crew & scheduling': 'ടീമും സമയക്രമവും', 'Post production': 'പോസ്റ്റ് പ്രൊഡക്ഷൻ', 'Team chat': 'ടീം ചാറ്റ്', 'Client support': 'ഉപഭോക്തൃ സഹായം', 'Email': 'ഇമെയിൽ', 'WhatsApp': 'WhatsApp',
     'Data & backups': 'ഡാറ്റയും ബാക്കപ്പുകളും', 'Activity': 'പ്രവർത്തനം', 'Integrations': 'സംയോജനങ്ങൾ', 'Team & access': 'ടീമും പ്രവേശനവും', 'My workspace': 'എന്റെ പ്രവർത്തനസ്ഥലം',
     'Language & region': 'ഭാഷയും പ്രദേശവും', 'Sound & notifications': 'ശബ്ദവും അറിയിപ്പുകളും', 'Studio profile': 'സ്റ്റുഡിയോ പ്രൊഫൈൽ', 'Brand & documents': 'ബ്രാൻഡും രേഖകളും',
     'Billing & payments': 'ബില്ലിംഗും പണമടയ്ക്കലും', 'Reminders & alerts': 'ഓർമ്മപ്പെടുത്തലുകളും മുന്നറിയിപ്പുകളും', 'Email & messages': 'ഇമെയിലും സന്ദേശങ്ങളും', 'Production templates': 'പ്രൊഡക്ഷൻ മാതൃകകൾ',

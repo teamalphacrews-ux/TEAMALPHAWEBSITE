@@ -40,6 +40,10 @@ function workspaceIntegrationAllowed(method, path) {
 function requestAllowed(role, method, path) {
   if (role === 'owner' || role === 'admin') return true;
   if (role !== 'staff') return false;
+  // Membership grants are checked by auth. The chat router further restricts
+  // channel membership, linked projects and mutations on individual messages.
+  if (/^\/api\/team-chat(?:\/|$)/.test(path))
+    return isRead(method) || ['POST', 'PATCH', 'DELETE'].includes(method);
   if (/^\/api\/(?:saas|auth\/(?:me|profile)|studio\/(?:devices|preferences|security\/(?:activity|logout)))\b/.test(path)) return true;
   if (/^\/api\/(?:admin-users|google-sheets|media|drive-gallery|integrations)\b/.test(path)) return false;
   if (/^\/api\/(?:finance|invoices)\b/.test(path)) return isRead(method);

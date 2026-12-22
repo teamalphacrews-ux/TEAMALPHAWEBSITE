@@ -33,7 +33,7 @@ function fixture(t, { rows = () => [], attempts = 1, commit, checkLease } = {}) 
     assert.equal(this.getOptions().session, session);
     assert.ok(options.batchSize > 0 && options.batchSize <= 100);
     const name = this.model.modelName;
-    assert.ok(!['User', 'AdminSession', 'StudioArchive', 'SaaSAccount'].includes(name));
+    assert.ok(!['User', 'AdminSession', 'StudioArchive', 'SaaSAccount', 'TeamChannel', 'TeamPost', 'TeamRead'].includes(name));
     state.opened++;
     return {
       async *[Symbol.asyncIterator]() { if (name === 'StudioContact') yield* rows(state.attempt); },
@@ -70,6 +70,7 @@ test('estimates omit business data, use UTF-8 bytes and match the version 1 down
     assert.equal(copy.version, 1);
     assert.deepEqual(copy.collections.StudioContact, [{ label: 'Sample ₹', link: 'https://example.test/path' }]);
     assert.deepEqual(copy.collections.Invoice, []);
+    assert.ok(summary.exclusions.includes('Internal team chat'));
     assert.equal(copy.workspace.id, id);
   });
   assert.equal(state.opened, state.closed);

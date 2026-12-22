@@ -6,7 +6,7 @@ const { stageBackup } = require('./workspaceResetBackupFile');
 // This optional JSON copy is never imported by the recovery or restore flows.
 const BUSINESS_MODELS = [...MODEL_NAMES, 'DriveGallery', 'GalleryEvent', 'Notification'];
 const MAX_EXPORT_BYTES = 128 * 1024 * 1024;
-const EXCLUSIONS = ['Uploaded files and originals', 'Accounts, sessions and credentials', 'Integrations and recovery history'];
+const EXCLUSIONS = ['Uploaded files and originals', 'Accounts, sessions and credentials', 'Integrations and recovery history', 'Internal team chat'];
 // Bound temporary storage to four exports per process, one per studio.
 const MAX_ACTIVE_EXPORTS = 4;
 const active = new Set();

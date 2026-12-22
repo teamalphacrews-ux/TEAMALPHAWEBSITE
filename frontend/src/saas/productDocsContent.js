@@ -1017,6 +1017,47 @@ export const DOC_GUIDES = [
         ]
       },
       {
+        "id": "team-chat",
+        "title": "Talk with your team",
+        "paragraphs": [
+          "Open Team chat under Communication. On your phone, open More first. The studio owner can grant Team chat separately from Client support and Team & access."
+        ],
+        "steps": [
+          {
+            "title": "Choose who can read your message",
+            "body": "Open a channel title to see Members. Channel creators, owners and administrators in the channel can add or remove teammates and save changes. Everyone includes future teammates with Team chat access. Selected limits the full history to the people you choose. Open Team directory or tap a name to view a profile and workspace role. Direct messages are private to the two participants."
+          },
+          {
+            "title": "Keep project decisions together",
+            "body": "Choose Project chat to discuss a shoot. Everyone with both Team chat and Projects access can read it. Owners and administrators can use Assign team to record who is responsible. Assignments leave permissions and crew bookings unchanged."
+          },
+          {
+            "title": "Plan a meeting",
+            "body": "Choose Schedule meeting in the conversation. Teammates can use Add to calendar to download the meeting and import it into their calendar app."
+          },
+          {
+            "title": "Share a file or ask for a vote",
+            "body": "Tap the plus beside Message for photos, video, PDF files, stickers, polls and one-time locations. Teammate shares a chat link without exposing an email address or phone number. Choose files up to 8 MB or record and review a voice note up to five minutes. The waveform follows your microphone and freezes when you pause."
+          },
+          {
+            "title": "React or save a message",
+            "body": "Tap the smiley to search for emoji. Hold a message or open Message actions to react, star it privately or forward text to another conversation. Swipe right on a phone to reply."
+          },
+          {
+            "title": "Call a teammate",
+            "body": "When both of you have Team chat open, start a voice or video call from a direct message. Allow microphone or camera access when asked. The bars beside each name show voice activity. Calls need a direct connection between devices."
+          },
+          {
+            "title": "Start or join a group call",
+            "body": "Open a channel or project chat and choose Group call. Select Voice or Video, then Start call. Teammates with access can open the conversation and choose Join. Up to 12 people can join, including the person who starts the call. Each speaker’s tile lights up as they talk. You can mute, switch off your camera or leave without ending the call for others. Keep the conversation open during the call."
+          }
+        ],
+        "tips": [
+          "Use Reply to keep context, Pin message for decisions and Search messages to find older updates.",
+          "Check the conversation before sharing private details. Client questions and replies belong in Client support."
+        ]
+      },
+      {
         "id": "invitations",
         "title": "Use alternate account controls only when displayed",
         "paragraphs": [

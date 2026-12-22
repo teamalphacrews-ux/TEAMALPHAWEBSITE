@@ -33,6 +33,12 @@ function createPlatformMetrics({ now = Date.now, models = require('./models'), r
     const path = req.originalUrl.split('?', 1)[0].toLowerCase().replace(/\/$/, '');
     if (req.method === 'OPTIONS' || path === '/api/health' || /^\/api\/platform(?:\/|$)/.test(path)) return next();
     const start = now();
+    let waitingAt;
+    // A long poll is ready once access checks and lookups finish. Include
+    // the request and any errors, without charging idle time to API latency.
+    if (path === '/api/team-chat/updates' || path === '/api/team-chat/calls' || path === '/api/team-chat/group-calls') {
+      res.once('teamChatWaiting', () => { waitingAt = now(); });
+    }
     res.once('finish', () => {
       const time = now(), minute = Math.floor(time / MINUTE);
       const slot = minute % minutes.length;
@@ -41,7 +47,7 @@ function createPlatformMetrics({ now = Date.now, models = require('./models'), r
       }
       const counts = minutes[slot];
       counts.requests++;
-      counts.durations[bin(Math.max(0, time - start))]++;
+      counts.durations[bin(Math.max(0, (waitingAt ?? time) - start))]++;
       if (res.statusCode >= 500) counts.serverErrors++;
 
       const ok = res.statusCode >= 200 && res.statusCode < 300;

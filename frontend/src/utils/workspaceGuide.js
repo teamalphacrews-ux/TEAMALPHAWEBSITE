@@ -16,6 +16,7 @@ const pageGuides = {
   calendar: 'calendar-shoot-day#calendar',
   'shoot-day': 'calendar-shoot-day#shoot-day',
   'post-production': 'post-production-delivery#tasks',
+  'team-chat': 'team-access#team-chat',
   chats: 'client-support#find-thread',
   email: 'email#connect',
   whatsapp: 'whatsapp#identify-route',

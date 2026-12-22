@@ -40,6 +40,7 @@ const destinations = [
   [workspacePageNames.integrations, '/admin/integrations', 'webhook enquiries connect automation'],
   ['Email', '/admin/email', 'gmail inbox sent mail messages'],
   ['WhatsApp', '/admin/whatsapp', 'business inbox messages clients templates'],
+  ...(IS_COMMERCIAL_DEPLOYMENT ? [[workspacePageNames['team-chat'], '/admin/team-chat', 'internal messages channels direct meetings']] : []),
   [workspacePageNames.chats, '/admin/chats', 'messages chat client project help'], ['Activity', '/admin/activity-log', 'notifications'], ['Team & access', '/admin/users', 'settings permissions users'],
 ];
 
