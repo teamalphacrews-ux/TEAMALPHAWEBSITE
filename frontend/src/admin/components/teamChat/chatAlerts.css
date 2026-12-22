@@ -31,7 +31,10 @@
   background: none;
   cursor: pointer;
 }
-.tc-call-notice a { color: #ffcb72; }
+/* The alert sits next to the workspace shell. Use its root palette on dark glass. */
+.tc-call-notice a {
+  color: color-mix(in srgb, var(--palette-accent, #f4a43a) 52%, white);
+}
 .tc-alert-details { display: grid; gap: 12px; font-size: 15px; line-height: 1.5; }
 .tc-alert-details p { margin: 0; }
 .tc-alert-details [role=status] { font-weight: 600; }

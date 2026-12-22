@@ -29,7 +29,9 @@
   border-radius: 12px;
   color: white;
 }
-.tc-participant[data-video=true] > .tc-voice-meter[data-speaking=true] { color: var(--studio-accent); }
+.tc-participant[data-video=true] > .tc-voice-meter[data-speaking=true] {
+  color: color-mix(in srgb, var(--studio-accent) 58%, white);
+}
 .tc-participant:has(> .tc-voice-meter[data-speaking=true])::after {
   content: '';
   position: absolute;

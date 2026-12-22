@@ -14,7 +14,7 @@
   font-size: 13px;
 }
 .tc-shell .tc-group-join {
-  background: var(--studio-accent);
+  background: var(--studio-signature-gradient, var(--studio-accent));
   color: var(--studio-on-accent);
   font-size: 14px;
   min-height: 40px;

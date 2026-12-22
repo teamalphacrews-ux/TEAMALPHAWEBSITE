@@ -1,6 +1,10 @@
 .tc-shell {
   --tc-tint: color-mix(in srgb, var(--studio-accent) 15%, var(--studio-canvas));
   --tc-well: color-mix(in srgb, var(--desk-ink) 5%, var(--studio-canvas));
+  --tc-thread: color-mix(in srgb, var(--desk-panel) 76%, var(--studio-canvas));
+  --tc-incoming: var(--studio-canvas);
+  --tc-outgoing: color-mix(in srgb, var(--studio-accent) 22%, var(--studio-canvas));
+  --tc-caption: color-mix(in srgb, var(--desk-muted) 80%, var(--desk-ink));
   --tc-gutter: clamp(14px, 1.6vw, 26px);
   display: grid;
   grid-template-columns: clamp(250px, 23.5vw, 344px) minmax(0, 1fr);
@@ -11,6 +15,10 @@
   color: var(--desk-ink);
   border: 1px solid var(--desk-line);
   border-radius: 20px;
+}
+html[data-studio-appearance=dark] .tc-shell {
+  --tc-incoming: var(--desk-control);
+  --tc-outgoing: color-mix(in srgb, var(--studio-accent) 18%, var(--desk-panel));
 }
 .tc-shell :where(button, a), .tc-choices button, .tc-reactions button {
   display: inline-flex;
@@ -57,7 +65,7 @@
   color: var(--studio-focus);
 }
 .tc-shell .tc-call-shortcuts #tc-call-buttons .tc-icon { background: transparent; }
-.tc-shell .tc-call-shortcuts .tc-icon:is(:hover, :focus-visible) {
+.tc-shell .tc-call-shortcuts #tc-call-buttons .tc-icon:is(:hover, :focus-visible) {
   color: var(--studio-on-accent);
   background: var(--studio-accent);
 }
@@ -262,7 +270,7 @@ html[data-studio-appearance=dark] :is(.tc-face, .tc-entry, .tc-body blockquote, 
   .tc-tools .tc-schedule { min-width: 44px; }
 }
 .tc-tools :is(a,button):hover { color: var(--studio-text); }
-.tc-log-wrap { background: color-mix(in srgb, var(--desk-panel) 76%, var(--studio-canvas)); }
+.tc-log-wrap { background: var(--tc-thread); }
 .tc-tools :is(button,a), .tc-emotes button, .tc-older, .tc-latest { padding: 6px 10px; min-height: 36px; font-size: 14px; font-weight: 500; }
 .tc-log-wrap { position: relative; flex: 1; min-height: 0; }
 .tc-log { height: 100%; padding: 0 var(--tc-gutter) 2px; overflow-anchor: none; }
@@ -311,22 +319,23 @@ html[data-studio-appearance=dark] :is(.tc-face, .tc-entry, .tc-body blockquote, 
 }
 .tc-body, .tc-excerpt { overflow-wrap: anywhere; min-width: 0; }
 .tc-body {
+  --tc-bubble: var(--tc-incoming);
   max-width: min(76%, 610px);
   position: relative;
   padding: 10px 14px 8px;
-  background: var(--studio-canvas);
+  background: var(--tc-bubble);
   color: var(--studio-text);
   border-radius: 6px 18px 18px;
   box-shadow: 0 1px 3px #0000000c;
 }
 :where(.tc-entry[data-group=true][data-own=false]) .tc-body {
-  background: color-mix(in srgb, var(--tc-tone) 7%, var(--studio-canvas));
+  --tc-bubble: color-mix(in srgb, var(--tc-tone) 7%, var(--tc-incoming));
 }
 html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=false]) .tc-body {
-  background: color-mix(in srgb, var(--tc-tone) 13%, var(--studio-surface));
+  --tc-bubble: color-mix(in srgb, var(--tc-tone) 10%, var(--tc-incoming));
 }
 .tc-entry[data-own=true] .tc-body {
-  background: color-mix(in srgb, var(--studio-accent) 22%, var(--studio-canvas));
+  --tc-bubble: var(--tc-outgoing);
   border-radius: 18px 5px 18px 18px;
 }
 .tc-entry .tc-body:has(.sx-meeting-card,.tc-poll,.tc-media-item) { width: min(400px, 76%); }
@@ -337,7 +346,7 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
   flex-wrap: wrap;
   column-gap: 5px;
   row-gap: 2px;
-  color: var(--desk-muted);
+  color: var(--tc-caption);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   margin-top: 3px;
@@ -400,7 +409,7 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
 .tc-empty strong { font-size: 19px; letter-spacing: -.02em; }
 .tc-empty p, .tc-readonly { color: var(--desk-muted); font-size: 14px; line-height: 1.5; max-width: 35ch; }
 .tc-compose, .tc-readonly { padding: 10px var(--tc-gutter) 14px; }
-.tc-compose { background: color-mix(in srgb, var(--desk-panel) 76%, var(--studio-canvas)); }
+.tc-compose { background: var(--tc-thread); }
 .tc-compose .tc-reply { margin-top: 0; padding-block: 2px; }
 .tc-format { margin-bottom: 6px; }
 .tc-write .tc-icon { align-self: flex-end; }
@@ -428,6 +437,7 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
 .tc-shell .tc-write textarea:focus-visible, .tc-shell .tc-search input:focus-visible { outline: none !important; box-shadow: none !important; }
 @media (forced-colors: active) { .tc-write:focus-within { outline: 2px solid Highlight; } }
 .tc-shell .tc-write textarea {
+  caret-color: var(--studio-focus);
   display: block;
   flex: 1;
   resize: none;
@@ -445,7 +455,7 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
   min-height: 44px;
   max-height: min(150px, 19dvh);
 }
-.tc-shell .tc-send { flex-shrink: 0; width: 44px; height: 44px; background: var(--studio-accent); color: var(--studio-on-accent); border-radius: 50%; }
+.tc-shell .tc-send { flex-shrink: 0; width: 44px; height: 44px; background: var(--studio-signature-gradient, var(--studio-accent)); color: var(--studio-on-accent); border-radius: 50%; }
 .tc-shell .tc-send:disabled { color: var(--desk-muted); background: var(--desk-control); }
 .tc-warn, .tc-compose [role=alert], #tc-change-form [role=alert], .tc-choices .tc-danger { color: var(--studio-danger-ink, #c23636); font-size: 14px; }
 .tc-warn { padding: 8px var(--tc-gutter); }
@@ -522,18 +532,10 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
   height: 50px;
   display: grid;
   place-items: center;
-  border-radius: 17px;
-  background: #e3ddff;
-  color: #5f3cb5;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--studio-accent) 14%, var(--studio-canvas));
+  color: var(--studio-focus);
 }
-.tc-add-grid button:nth-child(2) > span { color: #ad345d; background: #ffdce8; }
-.tc-add-grid button:nth-child(3) > span { color: #315799; background: #dbe9ff; }
-.tc-add-grid button:nth-child(4) > span { color: #17644d; background: #d4f4e8; }
-.tc-add-grid button:nth-child(5) > span { color: #8c4b0e; background: #ffe5bf; }
-.tc-add-grid button:nth-child(6) > span { color: #166576; background: #d6f2f5; }
-.tc-add-grid button:nth-child(7) > span { color: #466929; background: #e3f2d4; }
-.tc-add-grid button:nth-child(8) > span { color: #40479b; background: #dee4ff; }
-.tc-add-grid button:nth-child(9) > span { color: #945500; background: #fff0b6; }
 .tc-members button[aria-pressed=true] { background: color-mix(in srgb, var(--studio-accent) 16%, transparent); }
 .tc-stickers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tc-stickers button {
