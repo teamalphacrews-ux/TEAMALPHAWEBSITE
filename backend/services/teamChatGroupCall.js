@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { iceServers, changed, heartbeat, validRevision } = require('./teamChatSignal');
+const { participantIceServers, changed, heartbeat, validRevision } = require('./teamChatSignal');
 const { failure } = require('../saas/access');
 const { resolveRoom } = require('./teamChat');
 
@@ -122,7 +122,11 @@ function createGroupCalls({ namespace, validateDescription, current, setupMs, id
     for (const peer of call.peers.values()) {
       if (self === peer.key) continue;
       const { key, id, muted, cameraOff } = peer;
-      const info = { key, id, name: ctx.members.get(id).name, muted, cameraOff };
+      // A new member may have joined while this request waited for TURN.
+      // A fresh heartbeat will resolve them against the updated directory.
+      const member = ctx.members.get(id);
+      if (!member || ctx.frozenMembers?.has(id) || (call.project && !member.canProject)) continue;
+      const info = { key, id, name: member.name, muted, cameraOff };
       // Only the intended recipient's calling session can retrieve SDP.
       const link = call.links.get(pairKey(self, key));
       const description = link && (self < key ? link.answer : link.offer);
@@ -164,7 +168,15 @@ function createGroupCalls({ namespace, validateDescription, current, setupMs, id
       notifyOthers(call, key);
       call.peers.set(key, { key, revision: 0, id: ctx.me, session: ctx.sessionId, at: Date.now(), muted: false, cameraOff: call.kind === 'voice' });
       occupied.set(space + ctx.me, call);
-      return { ...roster(ctx, call, key), iceServers: iceServers(key) };
+      const peer = call.peers.get(key);
+      try {
+        const servers = await participantIceServers(peer);
+        if (call.peers.get(key) !== peer || occupied.get(space + ctx.me) !== call) throw ended();
+        return { ...roster(ctx, call, key), iceServers: servers };
+      } catch (error) {
+        if (call.peers.get(key) === peer) remove(call, peer);
+        throw error;
+      }
     }
 
     const peer = call.peers.get(self);

@@ -1,10 +1,10 @@
 const { randomUUID } = require('node:crypto');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { failure } = require('../saas/access');
-const { iceServers, changed, heartbeat, validRevision } = require('./teamChatSignal');
+const { participantIceServers, changed, heartbeat, validRevision } = require('./teamChatSignal');
 const { createGroupCalls } = require('./teamChatGroupCall');
 
-// Short-lived signaling only. Media flows directly between browsers. Both
+// Short-lived signaling only. Media flows peer-to-peer or through TURN. Both
 // participants must stay on the same API instance during the call.
 const active = new Map();
 const ringMs = 40000;
@@ -68,7 +68,7 @@ function state(ctx) {
   };
 }
 
-function checkIn(ctx, call, caller, seat, body, onWait) {
+async function checkIn(ctx, call, caller, seat, body, onWait) {
   const remote = caller ? call.to : call.from;
   if (call.phase !== 'ringing') {
     if (caller) call.callerAt = Date.now();
@@ -83,18 +83,23 @@ function checkIn(ctx, call, caller, seat, body, onWait) {
     }
   }
   // Network details belong exclusively to the two accepted sessions.
-  return heartbeat(seat, body.since, () => {
+  const snapshot = heartbeat(seat, body.since, () => {
     const info = state(ctx);
     if (remote && info.id) {
       info.remoteMuted = remote.muted;
       info.remoteCameraOff = remote.cameraOff;
-      if (call.phase === 'joining' || (!caller && call.phase === 'offered'))
-        info.iceServers = iceServers(seat.key);
       const description = caller ? call.answer : call.offer;
       if (description && seat.descriptionRevision > (body.since ?? -1)) info.sdp = description;
     }
     return info;
   }, onWait);
+  // A waiting heartbeat is only a wake-up signal and carries no credentials.
+  if (!snapshot.id || !remote || !(snapshot.phase === 'joining' || (!caller && snapshot.phase === 'offered')))
+    return snapshot;
+  const servers = await participantIceServers(seat);
+  // A newer call may now occupy this slot with a different membership list.
+  if (active.get(call.space + ctx.me) !== call || expired(call)) return { id: null };
+  return { ...snapshot, iceServers: servers };
 }
 
 const invalid = () => failure(400, 'Check the call details and try again.');

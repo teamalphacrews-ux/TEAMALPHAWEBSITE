@@ -16,6 +16,19 @@ function iceServers(participant) {
   return servers;
 }
 
+// Never wait on a provider unless this server is configured for managed
+// relay. Direct calls remain available during a provider outage.
+async function participantIceServers(seat) {
+  if (process.env.TEAM_CHAT_TURN_KEY_ID || process.env.TEAM_CHAT_TURN_API_TOKEN) {
+    try {
+      return await require('./teamChatCloudflare').cloudflareIceServers(seat);
+    } catch {
+      console.warn('Team chat relay unavailable. Check provider configuration and connectivity.');
+    }
+  }
+  return iceServers(seat.key);
+}
+
 const validRevision = value => Number.isSafeInteger(value) && value >= 0;
 
 function changed(seat) {
@@ -44,4 +57,4 @@ function heartbeat(seat, since, snapshot, onWait) {
   });
 }
 
-module.exports = { iceServers, changed, heartbeat, validRevision };
+module.exports = { iceServers, participantIceServers, changed, heartbeat, validRevision };
