@@ -23,12 +23,17 @@ function memoryLeads() {
         get initialized() { return initialized; },
         async init() { initialized++; },
         collection: { async createIndex(fields, options) {
-            assert.deepEqual(fields, { webhookEventId: 1 });
+            assert.ok(['webhookEventId', 'metaLeadId'].includes(Object.keys(fields)[0]));
             assert.deepEqual(options, { unique: true, sparse: true });
         } },
         async findOneAndUpdate(filter, update, options) {
-            assert.equal(options.upsert, true);
             assert.equal(options.runValidators, true);
+            if (update.$set) {
+                const existing = [...records.values()].find(row => row._id === filter._id);
+                if (existing) Object.assign(existing, update.$set);
+                return existing || null;
+            }
+            assert.equal(options.upsert, true);
             assert.equal(options.includeResultMetadata, true);
             assert.equal(Object.keys(update).join(), '$setOnInsert');
             const existing = records.get(filter.webhookEventId);
@@ -37,7 +42,16 @@ function memoryLeads() {
             records.set(filter.webhookEventId, lead);
             return { value: lead, lastErrorObject: { updatedExisting: false } };
         },
-        findOne(filter) { return { select: async () => records.get(filter.webhookEventId) || null }; }
+        findOne(filter) {
+            const matches = (row, condition) => Object.entries(condition).every(([field, value]) => {
+                if (field === '$or') return value.some(part => matches(row, part));
+                if (value instanceof RegExp) return value.test(String(row[field] || ''));
+                if (value && typeof value === 'object' && '$in' in value) return value.$in.includes(row[field]);
+                return row[field] === value;
+            });
+            const found = [...records.values()].find(row => matches(row, filter)) || null;
+            return { select: async () => found };
+        }
     };
 }
 
@@ -88,7 +102,7 @@ test('webhook validates dates/contact fields and rejects account/payment/status 
     assert.equal(validateEnquiry({ ...payload, eventDate: '2028-02-29' }, 'leap').lead.eventDate, '2028-02-29');
 });
 
-test('same idempotency key returns the first lead without modifying it; distinct keys create new leads', async () => {
+test('same idempotency key returns the first lead without modifying it; same contact merges, new contact creates', async () => {
     const Lead = memoryLeads();
     const handler = createEnquiryWebhookHandler({ Lead, getSecret: () => secret });
     const first = await invoke(handler);
@@ -100,13 +114,22 @@ test('same idempotency key returns the first lead without modifying it; distinct
     assert.equal(repeat.body.leadId, first.body.leadId);
     assert.equal(Lead.records.get('enquiry-001').name, payload.name);
     assert.equal(Lead.records.size, 1);
-    assert.equal((await invoke(handler, { key: 'enquiry-002' })).status, 201);
+    // A distinct delivery for the same phone/email merges into the
+    // existing lead instead of creating a duplicate.
+    const merged = await invoke(handler, { key: 'enquiry-002', body: { ...payload, phone: '919876543210', source: 'meta-lead-form', campaignName: 'Wedding Leads' } });
+    assert.equal(merged.status, 200);
+    assert.equal(merged.body.duplicate, true);
+    assert.equal(merged.body.leadId, first.body.leadId);
+    assert.equal(Lead.records.size, 1);
+    assert.equal(Lead.records.get('enquiry-001').campaignName, 'Wedding Leads');
+    const other = await invoke(handler, { key: 'enquiry-003', body: { name: 'Other Couple', email: 'other@example.com', phone: '+91 90000 11111' } });
+    assert.equal(other.status, 201);
     assert.equal(Lead.records.size, 2);
 });
 
 test('concurrent duplicate-key winner returns a successful durable receipt', async () => {
     const Lead = memoryLeads();
-    Lead.records.set('enquiry-001', { _id: 'winning-lead' });
+    Lead.records.set('enquiry-001', { _id: 'winning-lead', webhookEventId: 'enquiry-001' });
     Lead.findOneAndUpdate = async () => { throw Object.assign(new Error('duplicate key'), { code: 11000 }); };
     const response = await invoke(createEnquiryWebhookHandler({ Lead, getSecret: () => secret }));
     assert.deepEqual(response, { status: 200, body: { success: true, leadId: 'winning-lead', duplicate: true } });

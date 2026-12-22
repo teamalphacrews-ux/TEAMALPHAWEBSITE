@@ -38,12 +38,12 @@ export default function StudioLeadForm({ initialData, onClose, onSaved }) {
     if (inFlight.current) return;
     if(draft.candidate){setError('Restore or discard your saved draft before submitting.');return;}
     if(!editing&&!navigator.onLine){if(await draft.saveNow())setError('Saved on this device. Reconnect and submit this enquiry.');else setError('Local storage is unavailable. Keep this page open.');return;}
-    if (!data.name.trim() || !data.email.trim()) { setError("Please complete the required client details."); return; }
+    if (!data.name.trim() || (!data.email.trim() && !data.phone.trim())) { setError("Add the client name and an email or phone number."); return; }
     if (finance && Number(data.depositAmount) > Number(data.totalAmount)) { if (optionalFields.current) optionalFields.current.open = true; setError("The deposit cannot be greater than the project value."); return; }
     inFlight.current = true;
     setSaving(true);
     setError("");
-    const payload = { ...data, name: data.name.trim(), email: data.email.trim(), totalAmount: Number(data.totalAmount) || 0, depositAmount: Number(data.depositAmount) || 0, eventDate: data.eventDate || null, followUpDate: data.followUpDate || null };
+    const payload = { ...data, name: data.name.trim(), email: data.email.trim() || undefined, phone: data.phone.trim() || undefined, totalAmount: Number(data.totalAmount) || 0, depositAmount: Number(data.depositAmount) || 0, eventDate: data.eventDate || null, followUpDate: data.followUpDate || null };
     const writable = ['name','email','phone','status','eventType','eventDate','eventTime','eventLocation','followUpDate','remarks','notes', ...(finance ? ['totalAmount','depositAmount','paymentStatus'] : []), ...(galleries ? ['cloudLink','cloudPassword'] : [])];
     Object.keys(payload).forEach(key => { if (!writable.includes(key)) delete payload[key]; });
     if (editing && !passwordChanged) delete payload.cloudPassword;
@@ -81,8 +81,8 @@ export default function StudioLeadForm({ initialData, onClose, onSaved }) {
           {error && <div role="alert" className="studio-error">{error}</div>}
           <div className="studio-crm-form-section"><div className="studio-crm-form-section-heading"><h3>Client details</h3><small>* Required</small></div><div className="studio-form-grid">
             <label className="studio-field">Full name *<input data-autofocus required className="studio-input" value={data.name} onChange={set("name")} autoComplete="name" placeholder="Client or couple’s name" /></label>
-            <label className="studio-field">Email address *<input required type="email" className="studio-input" value={data.email} onChange={set("email")} autoComplete="email" placeholder="name@example.com" /></label>
-            <label className="studio-field">Phone number<input type="tel" className="studio-input" value={data.phone} onChange={set("phone")} autoComplete="tel" placeholder="+91" /></label>
+            <label className="studio-field">Email address<input type="email" className="studio-input" value={data.email} onChange={set("email")} autoComplete="email" placeholder="name@example.com" /></label>
+            <label className="studio-field">Phone number (email or phone required)<input type="tel" className="studio-input" value={data.phone} onChange={set("phone")} autoComplete="tel" placeholder="+91" /></label>
             <label className="studio-field">Enquiry stage<StudioSelect title="Enquiry stage" className="studio-input" value={data.status} onChange={set("status")}>{LEAD_STATUSES.map((status) => <option key={status} value={status}>{leadStatusLabel(status)}</option>)}</StudioSelect></label>
           </div></div>
           <div className="studio-crm-form-section"><h3>Event & follow-up</h3><div className="studio-form-grid">

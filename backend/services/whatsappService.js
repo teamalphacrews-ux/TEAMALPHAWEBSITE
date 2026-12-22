@@ -263,6 +263,12 @@ function createWhatsAppService({ Connection = require('../models/WhatsAppConnect
     if (phone !== row.waId) throw error('The selected record has a different phone number. Update the correct CRM record first.', 409, 'WHATSAPP_PHONE_MISMATCH');
     const update = body.entityType === 'contact' ? { contactId: entity._id, leadId: null } : { leadId: entity._id, contactId: entity.contactId || null };
     const updated = await Conversation.findOneAndUpdate({ _id: row._id, phoneNumberId: c.phoneNumberId }, { $set: update }, { new: true });
+    if (body.entityType === 'enquiry' && typeof Lead.findOneAndUpdate === 'function') {
+        // Keep the lead's attribution pointing at its WhatsApp conversation.
+        await Lead.findOneAndUpdate({ _id: entity._id },
+            { $set: { whatsappConversationId: row._id, ...(entity.source ? {} : { source: 'whatsapp' }) } },
+            { new: true });
+    }
     return { conversation: await conversationDTO(updated) };
   }
   async function consent(id, body, actorId) {
