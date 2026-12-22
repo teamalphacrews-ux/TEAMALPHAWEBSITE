@@ -165,10 +165,10 @@ article('whatsapp','whatsapp','whatsapp','whatsapp','whatsapp#identify-route',
   'Check the intended recipient and consent.|If delivery is unclear, verify receipt before repeating the message.',
   'The expected conversation is visible in the intended service.', { gap: 'Connected WhatsApp provider calls are restricted in independent studios.' });
 article('team-chat','team-chat','team-chat','teamChat','team-access#team-chat',
-  'Find a conversation in Team chat','internal channel general direct message teammate meeting schedule reply search messages pin emoji reaction voice note video call poll attachment file star archive',
+  'Find a conversation in Team chat','internal channel general direct message teammate meeting schedule reply search messages pin emoji reaction voice note video call alert sounds attachment file star archive',
   'Shared channels and direct messages have different audiences.',
   'Open Communication → Team chat. On a phone, open More first. Tap the channel title to see Members. Owners, administrators and channel creators in the chat can choose Everyone or Selected, add or remove teammates and save changes. Tap a name to see their profile and role. Direct messages are visible only to the two participants.',
-  'Check that you are in the intended workspace and conversation.|Use the smiley for emoji, the microphone for voice notes or the plus for files up to 8 MB and polls. Hold a message to react or star it privately.|To call one teammate, open a direct message while both of you have Team chat open.|Use Search messages to find an update. For a meeting, select Add to calendar and import the downloaded file in your calendar app.',
+  'Check that you are in the intended workspace and conversation.|Tap the microphone for a voice note or the plus button to share a file up to 8 MB. Hold a message to react or star it privately.|For a call, choose the phone or video icon. Open Alert sounds to enable or test your alerts.|Tap the plus button and choose Create meeting. In a group, choose Whole group or One person. A private invitation goes to your direct chat. Select Add to calendar on a meeting to download it.|Owners and administrators with Tasks access can select Assign task from the plus menu. Everyone in the conversation can see the task card.',
   'The selected conversation shows the expected update or meeting details.');
 article('team-chat-storage','team-chat','team-chat','teamChat','team-access#team-chat',
   'Team chat storage is full','chat storage full cannot send message chat storage limit',

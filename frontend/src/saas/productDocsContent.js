@@ -1032,24 +1032,28 @@ export const DOC_GUIDES = [
             "body": "Choose Project chat to discuss a shoot. Everyone with both Team chat and Projects access can read it. Owners and administrators can use Assign team to record who is responsible. Assignments leave permissions and crew bookings unchanged."
           },
           {
-            "title": "Plan a meeting",
-            "body": "Choose Schedule meeting in the conversation. Teammates can use Add to calendar to download the meeting and import it into their calendar app."
+            "title": "Assign a task",
+            "body": "Owners and administrators with Tasks access can tap the plus button and choose Assign task. In a direct message the recipient is already selected. In a group, choose a teammate. Enter a title and an optional due date. Everyone in the conversation can see the task card."
           },
           {
-            "title": "Share a file or ask for a vote",
-            "body": "Tap the plus beside Message for photos, video, PDF files, stickers, polls and one-time locations. Teammate shares a chat link without exposing an email address or phone number. Choose files up to 8 MB or record and review a voice note up to five minutes. The waveform follows your microphone and freezes when you pause."
+            "title": "Plan a meeting",
+            "body": "Tap the plus button and choose Create meeting. In a group, choose Whole group or One person. A one-person invitation goes to a private chat. Enter the time and duration and add a link if needed. Teammates can choose Add to calendar to download the invitation."
+          },
+          {
+            "title": "Share a file or voice note",
+            "body": "Tap the plus beside Message for photos, video, PDF files, stickers and one-time locations. Teammate shares a chat link without exposing an email address or phone number. Choose files up to 8 MB or record and review a voice note up to five minutes. The waveform follows your microphone and freezes when you pause."
           },
           {
             "title": "React or save a message",
-            "body": "Tap the smiley to search for emoji. Hold a message or open Message actions to react, star it privately or forward text to another conversation. Swipe right on a phone to reply."
+            "body": "Choose Add emoji beside the message field. Hold a message or open Message actions to react, star it privately or forward text to another conversation. Swipe right on a phone to reply."
           },
           {
             "title": "Call a teammate",
-            "body": "When both of you have Team chat open, start a voice or video call from a direct message. Allow microphone or camera access when asked. The bars beside each name show voice activity. Calls need a direct connection between devices."
+            "body": "Open a direct message and choose Voice call or Video call. Allow microphone or camera access when asked. The bars beside each name show voice activity. Open Alert sounds in Team chat to turn on sounds or test them on this device."
           },
           {
             "title": "Start or join a group call",
-            "body": "Open a channel or project chat and choose Group call. Select Voice or Video, then Start call. Teammates with access can open the conversation and choose Join. Up to 12 people can join, including the person who starts the call. Each speaker’s tile lights up as they talk. You can mute, switch off your camera or leave without ending the call for others. Keep the conversation open during the call."
+            "body": "Open a channel or project chat and choose Group voice call or Group video call. Check your microphone and camera before starting. Teammates with access can open the conversation and choose Join. Up to 12 people can join, including the person who starts the call. Each speaker’s tile lights up as they talk. You can mute, switch off your camera or leave without ending the call for others. Keep the conversation open during the call."
           }
         ],
         "tips": [

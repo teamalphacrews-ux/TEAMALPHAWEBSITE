@@ -52,9 +52,11 @@ const errors=require('../saas/supportErrors.json');
 const sourceLabels={
   'components/common/SupportTickets.jsx':['Refresh preview','Submit ticket'],
   'components/teamChat/ChatControls.jsx':['Direct message','Project chat','Assign team','Schedule meeting','Search messages','Media & files','Starred'],
-  'components/teamChat/Composer.jsx':['Add emoji','Voice message','Poll','Share location'],
+  'components/teamChat/Composer.jsx':['Add emoji','Voice message','Create meeting','Assign task','Share location'],
   'components/teamChat/ChatDialogs.jsx':['Save assignments'],
-  'components/teamChat/Meeting.jsx':['Add to calendar'],
+  'components/teamChat/Meeting.jsx':['Whole group','One person','Add to calendar'],
+  'components/teamChat/Calls.jsx':['Voice call','Video call','Group voice call','Group video call'],
+  'components/teamChat/AlertSoundsDialog.jsx':['Turn on sounds','Test sound'],
   'pages/InvoiceWorkspace.jsx':['Review latest invoice','Reload and discard edits','Save invoice'],
   'pages/Quotations.jsx':['Save to studio','Actions','Share quote link','Preview','Share link','Smart client link','Copy link','Share via WhatsApp','Open smart client link'],
   'components/settings/StudioStartFresh.jsx':['Check reset status'],

@@ -81,9 +81,9 @@ team | team | team | owner, admin | Full | /docs/team-access#invitations · Use 
 connection | integrations | integrations | owner, admin | Read | /docs/integrations-ai#readiness · Read connection status first → Open Integrations → Save the provider connection → Test the configured connection
 email | email | email | owner, admin | Read | /docs/email#connect · Connect the mailbox when available → Open Email → Choose Connect Gmail → Verify the account
 whatsapp | whatsapp | whatsapp | owner, admin, staff | Connected WhatsApp provider calls are restricted in independent studios. | /docs/whatsapp#identify-route · Identify your provider workflow → Open WhatsApp → Check the intended contact → Read the available controls
-team-chat | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Plan a meeting → Share a file or ask for a vote → React or save a message → Call a teammate → Start or join a group call
-team-chat-storage | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Plan a meeting → Share a file or ask for a vote → React or save a message → Call a teammate → Start or join a group call
-project-chat | team-chat | teamChat + projects | owner, admin | Writable | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Plan a meeting → Share a file or ask for a vote → React or save a message → Call a teammate → Start or join a group call
+team-chat | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
+team-chat-storage | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
+project-chat | team-chat | teamChat + projects | owner, admin | Writable | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
 client-support | support | support | owner, admin, staff | Read | /docs/client-support#find-thread · Find the existing conversation → Open Client support → Read the context → Check the next step
 notifications | notifications | activity | owner, admin, staff | Full | /docs/offline-drafts-activity#activity · Read activity as notifications → Open Activity → Manage attention → Clear only intentionally
 backup | data | data | owner, admin | Full | /docs/backups#create · Save a usable backup → Check readiness → Create the archive → Save the file
@@ -112,9 +112,11 @@ cleanup-status | data | settings + data | owner | Full · Managed storage cleanu
 
 - components/common/SupportTickets.jsx — Refresh preview, Submit ticket
 - components/teamChat/ChatControls.jsx — Direct message, Project chat, Assign team, Schedule meeting, Search messages, Media & files, Starred
-- components/teamChat/Composer.jsx — Add emoji, Voice message, Poll, Share location
+- components/teamChat/Composer.jsx — Add emoji, Voice message, Create meeting, Assign task, Share location
 - components/teamChat/ChatDialogs.jsx — Save assignments
-- components/teamChat/Meeting.jsx — Add to calendar
+- components/teamChat/Meeting.jsx — Whole group, One person, Add to calendar
+- components/teamChat/Calls.jsx — Voice call, Video call, Group voice call, Group video call
+- components/teamChat/AlertSoundsDialog.jsx — Turn on sounds, Test sound
 - pages/InvoiceWorkspace.jsx — Review latest invoice, Reload and discard edits, Save invoice
 - pages/Quotations.jsx — Save to studio, Actions, Share quote link, Preview, Share link, Smart client link, Copy link, Share via WhatsApp, Open smart client link
 - components/settings/StudioStartFresh.jsx — Check reset status
@@ -348,7 +350,7 @@ routes/studioDeviceRoutes.js | 20c6fec4f158, 83c7cf4c4bc8, 9323f4676e26, aa0616c
 routes/studioPreferencesRoutes.js | 931edca2c568
 routes/studioRoutes.js | 53af04e0ef45, a4406faf7cd2
 routes/studioSecurityRoutes.js | 0d8b0cf2daf3, 1e3dd83895b0, 37c08ac1e02f, 63065751c7d1, 813a5dd4816c, c992d63ff02d
-routes/taskRoutes.js | 8870c89cd5cf, 9c0fab976b3f
+routes/taskRoutes.js | 15eb6ad937e7, 8870c89cd5cf, 9c0fab976b3f
 routes/teamChatRoutes.js | dffbf9713a7f
 services/GoogleSheetsService.js | 15f4069a6d92, 2006dd344bd8, 2d4040ed77f6, 4858b1eb9865, 4c001cef6837, 835cd1867e2c, a79e375ba1f9, b6e73c49fbed, b7523ee894c9, c676587295db, cd60afe4ab0d, d05ed0b3a257, fcab091db5bf
 services/ReminderService.js | 3898d2b9a5a9, a63286899067, db8c844b9771
@@ -376,6 +378,7 @@ services/teamChatGroupCall.js | 0c2349a31065, 2daf23630138, 4f7c06e957e9, 5e4d9f
 services/teamChatMedia.js | 156e000773ae, 1b88873c0d88, 36465647efcb, 393bff241d77, 4125af8a96c4, 5db85d2263b6, 69f7346a0dbd, 7331ffaaf656, b1142b07ada8
 services/teamChatPreferences.js | 6b7c5cb8dacd
 services/teamChatStorage.js | cdb1b1b76785
+services/teamChatTasks.js | 8c81707c891e, bccd75283fee, cec097f85b4c, d6757704ef6e
 services/wabbService.js | 09da79152653, 2b8326c13d76, 31179eace712, 5d77c7dccd0d, 624bc26dbb13, 6c9b2c57f3b4, 7fb14386cffa, 890da919165c, 89fea6a8ba57, 9d7f7b52ef89, a372fdd76d38, bece60c6585d, c2938bf22bc4, e58f30e209be, f289602c6c85, f86ce0c09f12, fd1daa4e7a8b
 services/whatsappService.js | 15051832bcf3, 156e2d9c63f2, 17faf00b33ae, 37ec5ecf73a2, 41357f53b76c, 433c10312084, 4c4bc7a5018d, 5defd87f307d, 6179d6aa898a, 624bc26dbb13, 6d5e2445b189, 6d6505c48871, 6e68555dc67a, 70c2bc93ed4a, 78fcb5e1a668, 7a2c36554922, 7b112c9b3e09, 865bdc700c9c, 906b62718210, 951d4b59c40e, 9f1e87251daa, a0518d186b37, a31226609774, a490d8da013f, a84e09113b1f, af8087ee81e2, c1ccf97203a6, d02f6f88e4fb, d120726a4bbe, d1aa37b3c4b7, d1b1fc0b4785, d7427dd0f614, e5049d8a2e3d, e58f30e209be, e6fc88c8d946, e77c143042f7, e8ee197c65ca, e9ed7034d547, fa20ff74fca6, fa738f24d78e
 utils/adminBootstrap.js | 2e7fd0536dc6, 3d1cff402294, ccebe87ea026
@@ -430,6 +433,7 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/admin/components/teamChat/Composer.jsx | d83db5b12e63, d94d260280e0, ee1000690d92
 ../frontend/src/admin/components/teamChat/Media.jsx | 29a68140536b
 ../frontend/src/admin/components/teamChat/MessageTools.jsx | 4030f19bc9be, b3ce4916ee3b, ba9c16163157
+../frontend/src/admin/components/teamChat/callCamera.js | 06cc3b14a4df, a56e29c716dc
 ../frontend/src/admin/components/teamChat/mediaSupport.js | 24176efab7bc, 3d5a05ed79f7, 5c4ec8f82450, 641694782d75, 929d3eef416c, b59873f62fa3, ff5365753114
 ../frontend/src/admin/components/teamChat/meetingCalendar.js | 5e4b7036b533, 6ebaee92c19f, d479eb843d61, dd0a397ccf13
 ../frontend/src/admin/pages/ActivityLog.jsx | 3ed78f94c37e, d6da76c6fab0
