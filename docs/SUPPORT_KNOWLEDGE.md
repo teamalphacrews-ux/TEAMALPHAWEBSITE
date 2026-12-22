@@ -372,6 +372,7 @@ services/teamChatChannels.js | 39b6d42f5e6d, 78fea092389d, 801e86401bbe, c585272
 services/teamChatGroupCall.js | 0c2349a31065, 2daf23630138, 4f7c06e957e9, 5e4d9f3d6ebe, a624cee0a2d6, cc215c43489a, df3d556a1405
 services/teamChatMedia.js | 156e000773ae, 1b88873c0d88, 36465647efcb, 393bff241d77, 4125af8a96c4, 5db85d2263b6, 69f7346a0dbd, 7331ffaaf656, b1142b07ada8
 services/teamChatPreferences.js | 6b7c5cb8dacd
+services/teamChatStorage.js | cdb1b1b76785
 services/wabbService.js | 09da79152653, 2b8326c13d76, 31179eace712, 5d77c7dccd0d, 624bc26dbb13, 6c9b2c57f3b4, 7fb14386cffa, 890da919165c, 89fea6a8ba57, 9d7f7b52ef89, a372fdd76d38, bece60c6585d, c2938bf22bc4, e58f30e209be, f289602c6c85, f86ce0c09f12, fd1daa4e7a8b
 services/whatsappService.js | 15051832bcf3, 156e2d9c63f2, 17faf00b33ae, 37ec5ecf73a2, 41357f53b76c, 433c10312084, 4c4bc7a5018d, 5defd87f307d, 6179d6aa898a, 624bc26dbb13, 6d5e2445b189, 6d6505c48871, 6e68555dc67a, 70c2bc93ed4a, 78fcb5e1a668, 7a2c36554922, 7b112c9b3e09, 865bdc700c9c, 906b62718210, 951d4b59c40e, 9f1e87251daa, a0518d186b37, a31226609774, a490d8da013f, a84e09113b1f, af8087ee81e2, c1ccf97203a6, d02f6f88e4fb, d120726a4bbe, d1aa37b3c4b7, d1b1fc0b4785, d7427dd0f614, e5049d8a2e3d, e58f30e209be, e6fc88c8d946, e77c143042f7, e8ee197c65ca, e9ed7034d547, fa20ff74fca6, fa738f24d78e
 utils/adminBootstrap.js | 2e7fd0536dc6, 3d1cff402294, ccebe87ea026

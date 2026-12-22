@@ -70,6 +70,34 @@ test('internal team chat with real workspace sessions', {
   const manager = await member('Manager', ['projects', 'teamChat'], 'admin');
   const noChat = await member('Excluded', ['projects']);
 
+  await t.test('a cached startup failure cannot block chat reads or bypass write preparation', async check => {
+    const { Post } = require('../models/TeamChat');
+    const model = runInWorkspace(workspace, () => Post.db.models.TeamPost);
+    const failed = Object.assign(new Error('private document, address and query'), { name: 'MongoServerError', code: 91 });
+    const errors = check.mock.method(console, 'error', () => {});
+    check.mock.method(model, 'init', async () => { throw failed; });
+    const original = model.createIndexes;
+    let attempts = 0;
+    check.mock.method(model, 'createIndexes', async function () {
+      if (++attempts === 1) throw failed;
+      return original.call(this);
+    });
+    assert.equal((await api(owner, 'team-chat')).room.key, 'general');
+    await view(noChat, 'general', 403);
+    assert.equal(attempts, 0);
+    const denied = await post(owner, 'general', 'must not persist', {}, 503);
+    assert.equal(denied.error, 'Team chat is temporarily unavailable. Please retry.');
+    assert.equal((await view(owner, 'general')).messages.length, 0);
+    assert.equal((await api(south, 'team-chat')).room.key, 'general');
+    await Promise.all(['Recovery A', 'Recovery B'].map(name =>
+      api(owner, 'team-chat/channels', { name })));
+    assert.equal(attempts, 2);
+    await api(owner, 'team-chat/channels', { name: 'Recovery A' }, 409);
+    assert.equal(attempts, 2);
+    assert.ok(errors.mock.calls.some(c => c.arguments.includes(91)));
+    assert.doesNotMatch(JSON.stringify(errors.mock.calls.map(c => c.arguments)), /private document/);
+  });
+
   await t.test('only chat-enabled members appear in the directory and can use channels', async () => {
     await api(null, 'team-chat', undefined, 401);
     await view(noChat, 'general', 403);

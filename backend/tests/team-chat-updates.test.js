@@ -122,7 +122,7 @@ test('only successful sends, rings and group starts wake listeners, never negoti
     const res = response();
     const waiting = t.mock.fn();
     res.once('teamChatWaiting', waiting);
-    await runInWorkspace(studio(), () => endpoint.route.stack.at(-1).handle({ body }, res));
+    await runInWorkspace(studio(), () => endpoint.route.stack.at(-1).handle({ method: 'POST', route: endpoint.route, body }, res));
     assert.equal(waiting.mock.callCount(), body.action === 'heartbeat' ? 1 : 0);
     assert.equal(res.statusCode, body.fail ? 409 : 200);
   };
