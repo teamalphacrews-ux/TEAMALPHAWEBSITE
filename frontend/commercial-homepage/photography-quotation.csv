@@ -1,0 +1,22 @@
+﻿Photography quotation,Sample wedding package,,Currency,INR (₹)
+Studio,[Studio name],,Quote no.,[Reference]
+Prepared for,[Client name],,Issued on,[DD MMM YYYY]
+Event,[Event and venue],,Valid until,[DD MMM YYYY]
+Shoot date,[DD MMM YYYY],,City,[Location]
+,,,,
+Service,What is included,Qty,Rate (₹),Amount (₹)
+Photography,8 hours and 300 edited photos,1,30000,"=IF(COUNT(C8:D8)=2,IF(MIN(C8:D8)>=0,ROUND(C8*D8,2),""Check item""),""Check item"")"
+Highlights film,One edited film of 3–5 minutes,1,20000,"=IF(COUNT(C9:D9)=2,IF(MIN(C9:D9)>=0,ROUND(C9*D9,2),""Check item""),""Check item"")"
+Wedding album,One 30-page hardcover album,1,10000,"=IF(COUNT(C10:D10)=2,IF(MIN(C10:D10)>=0,ROUND(C10*D10,2),""Check item""),""Check item"")"
+Quotation total,,,,"=IF(COUNT(E8:E10)=3,SUM(E8:E10),""Check items"")"
+,,,,
+Payment schedule,Due,,Payment (₹),Balance (₹)
+Booking deposit,On confirmation,,20000,"=IF(COUNT(E11,D14)=2,IF(AND(D14>=0,D14<=E11),ROUND(E11-D14,2),""Check amount""),""Check inputs"")"
+First instalment,On the shoot date,,25000,"=IF(COUNT(E14,D15)=2,IF(AND(D15>=0,D15<=E14),ROUND(E14-D15,2),""Check amount""),""Check inputs"")"
+Final instalment,At handover,,=E15,"=IF(COUNT(E15,D16)=2,IF(AND(D16>=0,D16<=E15),ROUND(E15-D16,2),""Check amount""),""Check inputs"")"
+,,,,
+Delivery,[Agreed delivery date],,,
+Travel and extras,[Agreed inclusions or fees],,,
+Tax treatment,[Specify what rates include],,,
+Rescheduling,[Agreed terms],,,
+Client approval,[Name and date],,,

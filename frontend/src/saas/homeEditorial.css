@@ -183,6 +183,11 @@ html:has(.xh), body:has(.xh) { margin: 0; background: #fff; color-scheme: light;
 .xh .xh-inline { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); min-height: 44px; font-weight: 550; }
 .xh .xh-inline:hover { text-decoration: underline; text-underline-offset: .17em; }
 .xh .xh-ready { text-align: center; margin-top: 24px; color: var(--soft); font-size: 15px; text-wrap: balance; }
+.xh .xh-examples { border-top: 1px solid #ddd; padding-block: clamp(40px, 5vw, 72px); }
+.xh-examples nav a { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 18px; font-weight: 600; font-size: clamp(17px, 1.35vw, 20px); }
+.xh-examples nav a + a { border-top: 1px solid #ddd; }
+.xh-examples nav a:hover, .xh-examples nav svg { color: var(--blue); }
+.xh-examples nav svg { flex-shrink: 0; }
 .xh .xh-docs { border-top: 1px solid #ddd; padding-block: clamp(40px, 5vw, 72px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
 .xh-docs a { display: grid; gap: 12px; justify-items: start; font-size: 16px; }
 .xh-docs a svg { color: var(--blue); }
@@ -206,6 +211,7 @@ html:has(.xh), body:has(.xh) { margin: 0; background: #fff; color-scheme: light;
   .xh h2,.xh .xh-split h2 { font-size: clamp(32px,8.6vw,43px); }
   .xh .xh-lead { font-size: 17px; margin-top: 14px; }
   .xh .xh-split { display: block; }
+  .xh-examples nav { margin-top: 12px; }
   .xh-answers { margin-top: 16px; }
   .xh-answers summary { padding-block: 18px; gap: 10px; }
   .xh-answers .xh-icon-list p { margin-inline-start: 0; margin-right: 0; }

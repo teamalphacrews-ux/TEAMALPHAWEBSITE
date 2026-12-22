@@ -141,3 +141,57 @@ test('Render maps every clean sitemap URL to its generated file ahead of the pri
     assert.equal(resolve(path), '/studio-app.html', path);
   }
 });
+
+test('every photography example is visible on the homepage and in its relevant articles', async () => {
+  const { workflowLinks } = await import('../src/saas/workflowLinks.js');
+  const { workflows } = await import('../commercial-homepage/workflows.mjs');
+  const home = markup.get('/').replace(/<details[\s\S]*?<\/details>/g, '');
+  assert.match(home, /photography studio management software/i);
+  assert.deepEqual(workflows.map(item => item.path).sort(), Object.values(workflowLinks).map(item => item.path).sort());
+  const linked = new Set();
+  for (const { path, guides } of Object.values(workflowLinks)) {
+    const link = 'href="' + path + '"';
+    assert.ok(home.includes(link), path);
+    const page = markup.get(path);
+    assert.match(page, /id="example"/);
+    assert.match(page, /href="#example"/);
+    assert.match(page, /href="\/signup"/);
+    for (const slug of guides) {
+      assert.ok(!linked.has(slug), slug);
+      linked.add(slug);
+      assert.ok(markup.get('/studio-os/docs/' + slug)?.includes(link), slug);
+    }
+    for (const [, slug] of page.matchAll(/href="\/studio-os\/docs\/([^"#]+)/g)) {
+      assert.ok(markup.has('/studio-os/docs/' + slug), slug);
+    }
+  }
+});
+
+test('mobile comparison uses the plan catalogue and explains local draft limits', async () => {
+  const { planAllowance } = await import('../src/saas/signupIntent.js');
+  const mobile = markup.get('/photography-business-management-app');
+  for (const plan of STUDIO_PLANS) {
+    assert.ok(mobile.includes(plan.name));
+    assert.ok(mobile.includes(planAllowance(plan) + ' · ₹' + plan.monthlyAmount));
+  }
+  assert.match(mobile, /project-phone\.webp/);
+  assert.match(mobile, /Drafts expire after seven days/);
+  assert.match(mobile, /Signing out or switching studios removes them/);
+});
+
+test('the wedding example and downloadable quotation agree on services and instalments', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { quotationTemplate } = await import('../commercial-homepage/workflows.mjs');
+  const quote = markup.get('/photography-quotations-invoices');
+  assert.ok(quote.includes('href="' + quotationTemplate + '" download'));
+  const rows = (await readFile(new URL('../commercial-homepage/photography-quotation.csv', import.meta.url), 'utf8'))
+    .trim().split(/\r?\n/).map(line => line.split(',', 4));
+  const items = rows.slice(7, 10).map(row => Number(row[2]) * Number(row[3]));
+  const total = items.reduce((a, b) => a + b);
+  const deposit = Number(rows[13][3]);
+  const shoot = Number(rows[14][3]);
+  assert.deepEqual([total, deposit, shoot, rows[15][3]], [60000, 20000, 25000, '=E15']);
+  for (const amount of [...items, total, deposit, shoot, total - deposit, total - deposit - shoot]) {
+    assert.ok(quote.includes('₹' + amount.toLocaleString('en-IN')), String(amount));
+  }
+});

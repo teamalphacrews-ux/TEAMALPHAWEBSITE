@@ -2,6 +2,7 @@ import { PlanName } from './PlanEmblem';
 import { PlanHighlights } from './PlanHighlights';
 import { createElement, useEffect } from 'react';
 import { ArrowUpRight, BookOpen, FileText, Link2, Plus } from 'lucide-react';
+import { workflowLinks } from './workflowLinks';
 import { PRODUCT_METADATA } from './releaseConfig';
 import { PRODUCT_HELP_LINKS } from './productLinks';
 import { productConnectionDetails } from './productConnectionDetails';
@@ -77,6 +78,19 @@ function Plans() {
   </section>;
 }
 
+function Examples() {
+  return <section className="xh-wrap xh-split xh-examples">
+    <div>
+      <h2>One booking, step by step.</h2>
+      <p className="xh-lead">See how our photography studio management software helps you follow up with a couple, price their wedding and get the team ready for the shoot.</p>
+    </div>
+    <nav aria-label="Photography studio examples">
+      {Object.values(workflowLinks).map(({ path, title }) =>
+        <a key={path} href={path}>{title}<ArrowUpRight size={19} aria-hidden="true" /></a>)}
+    </nav>
+  </section>;
+}
+
 function Guides() {
   return <nav className="xh-wrap xh-docs" id="docs" aria-label="Studio X OS guides">
     {guides.map(([slug, Icon, title, text]) => <a key={slug} href={'/studio-os/docs/' + slug}>
@@ -123,6 +137,7 @@ export default function ProductHome() {
       <ClientGallery/>
       <Connections/>
       <Plans/>
+      {import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial' && <Examples/>}
       <Guides/>
       <Questions/>
       <section id="start" className="xh-close xh-section xh-wrap">

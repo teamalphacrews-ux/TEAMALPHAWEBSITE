@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { quotationTemplate } from './workflows.mjs';
 import { renderStudioPages } from './prerender.mjs';
 import { openingHandsetSizes, openingImageSet } from '../src/saas/homeScreens.js';
 import { transformDeploymentHtml } from '../src/saas/releaseConfig.js';
@@ -23,10 +24,15 @@ export function commercialHomepage() {
     name: 'commercial-homepage',
     async configureServer(server) {
       if (!commercial) return;
-      const css = await load('./workflows.css');
+      const [css, template] = await Promise.all([load('./workflows.css'), load('./photography-quotation.csv')]);
       const shell = transformDeploymentHtml('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div></body></html>', server.config.env);
       server.middlewares.use((req, res, next) => {
         const path = req.url.split('?')[0].replace(/\/+$/, '');
+        if (path === quotationTemplate) {
+          res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+          res.setHeader('Content-Disposition', 'attachment; filename="photography-quotation.csv"');
+          return res.end(template);
+        }
         const route = studioSearchPages.routes.find(item => item.template === 'workflow' && item.path === path);
         if (!route) return next();
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -109,6 +115,7 @@ export function commercialHomepage() {
         emit('studio-os/index.html', page.replace('</body>', () => `<script type="module" src="/${showroom}"></script></body>`));
         emit('robots.txt', studioRobots());
         emit('sitemap.xml', studioSitemap());
+        emit(quotationTemplate.slice(1), await load('./photography-quotation.csv'));
 
         const index = bundle['index.html'];
         const assets = [];

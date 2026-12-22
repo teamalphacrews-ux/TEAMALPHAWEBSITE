@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { workflowLinks } from './workflowLinks';
 import { guideMetadata } from './guideSearch';
 import { DOC_CATEGORIES, guidesForDeployment } from './productDocsContent';
 import { IS_COMMERCIAL_DEPLOYMENT } from './release';
@@ -134,6 +135,7 @@ export default function ProductDocs({ pathname }) {
   const clearSearch = () => { setQuery(''); setCategory('all'); searchInput.current?.focus(); };
   const currentIndex = guide ? DOC_GUIDES.findIndex(item => item.slug === guide.slug) : -1;
   const previousGuide = DOC_GUIDES[currentIndex - 1], nextGuide = guide ? DOC_GUIDES[currentIndex + 1] : null;
+  const example = IS_COMMERCIAL_DEPLOYMENT && guide && Object.values(workflowLinks).find(item => item.guides.includes(guide.slug));
   const related = guide ? [...new Set(guide.related || [])].map(item => guideBySlug.get(item)).filter(item => item && item.slug !== guide.slug) : [];
 
   return <div className="studio-docs" data-docs-view={isHub ? 'hub' : guide ? 'guide' : 'not-found'}>
@@ -174,7 +176,13 @@ export default function ProductDocs({ pathname }) {
           </section>)}
           {!!guide.outcome?.length && <section className="docs-outcome"><h2>After this guide</h2><ul>{guide.outcome.map((item, index) => <li key={index}>{item}</li>)}</ul></section>}
           <nav className="docs-sequence" aria-label="Previous and next guide">{previousGuide && <a href={`${base}/${encodeURIComponent(previousGuide.slug)}`}><span><ArrowLeft size={15} aria-hidden="true" />Previous guide</span><strong>{previousGuide.title}</strong></a>}{nextGuide && <a className="is-next" href={`${base}/${encodeURIComponent(nextGuide.slug)}`}><span>Next guide<ArrowRight size={15} aria-hidden="true" /></span><strong>{nextGuide.title}</strong></a>}</nav>
-          {!!related.length && <section className="docs-related"><h2>Keep learning</h2>{related.map(item => <GuideLink key={item.slug} guide={item} base={base} compact />)}</section>}
+          {(related.length > 0 || example) && <section className="docs-related">
+            <h2>Keep learning</h2>
+            {example && <a className="docs-guide-link is-compact" href={example.path}>
+              <div><h3>{example.title}</h3></div><ArrowUpRight size={19} aria-hidden="true" />
+            </a>}
+            {related.map(item => <GuideLink key={item.slug} guide={item} base={base} compact />)}
+          </section>}
           <a className="docs-back-top" href="#docs-main">Back to top<ArrowDown size={15} aria-hidden="true" /></a>
         </article> : <section className="docs-not-found"><BookOpen size={29} aria-hidden="true" /><h1>That guide isn’t here.</h1><p>Choose a guide from the navigation, or return to the full collection.</p><a className="docs-button" href={base}>Browse all guides<ArrowRight size={17} aria-hidden="true" /></a></section>}
       </main>

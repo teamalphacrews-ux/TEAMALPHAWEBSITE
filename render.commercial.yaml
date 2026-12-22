@@ -148,6 +148,9 @@ services:
         source: /photography-workflow
         destination: /photography-workflow/index.html
       - type: rewrite
+        source: /photography-business-management-app
+        destination: /photography-business-management-app/index.html
+      - type: rewrite
         source: /studio-os
         destination: /index.html
       - type: rewrite
