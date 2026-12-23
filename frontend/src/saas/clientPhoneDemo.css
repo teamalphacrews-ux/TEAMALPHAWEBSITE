@@ -1,0 +1,77 @@
+.xh.fx-home .fx-client-demo {
+  grid-template-columns: minmax(0, 1.2fr) minmax(312px, 1fr);
+  gap: 5%;
+}
+.xh.fx-home[data-vision-public=home] #smart-link {
+  scroll-margin-top: calc(var(--fx-head-height) + 18px + env(safe-area-inset-top) - var(--fx-gap));
+}
+.fx-client-demo .fx-demo-stage {
+  isolation: isolate;
+  position: relative;
+  min-width: 0;
+}
+.fx-demo-stage::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2% -8% 4%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, var(--fx-haze) 40%, transparent);
+}
+.xh .fx-client-demo .fx-demo-caption {
+  color: var(--site-copy);
+  font: 500 14px/1.5 var(--site-font);
+  margin-top: 22px;
+}
+.xh .fx-client-demo .xh-steps button { padding-inline: clamp(12px, 1.1vw, 16px); }
+.fx-demo-frame {
+  position: relative;
+  margin-inline: auto;
+  width: min(100%, clamp(304px, 40svh, 390px));
+}
+.fx-demo-frame .fx-demo-phone {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 389 / 800;
+  border-radius: 17% / 8%;
+  box-shadow: var(--fx-shadow);
+}
+.fx-demo-phone[data-capture-theme=vision] .sx-iphone-display { background: #080b25; }
+.fx-demo-phone .sx-iphone-display iframe {
+  position: absolute;
+  top: 5.8%;
+  left: 0;
+  width: 100%;
+  height: 92.4%;
+  border: none;
+  display: block;
+}
+.fx-demo-tools {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.xh .fx-demo-tools button {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--fx-accent);
+}
+.fx-demo-tools button:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 760px) {
+  .xh.fx-home .fx-client-demo { display: block; }
+  .xh .fx-client-demo .xh-steps { margin-bottom: 0; gap: 5px; }
+  .xh .fx-client-demo .xh-steps button { flex: auto; padding-inline: 6px; font-size: 13px; }
+  .xh .fx-client-demo .fx-demo-caption { margin: 16px 0 32px; }
+  .fx-demo-stage::before { inset-inline: 0; }
+  .fx-demo-tools { gap: 4px 14px; }
+}

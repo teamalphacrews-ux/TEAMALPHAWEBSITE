@@ -1,17 +1,26 @@
 import { PlanName } from './PlanEmblem';
 import { PlanHighlights } from './PlanHighlights';
-import { createElement, useEffect } from 'react';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, BookOpen, FileText, Link2, Plus } from 'lucide-react';
 import { workflowLinks } from './workflowLinks';
 import { PRODUCT_METADATA } from './releaseConfig';
 import { PRODUCT_HELP_LINKS } from './productLinks';
-import { productConnectionDetails } from './productConnectionDetails';
+import Connections from './HomeConnections';
 import { STUDIO_PLANS, planAllowance, signupHref } from './signupIntent';
 import { planPrice } from './workspaceValues';
 import './homeEditorial.css';
 import { HomeBrand, HomeHero, HomeNav } from './HomeOpening';
 import { ClientGallery, WorkspaceGallery } from './HomeGallery';
 import HomeMobile from './HomeMobile';
+import HomeShowreel from './HomeShowreel';
+import './visionWebsite.css';
+import './visionProduct.css';
+import { FutureDesign } from './DesignPreview';
+import { FutureHero, FutureFinance, FutureClose } from './FutureHome';
+import { FutureControl, FutureIntelligence, FutureTeam } from './FutureFeatures';
+import useHomeMotion from './useHomeMotion';
+
+const commercial = import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial';
 
 const guides = [
   ['getting-started', BookOpen, 'Set up your studio', 'Add your first client and project.'],
@@ -33,25 +42,6 @@ const questions = [
   ['How do client payments work?', <>Your studio sets the <a href="/studio-os/docs/payment-schedules">payment schedule</a> and provides UPI or bank details. Your team verifies transfers before confirming receipts. Client payments are separate from your Studio X OS subscription.</>],
   ['What data is shown in the tour?', 'The screenshots show the real Studio X OS interface with fictional projects, contacts and payment records from a sample studio.'],
 ];
-
-function Connections() {
-  return <section id="integrations" className="xh-soft xh-section">
-    <div className="xh-wrap xh-split">
-      <div>
-        <h2>The tools you already use.</h2>
-        <p className="xh-lead">Sync a calendar, send a client link or draft a reply. See what each connection supports.</p>
-      </div>
-      <div className="xh-answers">
-        {productConnectionDetails.map(({ id, image, icon: Icon, name, status, copy }) =>
-          <details key={id} className="xh-icon-list">
-            <summary>{image ? <img width="28" height="28" alt="" src={image} loading="lazy"/> : createElement(Icon, {className: 'xh-service', 'aria-hidden': true})}
-              <span>{name} <small>{status}</small></span><Plus size={20} aria-hidden="true" /></summary>
-            <p>{copy}</p>
-          </details>)}
-      </div>
-    </div>
-  </section>;
-}
 
 function Plans() {
   return <section className="xh-wrap xh-section" id="plans">
@@ -123,28 +113,46 @@ function Footer() {
 }
 
 export default function ProductHome() {
+  const home = useRef(null);
+  const [pageMode, setPageMode] = useState(commercial ? 'vision' : undefined);
+  // A tour preview can be changed independently. Choosing a site theme
+  // brings all the previews back into sync without losing the selected screen.
+  const [previewMode, setPreviewMode] = useState(pageMode || 'light');
+  const [designMode, setDesignMode] = useState(pageMode);
+  const [clientMode, setClientMode] = useState(pageMode);
+  const applyAppearance = useCallback(mode => {
+    setPageMode(mode);
+    setPreviewMode(mode);
+    setDesignMode(mode);
+    setClientMode(mode);
+  }, []);
+  useHomeMotion(home);
   useEffect(() => {
     const original = document.title;
     document.title = PRODUCT_METADATA.title;
     return () => { document.title = original; };
   }, []);
-  return <div className="xh">
-    <HomeNav/>
+  return <div className={commercial ? 'xh fx-home' : 'xh'} ref={commercial ? home : null} data-vision-public={commercial ? 'home' : undefined}>
+    <HomeNav onPublicMode={applyAppearance}/>
     <main id="sos-main" tabIndex={-1}>
-      <HomeHero/>
-      <WorkspaceGallery/>
-      <HomeMobile/>
-      <ClientGallery/>
+      {commercial ? <FutureHero pageMode={pageMode}/> : <HomeHero/>}
+      {commercial && <HomeShowreel/>}
+      <WorkspaceGallery mode={previewMode} onModeChange={setPreviewMode}/>
+      {commercial && <FutureDesign mode={designMode} onModeChange={setDesignMode}/>}
+      <HomeMobile pageMode={pageMode}/>
+      {commercial && <><FutureControl/><FutureIntelligence/></>}
+      <ClientGallery pageMode={clientMode} onModeChange={setClientMode}/>
+      {commercial && <><FutureTeam pageMode={pageMode}/><FutureFinance pageMode={pageMode}/></>}
       <Connections/>
       <Plans/>
-      {import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial' && <Examples/>}
+      {commercial && <Examples/>}
       <Guides/>
       <Questions/>
-      <section id="start" className="xh-close xh-section xh-wrap">
+      {commercial ? <FutureClose/> : <section id="start" className="xh-close xh-section xh-wrap">
         <img src="/assets/studio-x-os/symbol-color-144-20261108.webp" width="84" height="84" loading="lazy" alt=""/>
         <h2>Studio X OS</h2>
         <a className="xh-btn xh-big" href="/signup">Create a studio <ArrowUpRight size={18}/></a>
-      </section>
+      </section>}
     </main>
     <Footer/>
   </div>;

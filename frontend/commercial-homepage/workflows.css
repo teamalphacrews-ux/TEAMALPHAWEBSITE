@@ -43,11 +43,62 @@ dd{margin:5px 0 0;color:#525258}
 @media print{
   body{width:auto;font-size:11pt;line-height:1.4;color:black}
   header{min-height:0}
-  header .wf-button,footer,figure,.wf-actions,nav,aside,.wf-steps a,main:has(.wf-printable) :is(.wf-opening,.wf-steps){display:none}
+  [data-vision-public] .vision-appearance.vision-appearance,header .wf-button,footer,figure,.wf-actions,nav,aside,.wf-steps a,main:has(.wf-printable) :is(.wf-opening,.wf-steps){display:none}
   .wf-opening,.wf-steps,.wf-example{display:block;padding:16pt 0;border:none}
   h1,.wf-example h2{font-size:22pt}
   .wf-example dl div{break-inside:avoid}
   .wf-printable dt:before{display:inline-block;content:"";height:10pt;width:10pt;border:1pt solid;margin-right:8pt}
   .wf-printable dd:after{display:block;content:"";height:22pt;border-bottom:1px dotted}
   .wf-printable dl div+div{border:0;margin-top:12pt;padding:0}
+}
+
+/* Workflow articles keep navigation and printable resources usable without scripts. */
+@media screen {
+  html:has(>body[data-vision-public=workflow]) {
+    color-scheme: dark;
+    background: radial-gradient(ellipse 68% 60% at 72% 80%,#273886,transparent),
+      radial-gradient(ellipse 55% 55% at 22% 72%,#25186d,transparent),#090d26;
+  }
+  body { color: var(--site-ink); font-family: var(--site-font); font-weight: 400; letter-spacing: 0; -webkit-font-smoothing: antialiased; }
+  header {
+    margin-top: max(16px,env(safe-area-inset-top));
+    padding: 10px 20px;
+    border-radius: 20px;
+    background: var(--site-head);
+    border: 1px solid var(--site-line);
+    box-shadow: var(--site-shadow);
+  }
+  a { color: var(--site-link); }
+  a:focus-visible { outline-color: #96ddff; }
+  .wf-brand,h1,h2 { font-family: inherit; font-weight: 700; }
+  .wf-brand { color: var(--site-ink); letter-spacing: .09em; font-size: 15px; text-transform: uppercase; }
+  .wf-button { background: #0075ff; font-size: 12px; letter-spacing: .015em; font-weight: 700; text-transform: uppercase; border-radius: 12px; }
+  .wf-button:hover { background: #086be0; text-decoration: none; }
+  h1 { font-size: clamp(32px,3.7vw,50px); letter-spacing: -.022em; }
+  h2 { font-size: clamp(21px,1.8vw,26px); letter-spacing: -.022em; }
+  .wf-example h2 { font-size: clamp(25px,2.6vw,38px); }
+  p,dd,figcaption,nav,footer { color: var(--site-copy); }
+  .wf-steps,.wf-example,dl div+div { border-color: var(--site-line); }
+  .wf-steps { gap: 24px; }
+  .wf-steps section,aside {
+    background: var(--site-card);
+    box-shadow: var(--site-shadow);
+    border-radius: 20px;
+    padding: clamp(20px,2vw,28px);
+  }
+  figure a { box-shadow: var(--site-shots); }
+}
+@media screen and (max-width: 660px) {
+  header { padding-inline: 10px; }
+  .wf-brand { font-size: 13px; letter-spacing: .025em; }
+  .wf-button { font-size: 11px; }
+}
+@media screen and (max-width: 440px) {
+  header .wf-brand { font-size: 0; gap: 0; }
+  .wf-button { padding-inline: 8px; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .wf-button { transition: transform .2s ease-out, background .2s; }
+  .wf-button:hover { transform: translateY(-2px); }
+  .wf-button:active { transform: scale(.98); }
 }

@@ -1,3 +1,4 @@
+import { VisionAppearance } from './VisionAppearance';
 import { useEffect } from 'react';
 import { ArrowDown, ArrowRight, ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react';
 import { HomeBrand } from './HomeOpening';
@@ -5,6 +6,8 @@ import { PRODUCT_HELP_LINKS, PRODUCT_SUPPORT } from './productLinks';
 import { productPolicies } from './productPolicies';
 import './homeEditorial.css';
 import './productHelp.css';
+import './visionWebsite.css';
+import './visionProduct.css';
 
 const supportTopics = [
   {
@@ -109,9 +112,10 @@ export default function ProductHelpPage({ page, homeHref = '/studio-os' }) {
     return () => { document.title = previous; };
   }, [policy]);
 
-  return <div className="xh xh-help">
+  return <div className="xh xh-help" data-vision-public={import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial' ? 'help' : undefined}>
     <header className="xh-head xh-wrap">
       <HomeBrand href={homeHref} />
+      {import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial' && <VisionAppearance />}
       <a className="xh-btn" href="/studio-os/login">Sign in <ArrowUpRight size={16} aria-hidden="true" /></a>
     </header>
     {policy ? <Policy policy={policy} /> : <Support />}

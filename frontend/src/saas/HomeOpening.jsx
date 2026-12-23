@@ -1,12 +1,21 @@
+import { VisionAppearance } from './VisionAppearance';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowDown, ArrowUpRight, Maximize2, Menu, X } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, ChevronDown, Maximize2, Menu, X } from 'lucide-react';
 import { homeImage, openingHandsetSizes, openingImageSet } from './homeScreens';
 import { Lightbox } from './HomeGallery';
 
+const commercial = import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial';
 const chapters = [
   ['sos-main', 'Overview'], ['product-demo', 'Workspace'], ['on-the-go', 'Mobile'],
   ['smart-link', 'Client link'], ['plans', 'Plans'],
 ];
+
+const tourChapters = commercial ? [
+  ['sos-main', 'Overview'], ['product-demo', 'Workspace'], ['experience', 'Experience'],
+  ['on-the-go', 'Mobile'], ['control', 'Personalisation'], ['intelligence', 'AI vision'],
+  ['smart-link', 'Client link'], ['team-chat', 'Team chat'], ['financial-intelligence', 'Finance'],
+  ['integrations', 'Integrations'], ['plans', 'Plans'], ['docs', 'Guides'], ['questions', 'FAQs'],
+] : chapters;
 
 export function HomeBrand({ href = '#sos-main', symbolOnly = false }) {
   return <a className="xh-brand" href={href} aria-label="Studio X OS home">
@@ -14,26 +23,28 @@ export function HomeBrand({ href = '#sos-main', symbolOnly = false }) {
   </a>;
 }
 
-export function HomeNav() {
+export function HomeNav({ onPublicMode }) {
   const [section, setSection] = useState('sos-main');
   const [open, setOpen] = useState(false);
   const menu = useRef(null);
   const toggle = useRef(null);
   useEffect(() => {
-    const targets = chapters.map(([id]) => document.getElementById(id));
+    if (!location.hash) return;
+    const initial = requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView());
+    return () => cancelAnimationFrame(initial);
+  }, []);
+  useEffect(() => {
+    if (commercial && !open) return;
+    const targets = tourChapters.map(([id]) => document.getElementById(id));
     const track = () => setSection(targets.findLast(el => el && el.getBoundingClientRect().top <= 112)?.id || 'sos-main');
-    const initial = requestAnimationFrame(() => {
-      if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-      track();
-    });
+    track();
     window.addEventListener('scroll', track, { passive: true });
     window.addEventListener('resize', track);
     return () => {
       window.removeEventListener('scroll', track);
       window.removeEventListener('resize', track);
-      cancelAnimationFrame(initial);
     };
-  }, []);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const close = event => {
@@ -53,21 +64,37 @@ export function HomeNav() {
   }, [open]);
   return <>
     <a className="xh-skip" href="#sos-main">Skip to content</a>
-    <header className="xh-head xh-wrap" ref={menu}>
+    <header className={commercial ? 'fx-head' : 'xh-head xh-wrap'} ref={menu}
+      onClick={event => { if (open && event.target.closest('a')) setOpen(false); }}>
+      <div className={commercial ? 'fx-frame' : 'xh-head-inner'}>
       <HomeBrand />
+      {commercial && <nav aria-label="Homepage" className="fx-links">
+        <a href="#product-demo">Product</a>
+        <a href="#experience">Experience</a>
+        <a href="#plans">Plans</a>
+      </nav>}
       <button className="xh-menu" ref={toggle} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}
-        aria-controls="xh-links" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
-      <nav id="xh-links" aria-label="Site" data-open={open} onClick={() => setOpen(false)}>
-        <a href="#integrations">Integrations</a>
-        <a href="/studio-os/docs">Guides</a>
-        <a href="#questions">FAQs</a>
+        aria-controls="xh-links" onClick={() => setOpen(!open)}>
+        {commercial && <span>Explore <ChevronDown size={14} /></span>}{open ? <X /> : <Menu />}
+      </button>
+      <nav id="xh-links" aria-label="Site" data-open={open}>
+        {commercial ? tourChapters.map(([id, name]) =>
+          <a key={id} href={id === 'docs' ? '/studio-os/docs' : '#' + id} aria-current={id === section ? 'location' : undefined}>{name}</a>
+        ) : <>
+          <a href="#integrations">Integrations</a>
+          <a href="/studio-os/docs">Guides</a>
+          <a href="#questions">FAQs</a>
+        </>}
       </nav>
+      {commercial && <VisionAppearance onPublicMode={onPublicMode}/>}
       <a className="xh-login" href="/studio-os/login">Sign in</a>
       <a className="xh-btn" href="/signup">Get started <ArrowUpRight size={15} /></a>
+      </div>
+      {commercial && <span aria-hidden="true" className="fx-progress" />}
     </header>
-    <nav className="xh-bar" aria-label="Explore Studio X OS">
+    {!commercial && <nav className="xh-bar" aria-label="Explore Studio X OS">
       {chapters.map(([id, name]) => <a key={id} href={'#' + id} aria-current={id === section ? 'location' : undefined}>{name}</a>)}
-    </nav>
+    </nav>}
   </>;
 }
 

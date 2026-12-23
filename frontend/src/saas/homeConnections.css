@@ -1,0 +1,153 @@
+.fx-connections {
+  --group-gap: clamp(12px, 1.4vw, 24px);
+  padding-top: var(--fx-gap);
+  background: radial-gradient(ellipse 52% 58% at 50% 58%, var(--fx-haze), transparent);
+}
+
+.fx-connections header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.xh.fx-home[data-vision-public=home] .fx-connections .fx-description {
+  max-width: 38ch;
+  margin: 0;
+}
+
+.fx-branches {
+  position: relative;
+  margin: 22px auto 0;
+  height: 84px;
+  width: calc((100% + var(--group-gap)) * 2 / 3);
+  display: grid;
+  justify-items: center;
+  color: var(--fx-accent);
+}
+
+.fx-branches::before, .fx-branches::after {
+  content: '';
+  position: absolute;
+  inset: 24px 0 0;
+  opacity: .58;
+  border: 1px solid;
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+}
+
+.fx-branches::after {
+  inset-inline: 50% auto;
+  border-right: 0;
+}
+
+.fx-branches img {
+  position: relative;
+  z-index: 1;
+  border-radius: 14px;
+  background: var(--fx-panel);
+  box-shadow: 0 0 0 6px var(--fx-panel), 0 0 0 7px var(--site-line), 0 10px 32px var(--fx-haze);
+}
+
+.fx-directory {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--group-gap);
+  align-items: start;
+}
+
+.fx-group {
+  --tone: #4190fe;
+  background: radial-gradient(ellipse 90% 120px at 50% -10px, color-mix(in srgb, var(--tone) 18%, transparent), transparent), var(--fx-panel);
+  border-radius: 24px;
+  border: 1px solid var(--site-line);
+  box-shadow: var(--site-shadow);
+  padding: 0 clamp(16px, 1.8vw, 30px) 8px;
+  overflow-wrap: anywhere;
+}
+
+.fx-group:nth-child(2) { --tone: #16bda5; }
+.fx-group:nth-child(3) { --tone: #9567ff; }
+
+.xh.fx-home .fx-group h3 {
+  font: 740 clamp(19px, 1.5vw, 25px)/1.35 var(--fx-display);
+  letter-spacing: -.04em;
+  padding: 24px 0 17px;
+  text-align: center;
+}
+
+.fx-group details { border-top: 1px solid var(--site-line); }
+
+.fx-group summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: clamp(10px, 1vw, 16px);
+  min-height: 82px;
+  padding-block: 15px;
+  list-style: none;
+  border-radius: 8px;
+  font-size: clamp(16px, 1.17vw, 19px);
+  font-weight: 650;
+  line-height: 1.38;
+  letter-spacing: -.017em;
+}
+
+.fx-group summary::-webkit-details-marker { display: none; }
+.fx-group summary:focus-visible { outline: 2px solid var(--fx-accent); outline-offset: 3px; }
+
+.fx-group summary small {
+  display: block;
+  font-size: clamp(14px, 1vw, 16px);
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-top: 3px;
+  color: var(--site-muted);
+}
+
+.fx-provider {
+  display: grid;
+  place-items: center;
+  width: clamp(36px, 3vw, 46px);
+  aspect-ratio: 1;
+  border-radius: 29%;
+  color: color-mix(in srgb, var(--tone) 73%, var(--site-ink));
+  background: color-mix(in srgb, var(--tone) 14%, var(--fx-panel));
+}
+
+.fx-provider:has(img) { background: #fff; }
+.fx-provider img { width: 64%; height: auto; }
+[data-service=chatgpt] .fx-provider img { width: 90%; }
+[data-service=whatsapp] .fx-provider img { width: 100%; border-radius: inherit; }
+
+.fx-group summary > svg { color: var(--site-muted); }
+.fx-group details[open] summary > svg { transform: rotate(180deg); }
+.fx-group :is(details[open], details:hover) summary,
+.fx-group :is(details[open], details:hover) summary > svg { color: var(--fx-accent); }
+
+.xh .fx-group details p {
+  padding: 0 0 20px;
+  color: var(--site-copy);
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+@media (max-width: 899px) {
+  .fx-connections header { display: grid; gap: 18px; margin-bottom: 28px; }
+  .fx-branches { display: none; }
+  .fx-directory { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .fx-group { padding-inline: 20px; border-radius: 18px; }
+  .xh.fx-home .fx-group h3 { text-align: left; padding-block: 20px 14px; }
+  .fx-group summary { min-height: 74px; padding-block: 13px; gap: 13px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fx-group summary > svg, .fx-provider { transition: transform .25s var(--site-ease); }
+  .fx-group summary:is(:hover,:focus-visible) .fx-provider { transform: translateY(-2px); }
+  .fx-branches { transform-origin: bottom; transform: scaleX(calc(.84 + var(--enter, 1) * .16)); }
+}
+
+@media (forced-colors:active) {
+  .fx-provider:has(img) { forced-color-adjust: none; }
+}

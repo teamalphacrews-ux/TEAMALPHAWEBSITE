@@ -10,8 +10,8 @@ import { workflowContent, workflows } from './workflows.mjs';
 
 const origin = 'https://studioxos.com';
 const guideRoot = '/studio-os/docs';
-const sample = (key, alt) => ({ src: homeImage(key, 'desktop'), alt, width: 2160, height: 1350 });
-const overview = sample('overview', 'Studio X OS overview showing sample projects, finances and upcoming work.');
+const sample = (key, alt) => ({ src: homeImage(key, 'desktop', 'vision'), alt, width: 2160, height: 1350 });
+const overview = sample('overview', 'Studio X OS overview showing sample enquiries, booked projects, events and tasks.');
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const withTitle = title => title + ' · Studio X OS';
 

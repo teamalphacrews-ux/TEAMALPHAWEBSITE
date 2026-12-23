@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import ProductFullPhoneCapture from './ProductFullPhoneCapture';
 import './productTourOverview.css';
-import { homeMedia } from './homeScreens';
+import { overviewVideo } from './homeScreens';
 import useHydrated from './useHydrated';
 
 const mediaPath = '/assets/studio-x-os/mobile-tour/';
@@ -11,12 +11,14 @@ const sampleOverview = {
   src: mediaPath + 'overview.webp', alt: 'Studio Overview with work status and upcoming payments',
   width: 880, height: 1908, theme: 'dark',
 };
-const overviewDemoPoster = {
+const originalPoster = {
   src: mediaPath + 'overview-demo-poster.webp', alt: 'Studio X OS sign-in before opening Overview',
   width: 780, height: 1688, theme: 'dark',
 };
 
 export default function ProductTourOverview({ active = true, framed = true, className = '', capture = sampleOverview, controlsHost }) {
+  const overviewClip = overviewVideo(capture.mode);
+  const overviewDemoPoster = capture.mode ? capture : originalPoster;
   const container = useRef(null);
   const video = useRef(null);
   const userPaused = useRef(false);
@@ -106,9 +108,9 @@ export default function ProductTourOverview({ active = true, framed = true, clas
   </button>;
   return <div ref={container} className="sx-tour-overview">
     <ProductFullPhoneCapture capture={still ? capture : overviewDemoPoster} framed={framed} className={className} loading="eager">
-      <video ref={video} src={homeMedia + 'overview-demo.mp4'} poster={overviewDemoPoster.src}
+      <video ref={video} src={overviewClip} poster={overviewDemoPoster.src}
         width={786} height={1704} muted playsInline preload="none" disablePictureInPicture
-        aria-label="Studio X OS sign-in, then the Studio pulse chart switching from 7 days to 8 weeks" aria-hidden={still}
+        aria-label="Studio overview and the Studio pulse chart switching from 7 days to 8 weeks" aria-hidden={still}
         onPlaying={() => setStatus('playing')}
         onPause={() => setStatus(old => old === 'playing' ? 'paused' : old)}
         onEnded={() => setStatus('ended')} onError={() => setStatus('error')} />

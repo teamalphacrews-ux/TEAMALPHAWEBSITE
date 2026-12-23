@@ -1,0 +1,17 @@
+.vision-appearance.vision-appearance {
+  display: inline-flex; flex: 0 0 auto; gap: 0; align-items: center;
+  padding: 2px; border: 1px solid #ffffff36; border-radius: 14px;
+  background: #0f1535; color: #fff; box-sizing: border-box;
+}
+[data-vision-mode=dark] .vision-appearance.vision-appearance { background: #161616; }
+[data-vision-mode=light] .vision-appearance.vision-appearance { background: white; border-color: #dce2ef; color: #263655; }
+.vision-appearance.vision-appearance > button[data-mode] {
+  display: grid; place-items: center; margin: 0; padding: 0; border: 0; cursor: pointer; color: inherit;
+  background: transparent; width: 34px; min-width: 0; height: 30px; min-height: 0; border-radius: 11px; box-shadow: none;
+}
+.vision-appearance.vision-appearance > button[data-mode]:hover { background: #0075ff26; }
+.vision-appearance.vision-appearance > button[data-mode][aria-pressed=true] { color: var(--vision-on-blue,#fff); background: var(--vision-blue,#0075ff); }
+.vision-appearance.vision-appearance > button[data-mode]:focus-visible { outline: 2px solid #45bbff; outline-offset: 2px; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-studio-motion=reduced]) .vision-appearance > button { transition: background-color .18s ease, color .18s ease; }
+}

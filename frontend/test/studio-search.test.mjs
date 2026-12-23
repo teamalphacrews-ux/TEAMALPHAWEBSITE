@@ -56,7 +56,21 @@ test('home metadata uses the published INR plan prices and contains no invented 
 
 test('the first response includes the actual tour, prices, guides and policies', () => {
   const home = markup.get('/');
-  assert.match(home, /Your photography studio/);
+  assert.equal(home.match(/<h1[ >]/g)?.length, 1);
+  assert.match(home, /home-vision-20261223\/overview-desktop\.webp/);
+  assert.match(home, /home-vision-20261223\/overview-demo\.mp4/);
+  assert.match(home, /home-vision-20261223\/team-chat-desktop\.webp/);
+  assert.doesNotMatch(home, /home-(opening-)?20261215|mobile-tour\/overview/);
+  assert.match(home, /Beyond Studio.*Management[.]/);
+  assert.match(home, /professional wedding photography studios/);
+  assert.match(home, /Meta and Muse AI integrations are planned capabilities/);
+  assert.match(home, /We power everything behind them/);
+  for (const id of ['workspace', 'product-demo', 'experience', 'on-the-go', 'control', 'intelligence',
+    'smart-link', 'team-chat', 'financial-intelligence', 'start']) {
+    assert.ok(home.includes('id="' + id + '"'), id);
+  }
+  const targets = new Set([...home.matchAll(/ id="([^"]+)"/g)].map(match => match[1]));
+  for (const [, anchor] of home.matchAll(/href="#([^"]+)"/g)) assert.ok(targets.has(anchor), anchor);
   assert.match(home, /id="plans"/);
   for (const plan of STUDIO_PLANS) assert.ok(home.includes('₹' + plan.monthlyAmount));
   for (const guide of guidesForDeployment(true)) {
@@ -194,4 +208,16 @@ test('the wedding example and downloadable quotation agree on services and insta
   for (const amount of [...items, total, deposit, shoot, total - deposit, total - deposit - shoot]) {
     assert.ok(quote.includes('₹' + amount.toLocaleString('en-IN')), String(amount));
   }
+});
+
+test('the public Smart Link demo has a static phone preview before its interactive code loads', () => {
+  const home = markup.get('/');
+  assert.equal(home.match(/id="smart-link"/g)?.length, 1);
+  const demo = home.split('id="smart-link"')[1].split('</section>')[0];
+  assert.match(demo, /aria-label="Client Smart Link views"/);
+  for (const label of ['Overview', 'Quote', 'Invoice', 'Payments', 'Delivery']) {
+    assert.ok(demo.includes('>' + label + '</button>'), label);
+  }
+  assert.match(demo, /smartLink-phone\.webp/);
+  assert.doesNotMatch(demo, /<iframe|\/quote\/|Tap the gift/);
 });

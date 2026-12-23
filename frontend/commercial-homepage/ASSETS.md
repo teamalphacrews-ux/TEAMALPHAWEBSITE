@@ -9,12 +9,19 @@ The homepage serves its artwork and fonts from the application’s public assets
 | Gmail logo | Unmodified [Gmail product artwork](https://fonts.gstatic.com/s/i/productlogos/gmail_2020q4/v8/192px.svg). [Google brand guidance](https://about.google/brand-resource-center/products-and-services/). |
 | WhatsApp logo | The original 2026 green digital glyph from the [WhatsApp Brand Resource Center](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/). |
 | Inter, Manrope and Urbanist | The public `assets/fonts` folder contains the bundled SIL Open Font Licenses. |
-| Studio X OS screenshots | Original Chromium captures of the signed-in sample studio and client pages from build `5abf898`, stored in `public/assets/studio-x-os/screens/home-20261215/`. The sample workspace uses fictional people, projects and payments. |
-| Overview walkthrough | Silent 786 × 1704 H.264 recording of the same phone workspace. The existing Studio X OS sign-in logo opens the clip, followed by a scroll to Studio pulse and a change from 7 days to 8 weeks. |
+| Commercial tour | Current local Studio X OS browser captures of Luma Studio, with fictional people, crew messages, bookings, payments and project documents. The current set lives in `public/assets/studio-x-os/screens/home-vision-20261223/`. |
+| Overview walkthroughs | Three silent phone recordings of the same sample workspace in Default, Day and Dark. Each 786 × 1704 H.264 clip scrolls to Studio pulse, opens the chart, switches between seven days and eight weeks, then returns to the overview. |
+| Original noncommercial tour | Chromium captures from build `5abf898` are retained separately under `home-20261215` and `home-opening-20261215`. |
 | Phone hardware | The supplied front frame and back artwork are documented in the [device asset notes](../public/assets/studio-x-os/devices/README.md). |
 
 ## Capture set
 
-Each filename begins with the corresponding key in [homeScreens.js](../src/saas/homeScreens.js). The suffix names the device. A `-dark` segment identifies dark mode. All 36 screens have separate desktop (1440 × 900 at 1.5x), tablet (820 × 1180 at 1.5x) and phone (393 × 852 at 2x) captures. The public invoice uses the document's own styling, resulting in 213 unique WebP files. The opening shows only the signed-in workspace. Images embedded in actual client documents remain part of their screenshots.
+The [screen catalogue](../src/saas/homeScreens.js) lists 37 views including Team Chat. Desktop uses 1440 × 900 at 1.5×, tablet uses 820 × 1180 at 1.5× and phone uses 393 × 852 at 2×.
 
-The opening uses smaller WebP versions of those same captures from `public/assets/studio-x-os/screens/home-opening-20261215/`. When refreshing the five opening captures, regenerate the matching phone previews at 256 and 480px wide and tablet previews at 320 and 560px wide. The lightbox opens the original captures so readers can still zoom in. The homepage preload and its first screenshot share their image sizes in [homeScreens.js](../src/saas/homeScreens.js).
+- All 30 workspace views and six Client Smart Link views have three appearances. Default (Vision) has no suffix, Day uses `-light` and Dark uses `-dark` before the device name.
+- The six client views cover the project overview, the proposal, the accepted quote, the client invoice, the payment schedule and delivery updates. The overview and proposal use a still frame of the Smart Link animation with reduced motion enabled.
+- The standalone invoice preserves the studio's document design in all modes.
+
+The commercial tour uses 327 full-size WebP captures, 69 responsive-size images and three phone recordings. When replacing a referenced capture, regenerate its phone variants at 256 and 480 pixels, tablet variants at 320 and 560 pixels, or hero desktop variants at 480, 960 and 1440 pixels for each appearance. Zoom opens the original file. Each recording uses the matching Overview screenshot as its poster and error fallback.
+
+Update the image revision only for the views being replaced. If the Overview desktop capture changes, update the homepage social card too. A new clip set should use a fresh filename or directory. Run the media inventory and prerender tests before reviewing the tour in a browser.

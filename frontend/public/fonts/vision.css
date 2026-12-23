@@ -1,0 +1,22 @@
+/* Plus Jakarta Display v1.000. SIL OFL 1.1, see PlusJakartaDisplay-OFL.txt. */
+@font-face {
+  font-family: "Plus Jakarta Display";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./PlusJakartaDisplay-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Plus Jakarta Display";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./PlusJakartaDisplay-Medium.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Plus Jakarta Display";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./PlusJakartaDisplay-Bold.ttf") format("truetype");
+}

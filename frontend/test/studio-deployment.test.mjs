@@ -62,3 +62,13 @@ test('commercial font cleanup leaves unrelated third-party resources intact', ()
   const html = transformDeploymentHtml(source, { VITE_STUDIO_DEPLOYMENT: 'commercial' });
   assert.match(html, /href="https:\/\/images\.example\.com"/);
 });
+
+test('commercial appearance has all three local display font weights and the license', () => {
+  const css = readFileSync(new URL('../public/fonts/vision.css', import.meta.url), 'utf8');
+  for (const name of ['Regular', 'Medium', 'Bold']) {
+    const font = 'PlusJakartaDisplay-' + name + '.ttf';
+    assert.ok(css.includes(font));
+    assert.equal(readFileSync(new URL('../public/fonts/' + font, import.meta.url)).readUInt32BE(0), 0x00010000);
+  }
+  assert.match(readFileSync(new URL('../public/fonts/PlusJakartaDisplay-OFL.txt', import.meta.url), 'utf8'), /SIL OPEN FONT LICENSE/i);
+});

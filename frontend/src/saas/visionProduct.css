@@ -1,0 +1,193 @@
+/* The account pages also use .xh, so keep the marketing scheme local. */
+@media screen {
+  .xh[data-vision-public] {
+    --paper: var(--site-well);
+    --ink: var(--site-ink);
+    --soft: var(--site-copy);
+    --blue: var(--site-link);
+    --width: 1140px;
+    min-height: 100svh;
+    padding-top: max(16px,env(safe-area-inset-top));
+    background: var(--site-surface,
+      radial-gradient(ellipse 55% 62% at 70% 75%,#304fb1,transparent),
+      radial-gradient(ellipse 62% 64% at 36% 68%,#321aba,transparent),
+      linear-gradient(135deg,#090918 18%,#16163d 74%,#192573) fixed);
+    background-attachment: fixed;
+    letter-spacing: 0;
+  }
+  .xh[data-vision-public] :is(h1,h2,h3,.xh-brand,.xh-price strong) {
+    font-family: var(--site-font);
+    font-weight: 700;
+    letter-spacing: -.022em;
+    line-height: 1.16;
+  }
+  .xh[data-vision-public] .xh-head {
+    padding: 10px 22px;
+    height: auto;
+    min-height: 70px;
+    border: 1px solid var(--site-line);
+    background: var(--site-head);
+    border-radius: 20px;
+    box-shadow: var(--site-shadow);
+  }
+  .xh[data-vision-public] .xh-brand {
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    font-weight: 700;
+  }
+  .xh[data-vision-public] .xh-brand img { width: 34px; height: 34px; }
+  .xh[data-vision-public] .xh-head nav { align-items: center; }
+  .xh[data-vision-public] .xh-head nav[data-open=true] { background: var(--site-well); }
+  .xh[data-vision-public] .xh-skip { background: var(--site-well); border-radius: 12px; }
+  .xh[data-vision-public] .xh-bar {
+    top: max(8px,env(safe-area-inset-top));
+    width: fit-content;
+    max-width: calc(100% - 20px);
+    margin: 18px auto 0;
+    padding: 4px;
+    gap: 3px;
+    background: var(--site-nav);
+    border-radius: 16px;
+    border: 1px solid var(--site-line);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+  .xh[data-vision-public] :is(.xh-bar a,.xh-steps button,.xh-shot-picker button,.xh-devices button) {
+    border-radius: 12px;
+    box-shadow: none;
+    background: transparent;
+    color: var(--site-copy);
+    font-weight: 500;
+  }
+  .xh[data-vision-public] :is(.xh-steps button,.xh-shot-picker,.xh-devices,.xh-advance button,.xh-tone,.sx-overview-play) {
+    background: var(--site-well);
+    color: var(--site-ink);
+    box-shadow: inset 0 0 0 1px var(--site-line);
+  }
+  .xh[data-vision-public] :is(.xh-steps button,.xh-bar a,.xh-devices button,.xh-advance button,.xh-shot-picker button,.sx-overview-play,.xh-tone:enabled):hover {
+    background: var(--site-hover);
+    color: var(--site-ink);
+  }
+  .xh[data-vision-public] :is(.xh-bar a[aria-current],.xh-steps button[aria-pressed=true],.xh-shot-picker button[aria-pressed=true],.xh-devices button[aria-pressed=true],.xh-expand) {
+    background: var(--site-action);
+    color: #fff;
+    font-weight: 700;
+  }
+  .xh[data-vision-public] .xh-hero { padding-block: clamp(32px,5vh,66px) clamp(50px,6vw,90px); }
+  .xh[data-vision-public] .xh-hero h1 { font-size: clamp(38px,3.8vw,58px); }
+  .xh[data-vision-public] .xh-hero p { color: var(--site-copy); }
+  .xh[data-vision-public] .xh-big { font-size: 13px; padding: 14px 26px; }
+  .xh[data-vision-public] :is(.xh-print,.xh-handset,.xh-capture) {
+    background: #070a20;
+    box-shadow: var(--site-shots);
+  }
+  .xh[data-vision-public] .xh-section { padding-block: clamp(58px,7vw,104px); }
+  .xh[data-vision-public] :is(.xh-section,.xh-split) h2 { font-size: clamp(32px,3.2vw,46px); }
+  .xh[data-vision-public] :is(.xh-lead,.xh-mobile p) { font-size: clamp(16px,1.3vw,20px); line-height: 1.6; color: var(--soft); }
+  .xh[data-vision-public] :is(.xh-gallery,.xh-soft) { background: var(--site-soft); }
+  .xh[data-vision-public] .xh-mobile {
+    --sx-public-accent: var(--site-action);
+    color: var(--site-ink);
+    background: var(--site-surface,radial-gradient(ellipse 40% 65% at 72% 48%, #303ec0, transparent),#03061b);
+  }
+  .xh[data-vision-public] :is(.xh-devices,.xh-shot-picker,.xh-chooser select) {
+    background: var(--site-well);
+    border-radius: 15px;
+    border-color: var(--site-outline);
+  }
+  .xh[data-vision-public] .xh-viewer, .xh[data-vision-public] .xh-viewer::backdrop { background: #050921; }
+  .xh[data-vision-public] .xh-viewer button { background: #1b285b; }
+  .xh[data-vision-public] .xh-viewer button:hover { background: #254294; }
+  .xh[data-vision-public] .xh-answers summary { font-size: clamp(16px,1.35vw,19px); }
+  .xh[data-vision-public] .xh-answers :is(.xh-service,summary svg:last-child) { color: var(--blue); }
+  .xh[data-vision-public] :is(.xh-answers details p,.sx-plan-highlights,.xh-office-lines,.xh-policy section p) { color: var(--soft); }
+  .xh[data-vision-public] :is(.xh-answers details,.xh-examples,.xh-examples nav a + a,.xh-docs,.xh-foot,.sx-plan-highlights,.xh-contact address > *, .xh-support-topics section) { border-color: var(--site-line); }
+  .xh[data-vision-public] :is(.xh-plans article,.xh-contact address,.xh-policy article,.xh-policy-heading,.xh-support-topics section,.xh-docs a) {
+    border-radius: 20px;
+    background: var(--site-card);
+    box-shadow: var(--site-shadow);
+  }
+  .xh[data-vision-public] .xh-plans .xh-recommended { box-shadow: inset 0 0 0 2px #3d97ff,var(--site-shadow); }
+  .xh[data-vision-public] .xh-pick { color: var(--site-link); }
+  .xh[data-vision-public] .xh-plans article:is(:hover,:focus-within) { background: var(--site-raised); }
+  .xh[data-vision-public] .xh-price strong { line-height: 1; font-variant-numeric: tabular-nums; }
+  .xh[data-vision-public] :is(.xh-docs a,.xh-support-topics section,.xh-policy article,.xh-policy-heading) { padding: clamp(20px,2.5vw,34px); border: 0; }
+  .xh[data-vision-public] :is(.xh-docs a > svg,.xh-contact address > * svg:first-child) {
+    color: #fff;
+    background: var(--site-action);
+    width: 44px;
+    height: 44px;
+    padding: 11px;
+    border-radius: 12px;
+  }
+  .xh[data-vision-public] .xh-docs strong { font-size: 19px; }
+  .xh[data-vision-public] .xh-contact address { padding: 0 clamp(16px,2vw,26px); }
+  .xh[data-vision-public] .xh-contact address > * { font-size: clamp(16px,1.4vw,19px); }
+  .xh[data-vision-public] .xh-support-topics > div { gap: 20px; }
+  .xh[data-vision-public] .xh-policy { gap: clamp(24px,4vw,54px); }
+  .xh[data-vision-public] .xh-policy article > p { line-height: 1.6; font-size: 18px; }
+  .xh[data-vision-public] .xh-policy-heading a { color: var(--soft); }
+  .xh[data-vision-public] .xh-policy-heading a:hover { color: var(--blue); }
+}
+@media screen and (min-width: 761px) {
+  .xh[data-vision-public] .xh-ensemble {
+    width: min(88%,1050px,max(640px,91svh));
+    margin-block: clamp(24px,3vh,40px) 22px;
+  }
+  .xh[data-vision-public] .xh-plans .xh-inline {
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding-inline: 20px;
+    background: var(--site-action);
+    color: white;
+    min-height: 40px;
+  }
+  .xh[data-vision-public] .xh-plans .xh-inline:hover { text-decoration: none; }
+}
+@media screen and (max-width: 900px) {
+  .xh[data-vision-public] {
+    /* Mobile Safari scales fixed backgrounds against the entire document. */
+    background: var(--site-surface,radial-gradient(ellipse 110% 50% at 70% 50%, #3046b0, #221b6b 46%, transparent) repeat-y center top / 100% 100svh, #0a0d26);
+  }
+  .xh[data-vision-public] .xh-head { padding-inline: 14px; gap: 14px; }
+  .xh[data-vision-public] .xh-head .xh-btn { padding-inline: 12px; }
+  .xh[data-vision-public] .xh-docs { gap: 16px; }
+}
+@media screen and (max-width: 760px) {
+  .xh[data-vision-public] .xh-head { width: calc(100% - 20px); min-height: 60px; padding: 7px 10px; gap: 10px; font-size: 13px; }
+  .xh[data-vision-public] .xh-head .xh-brand { gap: 3px; font-size: 13px; letter-spacing: .03em; }
+  .xh[data-vision-public] .xh-head .xh-brand img { width: 28px; height: 28px; }
+  .xh[data-vision-public] .xh-head .xh-btn { font-size: 11px; padding: 9px; }
+  .xh[data-vision-public] .xh-head .xh-menu { margin: 0 -6px; }
+  .xh[data-vision-public] .xh-hero { padding-block-start: 28px; }
+  .xh[data-vision-public] .xh-hero .xh-ensemble { height: clamp(284px,min(47svh,115vw),544px); }
+  .xh[data-vision-public] .xh-hero h1 { font-size: clamp(25px,7.35vw,42px); }
+  .xh[data-vision-public] .xh-bar { gap: 1px; margin-top: 12px; }
+  .xh[data-vision-public] .xh-bar a { padding-inline: clamp(4px,1.55vw,11px); font-size: clamp(11px,3vw,14px); }
+  .xh[data-vision-public] .xh-docs a { grid-template-columns: 44px 1fr; column-gap: 14px; }
+  .xh[data-vision-public] .xh-docs a > svg { grid-row: 1 / span 2; }
+  .xh[data-vision-public] .xh-docs strong { font-size: 17px; }
+  .xh[data-vision-public] .xh-policy-heading { background: none; padding: 0; box-shadow: none; }
+  .xh[data-vision-public] .xh-mobile { background: var(--site-surface,radial-gradient(ellipse 65% 46% at 50% 65%, #303ec0, transparent),#03061b); }
+}
+@media screen and (max-width: 355px) {
+  .xh[data-vision-public] .xh-head { gap: 8px; padding-inline: 7px; }
+  .xh[data-vision-public] .xh-head .xh-brand img { width: 22px; height: 22px; }
+  .xh[data-vision-public] .xh-head .xh-brand { letter-spacing: 0; font-size: 12px; }
+  .xh[data-vision-public] .xh-head .xh-btn { font-size: 10px; padding-inline: 7px; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .xh[data-vision-public] :is(.xh-docs a,.xh-plans article) { transition: transform .22s var(--site-ease); }
+  .xh[data-vision-public] :is(.xh-docs a,.xh-plans article):hover { transform: translateY(-3px); }
+}
+
+@media screen and (max-width: 380px) {
+  .xh-help[data-vision-public] .xh-head .xh-brand { font-size: 0; gap: 0; }
+}
+@media screen and (min-width: 761px) and (max-width: 868px) {
+  .xh[data-vision-public] .xh-head { font-size: 13px; gap: 10px; }
+  .xh[data-vision-public] .xh-head nav { gap: 12px; }
+}
