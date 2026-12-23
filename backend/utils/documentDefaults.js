@@ -86,7 +86,7 @@ function invoiceDefaults(studio = {}, now = new Date()) {
     paymentScheduleEnabled: billing.paymentScheduleEnabled,
     paymentReminders: automation.invoiceRemindersEnabled,
     reminderOffsets: automation.invoiceReminderDays,
-    design: { coverUrl: studio.coverImage || '/assets/studio-wedding.webp', accentColor: studio.colorTheme || '#202622', fontFamily: studio.fontTheme || 'modern', showLogo: true },
+    design: { coverUrl: studio.coverImage || '/assets/quote-wallpapers/teal-resin.webp', accentColor: studio.colorTheme || '#202622', fontFamily: studio.fontTheme || 'modern', showLogo: true },
   };
 }
 function paymentSchedule(totalPaise, invoiceDate, dueDate, milestones = []) {

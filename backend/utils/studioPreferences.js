@@ -32,7 +32,8 @@ function validTimezone(value) {
 const validFontSizePercent = value => Number.isInteger(value) && value >= 80 && value <= 140 && value % 5 === 0;
 const legacyFontSizePercent = textSize => textSize === 'comfortable' ? 110 : 100;
 const personalDefaults = () => ({ colorTheme: 'default', fontSizePercent: 100, viewSize: 'default', sidebarSort: 'default', sidebarOrder: [], mobileTab: 'projects', overviewMode: 'today', textSize: 'compact', showInspiration: true, showActivityStreak: false, language: 'en', region: 'IN', timezone: 'studio', dateFormat: 'day-first', timeFormat: '12h', numberFormat: 'indian', notificationBadges: true, notificationToasts: true, notificationSound: false, notificationVolume: 50, notificationTone: 'chime', notificationCategories: [...NOTIFICATION_CATEGORIES], quietHoursEnabled: false, quietHoursStart: '22:00', quietHoursEnd: '08:00' });
-const defaults = () => ({ theme: 'light', reduceMotion: false, landingPage: '/admin', layoutVersion: 3, visibleCards: [...CARD_IDS], cardOrder: [...DEFAULT_CARD_ORDER], ...personalDefaults() });
+const defaultTheme = () => process.env.SAAS_ENABLED === 'true' ? 'vision' : 'light';
+const defaults = () => ({ theme: defaultTheme(), reduceMotion: false, landingPage: '/admin', layoutVersion: 3, visibleCards: [...CARD_IDS], cardOrder: [...DEFAULT_CARD_ORDER], ...personalDefaults() });
 function resolvedPreferences(stored) {
   const values = stored?.toObject?.() ?? stored ?? {};
   return {
@@ -46,7 +47,7 @@ function parsePreferences(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail();
   const result = {};
   if (Object.keys(body).some(key => !Object.keys(defaults()).includes(key))) fail();
-  if (body.theme !== undefined) { if (!['light', 'dark', 'system'].includes(body.theme)) fail(); result.theme = body.theme; }
+  if (body.theme !== undefined) { if (!(['light', 'dark', 'system'].includes(body.theme) || (body.theme === 'vision' && process.env.SAAS_ENABLED === 'true'))) fail(); result.theme = body.theme; }
   if (body.reduceMotion !== undefined) { if (typeof body.reduceMotion !== 'boolean') fail(); result.reduceMotion = body.reduceMotion; }
   if (body.landingPage !== undefined) { if (!LANDING_PAGES.includes(body.landingPage)) fail(); result.landingPage = body.landingPage; }
   if (body.visibleCards !== undefined) { if (!Array.isArray(body.visibleCards) || body.visibleCards.length > CARD_IDS.length || body.visibleCards.some(id => !CARD_IDS.includes(id)) || new Set(body.visibleCards).size !== body.visibleCards.length) fail(); result.visibleCards = [...body.visibleCards]; }
@@ -75,4 +76,4 @@ function parsePreferences(body) {
   for (const key of ['quietHoursStart', 'quietHoursEnd']) if (body[key] !== undefined) { if (!validClockTime(body[key])) fail(); result[key] = body[key]; }
   return result;
 }
-module.exports = { CARD_IDS, DEFAULT_CARD_ORDER, LANDING_PAGES, LANGUAGES, REGIONS, NOTIFICATION_CATEGORIES, PERSONAL_ENUMS, PERSONAL_BOOLEANS, personalDefaults, validFontSizePercent, resolvedPreferences, validSidebarOrder, validTimezone, validClockTime, defaults, parsePreferences };
+module.exports = { defaultTheme, CARD_IDS, DEFAULT_CARD_ORDER, LANDING_PAGES, LANGUAGES, REGIONS, NOTIFICATION_CATEGORIES, PERSONAL_ENUMS, PERSONAL_BOOLEANS, personalDefaults, validFontSizePercent, resolvedPreferences, validSidebarOrder, validTimezone, validClockTime, defaults, parsePreferences };
