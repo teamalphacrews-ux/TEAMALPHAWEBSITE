@@ -298,7 +298,7 @@ test('commercial reset preserves two-studio access, removes scoped business data
     await call('PATCH', '/saas/setup', a.token, { step: 1, details: { studioName: 'Stale form must not restore settings' }, revision: workspaceBefore.setupRevision }, 409);
     assert.equal((await call('GET', '/saas/setup', a.token)).data.workspace.setupRequired, false);
     for (const auth of [a, secondSession, b]) await call('GET', '/saas/workspaces', auth.token);
-    assert.equal((await call('GET', '/studio/preferences', staff.token)).data.preferences.theme, 'light');
+    assert.equal((await call('GET', '/studio/preferences', staff.token)).data.preferences.theme, 'vision');
     await call('GET', '/saas/invitations/' + pendingCode);
     for (let index = 0; index < businessCollections.length; index++) assert.deepEqual(await bDB.collection(businessCollections[index]).find().toArray(), otherBefore[index], businessCollections[index]);
     for (let index = 0; index < otherIdentityCollections.length; index++) assert.deepEqual(await bDB.collection(otherIdentityCollections[index]).find().sort({ _id: 1 }).toArray(), otherIdentityBefore[index], otherIdentityCollections[index]);

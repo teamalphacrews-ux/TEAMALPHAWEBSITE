@@ -150,3 +150,18 @@ test('display preferences validate the allowed percentage and view size', () => 
     assert.throws(() => parsePreferences({ fontSizePercent }), { status: 400 });
   }
 });
+
+test('commercial studios default to Vision, retaining explicit and device choices', t => {
+  const previous = process.env.SAAS_ENABLED;
+  t.after(() => { if (previous == null) delete process.env.SAAS_ENABLED; else process.env.SAAS_ENABLED = previous; });
+  const { resolvedPreferences } = require('../utils/studioPreferences');
+  process.env.SAAS_ENABLED = 'true';
+  assert.equal(defaults().theme, 'vision');
+  for (const theme of ['light', 'dark', 'vision', 'system']) {
+    assert.equal(resolvedPreferences(parsePreferences({theme})).theme, theme);
+  }
+  assert.throws(() => parsePreferences({theme:'unlisted'}));
+  process.env.SAAS_ENABLED = 'false';
+  assert.equal(defaults().theme, 'light');
+  assert.throws(() => parsePreferences({theme:'vision'}));
+});

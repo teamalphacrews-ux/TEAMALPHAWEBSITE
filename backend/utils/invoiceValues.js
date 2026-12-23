@@ -29,7 +29,7 @@ function date(v, label) {
   return new Date(day + "T00:00:00Z");
 }
 function safeCover(v) {
-  if (!v) return "/assets/studio-wedding.webp";
+  if (!v) return "/assets/quote-wallpapers/teal-resin.webp";
   if (typeof v !== "string" || v.length > 2000) fail("Invalid cover image");
   if (/^\/assets\/[\w./-]+$/.test(v) && !v.includes("..")) return v;
   try {
