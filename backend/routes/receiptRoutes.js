@@ -4,7 +4,7 @@ const {validateCover}=require('./documentCoverRoutes');
 const {fail}=require('../services/studioSecurity');
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:4*1024*1024,files:1,fields:0,parts:2}}).single('receipt');
 const valid=id=>/^[a-f\d]{24}$/i.test(id);
-router.use(require('../middleware/auth'),require('../middleware/requireAdmin'));
+router.use('/ledger/:id/receipt',require('../middleware/auth'),require('../middleware/requireAdmin'));
 router.get('/ledger/:id/receipt',async(req,res)=>{
  res.set('Cache-Control','no-store');
  if(!valid(req.params.id))return res.sendStatus(404);

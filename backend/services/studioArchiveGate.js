@@ -29,12 +29,14 @@ const resetNavigationPaths = new Set(['/api/auth/me', '/api/saas/setup', '/api/s
 const passiveReads = new Set([
   'auth/me', 'saas/setup', 'saas/help/bulletins', 'saas/help/tickets', 'saas/workspace', 'saas/workspaces', 'saas/workspace/records', 'saas/workspace/reset/backup', 'studio/preferences',
   'studio/settings', 'studio/finance', 'studio/quotations', 'studio/clients',
+  'studio/assets', 'studio/quote-templates', 'studio/search', 'studio/devices/status',
+  'studio/email/status', 'studio/security/access', 'studio/security/sessions',
   'dashboard/studio-overview', 'dashboard/stats', 'dashboard/recent-activity',
   'dashboard/upcoming-events', 'contacts', 'studio-projects', 'invoices',
   'invoices/register', 'invoices/delivery-status', 'calendar', 'calendar/sync-status',
   'tasks', 'leads', 'notifications', 'team-chat', 'team-chat/projects', 'team-chat/updates',
 ].map(path => '/api/' + path));
-const passiveDetail = /^\/api\/(?:(?:contacts|studio-projects|invoices|team-chat\/projects)\/[a-f0-9]{24}|studio\/quotations\/[a-f0-9]{24}\/(?:client-link|preview|email-history))$/;
+const passiveDetail = /^\/api\/(?:(?:contacts|studio-projects|invoices|team-chat\/projects)\/[a-f0-9]{24}|studio\/quotations\/[a-f0-9]{24}\/(?:client-link|preview|email-history)|studio\/ledger\/[a-f0-9]{24}\/receipt)$/;
 const installations = new WeakSet();
 
 function createArchiveGate({
@@ -99,7 +101,7 @@ function createArchiveGate({
         row ||= await query(model().findOneAndUpdate(
           { _id: key },
           { $setOnInsert: { dataVersion: 0, integrationsPaused: false, uncertainReaders: false, readers: [] } },
-          { new: true, upsert: true, setDefaultsOnInsert: true },
+          { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true },
         ));
       } catch (error) {
         if (error.code !== 11000) throw error;
@@ -342,7 +344,7 @@ function createArchiveGate({
         ...(!signIn && { resetCleanupPending: { $ne: true } }),
         ['readers.' + (MAX_READERS - 1)]: { $exists: false } },
       { $push: { readers: { id, ...(phase && { phase }), dataVersion: state.dataVersion, expiresAt: new Date(now() + READER_LEASE_MS) } } },
-      { new: true },
+      { returnDocument: 'after' },
     )));
     if (!row) throw fail('Workspace maintenance is in progress. Please try again shortly.');
     const context = { mode: 'shared', key, id, phase, dataVersion: row.dataVersion,
@@ -409,7 +411,7 @@ function createArchiveGate({
         { _id: key, dataVersion: scopedState.dataVersion, ...noMaintenance(at), uncertainReaders: { $ne: true }, 'readers.0': { $exists: false },
           ...(!allowResetCleanup && { resetCleanupPending: { $ne: true } }) },
         { $set: { maintenanceToken: id, maintenanceUntil: new Date(until) } },
-        { new: true },
+        { returnDocument: 'after' },
       )));
       if (row) return { mode: 'exclusive', key, id, token: id, until,
         dataVersion: row.dataVersion, refs: 1, closed: false, invalid: false };

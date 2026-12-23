@@ -1,6 +1,8 @@
 const router = require('express').Router();
 const mailer = require('../services/studioMailer');
-router.use(require('../middleware/auth'), require('../middleware/requireAdmin'));
+// Several routers share /api/studio. Authenticate only this router's email
+// endpoints while preserving no-store on downstream private studio responses.
+router.use('/email', require('../middleware/auth'), require('../middleware/requireAdmin'));
 router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 router.get('/email/status', (_req, res) => {
   const candidate = process.env.SMTP_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || '';

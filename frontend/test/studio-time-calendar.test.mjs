@@ -90,6 +90,15 @@ test('event edits retain the same instant and reject nonexistent or invalid wall
   assert.equal(studioDateTimeToISO('2026-11-01T01:30', 'America/New_York'), '2026-11-01T05:30:00.000Z');
 });
 
+test('repeated wall times stay scoped to the studio zone across clock changes', () => {
+  for (let pass = 0; pass < 2; pass++) {
+    assert.equal(studioDateTimeToISO('2026-03-08T02:30', 'America/New_York'), null);
+    assert.equal(studioDateTimeToISO('2026-03-08T02:30', 'Asia/Kolkata'), '2026-03-07T21:00:00.000Z');
+    assert.equal(studioDateTimeToISO('2026-11-01T01:30', 'America/New_York'), '2026-11-01T05:30:00.000Z');
+    assert.equal(studioDateTimeToISO('2026-11-01T01:30', 'UTC'), '2026-11-01T01:30:00.000Z');
+  }
+});
+
 test('studio day boundaries use the configured zone and exclude events ending at midnight', () => {
   assert.deepEqual(studioDayBounds('2026-10-25', 'Asia/Kolkata'), { start: '2026-10-24T18:30:00.000Z', end: '2026-10-25T18:30:00.000Z' });
   const event = { start: '2026-10-24T17:30:00Z', end: '2026-10-24T18:30:00Z' };

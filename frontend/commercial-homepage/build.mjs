@@ -107,7 +107,8 @@ export function commercialHomepage() {
         }
         const page = applyStudioSearchHead(transformDeploymentHtml(snapshot, { VITE_STUDIO_DEPLOYMENT: 'commercial' }), home)
           .replace(/<meta name="theme-color"[^>]*>/, '<meta name="theme-color" content="#ffffff">')
-          .replace(/<main class="home-fallback">[\s\S]*?<\/main>/, () => markup.get(home.path))
+          .replace(/(<div id="studio-home-root">)\s*<main class="home-fallback">[\s\S]*?<\/main>\s*(<\/div>)/,
+            (_fallback, open, close) => open + markup.get(home.path) + close)
           .replace('</head>', () => showroomLinks + '</head>');
         const entryPath = `assets/commercial-entry-${fingerprint(entry)}.js`;
         const emit = (fileName, source) => this.emitFile({ type: 'asset', fileName, source });

@@ -1,21 +1,23 @@
 import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Maximize2, Moon, Monitor, Smartphone, Sun, Tablet, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { homeImage, screenGroups, screens } from './homeScreens';
+import useHydrated from './useHydrated';
 import './homeGallery.css';
 
 const sizes = { desktop: [1440, 900], tablet: [820, 1180], phone: [393, 852] };
 const devices = { desktop: Monitor, tablet: Tablet, phone: Smartphone };
-const autoDevice = () => typeof window === 'undefined' ? 'desktop' : window.innerWidth <= 640 ? 'phone' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
+const autoDevice = () => window.innerWidth <= 640 ? 'phone' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
 
 function useDevice() {
-  const [device, setDevice] = useState(autoDevice);
+  const interactive = useHydrated();
+  const [device, setDevice] = useState(null);
   useEffect(() => {
     const media = [matchMedia('(max-width: 640px)'), matchMedia('(max-width: 1024px)')];
     const adapt = () => setDevice(autoDevice());
     media.forEach(m => m.addEventListener('change', adapt));
     return () => media.forEach(m => m.removeEventListener('change', adapt));
   }, []);
-  return [device, setDevice];
+  return [device ?? (interactive ? autoDevice() : 'desktop'), setDevice];
 }
 
 function Capture({ src, title, device }) {

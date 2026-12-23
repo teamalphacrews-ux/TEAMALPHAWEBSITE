@@ -3,6 +3,7 @@ import { displayDateTime } from './displayFormatters.js';
 export const DEFAULT_STUDIO_TIMEZONE = 'Asia/Kolkata';
 const validTimezones = new Map();
 const formatters = new Map();
+const wallTimeCache = new Map();
 const dayBoundsCache = new Map();
 const remember = (cache, key, value, limit) => {
   if (cache.size >= limit && !cache.has(key)) cache.delete(cache.keys().next().value);
@@ -71,7 +72,13 @@ export const shiftDayKey = (key, days) => {
 // Convert a wall-clock input in the studio timezone to an instant. Checking
 // candidate offsets also rejects nonexistent times during a DST transition.
 export function studioDateTimeToISO(input, timezone = DEFAULT_STUDIO_TIMEZONE) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(input || ''));
+  if (typeof input !== 'string' || input.length !== 16) return null;
+  // Date labels and adjacent calendar cells repeatedly resolve the same
+  // noon and midnight. Only the zone and local time affect the instant.
+  const zone = studioTimezone(timezone);
+  const cacheKey = `${zone}:${input}`;
+  if (wallTimeCache.has(cacheKey)) return wallTimeCache.get(cacheKey);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(input);
   if (!match) return null;
   const [, year, month, day, hour, minute] = match.map(Number);
   const wall = Date.UTC(year, month - 1, day, hour, minute);
@@ -79,12 +86,14 @@ export function studioDateTimeToISO(input, timezone = DEFAULT_STUDIO_TIMEZONE) {
   const candidates = new Set();
   for (const hours of [-36, -24, 0, 24, 36]) {
     const probe = wall + hours * 3600000;
-    const parts = partsAt(probe, timezone);
+    const parts = partsAt(probe, zone);
     const offset = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second) - probe;
-    const candidate = wall - offset;
-    if (studioDateTimeInput(candidate, timezone) === input) candidates.add(candidate);
+    candidates.add(wall - offset);
   }
-  return candidates.size ? new Date(Math.min(...candidates)).toISOString() : null;
+  // Most probes share an offset. Validate each distinct instant once and
+  // retain the first occurrence when the clocks move back.
+  const matches = [...candidates].filter(candidate => studioDateTimeInput(candidate, zone) === input);
+  return remember(wallTimeCache, cacheKey, matches.length ? new Date(Math.min(...matches)).toISOString() : null, 512);
 }
 
 export function studioDayBounds(key, timezone = DEFAULT_STUDIO_TIMEZONE) {

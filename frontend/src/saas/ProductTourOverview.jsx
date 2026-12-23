@@ -4,6 +4,7 @@ import { Pause, Play, RotateCcw } from 'lucide-react';
 import ProductFullPhoneCapture from './ProductFullPhoneCapture';
 import './productTourOverview.css';
 import { homeMedia } from './homeScreens';
+import useHydrated from './useHydrated';
 
 const mediaPath = '/assets/studio-x-os/mobile-tour/';
 const sampleOverview = {
@@ -19,12 +20,11 @@ export default function ProductTourOverview({ active = true, framed = true, clas
   const container = useRef(null);
   const video = useRef(null);
   const userPaused = useRef(false);
-  const [status, setStatus] = useState(() => {
-    if (typeof window === 'undefined') return 'still';
-    const limited = window.matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)').matches
-      || navigator.connection?.saveData;
-    return limited ? 'still' : 'ready';
-  });
+  const interactive = useHydrated();
+  const [mediaStatus, setStatus] = useState(null);
+  const limited = !interactive || navigator.connection?.saveData
+    || window.matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)').matches;
+  const status = mediaStatus ?? (limited ? 'still' : 'ready');
 
   useEffect(() => {
     const media = video.current;

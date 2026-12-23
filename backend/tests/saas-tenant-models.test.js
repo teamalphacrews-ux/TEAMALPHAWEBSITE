@@ -137,6 +137,23 @@ test('schemas first registered during a request remain legacy-defined and route 
   runInWorkspace(A, () => assert.equal(Later.find().model.db.name, A.databaseName));
 });
 
+test('a lazy reference is registered on every warm connection before another model can populate it', () => {
+  const { mongoose, Booking } = fixture();
+  const warm = workspace => runInWorkspace(workspace, () => Booking.find().model.db);
+  const north = warm(A), south = warm(B);
+  assert.notEqual(north, south);
+  assert.equal(north.models.TenantTestExtra, undefined);
+  const Extra = runInWorkspace(A, () => mongoose.model('TenantTestExtra', new mongoose.Schema({ value: String })));
+  for (const [studio, db] of [[B, south], [A, north]]) {
+    assert.equal(warm(studio), db);
+    assert.equal(db.models.TenantTestExtra.db, db);
+    assert.equal(db.models.TenantTestExtra.schema, Extra.schema);
+    assert.equal(db.models.SaaSWorkspace, undefined);
+  }
+  assert.notEqual(north.models.TenantTestExtra, south.models.TenantTestExtra);
+  assert.equal(Extra.db, mongoose.connection);
+});
+
 test('personal installation storage is neither provisioned nor reachable inside a studio', () => {
   const { mongoose, Client } = fixture();
   const personal = ['AdminSettings', 'SheetConfig', 'Message', 'ChatRoom',

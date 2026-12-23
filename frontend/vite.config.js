@@ -55,7 +55,9 @@ export default defineConfig(({ mode }) => ({
         manualChunks(id) {
           // Match package files, not just entry points: the production JSX
           // runtime is a React submodule and must never live inside motion.
-          if (/\/node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return "vendor-react";
+          if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(id)) return "vendor-react";
+          // The standalone marketing pages do not navigate within the app.
+          if (/\/node_modules\/(?:react-router|react-router-dom)\//.test(id)) return "vendor-router";
           if (/\/node_modules\/(?:framer-motion|motion-dom|motion-utils)\//.test(id)) return "vendor-motion";
           if (id.includes("/node_modules/lucide-react/")) return "vendor-icons";
           if (id.includes("/node_modules/axios/")) return "vendor-http";
