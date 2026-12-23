@@ -35,3 +35,8 @@ src/plugins/impeccable-live.client.ts
 .qa-cache/
 qa-preview.config.mjs
 .impeccable/*.tap
+
+# Homepage originals assembled from commercial-homepage/media/
+/public/assets/studio-x-os/film/studio-x-os-showreel-v2.mp4
+/public/assets/studio-x-os/screens/home-vision-20261223/*
+!/public/assets/studio-x-os/screens/home-vision-20261223/overview-phone.webp

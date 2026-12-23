@@ -1,0 +1,2000 @@
+{
+  "partSize": 2097152,
+  "files": [
+    {
+      "name": "film/studio-x-os-showreel-v2.mp4",
+      "length": 21290013,
+      "sha256": "c4584dd4e42cf9a9a327383e6f35b93d1419c5aaca1431ee6fb77b722d1a7d78"
+    },
+    {
+      "name": "screens/home-vision-20261223/activity-dark-desktop.webp",
+      "length": 96186,
+      "sha256": "88dddcd2c8c873ed111eb5e9b6984c2eb6932e04049ba906183310e10331c4be"
+    },
+    {
+      "name": "screens/home-vision-20261223/activity-dark-phone.webp",
+      "length": 60810,
+      "sha256": "b80a7d50b0b2abed051bd925e12c7357dff8ec9fdc32a88b032122b7ade6dbb8"
+    },
+    {
+      "name": "screens/home-vision-20261223/activity-dark-tablet.webp",
+      "length": 76886,
+      "sha256": "05228865bcc9ca26e51a8b4fd599d7cb48da083e18a640d526d2644818fffecb"
+    },
+    {
+      "name": "screens/home-vision-20261223/activity-desktop.webp",
+      "length": 118106,
+      "sha256": "651e4ebf3907e972094f40b5d1c6a396034698d81e2757e508216dfb8a6aac72"
+    },
+    {
+      "name": "screens/home-vision-20261223/activity-light-desktop.webp",
+      "length": 114452,
+      "sha256": "9b88f50c1aaa8ab17bbd5a3973f30b9bc7f64770f21fd6aa92bb5c7ac2cfbcb6"
+    },
+    {
+      "name": "screens/home-vision-20261223/activity-light-phone.webp",
+      "length": 77280,
+      "sha256": "a50affe6cf96f0e07732a0e88adb01514e829d388e75c34c77f1583831ced694"
+    },
+    {
+      "name": "screens/home-vision-20261223/activity-light-tablet.webp",
+      "length": 95100,
+      "sha256": "c9b103f9026ad40d5260f78670ea4caae67356f302e6b415396a701db019f771"
+    },
+    {
+      "name": "screens/home-vision-20261223/activity-phone.webp",
+      "length": 75038,
+      "sha256": "275669ebb31dfef5fa3245b2551954061d4620a4a82eb80696557e828cc2813d"
+    },
+    {
+      "name": "screens/home-vision-20261223/activity-tablet.webp",
+      "length": 95652,
+      "sha256": "43bcc1838f745112b4b8bc0df2fc8d72be8f383f626088102faea32f21c166d0"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-dark-desktop-1440.webp",
+      "length": 71930,
+      "sha256": "5e6fa3e926bfe70113daae604c5d265ac21565bcd92c7a18b475f576614133d2"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-dark-desktop-480.webp",
+      "length": 17342,
+      "sha256": "34f9f8dd8eef8b90ff668a5946af90af35d6979428ef4ab0686e1360a14d37f3"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-dark-desktop-960.webp",
+      "length": 43464,
+      "sha256": "9574f7216dc386da7f23d4ada811d4df4265e166139411fd0966e9c8459f1bf9"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-dark-desktop.webp",
+      "length": 148520,
+      "sha256": "bfbca53742ad3e12aaafd3d5b4c1ea635b1ba0a9b459d4fe06aabecf9bf32cc9"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-dark-phone.webp",
+      "length": 58844,
+      "sha256": "431cae39e995a3a7f36193c619d77bc121b17c39b85493baee78b705dbed32ef"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-dark-tablet-320.webp",
+      "length": 15484,
+      "sha256": "07540ef4239557d3401cdd47090141a5c62535a838af0145d3accf4ec9da7983"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-dark-tablet-560.webp",
+      "length": 32242,
+      "sha256": "4be10933dd869edd9d802bac239d93f4beb8a37e75fc9bf5d7d19c243a62f91b"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-dark-tablet.webp",
+      "length": 95788,
+      "sha256": "f45ff3a98c5bea79789a0894885d74cd083e2013c2016410bf88543c87c2dc19"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-desktop-1440.webp",
+      "length": 80460,
+      "sha256": "34958a51f046c9c93d9e4d1f0b9b442e3794350317cde0e7d7ae373e515d92ee"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-desktop-480.webp",
+      "length": 18288,
+      "sha256": "e6417c0060bb1c747abd1315271671823209745b864c2c3fabd61dda47d00d8d"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-desktop-960.webp",
+      "length": 47584,
+      "sha256": "c0fd8454f0a9b13db5fe89a3fe73d0dd553c36dc13dece9dadca4a58ca4ff25b"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-desktop.webp",
+      "length": 171968,
+      "sha256": "fef9ba4403b752b2840304d3f8d32a8fac5d7deb2b3c1b3e818251faf9e22a2e"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-light-desktop-1440.webp",
+      "length": 79050,
+      "sha256": "d6d9afd16f994a722546e125f50c0aa93abe3bc6291553d183db949279cca009"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-light-desktop-480.webp",
+      "length": 17918,
+      "sha256": "3651aa19822bd0578522b41531f6cbccb9f3d67e2f26ea3a6b5c342c27f161da"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-light-desktop-960.webp",
+      "length": 46842,
+      "sha256": "eff420d82146754c8b976f8063f88bcc2c37935c5e5bce995b8f1706e02d3942"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-light-desktop.webp",
+      "length": 167770,
+      "sha256": "48732c874943943a325f268e9b2ae332a07de13baa1d5ecb5412b1a2a48d03c9"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-light-phone.webp",
+      "length": 71586,
+      "sha256": "12e689c98cfa3c00a8b821555afebdc23656276738eca59ed8e6fd35ff2e4526"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-light-tablet-320.webp",
+      "length": 16078,
+      "sha256": "8ad22dada2f9c4fe1b939d5fab3feae8533a8d5843e530247c5527a82d89e1b9"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-light-tablet-560.webp",
+      "length": 34688,
+      "sha256": "f623861baab34b3e3025b72f078a2daa663d163e1bcb191f238c7b090eeb8d82"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-light-tablet.webp",
+      "length": 109472,
+      "sha256": "de853462315aee27e94896b6aef3d0fd4acd18c0a1e77beea187c9ab414ba2ae"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-phone.webp",
+      "length": 75828,
+      "sha256": "e8950e18136d65b9fff2d0dadc5f3d80b1258a3a28d7cfedbd28bbef488c4461"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-tablet-320.webp",
+      "length": 17234,
+      "sha256": "3994400e870c1c7ff8b677e37574a94a8fb9dc5091c4b77a7bbf6bc3a4fc8305"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-tablet-560.webp",
+      "length": 37158,
+      "sha256": "1500cdd92cdb64d13c6c45edc953529c893efd761c3461834d2957ebe620788f"
+    },
+    {
+      "name": "screens/home-vision-20261223/calendar-tablet.webp",
+      "length": 114482,
+      "sha256": "286cff2716ad13cdd9f56a4e929cc58fea29d51b665df731321fa453eed4014c"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-dark-desktop.webp",
+      "length": 56822,
+      "sha256": "703d5a3bc62c5539f57cb63459230728691c679609e2e941cff8973803f9340f"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-dark-phone-256.webp",
+      "length": 11360,
+      "sha256": "7336f0d53f900abab43929e6c403b1e1b13a03a651943a9331492ef05069d3b3"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-dark-phone-480.webp",
+      "length": 26718,
+      "sha256": "824c58f71697c2afed051dd362cb33770e72af12aebbcda4198526aed789d954"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-dark-phone.webp",
+      "length": 51644,
+      "sha256": "9c2e75cd06e008bd1612e1bc3cefb6de77ef06b1c4e2bf12d54cc22839a63f86"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-dark-tablet.webp",
+      "length": 62674,
+      "sha256": "a503b7a3d7d21edd2ff4edaf391a918f3267724f97ba8453a6258a718ba871fa"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-desktop.webp",
+      "length": 68212,
+      "sha256": "a1b57ff9b215daf206c5cceed6d327521db84ba04bec9ec01e10390ac81d651b"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-light-desktop.webp",
+      "length": 65418,
+      "sha256": "bbf154270b523ec7f49e38bc6e9806977b80ce40edcd1f2c21004531ed86ef0b"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-light-phone-256.webp",
+      "length": 12070,
+      "sha256": "f62822b36b6bcaec676b1ba2c02003946571aaa45ee7a18b9960dbbb9d4f8444"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-light-phone-480.webp",
+      "length": 29134,
+      "sha256": "3105340a8a99ce333267ba2dfe18d3510352ce76bb3621769555867439cc069a"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-light-phone.webp",
+      "length": 57218,
+      "sha256": "d0cea0f58ae2e69c7fe8f50fdeeb0b040a82748baf7700782874da03baf13597"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-light-tablet.webp",
+      "length": 71732,
+      "sha256": "8a408df22ada69149263daf083028984d7aafff9f211fbfe1e2ece26e757e7bf"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-phone-256.webp",
+      "length": 12850,
+      "sha256": "dc8dd4934e6cad6e4568ebd9e056a767b76b83a5470ac516e5cb83c566f31772"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-phone-480.webp",
+      "length": 30224,
+      "sha256": "462169a23a704d8102c356789d361943d96461852bc5a51253880516f384026a"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-phone.webp",
+      "length": 58080,
+      "sha256": "94cc23d29a321079ae002c51c37b9e8ea243949389a21c11be3d507c898c684d"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientDelivery-tablet.webp",
+      "length": 72936,
+      "sha256": "37a9c333e31371b26f6a098a222b58f60524084335ca863bcd9c93819bcd89c2"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientInvoice-dark-desktop.webp",
+      "length": 78504,
+      "sha256": "444c5ee69435c3caeb5a99c9ca4b7488a53293eacead90b3429f88f09f0da5f2"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientInvoice-dark-phone.webp",
+      "length": 76824,
+      "sha256": "529025d00b68c503c58b2469e1fc559f913e0aa03b32da82a794fea7b2bb20dd"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientInvoice-dark-tablet.webp",
+      "length": 83200,
+      "sha256": "8dd85cbfe9ccf93fc6fa795d55be1a9e7940db4524639aa62098481038dc3db6"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientInvoice-desktop.webp",
+      "length": 85188,
+      "sha256": "1c943f7ce4b1af8db41c57d5dbbc4335b5cf78eb6bf8c480cb7546017158be45"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientInvoice-light-desktop.webp",
+      "length": 82640,
+      "sha256": "3f66d7c7ca3deac3d18ff89fd6df95c756134653d547f56645ebb43551becaeb"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientInvoice-light-phone.webp",
+      "length": 79256,
+      "sha256": "27107840e3c2b07f0d2915ab7d70ee8a6c5846a0a5940b91f64b2d6a0cffb563"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientInvoice-light-tablet.webp",
+      "length": 85864,
+      "sha256": "ab60b7a7d548b5d2d6359c8fb5bf9f69d8b474a2eec1cb07305345c715ba77b1"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientInvoice-phone.webp",
+      "length": 81146,
+      "sha256": "448dde3b76fe8823f6ff7aed2250176e294a94248f08c1a96b88dda6ddb9f366"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientInvoice-tablet.webp",
+      "length": 87838,
+      "sha256": "8a3aff59581a1e4585f9bce432e198c5d6cc3a9f9b0253d103e4fc2b0939186d"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientPayments-dark-desktop.webp",
+      "length": 57368,
+      "sha256": "c65039a2d12e882a3520c7a35afeb7166f3f52d5b8c2d4298c00040b55f5fdf8"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientPayments-dark-phone.webp",
+      "length": 47986,
+      "sha256": "8aa18fa4fcca9ca51c32ead719303534aa25d4c86bcc7a0c3d13ba1a8c003361"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientPayments-dark-tablet.webp",
+      "length": 64208,
+      "sha256": "c0b6d3632b190761c7e8e5d64e48cb32701c01f55f6da9fcfa417dffc3a004b7"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientPayments-desktop.webp",
+      "length": 68856,
+      "sha256": "fc72f4cc69340ee2567785cf96ec342f7f336408a435acd9b987470fd93e4db8"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientPayments-light-desktop.webp",
+      "length": 66824,
+      "sha256": "0d1dc7ce35c229486cb1dd10f87175843ddb2f019ec92151fdc3ef904b05c6fb"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientPayments-light-phone.webp",
+      "length": 54182,
+      "sha256": "5ead6abf4e4fe47f4423d3ad49ba058ce1f2bb9e4d53895c89b73357aae6dfb4"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientPayments-light-tablet.webp",
+      "length": 73418,
+      "sha256": "71a1b54b01f86fc6bebb03e17de2fdaa673b62989176a5c62b3e849697f7806b"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientPayments-phone.webp",
+      "length": 55534,
+      "sha256": "b6785b14ef0adf55154ff1d2f16397dd9f6e386e57d6190a0d6e8a1dd9a33c8b"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientPayments-tablet.webp",
+      "length": 76294,
+      "sha256": "ba6de33c0f168b1217b5ef8e71886e1d228534daec4de10bfbfb8db9cc06ad13"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientQuote-dark-desktop.webp",
+      "length": 56644,
+      "sha256": "03c9a76e7d1be5df0cd131425c829f9c2c6b28e30786b4ae1858655a46a50018"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientQuote-dark-phone.webp",
+      "length": 62498,
+      "sha256": "2733fadb0454ca1216e685d09329a4cdade5fe8c69481c9eed0c03babd03ef2e"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientQuote-dark-tablet.webp",
+      "length": 57420,
+      "sha256": "cef765f24607b97025cb0acee737584eacb3fef52182f179fbeee2fd95778385"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientQuote-desktop.webp",
+      "length": 60020,
+      "sha256": "c44ddc0a347f8980f3b216508afdf891b45c423f6d767e417598d9241146acf0"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientQuote-light-desktop.webp",
+      "length": 56522,
+      "sha256": "49363e6574329e4035d310e15016012c8ef890e4235b8dbf28f963b711356abe"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientQuote-light-phone.webp",
+      "length": 61958,
+      "sha256": "2b155a9393b1d12f49fff74e70822bee17b6744b30b0cbef491e67b1122d17c8"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientQuote-light-tablet.webp",
+      "length": 57430,
+      "sha256": "9b61325bbef35b3770fa16fe25619e61b343600453fc6f181aa87b42bead26a5"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientQuote-phone.webp",
+      "length": 64050,
+      "sha256": "ea4ab23e3cbacb7d8b345b20cd66be925a8cf9f7f3c2c691e73635ef4b184b53"
+    },
+    {
+      "name": "screens/home-vision-20261223/clientQuote-tablet.webp",
+      "length": 61486,
+      "sha256": "fe2e446e88d3420025def2e6c81696c1a58d8d2f566a26184c661e3e1c441935"
+    },
+    {
+      "name": "screens/home-vision-20261223/contact-dark-desktop.webp",
+      "length": 90332,
+      "sha256": "46bdbc88b84f9672c5844382dc39c972d4bbd319557283ce453e4b89bad96cf7"
+    },
+    {
+      "name": "screens/home-vision-20261223/contact-dark-phone.webp",
+      "length": 60332,
+      "sha256": "195687d9a4081add67544fa2c34b08dd1674ce20ac75d8fc56ff07942a4e6be1"
+    },
+    {
+      "name": "screens/home-vision-20261223/contact-dark-tablet.webp",
+      "length": 53394,
+      "sha256": "09186f6140495cfecc63dba49ac0d13955746bcbb5e4a2e55bad6d848b50aaf2"
+    },
+    {
+      "name": "screens/home-vision-20261223/contact-desktop.webp",
+      "length": 112126,
+      "sha256": "fea373fe6b4230dca4e2d04413479a4d75358e080aa3749930bb2a4282faaf24"
+    },
+    {
+      "name": "screens/home-vision-20261223/contact-light-desktop.webp",
+      "length": 108262,
+      "sha256": "2272c7ef5db3c36172323295375d78e5473a0382d0470f2012e160c11cb8d1b4"
+    },
+    {
+      "name": "screens/home-vision-20261223/contact-light-phone.webp",
+      "length": 74022,
+      "sha256": "72fceead09b36c602b338662dc44bf5c9a191a657e236bf38a9269df4732b24c"
+    },
+    {
+      "name": "screens/home-vision-20261223/contact-light-tablet.webp",
+      "length": 65498,
+      "sha256": "2f2b2079266d9cb8dc3da7d16ab109dce43872636ab9fca912ec8379fe776d1d"
+    },
+    {
+      "name": "screens/home-vision-20261223/contact-phone.webp",
+      "length": 73772,
+      "sha256": "365bb90358e9df2a410cf5e0c76c89b2d5dd0d2531d8e71a3b74ef9b0a8d9ff8"
+    },
+    {
+      "name": "screens/home-vision-20261223/contact-tablet.webp",
+      "length": 67184,
+      "sha256": "15b4d09170552e77ea4dcf31751a02b444fbba9128ccde03c34cfab5ffbb7209"
+    },
+    {
+      "name": "screens/home-vision-20261223/contactNew-dark-desktop.webp",
+      "length": 35336,
+      "sha256": "4e6722e15e0bfadd2e814b2c36a966b84d36c779440a58b822fcb05882412041"
+    },
+    {
+      "name": "screens/home-vision-20261223/contactNew-dark-phone.webp",
+      "length": 25918,
+      "sha256": "c7017e7d63b610cd2cf27efdb297d07c52b3c0a2f8e6e210c644f307259d526c"
+    },
+    {
+      "name": "screens/home-vision-20261223/contactNew-dark-tablet.webp",
+      "length": 27514,
+      "sha256": "7eeb2b2676382ca5172081d747f9b72a815707818cd81c4f48b6d05974d4d898"
+    },
+    {
+      "name": "screens/home-vision-20261223/contactNew-desktop.webp",
+      "length": 44062,
+      "sha256": "600a3810b575f55a38ae1c38fc0a532966daca0285ff3184650d1e27348df27f"
+    },
+    {
+      "name": "screens/home-vision-20261223/contactNew-light-desktop.webp",
+      "length": 47702,
+      "sha256": "76cc6f897db83efd2d312962d01b9170a2893787525ec6047117a9f427b1aad6"
+    },
+    {
+      "name": "screens/home-vision-20261223/contactNew-light-phone.webp",
+      "length": 32898,
+      "sha256": "696416a3f077dea3c63c2fef2fd0c3b19d04a296d93ae2f5bc45cabf1cb61573"
+    },
+    {
+      "name": "screens/home-vision-20261223/contactNew-light-tablet.webp",
+      "length": 36530,
+      "sha256": "47d1ddf50b034a3c932bbe8318d894ad13fc9cf255bd61d5b7ed367e7297549c"
+    },
+    {
+      "name": "screens/home-vision-20261223/contactNew-phone.webp",
+      "length": 30354,
+      "sha256": "db6d32b3f01361e2618296177683e8056e52e82c3f35d365210e4421db933d4c"
+    },
+    {
+      "name": "screens/home-vision-20261223/contactNew-tablet.webp",
+      "length": 34046,
+      "sha256": "a650d35233e31bdb46b88863649e6b3995fd139974b90a19e18a662f9f041406"
+    },
+    {
+      "name": "screens/home-vision-20261223/contacts-dark-desktop.webp",
+      "length": 131530,
+      "sha256": "00e760439ff2d095e2475e39744dfb5e39b7219597f60a6946d3f1564c78eb1c"
+    },
+    {
+      "name": "screens/home-vision-20261223/contacts-dark-phone.webp",
+      "length": 49470,
+      "sha256": "9609cac6ec09a83bd97d9107665ff9a062fff67651972ba2c448c4c5083f10df"
+    },
+    {
+      "name": "screens/home-vision-20261223/contacts-dark-tablet.webp",
+      "length": 88638,
+      "sha256": "6943a7c133a80e5596366f98b785703b1d8118da4c0aa48362e1375feae62057"
+    },
+    {
+      "name": "screens/home-vision-20261223/contacts-desktop.webp",
+      "length": 159422,
+      "sha256": "a2f933ed59e4721d58f076aae108206a194dc5e46bef8beacb6b1b4cceec804c"
+    },
+    {
+      "name": "screens/home-vision-20261223/contacts-light-desktop.webp",
+      "length": 156640,
+      "sha256": "5ba3b8a3c831d87ea493c061567537eb1e0eeca51bb655ca54593bdf1bdd8060"
+    },
+    {
+      "name": "screens/home-vision-20261223/contacts-light-phone.webp",
+      "length": 61192,
+      "sha256": "b4d7593c6af44da5f012fa821197fed8519c315fed3a4c5771fdc695db02adfa"
+    },
+    {
+      "name": "screens/home-vision-20261223/contacts-light-tablet.webp",
+      "length": 106060,
+      "sha256": "8b781d2aeacbbe3959a9e598657beba5376cadd25fc575f08429c70d6a74635f"
+    },
+    {
+      "name": "screens/home-vision-20261223/contacts-phone.webp",
+      "length": 61190,
+      "sha256": "2c2d39916448b3356964c1c7011b97f2fafa46c983a5fcae1361a147d0ad2454"
+    },
+    {
+      "name": "screens/home-vision-20261223/contacts-tablet.webp",
+      "length": 108520,
+      "sha256": "42da9bb3b8f36654e12f27f997994c202b7c4e9c0f22725ec1553ed93146b9bf"
+    },
+    {
+      "name": "screens/home-vision-20261223/crew-dark-desktop.webp",
+      "length": 140746,
+      "sha256": "9584a77849859c087b94911270c6544088de6dee5af0916f072f4b2cb4e50296"
+    },
+    {
+      "name": "screens/home-vision-20261223/crew-dark-phone.webp",
+      "length": 64018,
+      "sha256": "069af8d021d3e10d3769df4ebb5ba28c4d9cc7dbee8c7757def7711b46ac5526"
+    },
+    {
+      "name": "screens/home-vision-20261223/crew-dark-tablet.webp",
+      "length": 90702,
+      "sha256": "724551fc996dc3908fe3c906939fe68e4a2dea74968c4bf4979a182db36c57c3"
+    },
+    {
+      "name": "screens/home-vision-20261223/crew-desktop.webp",
+      "length": 169166,
+      "sha256": "88f271ae2bf11150bf1c21b616f89ee4ce50c6b680356b0ec0575863c9aded67"
+    },
+    {
+      "name": "screens/home-vision-20261223/crew-light-desktop.webp",
+      "length": 166782,
+      "sha256": "6cec04e53ea4df408f86bf0fc6accdd5285f94ac19d3463e7e67cd58092606fb"
+    },
+    {
+      "name": "screens/home-vision-20261223/crew-light-phone.webp",
+      "length": 80116,
+      "sha256": "98d0f7335ab07addf37a7d49836b26af5f272ad8c59ab739c64974ab19aea290"
+    },
+    {
+      "name": "screens/home-vision-20261223/crew-light-tablet.webp",
+      "length": 108028,
+      "sha256": "0287cec73ffe01fe5297eb413600bd0d28fc33b15c5cd1d9ddc413cba98101c1"
+    },
+    {
+      "name": "screens/home-vision-20261223/crew-phone.webp",
+      "length": 78318,
+      "sha256": "a204995b1411c752890f79c2a0bbcbc5c17ef64bf94a0b75286229939ba3de78"
+    },
+    {
+      "name": "screens/home-vision-20261223/crew-tablet.webp",
+      "length": 112272,
+      "sha256": "ca27327236bc660391cd957fa7c27766e17cbac260f02e145cd63edd0fd9e4ba"
+    },
+    {
+      "name": "screens/home-vision-20261223/drafts-dark-desktop.webp",
+      "length": 84306,
+      "sha256": "c08c991ccd03068e134ffbcd0333e05794fb98d9cdde62ea538b07f52cb72526"
+    },
+    {
+      "name": "screens/home-vision-20261223/drafts-dark-phone.webp",
+      "length": 55686,
+      "sha256": "f1bbfbcab672bfbe9cb6df3c1bf4249ad0b299ae113328f15b547d57496f5686"
+    },
+    {
+      "name": "screens/home-vision-20261223/drafts-dark-tablet.webp",
+      "length": 46138,
+      "sha256": "247b133e0454454a6c5a37e88eaf9be6dc40be9e5d740d906e4f5d6570fd903c"
+    },
+    {
+      "name": "screens/home-vision-20261223/drafts-desktop.webp",
+      "length": 104688,
+      "sha256": "8432a5dfe0eae5ec4a152aea7376a0461d8e820c753df4693021aa53ba29e38f"
+    },
+    {
+      "name": "screens/home-vision-20261223/drafts-light-desktop.webp",
+      "length": 98476,
+      "sha256": "c030ab346c10e8c2e309222461b48a68a604a8fea131feccbd2ab27a5fd65eba"
+    },
+    {
+      "name": "screens/home-vision-20261223/drafts-light-phone.webp",
+      "length": 66444,
+      "sha256": "1ac833519ced9eb166b397741bb295e83636928bc3d44e3f9dd638392e03332d"
+    },
+    {
+      "name": "screens/home-vision-20261223/drafts-light-tablet.webp",
+      "length": 54862,
+      "sha256": "92ef09f2255ef630c4129929cbd55adb1de7c4dd2e4d980ad9f09591e8e4ed36"
+    },
+    {
+      "name": "screens/home-vision-20261223/drafts-phone.webp",
+      "length": 68188,
+      "sha256": "8f1b26db0ba068501a37a6eae12b2d107cfe5f7a00463ece69d0ee53e205aa77"
+    },
+    {
+      "name": "screens/home-vision-20261223/drafts-tablet.webp",
+      "length": 61546,
+      "sha256": "35b8c1508508ad51970775d956a44d0743d7d7f33ee3d786ac7006882de698ed"
+    },
+    {
+      "name": "screens/home-vision-20261223/email-dark-desktop.webp",
+      "length": 104846,
+      "sha256": "f61ef8944da3236d145231af7c3498aa4df21566e1db863001ae3125784df92a"
+    },
+    {
+      "name": "screens/home-vision-20261223/email-dark-phone.webp",
+      "length": 78106,
+      "sha256": "cb6056f085a8b00223266eb0f8f3290cd2eae9115495517647badfca4b7f8d2e"
+    },
+    {
+      "name": "screens/home-vision-20261223/email-dark-tablet.webp",
+      "length": 72414,
+      "sha256": "559725acf2908ca4ee7ce937e052bd5e187b7f965656ee98bb2070de3436dee1"
+    },
+    {
+      "name": "screens/home-vision-20261223/email-desktop.webp",
+      "length": 129190,
+      "sha256": "bf0472bc2d61ab8e71452821a05aa8e64cc172b76655f3a3a7b1a8058ca05aea"
+    },
+    {
+      "name": "screens/home-vision-20261223/email-light-desktop.webp",
+      "length": 125988,
+      "sha256": "f33736a279c567ca04a920d252cc1d753d4025b129992965051afa3130e696e8"
+    },
+    {
+      "name": "screens/home-vision-20261223/email-light-phone.webp",
+      "length": 99006,
+      "sha256": "7dffd315f6a15294ce00290f8960d4b196a75a2b0a15c81f19fe0a3e8d975f3c"
+    },
+    {
+      "name": "screens/home-vision-20261223/email-light-tablet.webp",
+      "length": 89874,
+      "sha256": "e2f96667dc6192346f3ca1933addde2dc300ac432bb8805a95c0b57544d8801e"
+    },
+    {
+      "name": "screens/home-vision-20261223/email-phone.webp",
+      "length": 97324,
+      "sha256": "170cffd6d3be349e60943f2fecb0d2fd420eb7c6e5425836b353f8b87ef04252"
+    },
+    {
+      "name": "screens/home-vision-20261223/email-tablet.webp",
+      "length": 91440,
+      "sha256": "b00be1502acd27b4d8319197d4a3140ff8c52dc0a4841c947503bfc225c47aba"
+    },
+    {
+      "name": "screens/home-vision-20261223/enquiries-dark-desktop.webp",
+      "length": 147154,
+      "sha256": "f5d726dfb48a5d9fc5135fbfc647a49725d52b95e5a209937055b0c86e3975a7"
+    },
+    {
+      "name": "screens/home-vision-20261223/enquiries-dark-phone.webp",
+      "length": 55038,
+      "sha256": "aff254b6f77dd52d6877c9c98f154efdc1ed33f3cbedd4ce93e5aeb01b1524a7"
+    },
+    {
+      "name": "screens/home-vision-20261223/enquiries-dark-tablet.webp",
+      "length": 91684,
+      "sha256": "3925d1f928b9d280d92a42f4c51240cc56ca6e3741366d03125e5b95aa14928b"
+    },
+    {
+      "name": "screens/home-vision-20261223/enquiries-desktop.webp",
+      "length": 175684,
+      "sha256": "85b7c3dfa08e9587b6e77775cf981f57bddf68f065bf8a89734f9ffb614b5ea3"
+    },
+    {
+      "name": "screens/home-vision-20261223/enquiries-light-desktop.webp",
+      "length": 175676,
+      "sha256": "ce54f79b6b2315b7bfffda8976c1661933e76a059ab386a5f67e4a23689b02bd"
+    },
+    {
+      "name": "screens/home-vision-20261223/enquiries-light-phone.webp",
+      "length": 69220,
+      "sha256": "513af07f30db3a04eed6148030efb0c70439f622c68be176033536f3d4eaaee5"
+    },
+    {
+      "name": "screens/home-vision-20261223/enquiries-light-tablet.webp",
+      "length": 110306,
+      "sha256": "85332c0f6913eb1196306931014dc487a1dc1a739c0a65ad7251ad1fba290bc5"
+    },
+    {
+      "name": "screens/home-vision-20261223/enquiries-phone.webp",
+      "length": 68968,
+      "sha256": "802087903814200008d4c681452d200c13bad9c8e2ae951e7ba100719b244525"
+    },
+    {
+      "name": "screens/home-vision-20261223/enquiries-tablet.webp",
+      "length": 108538,
+      "sha256": "739f9131050221e8a5ded3bde858066021fc038f301d5d65249e5f1d50c3d8d9"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-dark-desktop.webp",
+      "length": 123138,
+      "sha256": "1e3172d599960f97601cbb862d84b5f2e9bec2f8b61022763544c6f773f2c2c1"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-dark-phone-256.webp",
+      "length": 14952,
+      "sha256": "11abe07b0cb720c0fde2254af930bddb056968d43be5ca5f95830624b6972ff1"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-dark-phone-480.webp",
+      "length": 32568,
+      "sha256": "4fbb14f5adc8c998c91f4364a99ac90fae30f0be03185fcace1aca0af4ed5089"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-dark-phone.webp",
+      "length": 62292,
+      "sha256": "b380f438d14941ad63750439f6a887f8e5146973c8d2686ad892622dccce5b03"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-dark-tablet.webp",
+      "length": 82374,
+      "sha256": "ec75edf469f76a946d3a30a5df161e4139f0f1f4f8c7ac85daf681eb13bba798"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-desktop.webp",
+      "length": 151916,
+      "sha256": "2c86ada391541ba75f2f1faa9dafcd12b5175b8724462973e9931d668314ec7c"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-light-desktop.webp",
+      "length": 146990,
+      "sha256": "9739eef7f4a2c4f6b0cb8b7db0c5399955f6e16c6f6a32c324762d49767faa16"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-light-phone-256.webp",
+      "length": 16450,
+      "sha256": "cbeefceb2409f60baf3c16d3a6e0e751257e7827766c1db628f915a163a9eccb"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-light-phone-480.webp",
+      "length": 37282,
+      "sha256": "2b4fa28ddb19122ba2420d017f17c15e7a93a67de3adcc696a927bfa0c235266"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-light-phone.webp",
+      "length": 76010,
+      "sha256": "23eeebfef6b63f2db5971a509d99cbce355e5495ed3d1fb294761641c27d127c"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-light-tablet.webp",
+      "length": 100108,
+      "sha256": "349e4349e074439ec0ba844ced36bb9c1daf59b01dc383e1c916af07ad09e5e8"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-phone-256.webp",
+      "length": 17148,
+      "sha256": "9da5a07836c421663ce88cc2cae77ae1a7f196c7a94ad8e5d27489075f28c6fd"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-phone-480.webp",
+      "length": 38164,
+      "sha256": "5fd724ebf4bd9ff8c5a8f9d4ee6d87942952b9d9c21f802638da64d9176815c5"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-phone.webp",
+      "length": 75070,
+      "sha256": "1973d4ebd76d16f9192f68e4480f45bcbfbbfdec97a17bd0bd3cff524a28ea57"
+    },
+    {
+      "name": "screens/home-vision-20261223/finance-tablet.webp",
+      "length": 103734,
+      "sha256": "094ec162b120ae6bf027dba4120cb4b9040565ca3b78953203c7fbbe7fca587b"
+    },
+    {
+      "name": "screens/home-vision-20261223/integrations-dark-desktop.webp",
+      "length": 122706,
+      "sha256": "ab1efab480bb853bb7adae671870aa22a5b88d6c27b248341be9f11324da75f6"
+    },
+    {
+      "name": "screens/home-vision-20261223/integrations-dark-phone.webp",
+      "length": 68942,
+      "sha256": "60009acf416c95dbdd56615e3642755818c0237c91ffd862f33849ddbe25e2b4"
+    },
+    {
+      "name": "screens/home-vision-20261223/integrations-dark-tablet.webp",
+      "length": 103404,
+      "sha256": "00bc7a814a9e7b17348f5093f667492ea5a29579e78249190bcddde7f890adc9"
+    },
+    {
+      "name": "screens/home-vision-20261223/integrations-desktop.webp",
+      "length": 143582,
+      "sha256": "e2bff7e0bda8e6953a47319e549452bab796ca4f028993f5fc5e63845dd7d0e7"
+    },
+    {
+      "name": "screens/home-vision-20261223/integrations-light-desktop.webp",
+      "length": 145604,
+      "sha256": "310bb4d2c46e7ce9ac35f2f27d0c22b665de6c1234883e156ee53e50d287cd30"
+    },
+    {
+      "name": "screens/home-vision-20261223/integrations-light-phone.webp",
+      "length": 84694,
+      "sha256": "2888ba657fbc1d0e75ff896d72f965655ce25e604f06bb4a189e8b3f3a6a92b0"
+    },
+    {
+      "name": "screens/home-vision-20261223/integrations-light-tablet.webp",
+      "length": 122234,
+      "sha256": "301a6265a7db59f3388e308d77b29b0a727de5dd905500a1f29e8458d46048db"
+    },
+    {
+      "name": "screens/home-vision-20261223/integrations-phone.webp",
+      "length": 82790,
+      "sha256": "9575f43a8973dfd2cec1c0c461dc2c80cbc528d5efe374a6daead83635208f9f"
+    },
+    {
+      "name": "screens/home-vision-20261223/integrations-tablet.webp",
+      "length": 119214,
+      "sha256": "82a305d8f3df0c4b60328967ec58b623bd09e6e928dfb7b075b3c8b8869ec5f8"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoice-dark-desktop.webp",
+      "length": 101700,
+      "sha256": "3fc109c2f3091cb85cd59f6829e0cada68ea73cae610307b41cb39b724261d75"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoice-dark-phone.webp",
+      "length": 71256,
+      "sha256": "fa0708c3b0ff8671a37e05efc55e8cc4998c1c0e6a0dfa057c9e49ab7ef70e99"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoice-dark-tablet.webp",
+      "length": 72844,
+      "sha256": "e855b5fca439af6cea7fdaeab70f86a2e95af52b94aedfef99c1533215a9b64b"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoice-desktop.webp",
+      "length": 116958,
+      "sha256": "973a69c307abe5dccf777d83f41a006a03bb6e38fdb8d822d0a3ea1d1ee7d5de"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoice-light-desktop.webp",
+      "length": 116898,
+      "sha256": "2ec14589501b39c22931faa02919be5f5661a93e87650d67eb38bf9ec84c8c78"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoice-light-phone.webp",
+      "length": 83876,
+      "sha256": "96892e6cd5bc918982e38959fb37979d1c451c3516f8eee1f10956ef668d823e"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoice-light-tablet.webp",
+      "length": 83936,
+      "sha256": "7db653673ca7bdcc6e903d0495385710cf7e4f9336d83730c9a3f2d09b0744f6"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoice-phone.webp",
+      "length": 81242,
+      "sha256": "34cb7dbbf6733c0f2b925cd0cc63917ee4cecca1369f3cc6311aa370e5c31ad4"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoice-tablet.webp",
+      "length": 82458,
+      "sha256": "02ed219384a7a372e95e25f9bb74a0135fecf1cfdbed0ac2bb7db8fd6736612a"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoices-dark-desktop.webp",
+      "length": 131878,
+      "sha256": "4605927879f7992fc4feb44c4d1abcb304c5243ae63e308be0359587a6bcd834"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoices-dark-phone.webp",
+      "length": 65156,
+      "sha256": "8403fadbf96db43e53d730104ffacbfb327f0a88eddc4330f94504af91f34093"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoices-dark-tablet.webp",
+      "length": 95452,
+      "sha256": "edfbde6734841380b9c234994a14eed21e2c7b8ac1987e37315ac070af34df27"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoices-desktop.webp",
+      "length": 155790,
+      "sha256": "ea73a9c5c44397c599477048768f68a650092477b4ddbbf4da9eeec76787b871"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoices-light-desktop.webp",
+      "length": 155166,
+      "sha256": "37346438aabe57ad262a88ec7e7e5474e8c9ed1d5264dfba8ae2c676841f298e"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoices-light-phone.webp",
+      "length": 80102,
+      "sha256": "2419a7e8aeaf0fd24910b8fbbfb1ee71e87209ff01a6492cf71d4060ddb143f1"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoices-light-tablet.webp",
+      "length": 115206,
+      "sha256": "f6d8994104950c550f7cfe83c7d6573161efc9478bede21ae6ef1353256257e3"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoices-phone.webp",
+      "length": 76966,
+      "sha256": "e5816b5b987432c6b068a35dd8b3c7182eb7c9e3a8042732b4296498c6c03080"
+    },
+    {
+      "name": "screens/home-vision-20261223/invoices-tablet.webp",
+      "length": 112176,
+      "sha256": "0fdd3a130509f96ea6b28f614d45c2bdafd7a80150e17357c414084339637a42"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-dark-desktop-1440.webp",
+      "length": 108852,
+      "sha256": "6fa540dda719b6fcda9e606f73ccca72251c9ded2463d6e69fec0c7cd4517701"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-dark-desktop-480.webp",
+      "length": 21626,
+      "sha256": "3b1b1fb9137fe11c88e5c23eac3038f16428ec836e1ba95ade973c1e1a4879e5"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-dark-desktop-960.webp",
+      "length": 65038,
+      "sha256": "0c359185f98b141535ca4111d9419d528e114a3f5e5d29eff1fb2f5474a227d1"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-dark-desktop.webp",
+      "length": 225994,
+      "sha256": "82d5dfa1132f471418ee5809e5c89ba8d9e88ec81053fec18d7be7387973dc83"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-dark-phone-256.webp",
+      "length": 16706,
+      "sha256": "f54f8efccfedbf7ea4473bb78257f421af801ea6e6b59ed971bbba4b97b81975"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-dark-phone-480.webp",
+      "length": 37074,
+      "sha256": "b1258537c33ff0a15c832e0cfbe31321d38f9899e7f67c7457a14a20d6049ad5"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-dark-phone.webp",
+      "length": 75188,
+      "sha256": "8abc62bf239466f4b0d5ef0d2e505c9e8776c1391efaf12802b3cfd47c300bd5"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-dark-tablet.webp",
+      "length": 78532,
+      "sha256": "02d019cdb70e3f0d847b9102f2bf789cc2d8b23a70c2910c142be3b4f786ef8c"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-demo-dark.mp4",
+      "length": 1142686,
+      "sha256": "01c6429bd8abc8036657ce659ffee8961ccf6d5b4fa546b60ff3033734b5c6b8"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-demo-light.mp4",
+      "length": 1289007,
+      "sha256": "f0beba320f4dc98a24dd1f2baf7502232c8931ee549d1cc2a5b4eba6dc234e54"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-demo.mp4",
+      "length": 2153473,
+      "sha256": "61cc2ced0475c6364d495fa5c5b98bbf178b03e96694b8b5c4061914abb08d79"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-desktop-1440.webp",
+      "length": 106068,
+      "sha256": "42b9898883479d707429f295298c7ab27e84c65c4b3ed920bcb99c85c2336f5e"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-desktop-480.webp",
+      "length": 21044,
+      "sha256": "4773ec3c1e2dfe38ff4f6715d84bf23baf5542013c3ccaafd095239fe29f5fb9"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-desktop-960.webp",
+      "length": 61812,
+      "sha256": "262d7a4972c83ee7c23f56102b97230634cdfeb92dada8630284c8ad605245fc"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-desktop.webp",
+      "length": 228312,
+      "sha256": "09a9e33349e57753e346087f1a1d329b8e28525cad89b7575e118b9fff1a16b6"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-light-desktop-1440.webp",
+      "length": 106902,
+      "sha256": "245e4eca16ef1c4c39be10abca8002f3db0c638d0aa048a1f09f823f5e96da04"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-light-desktop-480.webp",
+      "length": 21312,
+      "sha256": "f63a0d2198a58b18b97d414c5cfbc833bd04a0edb7865ec39943e05cdf30d073"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-light-desktop-960.webp",
+      "length": 64556,
+      "sha256": "0d40ffe8cee49a9d6c07657173e0634cdd78bef364e368c9358efbe5e0c71d46"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-light-desktop.webp",
+      "length": 229230,
+      "sha256": "f74f32de5313dfcab580e9a59ba61ad99a589c8cef460ad036da464568281480"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-light-phone-256.webp",
+      "length": 17866,
+      "sha256": "10f0d77a06fe731de0b5f75a9b17f41d2f001a36ff66707a71d892589d10c603"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-light-phone-480.webp",
+      "length": 41444,
+      "sha256": "5fc473649522fc5647ab876449f55e9cb7ce5d20fe70da5dc7d7bd38932ee56b"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-light-phone.webp",
+      "length": 86784,
+      "sha256": "ec1006cbfbea7acc5a0751f88e122e822ce7ab14f9436ee760eb8a6232428c2b"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-light-tablet.webp",
+      "length": 91414,
+      "sha256": "c3cc243875e302629f43cc145d3c35966ea6541c651e8d0a66fcd26815529a32"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-phone-256.webp",
+      "length": 18482,
+      "sha256": "61e48c24865fb46d8fcb08417a5d4f0cf43812025ffda0180938463e8bda79d1"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-phone-480.webp",
+      "length": 42456,
+      "sha256": "4406b3eaa2e991c0c14437d1269f3c15ad4db9718a7320a2d61cdfe1ec9759b6"
+    },
+    {
+      "name": "screens/home-vision-20261223/overview-tablet.webp",
+      "length": 96522,
+      "sha256": "8306ba131ed48f7e0515e019aa088d00cea2ab2de6b4e3c4319913bba5635a15"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-dark-desktop.webp",
+      "length": 139562,
+      "sha256": "18a5910884737b1fe7c795704c6e52e5db41382a69b77faf4538f5d4aabec70e"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-dark-phone-256.webp",
+      "length": 15618,
+      "sha256": "36a24462a9cfedeac45b6dda3d7851f19a480ef57c397eae7d6dec9a00f03aa9"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-dark-phone-480.webp",
+      "length": 33376,
+      "sha256": "0c40f17f4c2eacc5853e48a0a796bd18b40842b1cc786724f434a4eaa9f5ecf6"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-dark-phone.webp",
+      "length": 65062,
+      "sha256": "ebd9ec58fc46d8b34a9b4ef277814cb7434acba1ede15975c8476febefc6e1b9"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-dark-tablet.webp",
+      "length": 94364,
+      "sha256": "751912d527251ab2c74ab5b6f03eafad9e8377dc8cd46c8050c84b457cfccbeb"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-delivery-dark-desktop.webp",
+      "length": 127100,
+      "sha256": "0173ff65e653a4a5263a3d4ed8fb4e7bb695b57320f3f2f88d62c2465ebd5011"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-delivery-dark-phone.webp",
+      "length": 68628,
+      "sha256": "97e8f168ae32a1f3d86784e0e3251091535a75c52766deb56d09bcb4bca3fe6c"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-delivery-dark-tablet.webp",
+      "length": 89408,
+      "sha256": "da1b03815c3044c9101abfe845fcc8d45d769c59581a28d9bf2d5d8b7d074b5b"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-delivery-desktop.webp",
+      "length": 154674,
+      "sha256": "3815eb5b59e3395f28f6815b3d5d1c57a2e65ab35f277e705c78cb952ce8d572"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-delivery-light-desktop.webp",
+      "length": 150088,
+      "sha256": "7b302a6d833b46219a8193c66e2393f31f07c0e9d8cc11b2ff47a0377299bac0"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-delivery-light-phone.webp",
+      "length": 86738,
+      "sha256": "51dda9247ce588d99f86949aef2a8a52a739d8ae03c46a512df1b16ab77148be"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-delivery-light-tablet.webp",
+      "length": 107328,
+      "sha256": "43922d1148ebf34ab8b54d38b60049d612a7f68d9e0b0eff8b8090f7739106a3"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-delivery-phone.webp",
+      "length": 83812,
+      "sha256": "a8dee8851332f3601462b7df734d9c6f1d5838370848c82fae23cab89bd32288"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-delivery-tablet.webp",
+      "length": 111884,
+      "sha256": "9224bd350652c69c892b2e6541991a0d93cd2cf6f1dcb3df7bca93204a94715b"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-desktop.webp",
+      "length": 166496,
+      "sha256": "c63c5e9b8642a5c706a72a0a84af8334a803400965b0cecbedc42c8674ea9f77"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-light-desktop.webp",
+      "length": 164488,
+      "sha256": "e521110cfd0acbbd551b48ffe922a21c6d37cdb2219127673f7548fa4e5e0632"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-light-phone-256.webp",
+      "length": 17178,
+      "sha256": "78a2633c73a12b961b566602fc6f1ddba8bd101565b8e64e21bf07941e5a243e"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-light-phone-480.webp",
+      "length": 38722,
+      "sha256": "8bd7621c5943443dabc2c8a71e801e8a91562ada206bb018432754c1add395bd"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-light-phone.webp",
+      "length": 79312,
+      "sha256": "061ddfa51439126feaec32276b6c070bc0359f3b41c5226c8febd360359ea0fa"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-light-tablet.webp",
+      "length": 114418,
+      "sha256": "1cf95e07e7e0f3b65fd6e867fe86f2ac28faf733cafd22bf037a63f0157a79f8"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-phone-256.webp",
+      "length": 17848,
+      "sha256": "8c799ad1aaafe6f41f45923551c244165b01a3bea22145d6131388b554c3e68b"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-phone-480.webp",
+      "length": 39012,
+      "sha256": "dddcf21c1e9f95ba45539e54a7127395fd9187370eb9b585bc53e69d174df4aa"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-phone.webp",
+      "length": 77384,
+      "sha256": "bfae54fae8763c260f0163a123cb0c4e0fce6a91b44f033996fec9cabcc8dc6a"
+    },
+    {
+      "name": "screens/home-vision-20261223/project-tablet.webp",
+      "length": 115978,
+      "sha256": "7ca497bfcf1c2e8fd1874241a03a8d00491b552ce872abd496e24d07c5c60844"
+    },
+    {
+      "name": "screens/home-vision-20261223/projects-dark-desktop.webp",
+      "length": 132206,
+      "sha256": "6fc1c9e551d21ec832439fd95a14199540a433ed45ac31d3ace66abded444a8b"
+    },
+    {
+      "name": "screens/home-vision-20261223/projects-dark-phone.webp",
+      "length": 53472,
+      "sha256": "096c966465ecaf3db8b4698a99d3b0b92073f47e50e11626aec773b0f8659f04"
+    },
+    {
+      "name": "screens/home-vision-20261223/projects-dark-tablet.webp",
+      "length": 92600,
+      "sha256": "8f43b98515bd3d78fe983d89e2f6de4418e7381d793c04a3782d78a3b6faaa3f"
+    },
+    {
+      "name": "screens/home-vision-20261223/projects-desktop.webp",
+      "length": 158692,
+      "sha256": "72262e84451df72668fac4dc0febf8fc2801e456d8ab2f4b33f9bee80901122c"
+    },
+    {
+      "name": "screens/home-vision-20261223/projects-light-desktop.webp",
+      "length": 156570,
+      "sha256": "5f273b367d1299fcdae7a45cb9e4a2dd1b8ca94c9da0f6fdbbc168d4d64250d1"
+    },
+    {
+      "name": "screens/home-vision-20261223/projects-light-phone.webp",
+      "length": 67054,
+      "sha256": "1c4cc459046b00578044e36b438ec7c18f176f7b0bc2a38b04f52452af9ac66b"
+    },
+    {
+      "name": "screens/home-vision-20261223/projects-light-tablet.webp",
+      "length": 111612,
+      "sha256": "d2eaa39c451645cb7e6826500eb1d7763c192e982b9a65444848b772533aac27"
+    },
+    {
+      "name": "screens/home-vision-20261223/projects-phone.webp",
+      "length": 65044,
+      "sha256": "951c00ac21cccacf5c6402d08177c122547a4db83238ce9c97a844d2e3ba0993"
+    },
+    {
+      "name": "screens/home-vision-20261223/projects-tablet.webp",
+      "length": 112046,
+      "sha256": "3959569175ed4f6a96280f1767b9d580c3e16e05ad0ceb63b6213e7ec66831bf"
+    },
+    {
+      "name": "screens/home-vision-20261223/publicInvoice-desktop.webp",
+      "length": 77214,
+      "sha256": "9fad6710e466914ea611b8facac59cc78191f908a6b731776f5bc013bdbe372d"
+    },
+    {
+      "name": "screens/home-vision-20261223/publicInvoice-phone.webp",
+      "length": 86254,
+      "sha256": "3647c6f07a3dc151e38f1b6f499a3fa77d0df94d7ac14cdcd1e88f1a91f6da43"
+    },
+    {
+      "name": "screens/home-vision-20261223/publicInvoice-tablet.webp",
+      "length": 83836,
+      "sha256": "f3681266500eeb560dcec246109827f9fb6731f0e7a8c9197838b32eab55e4b8"
+    },
+    {
+      "name": "screens/home-vision-20261223/quote-dark-desktop.webp",
+      "length": 107884,
+      "sha256": "c24121408093227b59c26c288337180cafbca4947a6e4eb2d307931006c18fa9"
+    },
+    {
+      "name": "screens/home-vision-20261223/quote-dark-phone.webp",
+      "length": 67950,
+      "sha256": "1aa241e90fd7ddc4f7ec3ca6ae98363cf2309c8fafde5147671fe8e18b6a472f"
+    },
+    {
+      "name": "screens/home-vision-20261223/quote-dark-tablet.webp",
+      "length": 87034,
+      "sha256": "10aab21891ca01ff408dcf9d21c0a5a5a420bc537cb7804231cbb812ccc06c90"
+    },
+    {
+      "name": "screens/home-vision-20261223/quote-desktop.webp",
+      "length": 122842,
+      "sha256": "ecebfdd040a7147e24af413b1c2aa3ecd51f2c5c9dd498f73475ea288d4a40f9"
+    },
+    {
+      "name": "screens/home-vision-20261223/quote-light-desktop.webp",
+      "length": 122188,
+      "sha256": "24c36a2805211f950a5b0032d50d023639e4f17ccf488af5d9315afe845a40a6"
+    },
+    {
+      "name": "screens/home-vision-20261223/quote-light-phone.webp",
+      "length": 79350,
+      "sha256": "e9c4adece0d3b0e250ec4af364abd51efd76e14fc0d04ae861bf3aa47ced30cd"
+    },
+    {
+      "name": "screens/home-vision-20261223/quote-light-tablet.webp",
+      "length": 99488,
+      "sha256": "0200df038ecd65e6ce42a6d3c91f5d42129609c8fb582f6bf1fd7642bce6cc5b"
+    },
+    {
+      "name": "screens/home-vision-20261223/quote-phone.webp",
+      "length": 76898,
+      "sha256": "c217371be6cd45e27a299112f211c124f462721af2d28927b037c313f15b4c95"
+    },
+    {
+      "name": "screens/home-vision-20261223/quote-tablet.webp",
+      "length": 96902,
+      "sha256": "b58582b508b1273ddad9155fde992dd573a4ebd32c1c4bbb9b1f085722f363c0"
+    },
+    {
+      "name": "screens/home-vision-20261223/quoteNew-dark-desktop.webp",
+      "length": 33138,
+      "sha256": "22ecc1a4bd6b33d426bcc3717214f221f308fca988787378e6a19d88446e6a13"
+    },
+    {
+      "name": "screens/home-vision-20261223/quoteNew-dark-phone.webp",
+      "length": 38960,
+      "sha256": "ce8e8d2d81fef0fc46ed8aa240860117f11a137baa1d8e5d821bf30c1f8ab7b6"
+    },
+    {
+      "name": "screens/home-vision-20261223/quoteNew-dark-tablet.webp",
+      "length": 31618,
+      "sha256": "2b9c58f8ff7df29ada2e1b4f6a0c8a977911b5d1d26f35079955addd11a3aa4e"
+    },
+    {
+      "name": "screens/home-vision-20261223/quoteNew-desktop.webp",
+      "length": 39012,
+      "sha256": "8f88ad11da07427ed07dd23a87cf30510a3b110f05493d86b5bc68a4200c731e"
+    },
+    {
+      "name": "screens/home-vision-20261223/quoteNew-light-desktop.webp",
+      "length": 39986,
+      "sha256": "a4b98da6e842f112701ea28b1f322e736fddbe13756e220bf180e33a279e154f"
+    },
+    {
+      "name": "screens/home-vision-20261223/quoteNew-light-phone.webp",
+      "length": 47370,
+      "sha256": "20f65438a7d36ca22754f9890ce1a984ef9dde814f439bd949c6f20339a43914"
+    },
+    {
+      "name": "screens/home-vision-20261223/quoteNew-light-tablet.webp",
+      "length": 38430,
+      "sha256": "6d51dde137c94f4397fa7852f56dd4c9f9638cf8e5429bc77cb4a24c60e38c1d"
+    },
+    {
+      "name": "screens/home-vision-20261223/quoteNew-phone.webp",
+      "length": 46474,
+      "sha256": "930ac5eb75d5a80f2045ec8c7641f239a1480ce5b448b0d066dfbbd87af31dd4"
+    },
+    {
+      "name": "screens/home-vision-20261223/quoteNew-tablet.webp",
+      "length": 37112,
+      "sha256": "2383eab27797f9a13ccb400b204d64dc1e405019b0ecfcb5cb455d0bbeb056e9"
+    },
+    {
+      "name": "screens/home-vision-20261223/quotes-dark-desktop.webp",
+      "length": 121384,
+      "sha256": "b3ef303a7cd13cfc0ec863965c40e233fa514e2592be03f917e02ad774d78402"
+    },
+    {
+      "name": "screens/home-vision-20261223/quotes-dark-phone.webp",
+      "length": 63840,
+      "sha256": "0b577c1c3691c1a00b791ca3231103d25ce444485b63e3c0e10998f4b91e4420"
+    },
+    {
+      "name": "screens/home-vision-20261223/quotes-dark-tablet.webp",
+      "length": 70544,
+      "sha256": "133c160ea1b297a8775f18b27e6fa2b591a9c3bd9635d58e3fda89db2f5c0100"
+    },
+    {
+      "name": "screens/home-vision-20261223/quotes-desktop.webp",
+      "length": 144030,
+      "sha256": "44a0e9f795f0fb9ba7d47ec42580f0f10b90a4da59ed790507853bb5a0f4cfe4"
+    },
+    {
+      "name": "screens/home-vision-20261223/quotes-light-desktop.webp",
+      "length": 143422,
+      "sha256": "75ca200f959c76835b647d7a3ac84cca70666338935470ccb7221fbaee294045"
+    },
+    {
+      "name": "screens/home-vision-20261223/quotes-light-phone.webp",
+      "length": 78004,
+      "sha256": "b3b1a3ffaa61fa8fb2fc2804cfc31a28bd523a8586a5731e62f55fb8814f5493"
+    },
+    {
+      "name": "screens/home-vision-20261223/quotes-light-tablet.webp",
+      "length": 84278,
+      "sha256": "f9d56bf6a3c3a1a781b0dcebdb978d91bc89bfb03c96e6f6cf142f829032c5d7"
+    },
+    {
+      "name": "screens/home-vision-20261223/quotes-phone.webp",
+      "length": 75046,
+      "sha256": "ec47861eb94e033c32afe9d982244c2347f13c30a5da0f6f80c674b8766995e9"
+    },
+    {
+      "name": "screens/home-vision-20261223/quotes-tablet.webp",
+      "length": 82290,
+      "sha256": "be636c8269ecb09b1b91aaeb5f4e55b13ae1985f83385342269fa82233da3e00"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-backups-dark-desktop.webp",
+      "length": 89944,
+      "sha256": "bf311646d27a1885badf5f64e487fba256219152877238f703f9411a4778e991"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-backups-dark-phone.webp",
+      "length": 52566,
+      "sha256": "8dbd30f0022bc8da30c3621c7017994c72f37b39dbc1e4eb8a3dfb2cfa8cc575"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-backups-dark-tablet.webp",
+      "length": 42524,
+      "sha256": "4d787f5ff329ec4c2a99f698f3fc5d141962dad931f6c2b0d9dc89290cb84c42"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-backups-desktop.webp",
+      "length": 110000,
+      "sha256": "d0b076c8ddc1b75468b00119c70eef47fc567a18cfecae7aa664fa7cf0d8f2b1"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-backups-light-desktop.webp",
+      "length": 104684,
+      "sha256": "3beb672f7da6d6ac8dc6f120ad003bf5bfe5fbd7c47b15bda57e8675636e41c7"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-backups-light-phone.webp",
+      "length": 64748,
+      "sha256": "67ade986cf1027d7e673caebd181efeb0aac25440a14224582392179eb0ee934"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-backups-light-tablet.webp",
+      "length": 51698,
+      "sha256": "22a294b3c07b934c5cd9e316ffcd3aed298b510fac827cfd87ff9e01d72aa43e"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-backups-phone.webp",
+      "length": 64818,
+      "sha256": "77ecd095d172887ed88a602421b7c53c39350477d1fcd90cd8400d4cfa9ecf2e"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-backups-tablet.webp",
+      "length": 56710,
+      "sha256": "e56257c5231757754b42cb5ed250a64bf90e89bd3e7eb5c1969dbad8cb552018"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-branding-dark-desktop.webp",
+      "length": 113126,
+      "sha256": "f59f4405eff15dcfc7678943bd6a99e64a89d94654c26392e6424925c95a0ae6"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-branding-dark-phone.webp",
+      "length": 77788,
+      "sha256": "9f6ddc1210733ae1fd856a9c651f8fdb7b3c57a5a09b2f8a6726c488dc27a9fe"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-branding-dark-tablet.webp",
+      "length": 85174,
+      "sha256": "d3e9b2cb325a3767cbdd8c0ca41b52c60a3987c2c1ff87c1459ab7588c20f1c8"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-branding-desktop.webp",
+      "length": 133170,
+      "sha256": "f3dd050cfac7f613308d0218bb429cc378130345256b4d24a9f05b2b3b4ea304"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-branding-light-desktop.webp",
+      "length": 130606,
+      "sha256": "537c536e9b9058aa5eaf5878c34015a20c49f69cf325e34877f4d5f95fb41f00"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-branding-light-phone.webp",
+      "length": 98100,
+      "sha256": "18835afe0ddf7367cfd54790d9807546f26e970b27b05d787aed672025038a8c"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-branding-light-tablet.webp",
+      "length": 97362,
+      "sha256": "0f16e396379a3653b6e758d62d3c003f3c7d46dcc3e7786f516feca66bc0827e"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-branding-phone.webp",
+      "length": 92776,
+      "sha256": "ec7f9cbdd07976427c75a3683b4c5e01ae9032aa9e0b5b410113f40eee98d875"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-branding-tablet.webp",
+      "length": 95958,
+      "sha256": "e46ca70df232aababf896891816b9d8d9300d328c59af24782885aac07b655be"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-notifications-dark-desktop.webp",
+      "length": 117520,
+      "sha256": "27079105e9706576a5b26da374690f205d0f15ae689a9a8c12cdea99aad15848"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-notifications-dark-phone.webp",
+      "length": 82080,
+      "sha256": "d1e23a02fca4e90b07fec476ad008205c89e319436f66e7bb80397b2e68e757a"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-notifications-dark-tablet.webp",
+      "length": 78476,
+      "sha256": "07f86ef0cc60985f63ec6088e87256d19d3a4c1bfbe579f98b2e1c133fea1f58"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-notifications-desktop.webp",
+      "length": 144818,
+      "sha256": "0e56a456eab24227c28c9bbd87254ca5d1e9c0e5d08fe81e155f81e945c42ac1"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-notifications-light-desktop.webp",
+      "length": 139630,
+      "sha256": "5d4b47987b12e0e01defa210594ab585494768ef38c175545ed0ac9a6f4beea3"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-notifications-light-phone.webp",
+      "length": 105468,
+      "sha256": "4a9a288469177c04944f67e4d3d443c6e9c85d75feb8aa2cc00eb34d22642eab"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-notifications-light-tablet.webp",
+      "length": 95870,
+      "sha256": "88ab4db1c2465c42ab6cd28e2400556a8412281ad57f4577aa37590952d6be40"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-notifications-phone.webp",
+      "length": 98686,
+      "sha256": "2fb93c00633e90baa75cd4b0d83867d95d7e6a4afba21f020b5e7e4f42f01c57"
+    },
+    {
+      "name": "screens/home-vision-20261223/set-notifications-tablet.webp",
+      "length": 97684,
+      "sha256": "f13edaf87fc601674f8efb98de8359c46bbe12b5057ae48c998ee75fd4a1ffac"
+    },
+    {
+      "name": "screens/home-vision-20261223/settings-dark-desktop.webp",
+      "length": 156218,
+      "sha256": "13f372632b35e35b06302c630bde5793c6a97fa70c127dc3fc83f5c57159e49d"
+    },
+    {
+      "name": "screens/home-vision-20261223/settings-dark-phone.webp",
+      "length": 77414,
+      "sha256": "b3d113ec3f39182750c35b5018367d24110708f1effa72a14f0f39a5ebde9870"
+    },
+    {
+      "name": "screens/home-vision-20261223/settings-dark-tablet.webp",
+      "length": 115434,
+      "sha256": "3890497e6c6403acd70b1b072913147c1b7e5fa35039d587bbbe69a47cc3af94"
+    },
+    {
+      "name": "screens/home-vision-20261223/settings-desktop.webp",
+      "length": 186954,
+      "sha256": "f5c59eaeb059ecf8aff26904fd9456f0658412a9c2bedb81e7bf3c16a0e509d2"
+    },
+    {
+      "name": "screens/home-vision-20261223/settings-light-desktop.webp",
+      "length": 185174,
+      "sha256": "38ad253125627b5432f9af927656186eb9ca7b6ab2bb9a5f111614d92b815316"
+    },
+    {
+      "name": "screens/home-vision-20261223/settings-light-phone.webp",
+      "length": 95930,
+      "sha256": "ba02bf2e14848b4adb923fe7130866ef90a5d36399435bc621ecb03e88c7473b"
+    },
+    {
+      "name": "screens/home-vision-20261223/settings-light-tablet.webp",
+      "length": 138826,
+      "sha256": "5cf7555d1b8e73bce7dc49084d53c5ce0e8bb6c452b292797ea879c275ea6d3c"
+    },
+    {
+      "name": "screens/home-vision-20261223/settings-phone.webp",
+      "length": 92808,
+      "sha256": "dfe6eacf82d2997da54e2e8bb7e44cb46d575aecb5c758d33d41367de25a0434"
+    },
+    {
+      "name": "screens/home-vision-20261223/settings-tablet.webp",
+      "length": 141268,
+      "sha256": "aa7ece01e74c305c52c0a53ebd434269d3ac78ada242e661eaf4bb9fdeac1a16"
+    },
+    {
+      "name": "screens/home-vision-20261223/sharedQuote-dark-desktop.webp",
+      "length": 82608,
+      "sha256": "af1e5238b41a070c1bb801b51037be191a730a370fda97aeb5c41c43d180679b"
+    },
+    {
+      "name": "screens/home-vision-20261223/sharedQuote-dark-phone.webp",
+      "length": 69976,
+      "sha256": "d5725c5b61dc742a2bd3e3554ea20e2523b9085ef3972bb3cee10d9f10ceb0bd"
+    },
+    {
+      "name": "screens/home-vision-20261223/sharedQuote-dark-tablet.webp",
+      "length": 70562,
+      "sha256": "59831209d2bd938f3153467bc78eb68c56e051722242b817090a556599147054"
+    },
+    {
+      "name": "screens/home-vision-20261223/sharedQuote-desktop.webp",
+      "length": 89234,
+      "sha256": "fb73cca58812c729cb771b79d2b9d8e75bdfde59585849e4b669c437f81de121"
+    },
+    {
+      "name": "screens/home-vision-20261223/sharedQuote-light-desktop.webp",
+      "length": 89324,
+      "sha256": "0363d83504fce95b97ce4bde9f5d89efbd4b03cbb8931a28a3e55a62319e826c"
+    },
+    {
+      "name": "screens/home-vision-20261223/sharedQuote-light-phone.webp",
+      "length": 77130,
+      "sha256": "c59cd09ded49290f185c148f8c41f7c48ee57621d526ecf7f639127c2f0cba6f"
+    },
+    {
+      "name": "screens/home-vision-20261223/sharedQuote-light-tablet.webp",
+      "length": 73082,
+      "sha256": "ea56a51fa045054eef25f4bb93aaa12ad12a4addc2109b05b499106298dfed35"
+    },
+    {
+      "name": "screens/home-vision-20261223/sharedQuote-phone.webp",
+      "length": 75852,
+      "sha256": "6d15d35bbbd804c8ae6475e8adfd1a5a73136c65946744c624f6820c79011236"
+    },
+    {
+      "name": "screens/home-vision-20261223/sharedQuote-tablet.webp",
+      "length": 76194,
+      "sha256": "c791ce64843f2423353c03f668f7eae07a537f5ffd78a7ae8eba6a369811f55b"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-dark-desktop.webp",
+      "length": 97522,
+      "sha256": "4d7ac7a4f5c7004b8e75e60c6e529bf57a05498f8ef54a0365a33e3246acddc4"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-dark-phone-256.webp",
+      "length": 13056,
+      "sha256": "456f12f61f655a413b8c50123850087aa8252bec3b82fd6367f172e7746e3663"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-dark-phone-480.webp",
+      "length": 27658,
+      "sha256": "60ce1f5bceb74b5bc7df470a22f5f3e2ceb8fd9e27305089e5a57650c66abbc9"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-dark-phone.webp",
+      "length": 57044,
+      "sha256": "edfc0b56a1220dc1febc0f7d139388c5a29ccef0bb0e1e198c1bf4f91b53dcbf"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-dark-tablet.webp",
+      "length": 65350,
+      "sha256": "6145ea02c4b6d2bf019f7821c2ace0276a329d3478315e9de75f96e3e68f470a"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-desktop.webp",
+      "length": 115502,
+      "sha256": "a1dbdf45b15cfb312dbf3c539b6d76c898d21a12a9e05978222354865ce3fe5c"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-light-desktop.webp",
+      "length": 111868,
+      "sha256": "01213f44b1a7a3ba4b33c04c0f42d2ad510161a7d076687c6b257156b389faab"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-light-phone-256.webp",
+      "length": 13460,
+      "sha256": "562d9887c81cd21eb40e7ad4054dce3e77bdc040e55636f6eeba6801d5645bbf"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-light-phone-480.webp",
+      "length": 30394,
+      "sha256": "de174e386f1c54333c5769702034ad3a200513e38b5e2eea8827010c5ab43b99"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-light-phone.webp",
+      "length": 68620,
+      "sha256": "1fc319b7d049beb11e5b03842701984bb46afa47f2c9c7a237d703c440592f0b"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-light-tablet.webp",
+      "length": 78112,
+      "sha256": "e451b29d11a60832847384d7525a0e6bea25e9e859e4f1648cfdc891c7e95031"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-phone-256.webp",
+      "length": 14258,
+      "sha256": "bbff92c58101785b0c2df577f6210ebe44de22a49bdcba2ff2c3109ae3023c54"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-phone-480.webp",
+      "length": 31428,
+      "sha256": "3c025d5c6d3821f0e1ef564b5fd0e3c100e137caaae7922931810010d7d6b0be"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-phone.webp",
+      "length": 69304,
+      "sha256": "ce55992fc4dfbcc6d11d2b67afab6dc19a61823eae5f3260f6bd7cd86223c790"
+    },
+    {
+      "name": "screens/home-vision-20261223/shoot-tablet.webp",
+      "length": 82788,
+      "sha256": "e3a26ae6d4c3fe6b0afdd6f7b4672c745aae6b1c003f1fb7c64567d1e676c9d7"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-dark-desktop-1440.webp",
+      "length": 50076,
+      "sha256": "4e86607ce8a79be798374e23c2a8d109e377d84a6e2e70f0c6fab520ff0087ca"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-dark-desktop-480.webp",
+      "length": 11990,
+      "sha256": "932e65c2fb1e1817e874831677bd9a8761cdc6e206ad7c788b229d2faf1c2576"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-dark-desktop-960.webp",
+      "length": 28556,
+      "sha256": "321fc376496ee59fdff1f8c506c061bbdd0072e461c963a5c1084b10f61348c0"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-dark-desktop.webp",
+      "length": 96602,
+      "sha256": "485109b0960255df6f17f8bda186eb7c63f17a92e4f38aa91566f2bcf433665f"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-dark-phone.webp",
+      "length": 74856,
+      "sha256": "302546ffe090a454e989a569448ebdf1dd2ccc1834776886af1a1b453f8ba584"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-dark-tablet.webp",
+      "length": 83200,
+      "sha256": "d091843dfd2ec8854c788e6d1225a594b86d3e624bef8a9ee20af47be4466de3"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-desktop-1440.webp",
+      "length": 56634,
+      "sha256": "933a2716b989a65404d77975c0a5bcb1d1cc3a794bcd703b6c6289a097e7a54a"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-desktop-480.webp",
+      "length": 13382,
+      "sha256": "5ad0c3da60c94effd52817c250b6dfc12d4cab2a8143ae28594b9abec056a664"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-desktop-960.webp",
+      "length": 32646,
+      "sha256": "ba146a59b386297e631f32234bb15cd5789a39e06ad78b47b4796b27ace9cb54"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-desktop.webp",
+      "length": 106924,
+      "sha256": "6fb361e0efa376ca10400310ce0c372179db2f8a10e048b28de1439ccbf228b5"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-light-desktop-1440.webp",
+      "length": 53364,
+      "sha256": "b5a0192dce3566929fa2e7e828011353d0232196c8d3ac1743d102ef8a61088e"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-light-desktop-480.webp",
+      "length": 12376,
+      "sha256": "6c1b64929e77063158e77bcac37b6544f3f57ca7416140e0846069668de1f7bb"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-light-desktop-960.webp",
+      "length": 30026,
+      "sha256": "d098e8218b6809a73b6c04d6600bdf81c32dd3ecb2472627af59f3e53463be25"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-light-desktop.webp",
+      "length": 106888,
+      "sha256": "dc5da15f48afb7d2730618c8b5c1791b5964284d2ba0bc1e4da714f45e9bc8ac"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-light-phone.webp",
+      "length": 84056,
+      "sha256": "7128c65703408bae67c86ebe9c6184b194494ff2b4cd38a3590e43fc8be97e03"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-light-tablet.webp",
+      "length": 93284,
+      "sha256": "aa793267cde65a72c4979f2c87f8c35257197fb6f7479ae4f179e96f5832919f"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-phone.webp",
+      "length": 82180,
+      "sha256": "555129b25b820efea7d52428e12a153511dc2b21c6c9ba926ae72b9cd12791a2"
+    },
+    {
+      "name": "screens/home-vision-20261223/smartLink-tablet.webp",
+      "length": 94430,
+      "sha256": "e423538cf1faffff7af55bc3e20a631c3500e8950f88a16e7e784301fd16957b"
+    },
+    {
+      "name": "screens/home-vision-20261223/support-dark-desktop.webp",
+      "length": 91914,
+      "sha256": "5d31dd3304158390329d0800f7f1bf875754f962fccb4d7abe4f1b2de0a07298"
+    },
+    {
+      "name": "screens/home-vision-20261223/support-dark-phone.webp",
+      "length": 57800,
+      "sha256": "0964e8c68e1f84ccaa27eea737b85592e7dd8d0214b7fb74ee3c6f78b20e2b7c"
+    },
+    {
+      "name": "screens/home-vision-20261223/support-dark-tablet.webp",
+      "length": 52150,
+      "sha256": "be692d22baf25878ea63f7d7f89f93bbdf3255628551958fa3d84915575ccba5"
+    },
+    {
+      "name": "screens/home-vision-20261223/support-desktop.webp",
+      "length": 106872,
+      "sha256": "17bd8aee769cee2ae1f3d5fad2fa7fda613f9062beec24a0a5cf892760868cff"
+    },
+    {
+      "name": "screens/home-vision-20261223/support-light-desktop.webp",
+      "length": 107700,
+      "sha256": "33b3739ef656d39c08125370942627d54198afd480e767e80caeca7977bd265c"
+    },
+    {
+      "name": "screens/home-vision-20261223/support-light-phone.webp",
+      "length": 69404,
+      "sha256": "78464e8b27917783a62b05e3d1e49b74eb3c740b92effc286fcebfb724a11093"
+    },
+    {
+      "name": "screens/home-vision-20261223/support-light-tablet.webp",
+      "length": 62636,
+      "sha256": "74b80cd45ee129b7a8a96a09f53a7af9aeb32f33a18f4dc6f0952386722a37a5"
+    },
+    {
+      "name": "screens/home-vision-20261223/support-phone.webp",
+      "length": 70472,
+      "sha256": "223c257ba8d071d7f9008f4dcfbeca1fccf3371c95d863afa0487ce7ec012bf3"
+    },
+    {
+      "name": "screens/home-vision-20261223/support-tablet.webp",
+      "length": 63938,
+      "sha256": "fe8b30ed5f37121c76990dc7a1bfe9666cee12d5153d92359a813e562d91514b"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-dark-desktop.webp",
+      "length": 106142,
+      "sha256": "3a438b6566820f5ebde1e9fe04d0049ffe33c530b38bf0f1198977ff478d16e0"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-dark-phone.webp",
+      "length": 62362,
+      "sha256": "06b19ed8aeaa91199c920ba7dbff3fe2eaada24d02b0a92149e74551e939b767"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-dark-tablet-320.webp",
+      "length": 11442,
+      "sha256": "3c2ddbf676ca4f29ff9094f3122ac2be9d61e23dcb161a463c73503e6746b4c7"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-dark-tablet-560.webp",
+      "length": 24888,
+      "sha256": "c0eac84a2dc787168a458971da22a7fd019ffaf714e00180d98abc47d3713097"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-dark-tablet.webp",
+      "length": 77532,
+      "sha256": "df2310a09e68dacf5566f6dfefaffba5056f07d01e77db599591ddd2e4bc3933"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-desktop.webp",
+      "length": 124064,
+      "sha256": "a319edda8326a50e712b61b40e3ca2de3e9762829005685a33b6f60dc36e8447"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-light-desktop.webp",
+      "length": 124718,
+      "sha256": "02602dfe451ec37ed7bbe0d76e9d59b12a933e6fdbe5331667ba6c25aecae776"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-light-phone.webp",
+      "length": 79326,
+      "sha256": "414d20d6a6de60153f4ae5a5ae50e735d06251063d3a347922e837ee634e6ffc"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-light-tablet-320.webp",
+      "length": 12210,
+      "sha256": "151ea84be41b7ba3cb6b3d9a96d2c15dd8db5a5b5642ab677b0a6793d425614c"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-light-tablet-560.webp",
+      "length": 27982,
+      "sha256": "ec85d665ce60ac55cb06636fd24a493fc0dd02a3332580b883a43c96e5b2db66"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-light-tablet.webp",
+      "length": 94302,
+      "sha256": "229e088bddab91f20c1d0ed02eedbf58d3a15005268ecb81efc3802a8589be37"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-phone.webp",
+      "length": 74154,
+      "sha256": "5923e790786034a08e061e5784c831f4d3c8b9c6127d0d2f8c1cb658111fab26"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-tablet-320.webp",
+      "length": 13132,
+      "sha256": "248e0dd727a29e647fd094c64835435afe064015028bf402400f2ee7e7a472c4"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-tablet-560.webp",
+      "length": 28618,
+      "sha256": "5cbe7886fca9be22f85a4b46c4856de66d39562f11defb761d99cf0220f636b9"
+    },
+    {
+      "name": "screens/home-vision-20261223/tasks-tablet.webp",
+      "length": 92104,
+      "sha256": "cd49edf9fbfa5b4d8aabe64fd20f22cf15eb3880e510624a096d03179a594b01"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-chat-dark-desktop.webp",
+      "length": 157318,
+      "sha256": "5161870072cc99f6577db508ed54fec623ae051b5210f4b54c230749f091d62c"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-chat-dark-phone.webp",
+      "length": 105890,
+      "sha256": "672677191c444df51ee69daf3b916d4e54d53be84cb379aaf9905a942fede8fc"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-chat-dark-tablet.webp",
+      "length": 119238,
+      "sha256": "512e196a23251f99f5c93c89228895c0a7920b8c12f3a03cd322115f2b4a3028"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-chat-desktop.webp",
+      "length": 175176,
+      "sha256": "ed5566012bad0beecdb6999794caf224f7d6f0d5e70a893dc852474b64ca3169"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-chat-light-desktop.webp",
+      "length": 171040,
+      "sha256": "db3653ebbd24de1546b6692eb5ced94e63202bda68287397c8366f6dd238b556"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-chat-light-phone.webp",
+      "length": 99784,
+      "sha256": "2dec1cb4a286ec63f0ffc62d13b84251a939e179d693f3740e42d64b80af261a"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-chat-light-tablet.webp",
+      "length": 130642,
+      "sha256": "08ac7ec4abaf1a30710995293b7c6a480fab5ac1745f85653982859a06a95271"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-chat-phone.webp",
+      "length": 112784,
+      "sha256": "6eb6b440df92a4a7435779a269885b3bd5584fc9031130316ddb046ac128c600"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-chat-tablet.webp",
+      "length": 134988,
+      "sha256": "01aedfa8b399aa55db50a60cf6bd0f1cde6cf035bd0949a0ba8b84772b8cc402"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-dark-desktop.webp",
+      "length": 106938,
+      "sha256": "5f3aaaef445e48cbff62732848ef1c59e71025c685d45da3ef11b73f955f8a1d"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-dark-phone.webp",
+      "length": 58870,
+      "sha256": "7e091f69a0285502341b23bd6c5654f15e3a868930cfdd674384f7c0d833c604"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-dark-tablet.webp",
+      "length": 82294,
+      "sha256": "8a124fbea98f85faf2e885725581ed78b9b8018b6e5bdfc82681fa7b75798c30"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-desktop.webp",
+      "length": 129532,
+      "sha256": "449a4fbe2ba225edd15561a94c4863e1a2f08397c810af2249141d85de8fa465"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-light-desktop.webp",
+      "length": 122768,
+      "sha256": "4c818ac47a8e649496982af12924bb9cdb98692281b500d2fb916ca8dd5c529b"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-light-phone.webp",
+      "length": 70680,
+      "sha256": "87dd471284a5ff8d1311ff172afefda2aab935459f69cdabe110d6775d648305"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-light-tablet.webp",
+      "length": 95578,
+      "sha256": "e294eed7712567ba5b74ff6129d927be3edf72ec5cb363415d80410fa7d67c6c"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-phone.webp",
+      "length": 71124,
+      "sha256": "90148070a5cf6c9cc0b93a32353c5610d0079ae8d630c6f01774f275f77c780e"
+    },
+    {
+      "name": "screens/home-vision-20261223/team-tablet.webp",
+      "length": 101102,
+      "sha256": "35d8239477ae13e352d3606ec12b4dd96bf096e1c58fd801afe497fca6ffa6fd"
+    },
+    {
+      "name": "screens/home-vision-20261223/whatsapp-dark-desktop.webp",
+      "length": 77494,
+      "sha256": "8804827bbf1bed9af6a85c2f07283f1ab2397f0c093f8a147308309feb7decd6"
+    },
+    {
+      "name": "screens/home-vision-20261223/whatsapp-dark-phone.webp",
+      "length": 49162,
+      "sha256": "33529c9daeced0c505e9b001f095ee63578215f89158e532295c4b97f0c74d80"
+    },
+    {
+      "name": "screens/home-vision-20261223/whatsapp-dark-tablet.webp",
+      "length": 41068,
+      "sha256": "c12723cc24693a1be1154705a6580d5853068786390b37fff35db9487140403a"
+    },
+    {
+      "name": "screens/home-vision-20261223/whatsapp-desktop.webp",
+      "length": 95954,
+      "sha256": "781d4c24eee2d2c0e32832943f21b8aeb3fd66391c867f66e43685f489f46f2b"
+    },
+    {
+      "name": "screens/home-vision-20261223/whatsapp-light-desktop.webp",
+      "length": 90580,
+      "sha256": "08db1149a165902688c6366a168c989310c8d6a0aa3eb8be25359cb193bba32a"
+    },
+    {
+      "name": "screens/home-vision-20261223/whatsapp-light-phone.webp",
+      "length": 59932,
+      "sha256": "267557e59ba9c4a91b0530eed5ac4c4d050ad32e41308408c22a4e9881f49235"
+    },
+    {
+      "name": "screens/home-vision-20261223/whatsapp-light-tablet.webp",
+      "length": 49378,
+      "sha256": "5c9eacd4940f41429b8202bac970113f31f6329608c304ac6fd46043b1fbb81a"
+    },
+    {
+      "name": "screens/home-vision-20261223/whatsapp-phone.webp",
+      "length": 61360,
+      "sha256": "3b8b474e6ab7f302f3e318acdc030c079b655e9a8b0969549b85c611b54728f8"
+    },
+    {
+      "name": "screens/home-vision-20261223/whatsapp-tablet.webp",
+      "length": 55058,
+      "sha256": "f85f896564ef3a438d012e0fcd9498b0e128735aa7eeea9fa58aceffe71d35aa"
+    }
+  ]
+}
