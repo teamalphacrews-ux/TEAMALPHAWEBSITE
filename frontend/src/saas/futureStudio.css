@@ -1,0 +1,44 @@
+@media(prefers-reduced-motion:no-preference) {
+  html:has(.xh[data-vision-public=home]) { scroll-behavior:smooth; }
+  .fx-hero-copy>* { animation:fx-rise .78s cubic-bezier(.18,.77,.2,1) backwards; }
+  .fx-hero-copy h1 { animation-delay:.06s; }
+  .fx-hero-copy p { animation-delay:.13s; }
+  .fx-hero-copy .fx-hero-actions { animation-delay:.2s; }
+  @keyframes fx-rise { from { opacity:.18; transform:translateY(28px); } }
+  .fx-intro .fx-aurora { transform:translateY(calc(var(--sweep,0)*-26%)) scale(calc(1 + var(--sweep,0)*.22)); }
+  .fx-hero-copy { transform:translateY(calc(var(--sweep,0)*42px)); }
+  .fx-cta,.fx-cta svg,.fx-signature svg,.fx-text-link svg { transition:transform .35s var(--site-ease); }
+  .fx-cta:hover { transform:translateY(-3px); }
+  .fx-cta:hover svg,.fx-signature a:hover svg { transform:translateY(3px); }
+  .fx-text-link:hover svg,.fx-ending .fx-cta:hover svg { transform:translate(2px,-2px); }
+  .xh[data-vision-public=home] :is(.fx-title span,.fx-description,.fx-kicker,.fx-art,.xh-capture,.xh-plans article,.xh-split,.xh-docs a,.xh-plan-heading) {
+    --off:calc(1 - var(--enter,1) - var(--leave,0));
+    translate:0 calc(var(--off)*var(--lift,35px));
+    opacity:clamp(.2,calc(.3 + (var(--enter,1) - var(--leave,0))*1.07),1);
+  }
+  .fx-title span:last-child,.xh-plans article:nth-child(2),.xh-docs a:nth-child(2) { --lift:56px; }
+  .fx-art,.xh-plans article:nth-child(3),.xh-docs a:nth-child(3),.fx-description { --lift:76px; }
+  .fx-spotlight {
+    transform:perspective(1200px) rotateY(calc(var(--direction,1) * (1 - var(--enter,1) + var(--leave,0)) * 7deg));
+  }
+  .fx-chapter[data-flipped=true] .fx-spotlight { --direction:-1; }
+  .fx-ending .fx-aurora { transform:translateY(calc((1 - var(--enter,1))*22%)); }
+}
+.fx-devices { position:relative; }
+.fx-other-devices { display:none; }
+@media(min-width:900px) {
+  .fx-devices { padding-block:8%; }
+  .fx-other-devices { display:block; }
+  .fx-other-devices img {
+    position:absolute; width:84%; height:auto; top:15%; right:4%; border-radius:4% / 6%;
+    border:5px solid #070a19; box-shadow:0 0 0 1px #b5c7ff70,var(--fx-shadow);
+  }
+  .fx-other-devices img:last-child { width:42%; right:0; top:auto; bottom:8%; border-radius:7% / 5%; }
+  .fx-devices .sx-phone-body-size { width:34%; margin:22% auto 0 0; }
+  @media(prefers-reduced-motion:no-preference) {
+    .fx-other-devices img:first-child { transform:perspective(1000px) rotateX(calc((1 - var(--enter,1))*16deg)) translateY(calc((1 - var(--enter,1))*12%)); }
+    .fx-other-devices img:last-child { transform:translateX(calc((var(--enter,1) - 1)*32%)); }
+    /* Animate only the handset. Moving the full row pushes its video control past the viewport. */
+    .fx-devices .sx-phone-body-size { transform:translateX(calc((1 - var(--enter,1))*53%)); }
+  }
+}

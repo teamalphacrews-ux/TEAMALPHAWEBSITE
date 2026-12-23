@@ -11,9 +11,9 @@ import * as policies from '../src/saas/productPolicies.js';
 
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../src/saas/ProductHelpPage.jsx', import.meta.url), 'utf8');
-const { code } = transformSync(source, { loader: 'jsx', jsx: 'automatic', format: 'cjs' });
+const { code } = transformSync(source, { loader: 'jsx', jsx: 'automatic', format: 'cjs', define: { 'import.meta.env.VITE_STUDIO_DEPLOYMENT': JSON.stringify('commercial') } });
 const module = { exports: {} };
-const imports = { './HomeOpening': { HomeBrand: () => null }, './productLinks': links, './productPolicies': policies };
+const imports = { './VisionAppearance': { VisionAppearance: () => null }, './HomeOpening': { HomeBrand: () => null }, './productLinks': links, './productPolicies': policies };
 runInNewContext(code, {
   module, exports: module.exports,
   require: name => name.endsWith('.css') ? {} : imports[name] ?? require(name),

@@ -122,9 +122,9 @@ export const workflows = [
 export function workflowContent(page, escape) {
   const next = workflows.find(item => item.path === page.more);
   const { example } = page;
-  const capture = homeImage(page.screen, page.phoneFirst ? 'phone' : 'desktop');
+  const capture = homeImage(page.screen, page.phoneFirst ? 'phone' : 'desktop', 'vision');
   const brand = '<a class="wf-brand" href="/"><img width="36" height="36" alt="" src="/assets/studio-x-os/symbol-color-144-20261108.webp">Studio X OS</a>';
-  return `<header>${brand}<a class="wf-button" href="/signup">Get started</a></header>
+  return `<header>${brand}<!--appearance--><a class="wf-button" href="/signup">Get started</a></header>
   <main>
     <div class="wf-opening">
       <div>
@@ -138,7 +138,7 @@ export function workflowContent(page, escape) {
       </div>
       <figure class="${page.phoneFirst ? 'wf-phone' : 'wf-screen'}"><a href="${capture}">
         <picture>
-          <source media="(max-width: 660px)" srcset="${homeImage(page.screen, 'phone')}" width="393" height="852">
+          <source media="(max-width: 660px)" srcset="${homeImage(page.screen, 'phone', 'vision')}" width="393" height="852">
           <img width="${page.phoneFirst ? 393 : 1440}" height="${page.phoneFirst ? 852 : 900}" fetchpriority="high" src="${capture}" alt="${escape(page.alt)}">
         </picture>
       </a><figcaption>Sample studio · Open full ${page.phoneFirst ? 'phone' : 'desktop'} view</figcaption></figure>

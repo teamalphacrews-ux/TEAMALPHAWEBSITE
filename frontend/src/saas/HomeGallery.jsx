@@ -1,9 +1,20 @@
-import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Maximize2, Moon, Monitor, Smartphone, Sun, Tablet, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { homeImage, screenGroups, screens } from './homeScreens';
-import useHydrated from './useHydrated';
+import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Gift, ChevronDown, ChevronLeft, ChevronRight, Layers3, Maximize2, Moon, Monitor, Smartphone, Sun, Tablet, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { captureMode, commercialScreenGroups, hasVisionCapture, heroImageSet, homeImage, screenGroups as legacyGroups } from './homeScreens';
 import './homeGallery.css';
+import ProductFullPhoneCapture from './ProductFullPhoneCapture';
+import './clientPhoneDemo.css';
+import { ChapterTitle } from './FutureChapter';
+import useHydrated from './useHydrated';
 
+const commercial = import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial';
+const screenGroups = commercial ? commercialScreenGroups : legacyGroups;
+const screens = screenGroups.flatMap(([, items]) => items);
+const previewModes = {
+  vision: { icon: Layers3, label: 'default' },
+  light: { icon: Sun, label: 'light' },
+  dark: { icon: Moon, label: 'dark' },
+};
 const sizes = { desktop: [1440, 900], tablet: [820, 1180], phone: [393, 852] };
 const devices = { desktop: Monitor, tablet: Tablet, phone: Smartphone };
 const autoDevice = () => window.innerWidth <= 640 ? 'phone' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
@@ -20,11 +31,13 @@ function useDevice() {
   return [device ?? (interactive ? autoDevice() : 'desktop'), setDevice];
 }
 
-function Capture({ src, title, device }) {
+function Capture({ src, srcSet, sizes: sourceSize, title, device, mode }) {
   const [failed, setFailed] = useState(false);
   const [width, height] = sizes[device];
+  const modeName = previewModes[mode] ? ' (' + previewModes[mode].label + ' mode)' : '';
   if (failed) return <button className="xh-retry" onClick={() => setFailed(false)}>Reload {title} preview</button>;
-  return <img width={width} height={height} loading="lazy" src={src} alt={title + ' on ' + device + ' in a sample studio'}
+  return <img width={width} height={height} loading="lazy" src={src} srcSet={srcSet} sizes={sourceSize}
+    alt={title + ' on ' + device + ' in a sample studio' + modeName}
     draggable={false} onError={() => setFailed(true)} />;
 }
 
@@ -53,13 +66,17 @@ export function Lightbox({ close, ...shot }) {
   </dialog>;
 }
 
-function Screen({ current, device, dark, step }) {
+function Screen({ current, device, mode = false, step }) {
   const [open, setOpen] = useState(false);
   const start = useRef(null);
   const [key, title] = current;
-  const shot = { src: homeImage(key, device, dark), device, title };
+  const shot = { src: homeImage(key, device, mode), device, title, mode };
+  const srcSet = heroImageSet(key, device, mode);
+  const captureSize = device === 'phone'
+    ? 'min(90vw, 315px)'
+    : '(max-width: 1024px) min(88vw, 720px), min(92vw, 1210px)';
   return <>
-    <div className="xh-capture" data-device={device} onTouchStart={event => {
+    <div className="xh-capture" data-scene="" data-device={device} onTouchStart={event => {
       start.current = event.touches.length === 1 ? event.touches[0] : null;
     }} onTouchEnd={event => {
       if (!step || !start.current || event.touches.length) return;
@@ -68,7 +85,7 @@ function Screen({ current, device, dark, step }) {
       if (Math.abs(delta) > Math.max(45, Math.abs(start.current.clientY - end.clientY) * 1.6)) step(Math.sign(delta));
       start.current = null;
     }}>
-      <Capture key={shot.src} {...shot} />
+      <Capture key={shot.src} {...shot} srcSet={srcSet} sizes={srcSet ? captureSize : undefined} />
       <button type="button" className="xh-expand" aria-label={'Expand ' + title + ' screenshot'} onClick={() => setOpen(true)}>
         <Maximize2 size={18} aria-hidden="true"/>
       </button>
@@ -77,32 +94,63 @@ function Screen({ current, device, dark, step }) {
   </>;
 }
 
-export function WorkspaceGallery() {
+export function WorkspaceSpotlight({ screen, pageMode }) {
+  const [device] = useDevice();
+  const current = screens.find(([id]) => id === screen);
+  return <div className="fx-spotlight">
+    <Screen current={current} device={device} mode={pageMode}/>
+  </div>;
+}
+
+export function WorkspaceGallery({ mode, onModeChange }) {
   const [index, setIndex] = useState(0);
   const [device, setDevice] = useDevice();
   // Old shared links opened the standalone preferences and reminders chapters.
   useEffect(() => {
     function openChapter() {
-      const key = { '#features': 'settings', '#reminders': 'set-notifications' }[location.hash];
+      const key = location.hash.startsWith('#tour-') ? location.hash.slice(6)
+        : { '#features': 'settings', '#reminders': 'set-notifications' }[location.hash];
       if (!key) return;
-      setIndex(screens.findIndex(([id]) => id === key));
-      document.getElementById('product-demo')?.scrollIntoView();
+      const target = screens.findIndex(([id]) => id === key);
+      if (target < 0) return;
+      setIndex(target);
+      document.getElementById('workflow')?.scrollIntoView();
     }
+    // Back/forward and re-selecting the current link must both restore its screen.
+    const reselect = event => {
+      if (event.target.closest?.('a[href^="#tour-"]')?.hash === location.hash) openChapter();
+    };
     openChapter();
     window.addEventListener('hashchange', openChapter);
-    return () => window.removeEventListener('hashchange', openChapter);
+    document.addEventListener('click', reselect);
+    return () => {
+      window.removeEventListener('hashchange', openChapter);
+      document.removeEventListener('click', reselect);
+    };
   }, []);
-  const [night, setNight] = useState(false);
   const current = screens[index];
   const [key, title, caption] = current;
   const canSwitch = key !== 'publicInvoice';
-  const dark = night && canSwitch;
+  const appearance = commercial ? captureMode(key, mode) : mode === 'dark' && canSwitch;
+  const cycle = commercial && hasVisionCapture(key) ? ['vision', 'light', 'dark'] : ['light', 'dark'];
+  const activeMode = commercial ? appearance : (appearance ? 'dark' : 'light');
+  const nextMode = cycle[(cycle.indexOf(activeMode) + 1) % cycle.length];
+  const { icon: ModeIcon, label } = previewModes[nextMode];
+  const modeLabel = canSwitch ? 'Show ' + label + ' preview' : 'Uses document appearance';
   const step = amount => setIndex(i => (i + amount + screens.length) % screens.length);
 
   return <section className="xh-gallery xh-section" id="product-demo" aria-labelledby="xh-workspace">
     <div className="xh-wrap" id="for-photographers">
+      {commercial ? <div className="fx-centered" data-scene="">
+        <ChapterTitle headingId="xh-workspace" number="01" label="Uncompromising power"
+          title={['Not just a CRM.', 'A command centre.']}
+          description={['From your first enquiry to final delivery.', 'Every project, every client, every detail.']} />
+      </div> : <>
       <h2 id="xh-workspace">Inside the workspace.</h2>
-      <p className="xh-lead">See how a photography studio in India tracks enquiries, schedules shoots and delivers albums.</p>
+      <p className="xh-lead">See how a photography studio in India tracks enquiries, schedules shoots and delivers albums.</p></>}
+      {commercial && <div className="fx-targets" aria-hidden="true">
+        {screens.map(([id]) => <span key={id} id={'tour-' + id}/>)}
+      </div>}
       <div className="xh-tools" id="workflow">
         <div className="xh-chooser">
           <select aria-label="Choose a workspace screen" value={key} onChange={e => setIndex(screens.findIndex(([k]) => k === e.target.value))}>
@@ -115,10 +163,10 @@ export function WorkspaceGallery() {
           {Object.entries(devices).map(([name, Icon]) => <button key={name} type="button" title={name} aria-label={'Show ' + name + ' view'}
             aria-pressed={device === name} onClick={() => setDevice(name)}>{createElement(Icon, {size: 19})}</button>)}
         </div>
-        <button className="xh-tone" disabled={!canSwitch} aria-label={canSwitch ? 'Show ' + (dark ? 'light' : 'dark') + ' preview' : 'Uses document appearance'}
-          onClick={() => setNight(!night)}>{dark ? <Sun size={19}/> : <Moon size={19}/>}</button>
+        <button className="xh-tone" disabled={!canSwitch} aria-label={modeLabel} title={modeLabel}
+          onClick={() => onModeChange(nextMode)}><ModeIcon size={19}/></button>
       </div>
-      <Screen current={current} step={step} device={device} dark={dark}/>
+      <Screen current={current} step={step} device={device} mode={appearance}/>
       <div className="xh-caption">
         <p aria-live="polite" aria-atomic="true"><strong>{title}. </strong>{caption}</p>
         <div className="xh-advance">
@@ -127,16 +175,103 @@ export function WorkspaceGallery() {
           <button aria-label="Next screenshot" onClick={() => step(1)}><ChevronRight /></button>
         </div>
       </div>
+      {commercial && <div className="fx-highlights" role="group" aria-label="Featured screens">
+        {['overview','projects','quotes','calendar','team-chat','finance'].map(id => {
+          const dest = screens.findIndex(([screen]) => screen === id);
+          return <button key={id} type="button" aria-pressed={id === key}
+            onClick={() => {
+              setIndex(dest);
+              document.getElementById('workflow')?.scrollIntoView();
+            }}>{screens[dest][1]}</button>;
+        })}
+      </div>}
     </div>
   </section>;
 }
 
 const clientSteps = [
-  ['smartLink', 'Overview'], ['clientQuote', 'Quote'], ['clientInvoice', 'Invoice'],
-  ['clientPayments', 'Payments'], ['clientDelivery', 'Delivery'],
+  ['smartLink', 'Overview', 'overview'], ['clientQuote', 'Quote', 'quotation'],
+  ['clientInvoice', 'Invoice', 'invoice'], ['clientPayments', 'Payments', 'payments'],
+  ['clientDelivery', 'Delivery', 'delivery'],
 ];
 
-export function ClientGallery() {
+function ClientPhoneDemo({ pageMode, onModeChange }) {
+  const phone = useRef(null);
+  const [Demo, setDemo] = useState(null);
+  const [section, setSection] = useState('gift');
+  const [expanded, setExpanded] = useState(false);
+  const enter = useCallback(() => setSection('overview'), []);
+  const current = clientSteps.find(([, , id]) => id === section) || clientSteps[0];
+  const shot = { src: homeImage(current[0], 'phone', pageMode), title: current[1], device: 'phone', mode: pageMode };
+
+  // Keep the client UI out of the initial public bundle and static renderer.
+  // If it can't load, the existing five sample captures remain explorable.
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => import('./ClientPhoneScreen').then(module => {
+      if (!cancelled) setDemo(() => module.default);
+    }).catch(() => {
+      if (!cancelled) setSection(current => current === 'gift' ? 'overview' : current);
+    });
+    if (!window.IntersectionObserver) load();
+    else {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) {
+          observer.disconnect();
+          load();
+        }
+      }, { rootMargin: '500px' });
+      observer.observe(phone.current);
+      return () => { cancelled = true; observer.disconnect(); };
+    }
+    return () => { cancelled = true; };
+  }, []);
+
+  const select = id => {
+    setSection(id);
+    const bounds = phone.current.getBoundingClientRect();
+    if (bounds.top < 64 || bounds.bottom > window.innerHeight) {
+      phone.current.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    }
+  };
+
+  return <section className="xh-client xh-wrap xh-section fx-client-demo" id="smart-link" aria-labelledby="xh-client-title">
+    <div>
+      <div data-scene="">
+        <ChapterTitle headingId="xh-client-title" number="06" label="Client Smart Link"
+          title={['One smart link.', 'An extraordinary', 'experience.']}
+          description={[Demo && section === 'gift' ? 'Tap the gift to see what Anika and Rohan receive.' : 'See the Smart Link Anika and Rohan receive.',
+            'Explore their wedding quote, invoice, payment schedule and delivery updates.']}/>
+      </div>
+      <div className="xh-steps" role="group" aria-label="Client Smart Link views">
+        {clientSteps.map(([key, name, id]) =>
+          <button key={key} type="button" aria-pressed={section === id} onClick={() => select(id)}>{name}</button>)}
+      </div>
+      <p className="fx-demo-caption">Sample project · No sign-in or payment required</p>
+    </div>
+    <div className="fx-demo-stage" data-scene="">
+      <div className="fx-demo-frame" id="client-demo" ref={phone}>
+        <ProductFullPhoneCapture framed="always" capture={{ ...shot, theme: pageMode }} className="fx-demo-phone">
+          {Demo ? <Demo section={section} onSection={setSection} onEnter={enter}
+            mode={pageMode} onModeChange={onModeChange}/> : <Capture key={shot.src} {...shot}/>}
+        </ProductFullPhoneCapture>
+      </div>
+      <div className="fx-demo-tools">
+        {Demo && section !== 'gift' &&
+          <button type="button" onClick={() => select('gift')}><Gift size={17} aria-hidden="true"/>Replay gift</button>}
+        {section !== 'gift' && <button type="button" aria-label={'Expand ' + shot.title + ' screenshot'}
+          onClick={() => setExpanded(true)}><Maximize2 size={16} aria-hidden="true"/>Enlarge {shot.title.toLowerCase()}</button>}
+      </div>
+    </div>
+    {expanded && <Lightbox {...shot} close={() => setExpanded(false)}/>}
+  </section>;
+}
+
+export function ClientGallery(props) {
+  return commercial ? <ClientPhoneDemo {...props}/> : <LegacyClientGallery/>;
+}
+
+function LegacyClientGallery() {
   const [device] = useDevice();
   const [index, setIndex] = useState(() => clientSteps.findIndex(([id]) => id === 'clientPayments'));
   const step = n => setIndex(i => (i + n + clientSteps.length) % clientSteps.length);
@@ -148,6 +283,6 @@ export function ClientGallery() {
         {clientSteps.map(([key, name], i) => <button key={key} aria-pressed={i === index} onClick={() => setIndex(i)}>{name}</button>)}
       </div>
     </div>
-    <Screen current={clientSteps[index]} step={step} device={device === 'desktop' ? 'tablet' : 'phone'} dark={false}/>
+    <Screen current={clientSteps[index]} step={step} device={device === 'desktop' ? 'tablet' : 'phone'}/>
   </section>;
 }

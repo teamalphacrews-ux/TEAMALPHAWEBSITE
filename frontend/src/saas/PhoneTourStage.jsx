@@ -89,7 +89,7 @@ export default function PhoneTourStage({ screens, selected, theme, expanded }) {
           return <div key={slot === 0 ? 'front' : 'incoming'} className={'sx-phone-turn-face ' + (outgoing ? 'sx-turn-from' : 'sx-turn-to')}
             aria-hidden={outgoing || undefined}>
             {screen.id === 'overview'
-              ? <ProductTourOverview capture={capture} framed={frame} className="sx-tour-screenshot"
+              ? <ProductTourOverview key={capture.mode} capture={capture} framed={frame} className="sx-tour-screenshot"
                 active={!turn && !expanded} controlsHost={controls} />
               : <ProductFullPhoneCapture capture={capture} framed={frame} className="sx-tour-screenshot" loading="eager" />}
           </div>;

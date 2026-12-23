@@ -10,7 +10,7 @@ export default function usePhoneTourScroll(enabled, count, select) {
     if (!enabled) return;
     const track = runway.current;
     const panel = pin.current;
-    const header = track.closest('.sos-product, .xh')?.querySelector('.sos-header, .xh-bar');
+    const header = track.closest('.sos-product, .xh')?.querySelector('.sos-header, .xh-bar, .fx-head');
     let inset = 0;
     let selected = 0;
     let timer = 0;

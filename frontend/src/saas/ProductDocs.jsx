@@ -1,5 +1,6 @@
+import { VisionAppearance } from './VisionAppearance';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Menu, Moon, Search, Sun, X, Rocket, Users, Files, CalendarDays, Building2, MessagesSquare, LifeBuoy, Link2 } from 'lucide-react';
 import { workflowLinks } from './workflowLinks';
 import { guideMetadata } from './guideSearch';
 import { DOC_CATEGORIES, guidesForDeployment } from './productDocsContent';
@@ -7,6 +8,18 @@ import { IS_COMMERCIAL_DEPLOYMENT } from './release';
 import { PRODUCT_SCREENSHOTS } from './productScreenshotCatalog';
 import './productDocs.css';
 import './commercialPublicSurface.css';
+import './visionWebsite.css';
+import './visionGuides.css';
+
+const categoryIcons = {
+  start: Rocket, clients: Users, documents: Files, operations: CalendarDays,
+  studio: Building2, communication: MessagesSquare, recovery: LifeBuoy, client: Link2,
+};
+
+function GuideIcon({ category }) {
+  const Icon = categoryIcons[category] || BookOpen;
+  return IS_COMMERCIAL_DEPLOYMENT ? <Icon className="docs-section-icon" size={24} aria-hidden="true" /> : null;
+}
 
 const DOC_GUIDES = guidesForDeployment(IS_COMMERCIAL_DEPLOYMENT);
 const screenshotThemeKey = 'studio-x-os-docs-screenshot-theme';
@@ -138,17 +151,18 @@ export default function ProductDocs({ pathname }) {
   const example = IS_COMMERCIAL_DEPLOYMENT && guide && Object.values(workflowLinks).find(item => item.guides.includes(guide.slug));
   const related = guide ? [...new Set(guide.related || [])].map(item => guideBySlug.get(item)).filter(item => item && item.slug !== guide.slug) : [];
 
-  return <div className="studio-docs" data-docs-view={isHub ? 'hub' : guide ? 'guide' : 'not-found'}>
+  return <div className="studio-docs" data-vision-public={IS_COMMERCIAL_DEPLOYMENT ? 'guides' : undefined} data-docs-view={isHub ? 'hub' : guide ? 'guide' : 'not-found'}>
     <a className="docs-skip" href="#docs-main">Skip to guide content</a>
     <header className="docs-header"><div className="docs-header-inner">
       <div className="docs-header-identity"><a className="docs-brand" href={homeHref} aria-label="Studio X OS home"><img src={docsLogo} alt="Studio X OS" width="640" height="213" decoding="async" /></a><a className="docs-wordmark" href={base} aria-current={isHub ? 'page' : undefined}>Guides</a></div>
+      {IS_COMMERCIAL_DEPLOYMENT && <VisionAppearance />}
       <nav className="docs-header-links" aria-label="Guide navigation"><a href={base + '#docs-search'} onClick={openSearch}><Search size={16} aria-hidden="true" />Search guides</a><a href={homeHref}>Back to website<ArrowUpRight size={16} aria-hidden="true" /></a></nav>
       <button ref={menuButton} type="button" className="docs-menu-toggle" aria-label={menuOpen ? 'Close guide navigation' : 'Open guide navigation'} aria-controls="docs-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}</button>
     </div></header>
     <div className={'docs-layout' + (!isHub && guide ? ' has-article' : '')}>
       <aside id="docs-navigation" className={'docs-sidebar' + (menuOpen ? ' is-open' : '')}>
         <nav aria-label="Browse guides"><a className={'docs-all-guides' + (isHub && category === 'all' ? ' is-current' : '')} href={base} onClick={() => setMenuOpen(false)}><BookOpen size={17} aria-hidden="true" />All guides</a>
-          {isHub ? <div className="docs-category-filter" role="group" aria-label="Filter guides by category">{DOC_CATEGORIES.map(item => <button key={item.id} type="button" aria-pressed={category === item.id} onClick={() => chooseCategory(item.id)}><span>{item.title}</span><small>{DOC_GUIDES.filter(candidate => candidate.category === item.id).length}</small></button>)}</div> : DOC_CATEGORIES.map(item => <div className="docs-nav-group" key={item.id}><h2><a href={base + '?category=' + encodeURIComponent(item.id)} onClick={() => setMenuOpen(false)}>{item.title}</a></h2>{DOC_GUIDES.filter(candidate => candidate.category === item.id).map(candidate => <a key={candidate.slug} href={`${base}/${encodeURIComponent(candidate.slug)}`} aria-current={guide?.slug === candidate.slug ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{candidate.title}</a>)}</div>)}
+          {isHub ? <div className="docs-category-filter" role="group" aria-label="Filter guides by category">{DOC_CATEGORIES.map(item => <button key={item.id} type="button" aria-pressed={category === item.id} onClick={() => chooseCategory(item.id)}><GuideIcon category={item.id} /><span>{item.title}</span><small>{DOC_GUIDES.filter(candidate => candidate.category === item.id).length}</small></button>)}</div> : DOC_CATEGORIES.map(item => <div className="docs-nav-group" key={item.id}><h2><a href={base + '?category=' + encodeURIComponent(item.id)} onClick={() => setMenuOpen(false)}><GuideIcon category={item.id} />{item.title}</a></h2>{DOC_GUIDES.filter(candidate => candidate.category === item.id).map(candidate => <a key={candidate.slug} href={`${base}/${encodeURIComponent(candidate.slug)}`} aria-current={guide?.slug === candidate.slug ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{candidate.title}</a>)}</div>)}
         </nav>
         <a className="docs-sidebar-home" href={homeHref}>Studio X OS website<ArrowUpRight size={15} aria-hidden="true" /></a>
       </aside>
