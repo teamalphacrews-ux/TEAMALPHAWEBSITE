@@ -21,7 +21,7 @@ import { dashboardWork, taskIsOverdue } from '../../utils/dashboardData';
 import { buildOverviewGridLayout } from '../../utils/overviewGridLayout';
 import { recordDestination } from '../../utils/studioNavigation';
 import { leadStatusLabel } from '../components/studio/leadUtils';
-import { OverviewWelcome, BookingInsight, RhythmInsight, ActivityInsight, PipelineRings, WeekStrip } from '../components/overview/OverviewInsights';
+import OverviewWelcome from '../components/overview/OverviewWelcome';
 import OverviewDaySchedule from '../components/overview/OverviewDaySchedule';
 import OverviewNextActions from '../components/overview/OverviewNextActions';
 import CommercialWorkdesk, { WorkdeskHeader } from '../components/overview/CommercialWorkdesk';
@@ -205,10 +205,6 @@ function FullDashboard({ loginWelcome }) {
     { id: 'upcomingEvents', title: 'Upcoming events', value: summary.upcomingEvents, icon: CalendarDays, tone: 'rose', note: 'Shoots, meetings and more', path: '/admin/calendar' },
     { id: 'pendingTasks', title: 'Pending tasks', value: summary.pendingTasks, icon: Clapperboard, tone: 'amber', note: summary.overdueTasks ? summary.overdueTasks + ' overdue' : 'No overdue tasks', alert: summary.overdueTasks > 0, path: '/admin/post-production' },
   ];
-  const pipeline = overview?.pipeline || [];
-  const total = pipeline.reduce((sum, item) => sum + Math.max(0, Number(item.count) || 0), 0);
-  const bookedEnquiries = Math.max(0, Number(pipeline.find(item => item.status === 'Converted')?.count) || 0);
-  const conversion = total > 0 ? Math.round(bookedEnquiries / total * 100) : null;
   const work = dashboardWork(overview?.upcomingEvents, overview?.actionQueue, today, timezone);
   const tasks = work.tasks;
   const recoverableTasks = completedTasks;
@@ -226,9 +222,6 @@ function FullDashboard({ loginWelcome }) {
             <strong className="studio-metric-value">{formatWorkspaceNumber(metric.value, preferences)}</strong>
             <div className={'studio-metric-foot' + (metric.alert ? ' studio-metric-alert' : '')}><span>{overview ? metric.note : 'Awaiting studio data'}</span><ArrowUpRight size={14} /></div>
           </Link>{remove(metric.id, metric.title)}</div>])),
-    bookingMomentum: <BookingInsight insights={overview?.insights} loading={!overview && !error} conversion={conversion} total={total} booked={bookedEnquiries} remove={remove('bookingMomentum', 'Booking momentum')} />,
-    productionPulse: <RhythmInsight insights={overview?.insights} loading={!overview && !error} remove={remove('productionPulse', 'Studio rhythm')} />,
-    activityMap: <ActivityInsight insights={overview?.insights} loading={!overview && !error} remove={remove('activityMap', 'Activity map')} />,
     upcomingSchedule: <OverviewDaySchedule timezone={timezone} preferences={preferences} refreshKey={refreshKey} remove={remove('upcomingSchedule', 'Upcoming schedule')} />,
     actionQueue: (<section ref={element => taskControls.current.set('queue', element)} id="overview-work" tabIndex={-1} className="studio-card studio-action-card overview-workspace-card" aria-labelledby="overview-tasks-title" data-overview-card="actionQueue">
           <div className="studio-card-heading"><div><h3 id="overview-tasks-title" lang={preferences.language} dir="auto">{IS_COMMERCIAL_DEPLOYMENT && todayMode ? 'Up next for you' : t('Action queue')}<span className="studio-inline-count">{summary.pendingTasks ?? '—'}</span></h3><p className="studio-card-subtitle">{work.overdueTasks ? work.overdueTasks + ' overdue. Start with the earliest deadline.' : 'Your next tasks, ordered by deadline.'}</p></div><div className="overview-card-actions"><Link to="/admin/post-production">View all<ArrowUpRight size={14} /></Link>{remove('actionQueue', 'Action queue')}</div></div>
@@ -255,7 +248,6 @@ function FullDashboard({ loginWelcome }) {
             }) : !recoverableTasks.length && <div className="studio-empty"><CircleCheck size={26} /><span>{overview && !error ? 'You’re all caught up. No pending tasks.' : emptyLabel}</span></div>}
           </div>
         </section>),
-    enquiryPipeline: <PipelineRings pipeline={pipeline} loading={!overview && !error} unavailable={!overview && Boolean(error)} remove={remove('enquiryPipeline', 'Pipeline performance')} />,
     recentEnquiries: (<section className="studio-card studio-recent-card overview-workspace-card" aria-labelledby="overview-enquiries-title" data-overview-card="recentEnquiries">
           <div className="studio-card-heading"><div><h3 id="overview-enquiries-title" lang={preferences.language} dir="auto">{t('Recent enquiries')}</h3><p className="studio-card-subtitle">The latest conversations with your studio.</p></div><div className="overview-card-actions"><Link to="/admin/crm">View all<ArrowUpRight size={14} /></Link>{remove('recentEnquiries', 'Recent enquiries')}</div></div>
           {enquiries.length ? (
@@ -298,7 +290,7 @@ function FullDashboard({ loginWelcome }) {
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="ov-view-controls"><div role="group" aria-label="Overview view"><button type="button" aria-pressed={todayMode} onClick={()=>chooseView('today')}>Today</button><button type="button" aria-pressed={!todayMode} onClick={()=>chooseView('insights')}>Insights</button></div><div className="ov-view-tools">{!todayMode && visibleOrder.includes('actionQueue') && <a className="ov-phone-work-link" href="#overview-work">Jump to work<ArrowDown size={14} aria-hidden="true" /></a>}<Link className="studio-button ov-shoot-day-link" to="/admin/shoot-day" aria-label="Open Shoot day" title="Shoot day"><CalendarDays size={15}/><span>Shoot day</span></Link><button type="button" className="studio-button ov-customize-button" aria-label="Customize overview" title="Customize overview" onClick={() => setCustomizing(true)}><GripVertical size={17}/><span>Customize</span></button></div></div>}
       {workdesk ? <CommercialWorkdesk overview={overview} overviewError={error} refreshOverview={refreshOverview} preferences={preferences} timezone={timezone} now={today} date={dateFormat} refreshKey={refreshKey} cardContent={cardContent} remove={remove} nextActions={nextActions} welcome={welcome}/> : <Suspense fallback={<div className="studio-loading" role="status">Loading overview cards…</div>}>
         <OverviewCardGrid items={layoutItems} todayMode={todayMode} reduceMotion={preferences.reduceMotion}
-          renderCard={id => id === 'inspiration' ? welcome : id === 'activityStreak' ? <WeekStrip insights={overview?.insights} /> : cardContent[id]} />
+          cardContent={cardContent} welcome={welcome} overview={overview} error={error} remove={remove} />
       </Suspense>}
 
       {(workdesk ? !deskHasCards : !visibleOrder.length) && <div className="studio-card overview-empty"><Sparkles size={24} /><h2>{preferences.visibleCards.length ? 'Choose your daily workspace.' : 'Make room for what matters.'}</h2><p>{preferences.visibleCards.length ? 'Your saved cards are in Insights. Add a schedule or action queue for Today.' : 'Add the cards you need, or restore the default layout.'}</p><div><button type="button" className="studio-button" onClick={() => setCustomizing(true)}>Choose cards</button>{preferences.visibleCards.length ? <button type="button" className="studio-button primary" onClick={() => chooseView('insights')}>View Insights</button> : <button type="button" className="studio-button primary" onClick={resetCards}>Reset to default</button>}</div></div>}

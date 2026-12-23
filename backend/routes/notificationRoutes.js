@@ -1,4 +1,5 @@
 const express = require('express');
+const { Types } = require('mongoose');
 const Notification = require('../models/Notification');
 const auth = require('../middleware/auth');
 const requireAdmin = require('../middleware/requireAdmin');
@@ -20,8 +21,14 @@ function notificationForMember(row, req) {
 
 async function listNotifications(req, res, limit) {
     try {
-        const notifications = await Notification.find(req.saas ? { hiddenBy: { $ne: req.user.id } } : {}).sort({ createdAt: -1 }).limit(limit);
-        res.json(notifications.map(row => notificationForMember(row, req)));
+        // The bell polls frequently. Resolve read state in MongoDB and keep
+        // other members' IDs and delivery keys out of the result entirely.
+        const feed = req.saas ? Notification.find({ hiddenBy: { $ne: req.user.id } }, {
+            title: 1, description: 1, link: 1, __v: 1,
+            type: { $ifNull: ['$type', 'System'] }, createdAt: { $ifNull: ['$createdAt', '$$NOW'] },
+            isRead: { $in: [new Types.ObjectId(req.user.id), { $ifNull: ['$readBy', []] }] },
+        }).lean() : Notification.find({});
+        res.json(await feed.sort({ createdAt: -1 }).limit(limit));
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

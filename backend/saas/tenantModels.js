@@ -20,17 +20,21 @@ function installTenantModels(mongoose = require('mongoose')) {
   const originalModel = mongoose.model;
   const legacyModels = mongoose.models;
   const proxies = new WeakMap(), originals = new WeakMap();
+  const registeredAt = new WeakMap();
+  let schemaRevision = 0;
   let registering = 0;
 
   function ensureWorkspaceModels(connection) {
     // Register every workspace schema, not merely the requested one: populate()
     // must resolve all references on the same database connection.
+    const revision = schemaRevision;
     for (const [name, model] of Object.entries(legacyModels)) {
       if (GLOBAL_MODELS.has(name) || PERSONAL_ONLY.has(name) || !model?.schema || connection.models[name]) continue;
       const tenantModel = connection.model(name, model.schema, model.collection.name);
       require('./recordLimits').installRecordLimits(tenantModel);
       require('./templateLimits').installTemplateLimits(tenantModel);
     }
+    registeredAt.set(connection, revision);
   }
 
   function resolveModel(legacyModel) {
@@ -38,7 +42,11 @@ function installTenantModels(mongoose = require('mongoose')) {
     if (registering || !workspace || GLOBAL_MODELS.has(legacyModel.modelName)) return legacyModel;
     if (PERSONAL_ONLY.has(legacyModel.modelName)) throw new Error('Personal model unavailable in workspace.');
     const connection = mongoose.connection.useDb(workspace.databaseName, { useCache: true });
-    ensureWorkspaceModels(connection);
+    // Only the installed schema set is reusable. Always resolve the active
+    // workspace and connection, including for destructured statics.
+    if (registeredAt.get(connection) !== schemaRevision || !connection.models[legacyModel.modelName]) {
+      ensureWorkspaceModels(connection);
+    }
     const model = connection.models[legacyModel.modelName];
     if (!model) throw new Error('Workspace model registration failed.');
     return model;
@@ -99,6 +107,12 @@ function installTenantModels(mongoose = require('mongoose')) {
   // Application imports using mongoose.models.X still get a stable dispatcher.
   mongoose.models = new Proxy(legacyModels, {
     get(target, key, receiver) { return routeModel(Reflect.get(target, key, receiver)); },
+    // Mongoose writes here when a lazy import adds a schema. Existing
+    // connections need the new reference even when querying an older model.
+    set(target, key, value, receiver) {
+      schemaRevision++;
+      return Reflect.set(target, key, value, receiver);
+    },
   });
   mongoose.model = function (...args) {
     registering++;

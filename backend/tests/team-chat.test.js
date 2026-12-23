@@ -654,6 +654,22 @@ test('internal team chat with real workspace sessions', {
       const denied = await api(actor, path + '?room=' + key);
       assert.ok(!denied.rooms.some(r => r.key === key || r.latest === message.id));
     }
+    // Both rooms need a fallback in one request. The DM has no visible
+    // history after clearing. The channel's previous post is still visible.
+    const direct = 'dm_' + owner.user.id;
+    const reverse = 'dm_' + staff.user.id;
+    const prior = await post(owner, reverse, 'Before clearing');
+    await clearChat(staff, direct, prior.message.id);
+    for (const [sendTo, hideIn] of [[reverse, direct], [key, key]]) {
+      const last = await post(owner, sendTo, 'Hidden latest post');
+      await change(staff, last.message.id, { room: hideIn, hidden: true });
+    }
+    const fallback = await api(staff, path);
+    assert.equal(fallback.rooms.find(r => r.key === direct).latest, '');
+    assert.deepEqual(fallback.rooms.find(r => r.key === key), feed.rooms.find(r => r.key === key));
+    assert.equal((await view(staff, key)).room.preview, message.text);
+    assert.equal((await view(owner, key)).room.preview, 'Hidden latest post');
+    assert.ok(!(await api(south, path)).rooms.some(r => r.key === key));
   });
 
   await t.test('only an incoming unanswered call exposes the original ring deadline in both feeds', async () => {

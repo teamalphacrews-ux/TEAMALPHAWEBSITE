@@ -5,6 +5,7 @@ import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from
 import { useAuth } from '../../../context/AuthContext';
 import { operationAPI, operationAuth } from '../operations/operationsUtils';
 import { eventOnStudioDay, shiftDayKey, studioDayKey, studioDateTimeInput, studioDayBounds } from '../../../utils/studioTime';
+import { displayDateTime } from '../../../utils/displayFormatters';
 import { formatWorkspaceDate, formatWorkspaceTime } from '../../../utils/workspaceLocale';
 import { recordDestination } from '../../../utils/studioNavigation';
 import './overviewDaySchedule.css';
@@ -33,7 +34,7 @@ export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', prefere
   const clockChanges = Date.parse(bounds.end) - Date.parse(bounds.start) !== 86400000;
   const displayPreferences = { ...preferences, timezone: 'studio' };
   const date = (value, options) => formatWorkspaceDate(value, displayPreferences, timezone, options);
-  const time = value => formatWorkspaceTime(value, displayPreferences, timezone) + (clockChanges ? ' ' + new Intl.DateTimeFormat('en', { timeZone: timezone, timeZoneName: 'short' }).formatToParts(new Date(value)).find(part => part.type === 'timeZoneName')?.value : '');
+  const time = value => formatWorkspaceTime(value, displayPreferences, timezone) + (clockChanges ? ' ' + displayDateTime('en', { timeZone: timezone, timeZoneName: 'short' }).formatToParts(new Date(value)).find(part => part.type === 'timeZoneName')?.value : '');
 
   useEffect(() => {
     if (externalCalendar) return;
@@ -98,13 +99,14 @@ export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', prefere
               {!clockChanges && <div className="overview-day-axis" aria-hidden="true">{ticks.map((tick, index) => <span key={tick} style={{ left: `${index * 25}%` }}>{tickLabel(tick)}</span>)}</div>}
               <div className="overview-day-timeline" aria-label={`Schedule for ${label}`}>
                 {shown.map((event, index) => {
+                  const timeLabel = eventTime(event);
                   const start = event.allDay === true || clockChanges ? rangeStart : minuteOnDay(event.start, day, timezone);
                   const end = event.allDay === true || clockChanges ? rangeEnd : minuteOnDay(event.end, day, timezone, true);
                   const left = Math.max(0, Math.min(100, (start - rangeStart) / range * 100));
                   const width = Math.max(1, Math.min(100 - left, (end - start) / range * 100));
                   return <div className="overview-day-lane" key={event._id || `${event.start}-${index}`}>
-                    <Link to={recordDestination('event', String(event._id || ''))} className={`overview-day-event tone-${index % 3}${event.allDay === true ? ' is-all-day' : ''}`} style={{ '--event-start': `${left}%`, '--event-width': `${width}%` }} aria-label={`${event.title || 'Untitled event'}, ${eventTime(event)}`} title={`${event.title || 'Untitled event'} · ${eventTime(event)}${event.location ? ` · ${event.location}` : ''}`}>
-                      <strong>{event.title || 'Untitled event'}</strong><span>{eventTime(event)}</span>
+                    <Link to={recordDestination('event', String(event._id || ''))} className={`overview-day-event tone-${index % 3}${event.allDay === true ? ' is-all-day' : ''}`} style={{ '--event-start': `${left}%`, '--event-width': `${width}%` }} aria-label={`${event.title || 'Untitled event'}, ${timeLabel}`} title={`${event.title || 'Untitled event'} · ${timeLabel}${event.location ? ` · ${event.location}` : ''}`}>
+                      <strong>{event.title || 'Untitled event'}</strong><span>{timeLabel}</span>
                     </Link>
                   </div>;
                 })}

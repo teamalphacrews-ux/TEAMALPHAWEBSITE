@@ -14,16 +14,19 @@ function roundedOutline(x, y, width, height, radius, steps) {
   }));
 }
 
+// Keep the generated styles identical across runtimes and the HTML parser.
+const precise = value => Math.round(value * 10000) / 10000;
+
 function wallSegments(points, width, height) {
   return points.map(([x, y], index) => {
     const [nextX, nextY] = points[(index + 1) % points.length];
     const dx = nextX - x, dy = nextY - y;
     const angle = Math.atan2(dy, dx);
     return {
-      left: (x + dx / 2) / width * 100 + '%',
-      top: (y + dy / 2) / height * 100 + '%',
-      width: 'calc(' + Math.hypot(dx, dy) / width * 100 + '% + .55px)',
-      transform: 'translate(-50%, -50%) rotateZ(' + angle + 'rad) rotateX(90deg)',
+      left: precise((x + dx / 2) / width * 100) + '%',
+      top: precise((y + dy / 2) / height * 100) + '%',
+      width: 'calc(' + precise(Math.hypot(dx, dy) / width * 100) + '% + 0.55px)',
+      transform: 'translate(-50%, -50%) rotateZ(' + precise(angle) + 'rad) rotateX(90deg)',
       '--metal-lightness': (31 + 10 * Math.cos(angle + .65)).toFixed(1) + '%',
     };
   });

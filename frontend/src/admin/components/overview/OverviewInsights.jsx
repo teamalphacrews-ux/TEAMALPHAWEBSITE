@@ -1,22 +1,12 @@
 import StudioAppIcon from '../common/StudioAppIcon';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, BarChart3, Camera, Check, Clock3, Flame, Grid3X3, TrendingUp, RefreshCw } from 'lucide-react';
-import { nextOverviewIdea } from '../../../utils/overviewInspiration';
+import { ArrowUpRight, BarChart3, Check, Clock3, Flame, Grid3X3, TrendingUp } from 'lucide-react';
 import { hourlyActivityRows, rhythmScaleMaximum, roundedPercentageShares } from '../../../utils/overviewChartData';
-import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
-import OverviewFluidBackdrop from './OverviewFluidBackdrop';
-import './overviewInspiration.css';
-import './overviewFluidBackdrop.css';
+import { displayDateTime } from '../../../utils/displayFormatters';
 
-const inspirationKey = 'studio-overview-last-idea';
-const initialIdea = () => {
-  try { return nextOverviewIdea(sessionStorage.getItem(inspirationKey)); }
-  catch { return nextOverviewIdea(); }
-};
-
-const dayLabel = date => new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
-const fullDate = date => new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
+const dayLabel = date => displayDateTime('en', { weekday: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
+const fullDate = date => displayDateTime('en', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
 const number = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
 const curve = points => points.map((point, index) => {
   if (!index) return `M${point.x},${point.y}`;
@@ -27,25 +17,6 @@ function CardHeader({ icon, title, subtitle, period = 'Last 7 days' }) {
   return <header className="ov-card-heading"><StudioAppIcon className="ov-card-icon" icon={icon} tone={icon === TrendingUp ? "amber" : icon === BarChart3 ? "violet" : "cyan"} size={34} /><div><h2>{title}</h2><p>{subtitle}</p></div>{period && <span className="ov-period"><Clock3 size={12} />{period}</span>}</header>;
 }
 function Missing({ loading, empty }) { return <div className="ov-chart-empty" role="status">{loading ? 'Loading your studio insights…' : empty || 'Insights could not load. Refresh the overview to try again.'}</div>; }
-
-export function OverviewWelcome({ name, greeting, date, todayCount, pending }) {
-  const [idea, setIdea] = useState(initialIdea);
-  useEffect(() => {
-    try { sessionStorage.setItem(inspirationKey, idea.id); } catch { /* Reading ideas also works without storage. */ }
-  }, [idea.id]);
-  return <section className="ov-welcome" aria-labelledby="ov-welcome-title">
-    {IS_COMMERCIAL_DEPLOYMENT ? <OverviewFluidBackdrop /> : <>
-      <img className="ov-welcome-photo" src="/assets/banner/dsc05646-1280.webp" alt="" />
-      <div className="ov-welcome-light" aria-hidden="true" />
-    </>}
-    <div className="ov-welcome-copy"><span>{greeting}, {name}</span>
-      <div className="ov-inspiration-content" aria-live="polite" aria-atomic="true"><div className="ov-inspiration-story" key={idea.id}><span className="ov-inspiration-category">{idea.category}</span><h2 id="ov-welcome-title">{idea.title}</h2><p>{idea.detail}</p></div></div>
-      <div className="ov-inspiration-actions"><Link to={idea.to}>{idea.action}<ArrowUpRight size={15} /></Link><button type="button" aria-label="Show another studio idea" onClick={() => setIdea(current => nextOverviewIdea(current.id))}><RefreshCw size={14} /><span>Another idea</span></button></div>
-    </div>
-    <div className="ov-welcome-glass" aria-hidden="true"><Camera size={30} strokeWidth={1.4} /></div>
-    <div className="ov-welcome-note"><small>{date}</small><strong>More creating.<br />Less chasing.</strong><span>{todayCount ?? '—'} {todayCount === 1 ? 'event' : 'events'} remaining today · {pending ?? '—'} {pending === 1 ? 'task' : 'tasks'} to do</span></div>
-  </section>;
-}
 
 export function BookingInsight({ insights, loading, conversion, total, booked, remove }) {
   const gradient = useId().replaceAll(':', '');
@@ -58,7 +29,7 @@ export function BookingInsight({ insights, loading, conversion, total, booked, r
   const active = values[selected] || null;
   return <section className="ov-card ov-booking" data-overview-card="bookingMomentum">
     {remove}<CardHeader icon={TrendingUp} title="Booking momentum" subtitle="Every conversation is a possibility" />
-    <div className="ov-number-row"><strong>{insights ? insights.enquiries.total : '—'}<small>new enquiries</small></strong>{Number.isFinite(change) && <span className={'ov-change' + (change < 0 ? ' is-down' : '')}>{change > 0 ? '+' : ''}{change}%</span>}</div>
+    <div className="ov-number-row"><strong>{insights?.enquiries?.total ?? '—'}<small>new enquiries</small></strong>{Number.isFinite(change) && <span className={'ov-change' + (change < 0 ? ' is-down' : '')}>{change > 0 ? '+' : ''}{change}%</span>}</div>
     <p className="ov-number-note">{active ? `${fullDate(active.date)} · ${active.count} ${active.count === 1 ? "enquiry" : "enquiries"}` : 'Compared with the previous 7 days'}</p>
     {insights && values.length ? <div className="ov-area-chart"><svg viewBox="0 0 480 125" role="img" aria-label={`New enquiries over 7 days: ${values.map(day => `${fullDate(day.date)}, ${day.count}`).join('; ')}`}>
       <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--ov-series-accent, #ff823d)" stopOpacity=".43" /><stop offset="100%" stopColor="var(--ov-series-accent, #ff823d)" stopOpacity=".025" /></linearGradient></defs>

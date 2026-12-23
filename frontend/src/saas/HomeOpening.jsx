@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowDown, ArrowUpRight, Maximize2, Menu, X } from 'lucide-react';
 import { homeImage, openingHandsetSizes, openingImageSet } from './homeScreens';
 import { Lightbox } from './HomeGallery';
@@ -88,17 +88,20 @@ function openingSources(screen, sizes) {
   return { srcSet: openingImageSet(screen.key, screen.tablet ? 'tablet' : 'phone', screen.dark), sizes };
 }
 
+const phoneWidth = '(max-width: 700px)';
+const atPhoneWidth = () => window.matchMedia(phoneWidth).matches;
+const desktopSnapshot = () => false;
+
+function watchPhoneWidth(onChange) {
+  const media = window.matchMedia(phoneWidth);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
 export function HomeScreens({ wide = false }) {
-  const [phone, setPhone] = useState(() => wide && !import.meta.env.SSR && window.matchMedia('(max-width: 700px)').matches);
+  const phone = useSyncExternalStore(watchPhoneWidth, atPhoneWidth, desktopSnapshot) && wide;
   const [selected, setSelected] = useState(openingScreens[0]);
   const [preview, setPreview] = useState(null);
-  useEffect(() => {
-    if (!wide) return;
-    const media = window.matchMedia('(max-width: 700px)');
-    const resize = () => setPhone(media.matches);
-    media.addEventListener('change', resize);
-    return () => media.removeEventListener('change', resize);
-  }, [wide]);
 
   const current = phone ? selected : openingScreens[0];
   const sideScreens = wide ? openingScreens.slice(1) : openingScreens.slice(1, 3);
@@ -109,7 +112,7 @@ export function HomeScreens({ wide = false }) {
         const className = 'xh-print xh-' + screen.position;
         const sizes = wide ? (screen.tablet ? 'min(20vw, 216px)' : 'min(17vw, 185px)') : '148px';
         const image = <img key={screen.key} className={wide ? undefined : className} src={shot.src} alt={screen.alt}
-          {...openingSources(screen, sizes)} loading={wide && !screen.tablet && !import.meta.env.SSR ? 'eager' : 'lazy'}
+          {...openingSources(screen, sizes)} loading="lazy" decoding="async"
           width={screen.tablet ? 820 : 393} height={screen.tablet ? 1180 : 852} />;
         return wide ? <button key={screen.key} className={className} type="button" aria-label={'Enlarge ' + screen.title}
           onClick={() => setPreview(shot)}>{image}</button> : image;
@@ -121,7 +124,7 @@ export function HomeScreens({ wide = false }) {
           onClick={() => setPreview(openingShot(current))}><Maximize2 size={16} aria-hidden="true" /></button>}
       </div>
     </div>
-    {(phone || (wide && import.meta.env.SSR)) && <div className="xh-shot-picker" role="group" aria-label="Studio previews">
+    {wide && <div className="xh-shot-picker" role="group" aria-label="Studio previews">
       {openingScreens.slice(0, 3).map(screen => <button key={screen.key} type="button" aria-pressed={screen === current}
         onClick={() => setSelected(screen)}>{screen.title}</button>)}
     </div>}

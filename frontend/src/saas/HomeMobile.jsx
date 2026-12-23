@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import PhoneTourStage from './PhoneTourStage';
 import usePhoneTourScroll from './usePhoneTourScroll';
 import { homeImage } from './homeScreens';
@@ -17,17 +17,19 @@ const views = [
 }));
 
 const pinQuery = '(max-width: 700px) and (min-height: 705px) and (prefers-reduced-motion: no-preference)';
+const isPinned = () => matchMedia(pinQuery).matches;
+const serverPinned = () => false;
+
+function watchPin(onChange) {
+  const query = matchMedia(pinQuery);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
 
 export default function HomeMobile() {
   const [selected, setSelected] = useState(0);
-  const [pinned, setPinned] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(pinQuery).matches);
+  const pinned = useSyncExternalStore(watchPin, isPinned, serverPinned);
   const { runway, pin, jump } = usePhoneTourScroll(pinned, views.length, setSelected);
-  useEffect(() => {
-    const query = matchMedia(pinQuery);
-    const onChange = () => setPinned(query.matches);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
   return <section id="on-the-go" className="xh-mobile" ref={runway} data-pinned={pinned} aria-labelledby="xh-phone-title">
     <div ref={pin} className="xh-wrap xh-mobile-stage">
       <div>

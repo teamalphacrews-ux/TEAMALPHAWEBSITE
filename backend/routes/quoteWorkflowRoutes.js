@@ -21,7 +21,9 @@ router.use("/quotations/:id/client-link", (_req, res, next) => {
   res.set("Referrer-Policy", "no-referrer");
   next();
 });
-router.use(auth, requireAdmin);
+// This router and studioRoutes share both /api/studio and /quotations.
+// Check the session only for matching methods and paths, before permissions.
+const studioAdmin = [auth, requireAdmin];
 const fail = (message, status = 400) =>
   Object.assign(new Error(message), { status });
 const wrap = (fn) => async (req, res) => {
@@ -129,6 +131,7 @@ async function editMetadata(q, values, message) {
 }
 router.get(
   "/quotations/:id/client-link",
+  studioAdmin,
   wrap(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id))
       throw fail("Quotation not found.", 404);
@@ -155,6 +158,7 @@ router.get(
 );
 router.get(
   "/quotations/:id/preview",
+  studioAdmin,
   wrap(async (req, res) => {
     const q = await getQuote(req.params.id);
     res.set("Cache-Control", "no-store");
@@ -166,6 +170,7 @@ router.get(
 );
 router.post(
   "/quotations/:id/share",
+  studioAdmin,
   wrap(async (req, res) => {
     const origin = require("../services/studioMailer").frontendOrigin();
     const result = await workflow.shareQuote(req.params.id);
@@ -174,6 +179,7 @@ router.post(
 );
 router.get(
   "/quotations/:id/email-history",
+  studioAdmin,
   wrap(async (req, res) => {
     await getQuote(req.params.id);
     res.json(
@@ -183,13 +189,13 @@ router.get(
     );
   }),
 );
-router.delete('/quotations/:id/share', wrap(async (req, res) => {
+router.delete('/quotations/:id/share', studioAdmin, wrap(async (req, res) => {
   const q = await getQuote(req.params.id);
   const quote = await Quotation.findByIdAndUpdate(q._id, { $unset: { shareToken: 1, shareTokenHash: 1 }, $set: { linkRevokedAt: new Date() } }, { new: true });
   await QuoteDelivery.updateMany({ quotation: q._id, status: 'queued' }, { $set: { status: 'cancelled', error: 'Client link revoked by the studio.' } });
   res.json({ quote: workflow.safeQuote(quote), message: 'Client link revoked. Existing copies can no longer open this project.' });
 }));
-router.post('/quotations/:id/share/regenerate', wrap(async (req, res) => {
+router.post('/quotations/:id/share/regenerate', studioAdmin, wrap(async (req, res) => {
   const origin = require('../services/studioMailer').frontendOrigin();
   const q = await getQuote(req.params.id);
   if (!['Sent', 'Accepted'].includes(q.status)) throw fail('Share an open quotation before regenerating its client link.', 409);
@@ -201,6 +207,7 @@ router.post('/quotations/:id/share/regenerate', wrap(async (req, res) => {
 }));
 router.post(
   "/quotations/:id/email",
+  studioAdmin,
   wrap(async (req, res) => {
     const job = await workflow.queueEmail(
       await getQuote(req.params.id),
@@ -229,6 +236,7 @@ router.post(
 );
 router.post(
   "/quotations/:id/schedule",
+  studioAdmin,
   wrap(async (req, res) => {
     if (!req.body?.scheduledFor)
       throw fail("Choose a scheduled date and time.");
@@ -242,6 +250,7 @@ router.post(
 );
 router.delete(
   "/quotations/:id/schedule",
+  studioAdmin,
   wrap(async (req, res) => {
     await getQuote(req.params.id);
     const result = await QuoteDelivery.updateMany(
@@ -263,6 +272,7 @@ router.delete(
 );
 router.post(
   "/quotations/:id/duplicate",
+  studioAdmin,
   wrap(async (req, res) => {
     const q = await getQuote(req.params.id);
     const id = new mongoose.Types.ObjectId();
@@ -291,6 +301,7 @@ router.post(
 );
 router.delete(
   "/quotations/:id",
+  studioAdmin,
   require("../services/studioSecurity").requirePermission("deletion"),
   wrap(async (req, res) => {
     const id = req.params.id, revision = req.query?.revision;
@@ -308,6 +319,7 @@ router.delete(
 );
 router.post(
   "/quotations/:id/cancel",
+  studioAdmin,
   wrap(async (req, res) => {
     const q = await getQuote(req.params.id);
     if (q.status === "Accepted")
@@ -345,6 +357,7 @@ router.post(
 );
 router.post(
   "/quotations/:id/archive",
+  studioAdmin,
   require('../services/studioSecurity').requirePermission('deletion'),
   wrap(async (req, res) => {
     const q = await getQuote(req.params.id);
@@ -374,6 +387,7 @@ router.post(
 );
 router.patch(
   "/quotations/:id/number",
+  studioAdmin,
   wrap(async (req, res) => {
     const q = await getQuote(req.params.id);
     const values = validate.quoteMetadata(
@@ -391,6 +405,7 @@ router.patch(
 );
 router.patch(
   "/quotations/:id/project",
+  studioAdmin,
   wrap(async (req, res) => {
     const q = await getQuote(req.params.id);
     const metadata = validate.quoteMetadata(
@@ -428,6 +443,7 @@ router.patch(
 );
 router.put(
   "/quotations/:id/settings",
+  studioAdmin,
   wrap(async (req, res) => {
     const q = await getQuote(req.params.id);
     const values = validate.quoteMetadata(valuesFromQuote(q, req.body));
@@ -496,18 +512,21 @@ function templateValues(body, previous) {
 }
 router.post(
   "/quote-templates",
+  studioAdmin,
   wrap(async (req, res) =>
     res.status(201).json(await QuoteTemplate.create(templateValues(req.body))),
   ),
 );
 router.get(
   "/quote-templates",
+  studioAdmin,
   wrap(async (req, res) =>
     res.json(await QuoteTemplate.find({ archived: false }).sort({ name: 1 })),
   ),
 );
 router.put(
   "/quote-templates/:id",
+  studioAdmin,
   wrap(async (req, res) => {
     const previous = !hasFeature(currentWorkspace(), 'quoteReminders') && req.body.remindersEnabled
       ? await QuoteTemplate.findOne({ _id: req.params.id, archived: false }, 'remindersEnabled')
@@ -523,6 +542,7 @@ router.put(
 );
 router.delete(
   "/quote-templates/:id",
+  studioAdmin,
   wrap(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id))
       throw fail("Invalid template.");

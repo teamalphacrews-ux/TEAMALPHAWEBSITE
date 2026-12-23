@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { createServer } from 'vite';
 
 // Compile the actual public React components once at build time. This Vite
@@ -19,7 +19,7 @@ export async function renderStudioPages({ home, routes }) {
     const component = async name => (await loader.ssrLoadModule('/src/saas/' + name + '.jsx')).default;
     const [Home, Docs, Help] = await Promise.all(['ProductHome', 'ProductDocs', 'ProductHelpPage'].map(component));
     const render = (View, props) => renderToStaticMarkup(createElement(View, props));
-    const html = new Map([[home.path, render(Home)]]);
+    const html = new Map([[home.path, renderToString(createElement(Home))]]);
     for (const page of routes) {
       if (page.servedAt || !page.description) continue;
       if (page.template === 'guide') html.set(page.path, render(Docs, { pathname: page.path }));

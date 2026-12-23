@@ -44,14 +44,15 @@ test('notification history checks the resolved plan before querying records', as
 
 test('the bell remains capped at 20 for every plan and Pro history shows up to 100 visible notifications', async t => {
     const member = '000000000000000000000001';
-    const other = '000000000000000000000002';
-    const row = new Notification({ title: 'Task', eventKey: 'private', readBy: [member], hiddenBy: [other] });
     const limits = [];
-    t.mock.method(Notification, 'find', filter => {
+    t.mock.method(Notification, 'find', (filter, projection) => {
         assert.deepEqual(filter, { hiddenBy: { $ne: member } });
+        assert.equal(String(projection.isRead.$in[0]), member);
+        for (const key of ['eventKey', 'readBy', 'hiddenBy']) assert.equal(Object.hasOwn(projection, key), false);
         return {
+            lean() { return this; },
             sort(order) { assert.deepEqual(order, { createdAt: -1 }); return this; },
-            limit(value) { limits.push(value); return [row]; },
+            limit(value) { limits.push(value); return [{ title: 'Task', isRead: true }]; },
         };
     });
     for (const planId of ['starter', 'studio', 'scale']) {

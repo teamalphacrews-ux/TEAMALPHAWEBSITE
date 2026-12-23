@@ -207,15 +207,23 @@ async function listRooms(ctx, key, peers, pointers, liveProjects, { alertsOnly =
   // Most users need one ID lookup. Recalculate only rooms where the latest
   // post is hidden for this member or was concurrently removed.
   const found = new Set(latest.map(row => row.room));
-  const missing = active.filter(c => !found.has(c._id)).map(c => {
-    const cutoff = pointers.get(c._id)?.clearedThrough;
-    return cutoff ? { room: c._id, _id: { $gt: cutoff } } : { room: c._id };
-  });
-  if (missing.length) latest.push(...await Post.aggregate([
-    { $match: { ...match, $or: missing } },
-    { $sort: { room: 1, _id: -1 } },
-    { $project: project },
-    { $group: { _id: '$room', post: { $first: '$$ROOT' } } },
+  const missing = active.filter(c => !found.has(c._id)).map(c => c._id);
+  // Seek each affected room's first visible post via { room: 1, _id: -1 }.
+  // Keep this a single tenant query, including each member's clear boundary.
+  if (missing.length) latest.push(...await Channel.aggregate([
+    { $match: { _id: { $in: missing } } },
+    { $lookup: {
+      from: Post.collection.name, localField: '_id', foreignField: 'room', as: 'post',
+      let: { cutoff: { $switch: {
+        branches: missing.map(room => ({ case: { $eq: ['$_id', room] }, then: pointers.get(room)?.clearedThrough ?? null })),
+        default: null,
+      } } },
+      pipeline: [
+        { $match: { ...match, $expr: { $gt: ['$_id', '$$cutoff'] } } },
+        { $sort: { _id: -1 } }, { $limit: 1 }, { $project: project },
+      ],
+    } },
+    { $unwind: '$post' },
     { $replaceWith: '$post' },
   ]));
   for (const post of latest) {

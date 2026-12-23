@@ -28,8 +28,10 @@ function createSessionVerifier({ Session = require('../models/AdminSession'), ge
   return async function verifySession({ token, decoded, user, userAgent = '', touch = true }) {
     if (user.accountDisabled) throw fail('This account is disabled. Ask the studio owner to set a new password.', 401);
     if (user.role !== 'admin') return null;
-    const config = await getConfig(), stamp = now(), hash = tokenHash(token);
-    let row = await Session.findOne({ tokenHash: hash });
+    // Both reads are tenant-scoped and independent. Recheck them on every
+    // request and evaluate expiry only after both results have arrived.
+    const [config, row] = await Promise.all([getConfig(), Session.findOne({ tokenHash: tokenHash(token) })]);
+    const stamp = now();
     if (!row) {
       // Pre-session JWTs must sign in again. Never recreate a removed/revoked session.
       if (!decoded.sid) throw fail('Please sign in again to start a secure session.', 401);
