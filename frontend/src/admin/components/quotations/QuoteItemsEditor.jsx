@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Plus, Undo2, X } from 'lucide-react';
+import { List, Plus, Undo2, X } from 'lucide-react';
 import { documentMoney as rupees } from '../../utils/documentMoney';
 import StudioButton from '../common/StudioButton';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
@@ -13,13 +13,14 @@ export default function QuoteItemsEditor({ items, presets, descriptionLimit, del
     if (revealIndex.current === null) return;
     const row = root.current?.querySelectorAll('.quote-line-item')[revealIndex.current];
     revealIndex.current = null;
+    row?.querySelector('.document-item-title')?.focus({ preventScroll: true });
     row?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [items.length]);
 
   return (
     <section ref={root} className="document-editor-panel quote-items-editor" aria-labelledby="quote-items-heading">
       <header className="quote-builder-items-heading">
-        <h2 id="quote-items-heading">Items <span className="qw-item-count">{items.length}</span></h2>
+        <h2 id="quote-items-heading"><List className="document-section-icon" size={19} aria-hidden="true" />Items <span className="qw-item-count">{items.length}</span></h2>
         <StudioButton type="button" variant="ghost" icon={Plus} id={IS_COMMERCIAL_DEPLOYMENT ? 'sx-quote-add-item' : undefined}
           disabled={items.length >= documentItemLimit} onClick={() => { revealIndex.current = items.length; onAdd(); }}>
           Add item

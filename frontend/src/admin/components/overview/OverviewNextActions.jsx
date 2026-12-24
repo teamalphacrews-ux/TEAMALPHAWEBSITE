@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { ArrowRight, CalendarDays, CheckCheck, ChevronDown, MessageSquare, ListChecks, ReceiptText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { overviewNextActions } from '../../../utils/overviewNextActions';
@@ -26,20 +27,25 @@ function actionTiming(action, date, time) {
   return action.timing === 'overdue' ? 'Overdue · ' + due : 'Due ' + due;
 }
 
-export default function OverviewNextActions({ overview, now, timezone, date, time, canCreateEnquiry }) {
+export default function OverviewNextActions({ overview, now, timezone, date, time, canCreateEnquiry, compact = false }) {
+  const leadDescription = useId();
   const [first, ...others] = overviewNextActions(overview, now, timezone).slice(0, 3);
   const description = action => [actionTiming(action, date, time), action.context].filter(Boolean).join(' · ');
 
-  return <section className="studio-card sx-up-next" aria-labelledby="sx-up-next-title" aria-busy={!overview}>
+  return <section className={'studio-card sx-up-next' + (compact ? ' sx-up-next-compact' : '')} aria-labelledby="sx-up-next-title" aria-busy={!overview}>
     <h2 id="sx-up-next-title">Up next</h2>
     {!overview ? <p className="sx-up-next-meta">Loading your next action…</p> : first ? <>
-      <div className="sx-up-next-lead">
+      {compact ? <Link to={first.to} className="sx-up-next-primary" aria-label={first.label + ': ' + first.title} aria-describedby={leadDescription}>
+        <StudioAppIcon {...icons[first.kind]} size={36} />
+        <div><h3>{first.title}</h3><p className="sx-up-next-meta" id={leadDescription}>{description(first)}</p></div>
+        <ArrowRight className="sx-up-next-arrow" size={17} aria-hidden="true" />
+      </Link> : <div className="sx-up-next-lead">
         <StudioAppIcon {...icons[first.kind]} size={40} />
         <div><h3>{first.title}</h3><p className="sx-up-next-meta">{description(first)}</p></div>
         <Link to={first.to} className="studio-button primary" aria-label={first.label + ': ' + first.title}>{first.label}<ArrowRight size={16} aria-hidden="true" /></Link>
-      </div>
+      </div>}
       {others.length > 0 && <details className="sx-up-next-more">
-        <summary>See {others.length} more {others.length === 1 ? 'action' : 'actions'}<ChevronDown size={16} aria-hidden="true" /></summary>
+        <summary><span>See {others.length} more {others.length === 1 ? 'action' : 'actions'}</span><ChevronDown size={16} aria-hidden="true" /></summary>
         <ul>{others.map(action => <li key={action.to}><Link to={action.to}>
           <div><strong>{action.title}</strong><span className="sx-up-next-meta">{description(action)}</span></div>
           <ArrowRight size={16} aria-hidden="true" />

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-450 -640 900 1280" fill="none">
+  <defs>
+    <linearGradient id="violet" x1=".06" x2=".92" y1=".54" y2=".16">
+      <stop stop-color="#2c127f"/><stop offset=".17" stop-color="#7052dd"/><stop offset=".31" stop-color="#3e158d"/>
+      <stop offset=".54" stop-color="#bc39f3"/><stop offset=".78" stop-color="#6e3ae9"/><stop offset="1" stop-color="#1b1653"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1=".15" x2=".7" y2="1">
+      <stop stop-color="#832aff"/><stop offset=".14" stop-color="#ceb4ff"/><stop offset=".46" stop-color="#d862fb"/>
+      <stop offset=".77" stop-color="#290c7b"/><stop offset=".96" stop-color="#cac8ff"/>
+    </linearGradient>
+    <path id="frame" d="M-445-550L715 0-445 550z" stroke-linejoin="round"/>
+    <g id="edge">
+      <use href="#frame" stroke="#080727" stroke-width="58"/>
+      <use href="#frame" stroke="url(#violet)" stroke-width="48"/>
+      <use href="#frame" stroke="#120936" stroke-width="38"/>
+      <use href="#frame" stroke="url(#gloss)" stroke-width="11"/>
+      <use href="#frame" stroke="#060a26" stroke-width="22" stroke-dasharray="7 143"/>
+    </g>
+    <radialGradient id="shade">
+      <stop offset=".28" stop-color="#000920"/><stop offset=".68" stop-color="#010122" stop-opacity=".25"/><stop offset="1" stop-color="#110546" stop-opacity=".05"/>
+    </radialGradient>
+    <filter id="glow" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="18"/></filter>
+    <g id="tunnel">
+      <use href="#edge" transform="scale(.49) rotate(10)"/>
+      <use href="#edge" transform="scale(.58) rotate(8)"/>
+      <use href="#edge" transform="scale(.68) rotate(6)"/>
+      <use href="#edge" transform="scale(.8) rotate(4)"/>
+      <use href="#edge" transform="scale(.94) rotate(2)"/>
+      <use href="#edge" transform="scale(1.1)"/>
+      <use href="#edge" transform="scale(1.29) rotate(-2)"/>
+      <use href="#edge" transform="scale(1.52) rotate(-4)"/>
+      <use href="#edge" transform="scale(1.79) rotate(-6)"/>
+    </g>
+  </defs>
+  <rect x="-450" y="-640" width="900" height="1280" fill="#010622"/>
+  <use href="#tunnel" transform="rotate(-6)"/>
+  <use href="#tunnel" transform="rotate(-6)" filter="url(#glow)" opacity=".65"/>
+  <rect x="-450" y="-640" width="900" height="1280" fill="url(#shade)"/>
+</svg>

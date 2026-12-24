@@ -1,3 +1,4 @@
+import useRevealNavGroup from './useRevealNavGroup';
 import { PlanBadge } from '../../../saas/PlanLock';
 import { hasFeature, pathFeature, requestUpgrade } from '../../../saas/planAccess';
 import { useEffect, useRef, useState } from "react";
@@ -29,6 +30,7 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
   const { user, token, logout } = useAuth();
   const { pathname } = useLocation();
   const [expanded, setExpanded] = useState({});
+  const revealGroup = useRevealNavGroup(expanded);
   const [query, setQuery] = useState('');
   const searchTerm = compact ? '' : query.trim().toLowerCase();
   const aliases = { Quotations: 'quotes proposal', Contacts: 'clients address book', Finance: 'invoices payments expenses', Email: 'gmail mail inbox', 'Team chat': 'internal messages channels direct meetings', 'Client support': 'chat messages', 'Crew & scheduling': 'team photographers', Tasks: 'post production editing delivery', Help: 'documentation docs guides' };
@@ -159,10 +161,13 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
           ].join('|')} />
           {visibleSections.map(({ id, label, icon, items, active, open }) => {
             const GroupIcon = icon;
-            return <section className="sx-desk-nav-group" key={id} aria-label={label}>
+            return <section className="sx-desk-nav-group" data-current={active || undefined} key={id} aria-label={label}>
               {(id === 'workspace' || searchTerm) ? <><h2 lang={preferences.language} dir="auto">{label}</h2>{items.map(renderLink)}</> : <>
                 <button type="button" className={'studio-nav-item sx-desk-more' + (active && !open ? ' has-current' : '')}
-                  onClick={() => setExpanded(current => ({ ...current, [id]: { pathname, open: !open } }))}
+                  onClick={event => {
+                    revealGroup(event.currentTarget);
+                    setExpanded(current => ({ ...current, [id]: { pathname, open: !open } }));
+                  }}
                   aria-expanded={open} aria-controls={'sx-sidebar-' + id} aria-label={label} title={compact ? label : undefined}>
                   <GroupIcon size={17} aria-hidden="true" /><span className="studio-nav-text" lang={preferences.language} dir="auto">{label}</span>
                   {id === 'communication' && hasUnreadMessages && !open &&

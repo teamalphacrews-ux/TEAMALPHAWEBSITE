@@ -1,0 +1,263 @@
+/* The team panel follows the width left by the workspace sidebar. */
+.saas-workspace-page.sx-team-desk {
+  --saas-panel-gap: clamp(16px, 1.7vw, 24px);
+  --team-pad: clamp(17px, 2cqi, 24px);
+  --team-control: var(--vision-blue);
+  --team-ink: var(--vision-text);
+  --team-soft: var(--vision-muted);
+  color: var(--team-ink);
+}
+[data-studio-color-theme=default] .sx-team-desk { --team-control: #0066dc; }
+.sx-team-desk .saas-tab-content { grid-template-columns: minmax(0, 1fr); }
+.sx-team-desk .team-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sx-team-desk .team-panel {
+  min-width: 0; background: var(--vision-panel); box-shadow: var(--vision-shadow);
+  border-radius: 20px; padding: var(--team-pad); overflow-wrap: anywhere;
+}
+.sx-team-desk .team-panel :is(h1,h2,h3,p) { margin: 0; line-height: 1.45; color: inherit; }
+#sx-workspace-shell .team-profile h1 { font-size: 20px !important; font-weight: 700 !important; letter-spacing: normal !important; }
+.sx-team-desk .team-panel h2 { font-size: 18px; font-weight: 700; }
+.sx-team-desk .team-panel h3 { font-size: 15px; font-weight: 600; }
+.sx-team-desk .team-panel p, .sx-team-desk .team-notice { color: var(--team-soft); font-size: 14px; line-height: 1.6; }
+.sx-team-desk .team-panel :where(button:not(.studio-button)) {
+  border: 0; cursor: pointer; color: inherit; padding: 0; background: transparent; font: inherit;
+}
+.sx-team-desk .team-panel button:disabled { cursor: default; }
+.sx-team-desk .team-panel header, .team-heading, .team-profile {
+  display: flex; align-items: center; gap: 16px; justify-content: space-between; min-width: 0;
+}
+.sx-team-desk .team-heading { margin-bottom: var(--saas-panel-gap); }
+.sx-team-desk .team-profile { justify-content: start; gap: clamp(16px, 2.7cqi, 36px); min-width: 0; }
+.team-profile > div { min-width: 0; }
+.sx-team-desk .team-mark {
+  display: grid; place-items: center; flex: none; width: 76px; aspect-ratio: 1;
+  border-radius: 16px; background: radial-gradient(ellipse at 92% 2%,#88afff 3%,transparent 55%),
+    radial-gradient(ellipse at 6% 108%,#b766ff 3%,transparent 61%),linear-gradient(110deg,#3b50ff,#b9c1ff);
+  box-shadow: inset 0 1px 2px #ffffff47;
+}
+.sx-team-desk .team-mark .studio-x-brand-art.is-mark { width: 61%; height: 61%; }
+#sx-workspace-shell .team-heading .saas-workspace-tabs {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); flex: 0 0 min(48%, 470px);
+  min-width: 0; gap: 6px; padding: 0; margin: 0; border: 0; overflow: visible;
+}
+#sx-workspace-shell .team-heading .saas-workspace-tabs button {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; gap: 8px; border: none;
+  padding: 8px; border-radius: 13px; font-size: 12px; font-weight: 700; color: var(--team-ink); text-transform: uppercase;
+}
+#sx-workspace-shell .team-heading .saas-tab-full-label { display: none; }
+#sx-workspace-shell .team-heading .saas-tab-compact-label { display: inline; }
+#sx-workspace-shell .team-heading .saas-workspace-tabs button[aria-selected=true],
+#sx-workspace-shell .sx-team-desk .team-primary { background: var(--team-control); color: var(--vision-on-blue); }
+.team-heading .saas-workspace-tabs svg { stroke-width: 2.4; flex: none; }
+
+/* Real memberships only. Keep the same monogram in the strip, spotlight and roster. */
+.sx-team-desk .team-portrait {
+  display: inline-grid; place-items: center; flex: none; width: var(--portrait,44px); height: var(--portrait,44px);
+  font-size: calc(var(--portrait,44px) * .34); line-height: 1; font-weight: 700; color: white; border-radius: 50%;
+  background: radial-gradient(ellipse at 90% -14%,#ffffff69,transparent 64%),
+    radial-gradient(ellipse at 8% 115%,var(--glint),transparent 64%), var(--tone);
+}
+.team-portrait[data-tint="0"] { --tone: #39369d; --glint: #a57aff; }
+.team-portrait[data-tint="1"] { --tone: #9e284f; --glint: #fa8756; }
+.team-portrait[data-tint="2"] { --tone: #085b7a; --glint: #0eddb0; }
+.team-portrait[data-tint="3"] { --tone: #753384; --glint: #eb70d4; }
+.team-portrait[data-tint="4"] { --tone: #2047a3; --glint: #22c4ff; }
+.team-portrait[data-tint="5"] { --tone: #7e411b; --glint: #ffaf42; }
+.team-portrait[data-tint="6"] { --tone: #255948; --glint: #a0cc4b; }
+.team-portrait[data-tint="7"] { --tone: #383f68; --glint: #859def; }
+.sx-team-desk .team-strip {
+  position: relative; padding: 0; --portrait: 50px;
+  --slot-min: 82px; --rail-pad: 21px; --arrow-gutter: 48px;
+}
+.team-rail {
+  display: flex; align-items: flex-start; min-width: 0; overflow-x: auto; scrollbar-width: none;
+  margin-inline: var(--arrow-gutter); padding-block: var(--rail-pad);
+  overscroll-behavior-inline: contain; scroll-snap-type: x mandatory;
+  --slot-width: calc(100% / var(--slots));
+}
+.team-rail:only-child {
+  margin-inline: var(--team-pad);
+  --slot-width: clamp(var(--slot-min), calc(100% / var(--slots)), 104px);
+}
+.team-rail::-webkit-scrollbar { display: none; }
+#sx-workspace-shell .team-rail :is(.team-choice,.team-invite-lock) {
+  display: flex; flex-direction: column; align-items: center; gap: 9px; flex: 0 0 var(--slot-width);
+  scroll-snap-align: start; min-width: 0; padding: 1px 2px; line-height: 1.45; font-size: 13px; font-weight: 500;
+  border: none; border-radius: 12px; box-shadow: none; background: transparent; color: var(--team-soft);
+}
+.team-choice-label { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-choice .team-orbit, .team-rail .team-add {
+  width: calc(var(--portrait) + 10px); height: calc(var(--portrait) + 10px); display: grid;
+  place-items: center; border: 1.5px solid var(--vision-blue); border-radius: 50%; position: relative;
+}
+.team-rail .team-add { background: var(--vision-blue); color: var(--vision-on-blue); }
+.team-choice[aria-pressed=true] .team-orbit { box-shadow: 0 0 0 2px var(--vision-blue); }
+.team-choice[aria-pressed=true] .team-choice-label { color: var(--team-ink); font-weight: 700; }
+.sx-team-desk .team-choice:disabled { opacity: .62; }
+#sx-workspace-shell .team-rail .team-invite-lock { position: relative; font-size: 12px; }
+.team-invite-lock .team-add { padding-bottom: 12px; }
+.team-invite-lock .sx-plan-emblem { position: absolute; --tier-size: 10px; top: calc(var(--portrait) - 8px); }
+.sx-team-desk .team-strip .team-step {
+  position: absolute; top: calc(var(--rail-pad) + 1px + (var(--portrait) + 10px - 44px) / 2);
+  display: grid; place-items: center; width: 44px; height: 44px;
+  color: var(--vision-text); background: transparent; border-radius: 13px;
+}
+.team-step:disabled { opacity: .28; }
+.team-step.is-prev { left: 4px; }
+.team-step.is-next { right: 4px; }
+
+.team-highlights { display: grid; grid-template-columns: minmax(0, 2.06fr) minmax(280px, 1fr); gap: var(--saas-panel-gap); align-items: start; }
+.team-side { display: grid; gap: var(--saas-panel-gap); min-width: 0; }
+.sx-team-desk .team-spotlight header {
+  --portrait: 50px; padding-bottom: var(--team-pad); border-bottom: 1px solid var(--vision-line); justify-content: start;
+}
+.team-spotlight .team-portrait { border-radius: 14px; }
+.team-spotlight header > div { flex: 1; min-width: 0; }
+.sx-team-desk .team-spotlight h2 { font-size: 16px; font-weight: 600; }
+#sx-workspace-shell .sx-team-desk .team-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; margin-left: auto;
+  min-height: 44px; min-width: 148px; padding: 8px 19px; font-size: 11px; font-weight: 700;
+  border: none; border-radius: 12px; text-transform: uppercase;
+}
+.sx-team-desk .team-description { padding-block: var(--team-pad); font-size: 15px; }
+.team-description strong { color: var(--team-ink); font-weight: 600; }
+.team-folds {
+  display: block; width: 100%; height: auto; aspect-ratio: 2.14; object-fit: cover; background: #05094b; border-radius: 14px;
+}
+.sx-team-desk .team-panel .team-icon {
+  display: grid; place-items: center; height: 44px; width: 44px; flex: none; border-radius: 12px;
+}
+.team-summary .team-icon { margin: -8px -10px -8px 0; }
+.sx-team-desk .team-summary p { margin-top: 14px; }
+.team-usage { height: 5px; margin: 10px 0 14px; border-radius: 8px; background: var(--vision-line); }
+.team-usage > span { display: block; background: var(--vision-blue); border-radius: inherit; height: 100%; }
+.sx-team-desk .team-panel .team-breakdown {
+  display: flex; gap: 12px; align-items: center; min-height: 58px; width: 100%; text-align: start; font-size: 14px;
+}
+.team-breakdown > span:first-child { color: var(--team-soft); margin-inline-end: auto; }
+.team-breakdown + .team-breakdown { border-top: 1px solid var(--vision-line) !important; }
+.team-breakdown strong { min-width: 1.2em; text-align: end; font-size: 14px; }
+.team-breakdown > svg { flex: none; margin-left: -7px; color: var(--team-soft); }
+.team-breakdown:disabled > svg { visibility: hidden; }
+.team-faces { display: flex; flex: none; --portrait: 28px; }
+.team-faces .team-portrait { box-shadow: 0 0 0 2px var(--vision-surface); }
+.team-faces .team-portrait + .team-portrait { margin-left: -7px; }
+.team-pending header > span, .team-directory h2 span { color: var(--vision-muted); font-weight: 500; font-size: 15px; margin-left: 4px; }
+.sx-team-desk .team-pending > p { margin-top: 12px; }
+.team-pending article { margin-top: 14px; border-top: 1px solid var(--vision-line); padding-top: 14px; font-size: 14px; }
+.sx-team-desk .team-pending article p { margin-top: 4px; font-size: 13px; }
+.sx-team-desk .team-panel .team-text-action {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--vision-link); font-weight: 600; font-size: 14px;
+}
+.sx-team-desk .team-notice { padding-inline: 4px; margin: -6px 0; }
+.sx-team-desk .team-directory {
+  --role-width: 174px; --permissions-width: 116px; --actions-gap: 12px;
+  scroll-margin-top: 110px;
+}
+.team-directory:has(.team-actions .sx-plan-lock) { --permissions-width: 184px; }
+.team-directory > header { margin-bottom: 16px; flex-wrap: wrap; }
+.team-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.team-filters, .team-actions {
+  display: grid; align-items: center; gap: var(--actions-gap); min-width: 0;
+}
+.team-filters {
+  grid-template-columns: var(--role-width) calc(var(--permissions-width) + var(--actions-gap) + 44px);
+}
+.team-actions { grid-template-columns: var(--role-width) var(--permissions-width) 44px; flex: none; }
+.team-actions:not(:has(.sx-member-permissions)) { grid-template-columns: var(--role-width) 44px; }
+.team-actions .saas-member-role { grid-area: 1 / 1; }
+#sx-workspace-shell .sx-team-desk :is(.team-filters, .team-actions) :is(select,button,label) {
+  box-sizing: border-box; height: 44px; min-height: 44px; width: 100%; max-width: none; min-width: 0;
+  border-radius: 13px;
+}
+#sx-workspace-shell .sx-team-desk :is(.team-filters, .team-actions) select {
+  appearance: none; padding-inline: 12px 34px; font-size: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238894af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 12px center; background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+  #sx-workspace-shell .sx-team-desk :is(.team-filters, .team-actions) select { appearance: auto; background-image: none; }
+}
+body:has(.sx-team-desk) .ops-modal:has(.workspace-form) .studio-modal-header > * { align-self: center; }
+.team-filters label {
+  display: flex; align-items: center; gap: 8px; padding-inline: 13px; min-height: 44px; border: 1px solid var(--vision-outline);
+  background: var(--vision-field); border-radius: 15px; color: var(--team-soft); min-width: 0;
+}
+#sx-workspace-shell .team-filters input { min-width: 0; flex: 1; color: var(--team-ink); background: transparent !important; border: 0; font: inherit; }
+.team-filters label:focus-within { outline: 2px solid var(--vision-focus); outline-offset: 2px; }
+#sx-workspace-shell .team-filters label input:focus-visible { outline: 0 !important; }
+.team-row { padding-block: 14px; border-top: 1px solid var(--vision-line); }
+.team-row:last-child { padding-bottom: 0; }
+.team-row-id { min-width: 0; margin-right: auto; }
+.team-row-id small { margin-left: 8px; font-weight: 500; color: var(--team-soft); }
+.team-role { font-size: 14px; flex: none; color: var(--team-soft); }
+.sx-team-desk .team-actions .sx-member-permissions { min-height: 44px; font-size: 13px; }
+.sx-team-desk .team-actions .team-remove { color: var(--vision-danger); border: 1px solid var(--vision-line); }
+.team-no-results { padding-top: 16px; border-top: 1px solid var(--vision-line); }
+
+@container studio-plan (max-width: 975px) {
+  #sx-workspace-shell .team-heading .saas-workspace-tabs { margin: 0; flex-basis: min(55%,440px); }
+  .sx-team-desk .team-mark { width: 62px; }
+}
+@container studio-plan (max-width: 805px) {
+  .sx-team-desk .team-heading { flex-direction: column; align-items: stretch; }
+  #sx-workspace-shell .team-heading .saas-workspace-tabs { flex: auto; width: 100%; }
+  .team-highlights { grid-template-columns: minmax(0, 1fr); }
+  .team-side { grid-template-columns: repeat(auto-fit,minmax(min(260px,100%),1fr)); align-items: start; }
+  .team-folds { aspect-ratio: 3; }
+}
+@container studio-plan (max-width: 680px) {
+  .team-row { flex-wrap: wrap; }
+  .team-row-id { flex: 1; }
+  .team-actions { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) var(--permissions-width) 44px; }
+  .team-filters { grid-template-columns: minmax(0, 1fr) 154px; width: 100%; }
+  .team-actions:not(:has(.sx-member-permissions)) { grid-template-columns: minmax(0, 1fr) 44px; }
+}
+@container studio-plan (max-width: 560px) {
+  .sx-team-desk .team-panel { border-radius: 17px; }
+  #sx-workspace-shell .team-profile h1, .sx-team-desk .team-panel h2 { font-size: 18px !important; }
+  .sx-team-desk .team-profile p, .sx-team-desk .team-spotlight header p, .sx-team-desk .team-row-id p { font-size: 13px; }
+  .sx-team-desk .team-mark { width: 54px; border-radius: 14px; }
+  #sx-workspace-shell .team-heading .saas-workspace-tabs { gap: 4px; }
+  #sx-workspace-shell .team-heading .saas-workspace-tabs button { padding: 6px 3px; font-size: 11px; gap: 5px; }
+  .sx-team-desk .team-strip { --portrait: 43px; --slot-min: 66px; --rail-pad: 15px; }
+  #sx-workspace-shell .team-rail :is(.team-choice,.team-invite-lock) { font-size: 12px; gap: 6px; }
+  .sx-team-desk .team-spotlight header { --portrait: 43px; flex-wrap: wrap; gap: 12px; }
+  .sx-team-desk .team-spotlight header > div { flex-basis: 140px; }
+  #sx-workspace-shell .sx-team-desk .team-panel header .team-primary { flex-grow: 1; min-height: 44px; }
+  .sx-team-desk .team-description { font-size: 14px; }
+  .team-folds { aspect-ratio: 2.3; }
+  .sx-team-desk .team-directory { --actions-gap: 8px; }
+  #sx-workspace-shell .team-filters input,
+  #sx-workspace-shell .sx-team-desk :is(.team-filters, .team-actions) select { font-size: 16px; }
+  .team-actions .sx-member-permissions { padding-inline: 12px; }
+  .team-row { column-gap: 10px; }
+  .team-row-id { flex-basis: 120px; }
+  .team-role { font-size: 13px; }
+}
+@container studio-plan (max-width: 420px) {
+  #sx-workspace-shell .team-heading .saas-workspace-tabs button { flex-direction: column; }
+  .team-actions { grid-template-columns: minmax(0,1fr) 44px; }
+  .team-actions:has(.sx-member-permissions) .saas-member-role { grid-column: 1 / -1; }
+}
+@container studio-plan (max-width: 470px) {
+  .team-actions:has(.sx-plan-lock) { grid-template-columns: minmax(0,1fr) 44px; }
+  .team-actions:has(.sx-plan-lock) .saas-member-role { grid-column: 1 / -1; }
+}
+@container studio-plan (max-width: 360px) {
+  .team-filters { grid-template-columns: minmax(0,1fr); }
+}
+@media (hover: hover) {
+  #sx-workspace-shell .team-heading .saas-workspace-tabs button[aria-selected=false]:hover,
+  .sx-team-desk .team-strip .team-step:hover:not(:disabled),
+  .sx-team-desk .team-icon:hover:not(:disabled) { background: var(--vision-selected); }
+  .team-choice:hover .team-orbit, .team-choice:hover .team-add { transform: translateY(-2px); }
+  .team-breakdown:hover:not(:disabled) span:first-child { color: var(--vision-link); }
+  .team-primary:hover { filter: brightness(1.08); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-studio-motion=reduced]) .team-rail { scroll-behavior: smooth; }
+  html:not([data-studio-motion=reduced]) .sx-team-desk :is(.team-add,.team-orbit,.team-primary,.team-breakdown,.team-icon,[role=tab]) {
+    transition: transform .18s ease, color .18s ease, background-color .18s ease, filter .18s ease;
+  }
+}

@@ -3,6 +3,8 @@ import { PlanLock } from './PlanLock';
 import { hasFeature } from './planAccess';
 import { PlanHighlights } from './PlanHighlights';
 import { MonthlyUsage } from './MonthlyUsage';
+import { TeamDesk, TeamProfile } from './TeamDesk';
+import { signedInMember } from './teamDirectory';
 import { MemberPermissions } from './MemberPermissions';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -34,7 +36,8 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const [awaitingActivation, setAwaitingActivation] = useState(false);
   const [upgradeReview, setUpgradeReview] = useState(null);
   const [unpaidUpgrade, setUnpaidUpgrade] = useState(null);
-  const [busy, setBusy] = useState(''), [dialog, setDialog] = useState(null), [inviteForm, setInviteForm] = useState(emptyInvite), [formError, setFormError] = useState(''), [invitationLink, setInvitationLink] = useState('');
+  const [busy, setBusy] = useState(''), [dialog, setDialog] = useState(null), [inviteForm, setInviteForm] = useState(emptyInvite), [formError, setFormError] = useState(''), [createdInvite, setCreatedInvite] = useState(null);
+  const invitationLink = createdInvite?.url;
   const mounted = useRef(true), checkout = useRef(null), actionLock = useRef(false);
   const showUpgradeResult = useRef(false);
   const currentTab = tabs.some(tab => tab.id === params.get('tab')) ? params.get('tab') : initialTab;
@@ -68,7 +71,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
     requestAnimationFrame(() => document.getElementById('saas-tab-' + next.id)?.focus());
   };
   const closeDialog = () => { if (!actionLock.current) { setDialog(null); setFormError(''); } };
-  const openInvite = () => { setInviteForm(emptyInvite()); setFormError(''); setInvitationLink(''); setDialog({ type: 'invite' }); };
+  const openInvite = () => { setInviteForm(emptyInvite()); setFormError(''); setCreatedInvite(null); setDialog({ type: 'invite' }); };
 
   const invite = async event => {
     event.preventDefault(); if (previewMode || actionLock.current || !canManage) return;
@@ -77,7 +80,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
       const result = await saasRequest('/invitations', { method: 'POST', body: { email: inviteForm.email.trim().toLowerCase(), role: inviteForm.role } });
       if (typeof result.acceptUrl !== 'string' || !result.invitation) throw new Error('The invitation link could not be confirmed. Please refresh before retrying.');
       if (!mounted.current) return;
-      setInvitationLink(result.acceptUrl); setDialog(null); setInviteForm(emptyInvite()); toast.success('Invitation link created'); await load();
+      setCreatedInvite({ id: workspaceId(result.invitation), url: result.acceptUrl }); setDialog(null); setInviteForm(emptyInvite()); toast.success('Invitation link created'); await load();
     } catch (failure) { if (mounted.current) setFormError(failure.message); }
     finally { actionLock.current = false; if (mounted.current) setBusy(''); }
   };
@@ -88,6 +91,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
       if (dialog.type === 'revoke') await saasRequest('/invitations/' + encodeURIComponent(workspaceId(dialog.invitation)), { method: 'DELETE' });
       else await saasRequest('/members/' + encodeURIComponent(workspaceId(dialog.member)), { method: 'PATCH', body: { role: dialog.role } });
       if (!mounted.current) return;
+      if (dialog.type === 'revoke' && workspaceId(dialog.invitation) === createdInvite?.id) setCreatedInvite(null);
       setDialog(null); toast.success(dialog.type === 'revoke' ? 'Invitation revoked' : dialog.role === 'removed' ? 'Studio access removed' : 'Member role updated'); await load();
     } catch (failure) { if (mounted.current) setFormError(failure.message); }
     finally { actionLock.current = false; if (mounted.current) setBusy(''); }
@@ -364,26 +368,31 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const seatsTaken = seatsUsed + (Number(data?.seats?.reserved) || 0);
   const seatUsage = seatsTaken + ' of ' + (seatLimit || '—') + (seatLimit === 1 ? ' seat taken' : ' seats taken');
   const teamView = IS_COMMERCIAL_DEPLOYMENT && currentTab === 'team';
+  const showProfile = teamView && workspace;
+  const self = teamView ? signedInMember(members, user, data?.role) : null;
   const inviteAction = owner && workspace && !hasFeature(workspace, 'team')
     ? <PlanLock feature="team">Invite a member</PlanLock>
     : <button type="button" className="studio-button primary" onClick={openInvite} disabled={previewMode || !canManage || Boolean(busy) || seatsTaken >= seatLimit}><MailPlus size={16} />Invite a member</button>;
   return <div className={'saas-workspace-page' + (teamView ? ' sx-team-desk' : '')}>
-    <WorkspaceHeader title="Studio workspace" description="Manage your workspace, team access and subscription.">
+    {!showProfile && <WorkspaceHeader title="Studio workspace" description="Manage your workspace, team access and subscription.">
       {!canCheckStatus && !canCheckUpgrade && <button type="button" className="studio-button" onClick={refresh} disabled={previewMode || loading || Boolean(busy)}>Refresh<RefreshCw size={15} /></button>}
-    </WorkspaceHeader>
+    </WorkspaceHeader>}
     {previewMode && <aside className="saas-preview-notice" role="note"><ShieldCheck size={20} aria-hidden="true" /><div><strong>SaaS design preview</strong><p>Sample studio, team and trial data. Explore the tabs below. Accounts, invitations and payments are disabled.</p></div><Link className="studio-button small" to="/admin">Back to overview<ArrowRight size={14} /></Link></aside>}
     <WorkspaceError error={error} retry={refresh} />
     {loading && !data ? <WorkspaceEmpty loading /> : !workspace ? <WorkspaceEmpty headingLevel={2} title="Studio details are unavailable" description="Reconnect to load your workspace and team." /> : <>
-      <div className="saas-workspace-tabs" role="tablist" aria-label="Workspace management" onKeyDown={navigateTabs}>
-        {tabs.map(tab => (
-          <button key={tab.id} id={'saas-tab-' + tab.id} role="tab" type="button" aria-label={tab.label}
-            tabIndex={currentTab === tab.id ? 0 : -1} aria-selected={currentTab === tab.id}
-            aria-controls={'saas-panel-' + tab.id} onClick={() => selectTab(tab.id)}>
-            <tab.icon size={16} aria-hidden="true" />
-            <span className="saas-tab-full-label">{tab.label}</span>
-            <span className="saas-tab-compact-label" aria-hidden="true">{tab.compactLabel}</span>
-          </button>
-        ))}
+      <div className={showProfile ? 'team-panel team-heading' : undefined}>
+        {showProfile && <TeamProfile person={self || user} studio={workspace.name} />}
+        <div className="saas-workspace-tabs" role="tablist" aria-label="Workspace management" onKeyDown={navigateTabs}>
+          {tabs.map(tab => (
+            <button key={tab.id} id={'saas-tab-' + tab.id} role="tab" type="button" aria-label={tab.label}
+              tabIndex={currentTab === tab.id ? 0 : -1} aria-selected={currentTab === tab.id}
+              aria-controls={'saas-panel-' + tab.id} onClick={() => selectTab(tab.id)}>
+              <tab.icon size={16} aria-hidden="true" />
+              <span className="saas-tab-full-label">{tab.label}</span>
+              <span className="saas-tab-compact-label" aria-hidden="true">{tab.compactLabel}</span>
+            </button>
+          ))}
+        </div>
       </div>
       <section role="tabpanel" aria-labelledby={'saas-tab-' + currentTab} id={'saas-panel-' + currentTab} className="saas-tab-content">
         {accessNote && currentTab !== 'team' && <p className="saas-help">{accessNote}</p>}
@@ -397,22 +406,31 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
           <div className="saas-overview-grid"><section className="studio-card saas-content-card"><span className="saas-section-icon"><UsersRound size={21} /></span><h3>Bring your people together.</h3><p>Invite the people behind your projects and give each person their own sign-in.</p><div className="saas-avatar-stack" aria-label={members.length + ' studio members'}>{members.slice(0, 5).map(member => <span key={workspaceId(member)} title={memberName(member)}>{(member.firstName?.[0] || member.email?.[0] || '?').toUpperCase()}</span>)}</div><button type="button" className="studio-button" onClick={() => selectTab('team')}>Manage studio team<ArrowRight size={15} /></button></section><section className="studio-card saas-content-card"><span className="saas-section-icon"><ShieldCheck size={21} /></span><h3>A workspace of your own.</h3><p>Your branding, clients, documents and connected tools belong to this studio. Switch studios from the sidebar to open a different workspace.</p><Link className="studio-button" to="/admin/settings">Open studio settings<ArrowRight size={15} /></Link></section></div>
         </>}
         {currentTab === 'team' && <>
-          <section className={teamView ? "sx-team-roster" : "studio-card saas-content-card"}>
+          {invitationLink && owner && <section className="studio-card saas-created-invite" role="status"><div><Check size={19} /><h2>Your invitation is ready.</h2></div>
+            <p>Share this private link with the invited person. They’ll use their own Studio X OS password to join. This link is only shown when the invitation is created.</p>
+            <label className="studio-field">Private invitation link<input readOnly className="studio-input" value={invitationLink} onFocus={event => event.target.select()} /></label>
+            <button className="studio-button" type="button" onClick={copyInvitation}><Copy size={15} />Copy invitation link</button>
+          </section>}
+          {teamView ? <TeamDesk key={workspaceId(workspace)} data={data} self={self} canManage={canManage}
+            preview={previewMode} busy={Boolean(busy)} refreshing={previewMode || loading || Boolean(busy)} refresh={refresh}
+            seatLimit={seatLimit} seatsTaken={seatsTaken} seatUsage={seatUsage} openInvite={openInvite}
+            onReview={next => { setFormError(''); setDialog(next); }} /> : <>
+          <section className="studio-card saas-content-card">
             <div className="saas-section-heading">
-              <div><h2>{teamView ? "People" : "Your studio team"}</h2><p>{teamView ? seatUsage : 'Individual access for every person in your studio.'}</p></div>
+              <div><h2>Your studio team</h2><p>Individual access for every person in your studio.</p></div>
               {inviteAction}
             </div>
             {!owner && <p className="saas-help">Only the studio owner can invite people or change access.</p>}{owner && seatLimit > 0 && seatsTaken >= seatLimit && <p className="saas-help">All seats are taken. Pending invitations reserve a seat until accepted, cancelled or expired.</p>}
             <div className="saas-member-list">{members.map(member => {
               const self = workspaceId(member) === (previewMode ? 'saas-preview-owner' : String(user.id || user._id));
               const editable = canManage && member.role !== 'owner' && !self;
-              return <article className="saas-member" key={workspaceId(member)}><span className="saas-member-avatar" aria-hidden="true">{(teamView ? (member.firstName?.[0] || member.email?.[0] || '?') + (member.lastName?.[0] || '') : (member.firstName?.[0] || member.email?.[0] || '?')).toUpperCase()}</span><div className="saas-member-identity"><strong>{memberName(member)}{self && <small>You</small>}</strong><span>{member.email}</span></div>{editable ? <select className="studio-input saas-member-role" aria-label={'Role for ' + memberName(member)} value={member.role} disabled={previewMode || Boolean(busy)} onChange={event => { setFormError(''); setDialog({ type: 'role', member, role: event.target.value }); }}><option value="admin">Administrator</option><option value="staff">Team member</option></select> : <span className="saas-member-role-label">{roleLabel(member.role)}</span>}{editable && <button type="button" className="studio-icon-button" aria-label={'Remove access for ' + memberName(member)} disabled={previewMode || Boolean(busy)} onClick={() => { setFormError(''); setDialog({ type: 'remove', member, role: 'removed' }); }}><Trash2 size={16} /></button>}
+              return <article className="saas-member" key={workspaceId(member)}><span className="saas-member-avatar" aria-hidden="true">{(member.firstName?.[0] || member.email?.[0] || '?').toUpperCase()}</span><div className="saas-member-identity"><strong>{memberName(member)}{self && <small>You</small>}</strong><span>{member.email}</span></div>{editable ? <select className="studio-input saas-member-role" aria-label={'Role for ' + memberName(member)} value={member.role} disabled={previewMode || Boolean(busy)} onChange={event => { setFormError(''); setDialog({ type: 'role', member, role: event.target.value }); }}><option value="admin">Administrator</option><option value="staff">Team member</option></select> : <span className="saas-member-role-label">{roleLabel(member.role)}</span>}{editable && <button type="button" className="studio-icon-button" aria-label={'Remove access for ' + memberName(member)} disabled={previewMode || Boolean(busy)} onClick={() => { setFormError(''); setDialog({ type: 'remove', member, role: 'removed' }); }}><Trash2 size={16} /></button>}
                 {editable && !previewMode && <MemberPermissions id={workspaceId(member)} name={memberName(member)} workspace={workspace} disabled={Boolean(busy)} />}
               </article>;
             })}</div>
           </section>
-          {invitationLink && <section className="studio-card saas-created-invite" role="status"><div><Check size={19} /><h2>Your invitation is ready.</h2></div><p>Share this private link with the invited person. They’ll use their own Studio X OS password to join. This link is only shown when the invitation is created.</p><label className="studio-field">Private invitation link<input readOnly className="studio-input" value={invitationLink} onFocus={event => event.target.select()} /></label><button className="studio-button" type="button" onClick={copyInvitation}><Copy size={15} />Copy invitation link</button></section>}
           <section className="studio-card saas-content-card"><div className="saas-section-heading"><div><h2>Pending invitations <span className="saas-count">{invitations.length}</span></h2><p>Invitations reserve access until they’re accepted, expire or are revoked.</p></div></div>{invitations.length ? <div className="saas-member-list">{invitations.map(invitation => <article className="saas-member saas-invitation" key={workspaceId(invitation)}><span className="saas-member-avatar" aria-hidden="true"><MailPlus size={17} /></span><div className="saas-member-identity"><strong>{invitation.email}</strong><span>Expires {safeDate(invitation.expiresAt)}</span></div><span className="saas-member-role-label">{roleLabel(invitation.role)}</span>{canManage && <button type="button" className="studio-button small" disabled={previewMode || Boolean(busy)} onClick={() => { setFormError(''); setDialog({ type: 'revoke', invitation }); }}>Revoke</button>}</article>)}</div> : <div className="saas-empty"><MailPlus size={23} /><p>No invitations waiting.</p><small>Your team’s next chapter starts with an invitation.</small></div>}</section>
+          </>}
         </>}
         {currentTab === 'subscription' && <>
           {testBilling && <aside className="saas-preview-notice" role="note"><ShieldCheck size={20} aria-hidden="true" /><div><strong>Razorpay test mode</strong><p>Use test payment details only. No money will be charged.</p></div></aside>}

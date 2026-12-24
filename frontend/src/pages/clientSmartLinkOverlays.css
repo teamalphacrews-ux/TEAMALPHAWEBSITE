@@ -1,36 +1,58 @@
-/* The payment dialog is portaled to body. Both overlays follow the active
-   commercial Smart Link's appearance, including when the device theme differs. */
+/* The payment portal lives on body. Only a commercial Smart Link provides
+   these colors, independent of device preferences and standalone invoices. */
 @media screen {
   body:has(.client-project.studio-client-radiance[data-theme]) {
-    --smart-overlay-panel: #fcfaf7;
-    --smart-overlay-well: #f3efe9;
-    --smart-overlay-field: #fffefd;
-    --smart-overlay-ink: #211e1b;
-    --smart-overlay-muted: #5d5650;
-    --smart-overlay-line: #d6cec4;
-    --smart-overlay-control: #94877a;
-    --smart-overlay-accent: #845004;
-    --smart-overlay-tint: #f8e7d0;
-    --smart-overlay-error: #852d22;
-    --smart-overlay-error-fill: #ffede7;
-    --smart-overlay-shadow: 0 18px 64px #261d1640;
-    --smart-overlay-action: var(--sx-public-action, linear-gradient(135deg, #f8c062, #f4a43a 52%, #ef8a2a));
-    --smart-overlay-action-ink: #1c1304;
+    --smart-overlay-font: "Plus Jakarta Display", system-ui, sans-serif;
+    --smart-overlay-action: #066cec;
+    --smart-overlay-action-hover: #035dce;
+    --smart-overlay-action-ink: #fff;
+    --smart-overlay-scheme: dark;
+    --smart-overlay-panel: #090e2b;
+    --smart-overlay-header: linear-gradient(115deg, #17245a, var(--smart-overlay-panel));
+    --smart-overlay-well: #060b21;
+    --smart-overlay-field: #111b42;
+    --smart-overlay-ink: #fff;
+    --smart-overlay-muted: #b7c2ec;
+    --smart-overlay-line: #303e70;
+    --smart-overlay-control: #7183bc;
+    --smart-overlay-accent: #9dc6ff;
+    --smart-overlay-tint: #172f67;
+    --smart-overlay-error: #ffbec5;
+    --smart-overlay-error-fill: #421f35;
+    --smart-overlay-shadow: 0 18px 64px #0204198f;
+    --smart-overlay-cover: rgb(2 4 22 / 68%);
+  }
+
+  body:has(.client-project.studio-client-radiance[data-theme="light"]) {
+    --smart-overlay-scheme: light;
+    --smart-overlay-panel: #fff;
+    --smart-overlay-header: #f6f9ff;
+    --smart-overlay-well: #f2f6fc;
+    --smart-overlay-field: #fff;
+    --smart-overlay-ink: #101932;
+    --smart-overlay-muted: #4c5d78;
+    --smart-overlay-line: #d4def0;
+    --smart-overlay-control: #7c8fab;
+    --smart-overlay-accent: #045abe;
+    --smart-overlay-tint: #e1edff;
+    --smart-overlay-error: #9e243e;
+    --smart-overlay-error-fill: #fff0f3;
+    --smart-overlay-shadow: 0 18px 64px #0d245933;
+    --smart-overlay-cover: rgb(10 19 43 / 44%);
   }
 
   body:has(.client-project.studio-client-radiance[data-theme="dark"]) {
-    --smart-overlay-panel: #191819;
-    --smart-overlay-well: #222123;
-    --smart-overlay-field: #161516;
-    --smart-overlay-ink: #f8f5f1;
-    --smart-overlay-muted: #c0b9b3;
-    --smart-overlay-line: #454144;
-    --smart-overlay-control: #807978;
-    --smart-overlay-accent: #ffbd70;
-    --smart-overlay-tint: #372b23;
-    --smart-overlay-error: #ffb9ab;
-    --smart-overlay-error-fill: #422b27;
-    --smart-overlay-shadow: 0 18px 64px #0009;
+    --smart-overlay-panel: #101113;
+    --smart-overlay-header: #17181b;
+    --smart-overlay-well: #070809;
+    --smart-overlay-field: #1c1d21;
+    --smart-overlay-muted: #c0c6d3;
+    --smart-overlay-line: #353840;
+    --smart-overlay-control: #757e90;
+    --smart-overlay-accent: #8fbfff;
+    --smart-overlay-tint: #102c50;
+    --smart-overlay-shadow: 0 18px 64px #000a;
+    --smart-overlay-cover: rgb(0 0 0 / 70%);
   }
 
   .client-project.cp-dashboard.studio-client-glass.studio-client-radiance[data-theme] {
@@ -38,113 +60,228 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 9px;
+      gap: 10px;
       width: auto;
       height: 48px;
       padding-inline: 18px;
-      border: 1px solid rgb(97 60 8 / 45%);
-      border-radius: 999px;
+      border: 1px solid transparent;
+      border-radius: 16px;
       color: var(--smart-overlay-action-ink);
       background: var(--smart-overlay-action);
-      box-shadow: 0 3px 14px #16110b25;
+      font: 600 1rem/1.35 var(--smart-overlay-font);
+      box-shadow: 0 6px 18px #03247740;
     }
 
-    & .cp-chat-launcher-label { display: inline; font-size: 14px; font-weight: 650; }
-    & .cp-chat-launcher svg { width: 19px; height: 19px; }
-    & .cp-chat-launcher:hover { background: #ffc570; }
+    & .cp-chat-launcher-label { display: inline; font: inherit; }
+    & .cp-chat-launcher svg { width: 21px; height: 21px; }
+    & .cp-chat-launcher:hover { background: var(--smart-overlay-action-hover); }
+    & .cp-chat-launcher[aria-expanded="true"] {
+      color: var(--smart-overlay-ink);
+      background: var(--smart-overlay-field);
+      border-color: var(--smart-overlay-control);
+      box-shadow: none;
+    }
+    & .cp-chat-launcher[aria-expanded="true"]:hover { background: var(--smart-overlay-tint); }
 
     & #project-support {
-      width: min(398px, calc(100vw - 24px));
+      width: min(410px, calc(100vw - 24px));
       border: 1px solid var(--smart-overlay-line);
-      border-radius: 20px;
+      border-radius: 16px;
       color: var(--smart-overlay-ink);
+      color-scheme: var(--smart-overlay-scheme);
+      font: 400 1rem/1.5 var(--smart-overlay-font);
       background: var(--smart-overlay-panel);
       box-shadow: var(--smart-overlay-shadow);
       animation: none;
 
       & .cp-chat-heading {
-        align-items: flex-start;
         padding: 16px;
-        color: #fff;
-        border-color: #343136;
-        background: #171417;
+        color: var(--smart-overlay-ink);
+        border-color: var(--smart-overlay-line);
+        background: var(--smart-overlay-header);
       }
-      & .cp-chat-heading h2 { color: #fffaf5; font-size: 18px; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
-      & .cp-chat-heading p { margin-top: 4px; color: #e6ded8; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
-      & .cp-chat-avatar { border-radius: 50%; background: #fff; border-color: #ffffff70; }
-      & .cp-chat-close { width: 44px; height: 44px; border-radius: 50%; color: #fff; background: #201e21e6; border-color: #a29992; }
-      & .cp-messages { background: var(--smart-overlay-well); scrollbar-color: var(--smart-overlay-control) transparent; }
+      & .cp-chat-heading h2 { color: inherit; font-size: 1.125rem; font-weight: 700; line-height: 1.3; letter-spacing: -.025em; overflow-wrap: anywhere; }
+      & .cp-chat-heading p { margin-top: 4px; color: var(--smart-overlay-muted); font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere; }
+      & .cp-chat-avatar { width: 44px; height: 44px; border-radius: 12px; background: #fff; border-color: var(--smart-overlay-line); }
+      & .cp-chat-close { width: 44px; height: 44px; border-radius: 12px; color: var(--smart-overlay-ink); background: var(--smart-overlay-field); border-color: var(--smart-overlay-line); }
+      & .cp-chat-close:hover { border-color: var(--smart-overlay-accent); background: var(--smart-overlay-tint); }
+
+      & .cp-messages { gap: 12px; background: var(--smart-overlay-well); scrollbar-color: var(--smart-overlay-control) transparent; }
       & .cp-messages:focus-visible { outline: 2px solid var(--smart-overlay-accent); outline-offset: -3px; }
-      & .cp-message { background: var(--smart-overlay-field); border-color: var(--smart-overlay-line); }
+      & .cp-message { flex-shrink: 0; background: var(--smart-overlay-field); border-color: var(--smart-overlay-line); color: inherit; }
       & .cp-message.client { background: var(--smart-overlay-tint); }
-      & .cp-message strong { color: var(--smart-overlay-ink); font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
-      & .cp-message p { color: var(--smart-overlay-ink); font-size: 15px; line-height: 1.55; }
-      & .cp-message time, & .cp-compose small { color: var(--smart-overlay-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+      & .cp-message strong { color: var(--smart-overlay-accent); font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+      & .cp-message p { margin: 4px 0; color: var(--smart-overlay-ink); font-size: 1rem; line-height: 1.5; }
+      & .cp-message time, & .cp-compose small { color: var(--smart-overlay-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+      & .cp-message time { margin-top: 4px; }
       & .cp-support-empty > svg { color: var(--smart-overlay-accent); }
-      & .cp-support-empty h3 { color: var(--smart-overlay-ink); font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
-      & .cp-support-empty p { color: var(--smart-overlay-muted); font-size: 15px; line-height: 1.6; }
-      & .cp-earlier { color: var(--smart-overlay-accent); font-size: 14px; text-decoration: underline; text-underline-offset: .2em; }
+      & .cp-support-empty h3 { color: var(--smart-overlay-ink); font-size: 1.25rem; font-weight: 600; letter-spacing: -.025em; }
+      & .cp-support-empty p { color: var(--smart-overlay-muted); font-size: 1rem; line-height: 1.55; margin: 0; }
+      & .cp-earlier { color: var(--smart-overlay-accent); font-size: .875rem; text-decoration: underline; text-underline-offset: .2em; }
+
       & .cp-compose { background: var(--smart-overlay-panel); border-color: var(--smart-overlay-line); }
-      & .cp-compose > label { font-weight: 650; color: var(--smart-overlay-ink); }
-      & .cp-compose textarea { border-color: var(--smart-overlay-control); color: var(--smart-overlay-ink); background: var(--smart-overlay-field); }
+      & .cp-compose > label { color: var(--smart-overlay-ink); font-weight: 600; }
+      & .cp-compose textarea {
+        display: block;
+        border-color: var(--smart-overlay-control);
+        border-radius: 12px;
+        color: var(--smart-overlay-ink);
+        background: var(--smart-overlay-well);
+        font-size: 1rem;
+        line-height: 1.4;
+        caret-color: var(--smart-overlay-accent);
+      }
       & .cp-compose textarea::placeholder { color: var(--smart-overlay-muted); opacity: 1; }
+      & .cp-compose > div { gap: 8px; flex-wrap: wrap; margin-top: 12px; }
       & .cp-compose .cp-button {
+        /* The shared client button fixes its foreground to --client-ink. */
+        --client-ink: var(--smart-overlay-action-ink);
         min-height: 44px;
-        padding: 10px 18px;
+        padding: 9px 16px;
         border: 1px solid transparent;
-        border-radius: 999px;
-        font-size: 14px;
-        font-weight: 650;
-        color: var(--smart-overlay-action-ink) !important;
+        border-radius: 12px;
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.4;
         background: var(--smart-overlay-action);
         box-shadow: none;
+        -webkit-backdrop-filter: none;
         backdrop-filter: none;
       }
-      & .cp-compose .cp-button:hover:enabled { background: #ffc570; }
-      & .cp-compose .cp-error { color: var(--smart-overlay-error); border: 1px solid currentColor; background: var(--smart-overlay-error-fill); font-size: 14px; }
+      & .cp-compose .cp-button:hover:enabled { background: var(--smart-overlay-action-hover); }
+      & .cp-compose .cp-error { overflow-wrap: anywhere; color: var(--smart-overlay-error); border: 1px solid currentColor; background: var(--smart-overlay-error-fill); font-size: .875rem; }
       & :is(.cp-compose .cp-button, textarea, .cp-earlier):disabled {
-        color: var(--smart-overlay-disabled, var(--smart-overlay-muted)) !important;
+        --client-ink: var(--smart-overlay-disabled, var(--smart-overlay-muted));
+        color: var(--client-ink);
         background: var(--smart-overlay-well);
         border-color: var(--smart-overlay-line);
         opacity: 1;
       }
     }
     & :is(.cp-chat-launcher, #project-support button, #project-support textarea):focus-visible { outline: 3px solid var(--smart-overlay-accent); outline-offset: 3px; }
-    & #project-support .cp-chat-close:focus-visible { outline-color: #ffc570; }
   }
 
   body:has(.client-project.cp-dashboard.studio-client-radiance[data-theme]) .cmp-payment-overlay[data-theme] {
-    background: rgb(7 6 8 / 62%);
-    font-family: Urbanist, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--smart-overlay-cover);
+    font: 400 1rem/1.5 var(--smart-overlay-font);
     color: var(--smart-overlay-ink);
+
     & .cmp-payment-dialog {
-      border-radius: 22px;
-      border-color: var(--smart-overlay-control);
+      color-scheme: var(--smart-overlay-scheme);
+      border-radius: 16px;
+      border-color: var(--smart-overlay-line);
       box-shadow: var(--smart-overlay-shadow);
       background: var(--smart-overlay-panel);
+      scrollbar-color: var(--smart-overlay-control) transparent;
+      overflow-wrap: anywhere;
     }
-    & .cmp-payment-header { background: var(--smart-overlay-panel); border-color: var(--smart-overlay-line); }
-    & .cmp-payment-header h2 { color: var(--smart-overlay-ink); font-weight: 600; letter-spacing: -.04em; }
-    & .cmp-payment-dialog .cmp-payment-close { background: #201e21e6; color: #fff; border-color: #a29992; }
-    & .cmp-payment-dialog :is(.cmp-payment-summary,.cmp-payment-copy-row,.cmp-payment-manual,.cmp-payment-footer) { background: var(--smart-overlay-well); border-color: var(--smart-overlay-line); }
-    & .cmp-payment-dialog .cmp-payment-method { background: var(--smart-overlay-field); border-color: var(--smart-overlay-line); }
-    & .cmp-payment-dialog :is(.cmp-payment-summary,.cmp-payment-method) { border-radius: 16px; }
-    & .cmp-payment-summary .cmp-payment-reference { border-color: var(--smart-overlay-line); }
-    & .cmp-payment-dialog :is(.cmp-payment-summary strong,.cmp-payment-method-heading h3,.cmp-payment-copy-row code,.cmp-payment-bank-details,.cmp-payment-manual label) { color: var(--smart-overlay-ink); }
-    & .cmp-payment-dialog .cmp-payment-amount strong { font-weight: 650; }
-    & .cmp-payment-dialog :is(.cmp-payment-description,.cmp-payment-method-heading p,.cmp-payment-summary span,.cmp-payment-help,.cmp-payment-footer > span,.cmp-payment-manual p) { color: var(--smart-overlay-muted); }
-    & .cmp-payment-dialog :is(.cmp-payment-copy,.cmp-payment-secondary,.cmp-payment-done) { color: var(--smart-overlay-ink); background: var(--smart-overlay-field); border-color: var(--smart-overlay-control); box-shadow: none; }
-    & .cmp-payment-dialog .cmp-payment-action:not(.cmp-payment-secondary) { color: var(--smart-overlay-action-ink); background: var(--smart-overlay-action); border-color: transparent; }
-    & .cmp-payment-dialog .cmp-payment-action:not(.cmp-payment-secondary):hover { background: #ffc570; }
-    & .cmp-payment-dialog :is(.cmp-payment-secondary,.cmp-payment-copy,.cmp-payment-done):hover { background: var(--smart-overlay-well); border-color: var(--smart-overlay-accent); }
-    & .cmp-payment-dialog :is(.cmp-payment-action,.cmp-payment-done) { font-size: 15px; font-weight: 650; border-radius: 999px; }
-    & .cmp-payment-dialog .cmp-payment-method-icon { border-radius: 50%; color: var(--smart-overlay-accent); background: var(--smart-overlay-tint); border-color: var(--smart-overlay-line); }
-    & .cmp-payment-dialog .cmp-payment-note { margin-top: 16px; padding: 12px 14px; background: var(--smart-overlay-tint); border-radius: 14px; }
-    & .cmp-payment-dialog :is(.cmp-payment-note p,.cmp-payment-feedback,.cmp-payment-note > svg) { color: var(--smart-overlay-ink); }
+    & .cmp-payment-header {
+      padding-block: 14px;
+      background: var(--smart-overlay-header);
+      border-color: var(--smart-overlay-line);
+    }
+    & .cmp-payment-header h2 { color: var(--smart-overlay-ink); font-size: clamp(1.25rem, 5vw, 1.625rem); font-weight: 700; letter-spacing: -.03em; }
+    & .cmp-payment-dialog :is(.cmp-payment-close, .cmp-payment-copy) {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      color: var(--smart-overlay-ink);
+      background: var(--smart-overlay-field);
+      border-color: var(--smart-overlay-line);
+    }
+    & .cmp-payment-body { padding-block: 16px; }
+    & .cmp-payment-dialog .cmp-payment-description { margin-bottom: 16px; color: var(--smart-overlay-muted); font-size: 1rem; }
+    & .cmp-payment-dialog .cmp-payment-summary {
+      background: var(--smart-overlay-header);
+      border-color: var(--smart-overlay-line);
+      border-radius: 12px;
+      padding: 16px;
+      gap: 12px;
+    }
+    & .cmp-payment-summary .cmp-payment-reference { border-color: var(--smart-overlay-line); padding-top: 12px; gap: 0 8px; }
+    & .cmp-payment-dialog .cmp-payment-summary strong { color: var(--smart-overlay-ink); font-weight: 600; font-size: 1rem; line-height: 1.4; }
+    & .cmp-payment-dialog .cmp-payment-amount strong { font-weight: 700; font-size: clamp(1.25rem, 5.4vw, 1.75rem); letter-spacing: -.03em; line-height: 1.2; }
+    & .cmp-payment-dialog :is(.cmp-payment-method-heading p,.cmp-payment-summary span,.cmp-payment-help,.cmp-payment-footer > span,.cmp-payment-manual p) { color: var(--smart-overlay-muted); font-size: .875rem; line-height: 1.5; }
+
+    & .cmp-payment-choice { background: var(--smart-overlay-well); border: 1px solid var(--smart-overlay-line); border-radius: 12px; }
+    & .cmp-payment-choice button { border-radius: 10px; font-weight: 600; }
+    & .cmp-payment-choice button[aria-pressed="false"]:hover { background: var(--smart-overlay-tint); }
+    & .cmp-payment-choice button[aria-pressed="true"] { background: var(--smart-overlay-action); color: var(--smart-overlay-action-ink); }
+    & .cmp-payment-direct { margin-block: 20px 16px; }
+    & .cmp-payment-dialog :is(.cmp-payment-direct h3, .cmp-payment-method-heading h3) { color: var(--smart-overlay-ink); font-size: 1.125rem; line-height: 1.4; font-weight: 600; letter-spacing: -.015em; }
+    & .cmp-payment-dialog :is(.cmp-payment-direct p, .cmp-payment-review p) { font-size: 1rem; line-height: 1.5; }
+    & .cmp-payment-dialog .cmp-payment-method {
+      background: none;
+      border: 0;
+      border-radius: 0;
+      padding: 16px 0 0;
+      border-top: 1px solid var(--smart-overlay-line);
+    }
+    & .cmp-payment-method-heading { margin-bottom: 12px; }
+    & .cmp-payment-dialog .cmp-payment-method-icon { border-radius: 12px; color: var(--smart-overlay-accent); background: var(--smart-overlay-tint); border-color: transparent; }
+    & .cmp-payment-dialog :is(.cmp-payment-copy-row, .cmp-payment-manual, .cmp-payment-footer) { background: var(--smart-overlay-well); border-color: var(--smart-overlay-line); }
+    & .cmp-payment-dialog :is(.cmp-payment-copy-row code, .cmp-payment-bank-details, .cmp-payment-manual label) {
+      color: var(--smart-overlay-ink);
+      font: 500 1rem/1.5 var(--smart-overlay-font);
+      font-variant-numeric: tabular-nums;
+    }
+    & .cmp-payment-bank-details { margin-bottom: 12px; }
+    & .cmp-payment-copy-row { padding: 6px 6px 6px 12px; }
+    & .cmp-payment-dialog .cmp-payment-note { margin-top: 16px; padding: 12px 14px; background: var(--smart-overlay-tint); border-radius: 12px; }
+    & .cmp-payment-dialog .cmp-payment-note > svg { color: var(--smart-overlay-accent); }
+    & .cmp-payment-dialog :is(.cmp-payment-note p, .cmp-payment-feedback) { color: var(--smart-overlay-ink); font-size: .875rem; line-height: 1.5; }
     & .cmp-payment-dialog .cmp-payment-unavailable { background: transparent; }
-    & .cmp-payment-manual textarea { background: var(--smart-overlay-field); color: var(--smart-overlay-ink); border-color: var(--smart-overlay-control); }
+    & .cmp-payment-manual textarea { color: var(--smart-overlay-ink); background: var(--smart-overlay-field); border-color: var(--smart-overlay-control); caret-color: var(--smart-overlay-accent); }
+    & .cmp-payment-footer { padding-block: 12px; }
+    & .cmp-payment-dialog :is(.cmp-payment-action, .cmp-payment-done) {
+      min-height: 44px;
+      padding-block: 10px;
+      border-radius: 12px;
+      color: var(--smart-overlay-action-ink);
+      background: var(--smart-overlay-action);
+      border-color: transparent;
+      font-weight: 600;
+      line-height: 1.4;
+      box-shadow: none;
+    }
+    & .cmp-payment-dialog .cmp-payment-done { flex-shrink: 0; }
+    & .cmp-payment-dialog .cmp-payment-secondary { color: var(--smart-overlay-ink); background: var(--smart-overlay-field); border-color: var(--smart-overlay-control); }
+    & .cmp-payment-dialog :is(.cmp-payment-action:not(.cmp-payment-secondary), .cmp-payment-done):hover:not(:disabled) { background: var(--smart-overlay-action-hover); }
+    & .cmp-payment-dialog :is(.cmp-payment-secondary, .cmp-payment-copy, .cmp-payment-close):hover:not(:disabled) { background: var(--smart-overlay-tint); border-color: var(--smart-overlay-accent); }
+    & .cmp-payment-dialog button:disabled { color: var(--smart-overlay-disabled, var(--smart-overlay-muted)); background: var(--smart-overlay-well); border-color: var(--smart-overlay-line); }
     & .cmp-payment-dialog :is(button,a,textarea):focus-visible { outline: 3px solid var(--smart-overlay-accent); outline-offset: 2px; }
-    & .cmp-payment-dialog .cmp-payment-close:focus-visible { outline-color: #ffc570; }
+  }
+}
+
+/* Keep the fixed chat control beside the 1184px document column, clear of
+   payment buttons and amounts even when the page is scrolled. */
+@media screen and (width > 680px) {
+  .client-project.cp-dashboard.studio-client-glass.studio-client-radiance[data-theme]:has(> .cp-chat-launcher) {
+    --chat-edge: max(12px, env(safe-area-inset-right));
+    --chat-gutter: calc(var(--chat-edge) + 48px + 12px);
+
+    & > :is(.sl-header, .cp-main) {
+      width: calc(100% - 2 * var(--chat-gutter));
+      max-width: 1184px;
+      padding-inline: 0;
+    }
+    & > .cp-footer {
+      padding-inline: max(var(--chat-gutter), (100% - 1184px) / 2);
+    }
+    /* The chat gutter narrows tablet tables. Leave room for the price columns
+       until the document switches to its compact two-column layout. */
+    @container (32rem < width < 40rem) {
+      & :is(.sq-table table, .invoice-document-table:not(.is-schedule)) td:first-child { width: 40%; }
+    }
+    @media (width < 1680px), (width < 105rem) {
+      & > #project-support { right: var(--chat-edge); }
+      & > .cp-chat-launcher {
+        right: var(--chat-edge);
+        width: 48px;
+        padding: 0;
+      }
+      & .cp-chat-launcher-label { display: none; }
+    }
   }
 }
 
@@ -172,7 +309,7 @@
       flex: auto;
       max-height: min(22rem, 42svh);
     }
-    & #project-support .cp-compose textarea { font-size: 16px; }
+    & #project-support .cp-compose textarea { font-size: max(16px, 1rem); }
   }
 }
 
@@ -190,7 +327,7 @@
     & #project-support .cp-chat-heading { padding: 8px 12px; }
     & #project-support .cp-messages {
       flex: 1 1 auto;
-      min-height: 0;
+      min-height: min(4.5rem, 20dvh);
       max-height: none;
       padding: 8px 12px;
     }
@@ -217,6 +354,7 @@
 @media screen and (forced-colors: active) {
   body:has(.client-project.cp-dashboard.studio-client-radiance[data-theme]) {
     --smart-overlay-panel: Canvas;
+    --smart-overlay-header: Canvas;
     --smart-overlay-well: Canvas;
     --smart-overlay-field: Field;
     --smart-overlay-ink: CanvasText;
@@ -227,12 +365,14 @@
     --smart-overlay-tint: Canvas;
     --smart-overlay-shadow: none;
     --smart-overlay-action: ButtonFace;
+    --smart-overlay-action-hover: ButtonFace;
     --smart-overlay-action-ink: ButtonText;
     --smart-overlay-error: CanvasText;
     --smart-overlay-error-fill: Canvas;
     --smart-overlay-cover: Canvas;
     --smart-overlay-disabled: GrayText;
 
+    & .cmp-payment-choice button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -4px; }
     & :is(#project-support button, .cmp-payment-dialog button, .cmp-payment-dialog a, .cp-chat-launcher):focus-visible { outline-color: Highlight; }
   }
 }

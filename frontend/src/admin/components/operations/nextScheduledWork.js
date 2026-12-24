@@ -17,17 +17,21 @@ export function nextProductionTask(tasks, timezone) {
 }
 
 export function nextCalendarSession(events, now, timezone) {
-  let next;
-  let earliest = Infinity;
+  return upcomingCalendarSessions(events, now, timezone, 1)[0];
+}
+
+export function upcomingCalendarSessions(events, now, timezone, limit = 4) {
+  const upcoming = [];
   for (const event of events) {
     if (!event?._id) continue;
     const allDay = hasAllDayRange(event);
     const start = Date.parse(allDay ? studioDayBounds(event.startDate, timezone).start : event.start);
     const end = Date.parse(allDay ? studioDayBounds(event.endDateExclusive, timezone).start : event.end);
-    if (end > now && end > start && start < earliest) {
-      next = event;
-      earliest = start;
-    }
+    if (!(end > now && end > start)) continue;
+    const position = upcoming.findIndex(item => start < item.start);
+    if (position >= 0) upcoming.splice(position, 0, { start, event });
+    else if (upcoming.length < limit) upcoming.push({ start, event });
+    if (upcoming.length > limit) upcoming.pop();
   }
-  return next;
+  return upcoming.map(item => item.event);
 }

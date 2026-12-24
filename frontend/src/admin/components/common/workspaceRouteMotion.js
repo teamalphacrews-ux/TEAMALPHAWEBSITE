@@ -11,6 +11,10 @@ const headings = '.studio-page-heading, .reference-heading, .settings-page-title
 const expoOut = 'cubic-bezier(.16,1,.3,1)';
 const powerIn = 'cubic-bezier(.55,.055,.675,.19)';
 
+// The dock already carries the navigation motion. Keep the page swap short.
+export const isPhoneDockNavigation = (location, navigationType) =>
+  navigationType !== 'POP' && location.state?.studioPhoneDock === true;
+
 export const motionAllowed = () => !document.hidden && workspaceMotionAllowed();
 
 // Translating a route would anchor its fixed editor or dialog to the page.
@@ -95,7 +99,7 @@ export function leaveWorkspacePage(main, direction, commit) {
   return () => { if (!done) { done = true; clear(); } };
 }
 
-export function enterWorkspacePage(main, direction) {
+export function enterWorkspacePage(main, direction, { fromPhoneDock = false } = {}) {
   if (!motionAllowed()) return;
   const animated = new Set();
   const animations = [];
@@ -120,10 +124,12 @@ export function enterWorkspacePage(main, direction) {
         // Start the collection window when content lands, even on a slow connection.
         clearTimeout(timeout);
         timeout = setTimeout(() => observer.disconnect(), 1800);
+        const distance = fromPhoneDock ? 8 : 26;
         animations.push(play(page, 'enter', [
-          {translate: direction ? (direction * 26) + 'px 0' : '0 30px'}, {translate:'0px 0px'},
-        ], {duration:direction ? 700 : 1000, easing:expoOut}));
+          {translate: direction ? (direction * distance) + 'px 0' : '0 30px'}, {translate:'0px 0px'},
+        ], {duration: fromPhoneDock ? 195 : direction ? 700 : 1000, easing:expoOut}));
       }
+      if (fromPhoneDock) return;
       // Overview and the record views own their card sequences, including data that arrives later.
       if (page.matches('.sx-studio-desk,.record-desk,.sx-task-page') || page.querySelector('.sx-studio-desk,.record-desk,.sx-task-page')) return;
       const arriving = visiblePanels(page).filter(node => !animated.has(node));

@@ -50,8 +50,9 @@ html[data-studio-appearance=dark] :is(#sx-workspace-shell,.studio-commercial-gla
   background:transparent; border:1px solid var(--desk-line); color:var(--desk-ink); cursor:pointer;
 }
 #sx-workspace-shell .sx-desk-nav {
+  --desk-nav-inline-padding:3px;
   display:flex; flex-direction:column; overflow:auto; overscroll-behavior:contain; flex:1; min-height:0;
-  padding:4px 3px; margin-block-start:8px; scroll-padding-block:4px;
+  padding:4px var(--desk-nav-inline-padding); margin-block-start:8px; scroll-padding-block:4px;
   scrollbar-width:thin; scrollbar-color:var(--desk-line) transparent;
 }
 #sx-workspace-shell .sx-desk-nav-group { flex: none; }
@@ -206,7 +207,8 @@ html:has(#sx-workspace-shell .studio-topbar) {
 #sx-workspace-shell .sx-desk-profile-arrow { margin-inline-start:2px; }
 #sx-workspace-shell .studio-topbar :is(.sx-desk-appearance,.studio-notification-button,.studio-profile-button,.studio-record-search-trigger):hover { background:var(--desk-control); }
 #sx-workspace-shell .studio-topbar .studio-global-search:not(:focus-within) { margin-right:auto; }
-#sx-workspace-shell .studio-main { max-width:1560px; padding:6px 28px 56px; }
+#sx-workspace-shell { --studio-workspace-max-width:1560px; }
+#sx-workspace-shell .studio-main { max-width:var(--studio-workspace-max-width); padding:6px 28px 56px; }
 /* Full-screen editors own their safe-area gutters and footer clearance. */
 #sx-workspace-shell.studio-focus-mode .studio-main { max-width: none; padding: 0; }
 #sx-workspace-shell .studio-loading {
@@ -347,7 +349,7 @@ html[data-studio-motion=reduced] #sx-workspace-shell .studio-loader { animation:
 #sx-workspace-shell .sx-desk-nav { position:relative; isolation:isolate; }
 /* The moving highlight is decorative. Each selected row keeps its own contrast. */
 #sx-workspace-shell .sx-desk-nav-indicator {
-  position:absolute; inset-inline:0; z-index:-1; border-radius:13px; pointer-events:none;
+  position:absolute; inset-inline:var(--desk-nav-inline-padding); z-index:-1; border-radius:13px; pointer-events:none;
   background:var(--desk-control);
 }
 

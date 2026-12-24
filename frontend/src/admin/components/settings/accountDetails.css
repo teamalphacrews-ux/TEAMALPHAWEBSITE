@@ -54,6 +54,31 @@
 .account-studios li { padding-block-start: 12px; }
 .account-studios strong { font-weight: 600; }
 
+.account-studios-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  color: var(--vision-text, var(--studio-text));
+  overflow-wrap: anywhere;
+}
+
+.account-studios-table :is(th, td) {
+  text-align: start;
+  padding-block: 11px;
+  border-top: 1px solid var(--vision-line, var(--studio-border));
+}
+.account-studios-table th { font-weight: 600; }
+.account-studios-table th:first-child { padding-inline-end: 16px; }
+.account-studios-table th:last-child { width: clamp(112px, 34%, 210px); }
+.account-studios-table thead th {
+  padding-block: 9px;
+  color: var(--vision-muted, var(--studio-muted));
+  font-size: 13px;
+}
+.account-studios-table tbody th { font-size: 15px; }
+.account-studios-table tbody tr:last-child > * { padding-bottom: 0; }
+
 .account-name-actions,
 .account-delete,
 .account-studios li {

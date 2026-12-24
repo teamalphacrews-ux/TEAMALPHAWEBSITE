@@ -3,6 +3,23 @@ const wallpaperRoot = '/assets/quote-wallpapers';
 export const LEGACY_DEFAULT_QUOTE_COVER = '/assets/banner.jpg';
 export const DEFAULT_QUOTE_WALLPAPER = wallpaperRoot + '/teal-resin.webp';
 
+// Older studio settings can still point to the retired stock photo presets.
+const legacyStudioCovers = new Set([
+  LEGACY_DEFAULT_QUOTE_COVER,
+  '/assets/quote-wallpapers/classic-banner.webp',
+  '/assets/services/wedding.jpg',
+  '/assets/services/pre_wedding.jpg',
+  '/assets/services/engagement.jpg',
+  '/assets/services/haldi.jpg',
+  '/assets/studio-wedding.webp',
+  '/assets/studio-pre-wedding.webp',
+  '/assets/studio-crew.webp',
+]);
+
+export function defaultDocumentCover(studioCover) {
+  return !studioCover || legacyStudioCovers.has(studioCover) ? DEFAULT_QUOTE_WALLPAPER : studioCover;
+}
+
 export const quoteWallpapers = [
   ['teal-resin', 'Teal resin'],
   ['forest-canopy', 'Forest canopy'],

@@ -1,10 +1,10 @@
-import { createContext, useContext, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 const DisclosureContext = createContext(null);
 
 // Keep fields mounted so changing groups never drops edits or pending uploads.
-export function SettingsDisclosures({ children }) {
+export function SettingsDisclosures({ children, initialTitle, register }) {
   const [active, setActive] = useState(null);
   const pendingInvalid = useRef(false), reportingInvalid = useRef(false);
   const revealInvalid = event => {
@@ -30,17 +30,30 @@ export function SettingsDisclosures({ children }) {
       reportingInvalid.current = false;
     });
   };
-  return <DisclosureContext.Provider value={{ active, setActive }}><div className="settings-disclosures" onInvalidCapture={revealInvalid}>{children}</div></DisclosureContext.Provider>;
+  return <DisclosureContext.Provider value={{ active, setActive, initialTitle, register }}><div className="settings-disclosures" onInvalidCapture={revealInvalid}>{children}</div></DisclosureContext.Provider>;
 }
 
 export function SettingsGroup({ title, description, children, defaultOpen = false, className = '' }) {
   const id = useId(), context = useContext(DisclosureContext);
   const [localOpen, setLocalOpen] = useState(defaultOpen);
-  const open = context ? (context.active === null ? defaultOpen : context.active === id) : localOpen;
+  const button = useRef(null);
+  const register = context?.register;
+  const setActive = context?.setActive;
+  useLayoutEffect(() => register?.({
+    id, title, button: button.current, show: () => setActive(id),
+  }), [register, id, title, setActive]);
+  const requested = context?.initialTitle === title;
+  const initiallyOpen = context?.initialTitle ? requested : defaultOpen;
+  const open = context ? (context.active === null ? initiallyOpen : context.active === id) : localOpen;
+  useEffect(() => {
+    if (!requested) return;
+    button.current?.focus({ preventScroll: true });
+    button.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [requested]);
   const toggle = () => context ? context.setActive(open ? '' : id) : setLocalOpen(value => !value);
   return <section className={'settings-group settings-disclosure ' + className} data-settings-group={id}>
     <h2 className="settings-disclosure-heading">
-      <button type="button" aria-labelledby={id + '-title'} aria-describedby={description ? id + '-description' : undefined} aria-expanded={open} aria-controls={id + '-content'} onClick={toggle}>
+      <button type="button" ref={button} aria-labelledby={id + '-title'} aria-describedby={description ? id + '-description' : undefined} aria-expanded={open} aria-controls={id + '-content'} onClick={toggle}>
         <span><strong id={id + '-title'}>{title}</strong>{description && <small id={id + '-description'}>{description}</small>}</span>
         <ChevronDown size={18} className="settings-disclosure-chevron" aria-hidden="true" />
       </button>

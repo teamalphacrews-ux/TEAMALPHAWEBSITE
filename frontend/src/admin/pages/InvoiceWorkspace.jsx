@@ -24,6 +24,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from "react-dom";
 import useStudioDialog from '../components/studio/useStudioDialog';
 import { TEAM_ALPHA_LOGO } from "../../utils/branding";
+import { DEFAULT_QUOTE_WALLPAPER, defaultDocumentCover } from "../../utils/quoteWallpapers";
 import { invoiceDefaults, defaultPaymentSchedule, invoiceScheduleToggle, documentCommunication, resolveStudioImage } from '../../utils/settingsDefaults';
 import { API_BASE_URL } from '../../utils/apiConfig';
 import { documentClientLink } from '../../utils/documentClientLink';
@@ -36,7 +37,7 @@ import {
   useOutletContext,
 } from "react-router-dom";
 import {
-  Save, Send, ShieldCheck, CalendarClock, ChevronDown, Ellipsis, Share,
+  Save, Send, ShieldCheck, ReceiptText, ContactRound, CalendarClock, ChevronDown, Ellipsis, Share,
   ArrowLeft,
   Trash2,
   Plus,
@@ -139,7 +140,7 @@ function initial() {
     reminderOffsets: [-7, 0, 3, 7, 14],
     allowTip: false,
     design: {
-      coverUrl: "/assets/studio-wedding.webp",
+      coverUrl: DEFAULT_QUOTE_WALLPAPER,
       accentColor: "#1f2927",
       fontFamily: "modern",
       showLogo: true,
@@ -416,7 +417,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
           }
           invoice.terms = studio.quotationTerms || "";
           invoice.design = {
-            coverUrl: studio.coverImage || "/assets/studio-wedding.webp",
+            coverUrl: defaultDocumentCover(studio.coverImage),
             accentColor: studio.colorTheme || "#1f2927",
             fontFamily: studio.fontTheme || "modern",
             showLogo: true,
@@ -955,17 +956,23 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
     const invoice = await save();
     if (invoice) setModal("confirm-link");
   };
+  const isDraft = draft.documentStatus === "Draft";
+  const showDraftSave = IS_COMMERCIAL_DEPLOYMENT && isDraft;
+  const issuerLogo = draft.issuer?.logoUrl || TEAM_ALPHA_LOGO;
+  const usesDefaultLogo = issuerLogo === TEAM_ALPHA_LOGO && !context.studio?.logoUrl;
   const shareButton = ({ phone = false } = {}) => (
     <StudioButton type="button" className={phone ? "document-action-phone" : "document-action-desktop"}
-      variant={phone ? "primary" : "secondary"} data-document-action="share" icon={phone ? Share : Link2}
+      variant={phone || !isDraft ? "primary" : "secondary"} data-document-action="share" icon={phone ? Share : Link2}
       aria-label="Share invoice link" aria-haspopup="dialog" disabled={busy || draft.documentStatus === "Cancelled"} onClick={openShare}>
       {phone ? "Share" : "Share link"}
     </StudioButton>
   );
-  const isDraft = draft.documentStatus === "Draft";
 
   const editorActions = (
     <div className="invoice-toolbar-actions document-editor-actions">
+      {showDraftSave && <StudioButton type="button" className="document-action-desktop" data-document-action="save"
+        variant="secondary" icon={Save} disabled={busy || Boolean(conflict)} onClick={() => save()}
+        loadingLabel="Saving invoice">Save invoice</StudioButton>}
       {shareButton({ phone: true })}
       <StudioButton type="button" data-document-action="preview" icon={Eye} onClick={event => {
         const scrollsPage = IS_COMMERCIAL_DEPLOYMENT && window.matchMedia('(max-width: 680px)').matches;
@@ -1007,8 +1014,8 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             </button>}
         </>
       </WorkspaceActionMenu>
-      {shareButton()}
-      {isDraft && <StudioButton type="button" className="document-action-desktop" data-document-action="approve" icon={ShieldCheck} disabled={busy}
+      {!showDraftSave && shareButton()}
+      {isDraft && <StudioButton type="button" className="document-action-desktop" data-document-action="approve" variant="primary" icon={ShieldCheck} disabled={busy}
         aria-label="Approve and issue invoice" onClick={() => setModal("approve")}>Approve &amp; issue</StudioButton>}
       <StudioButton type="button" className="document-action-phone" data-document-action="design" icon={Palette}
         aria-haspopup="dialog" disabled={busy} onClick={() => setModal("design")}>Edit design</StudioButton>
@@ -1231,13 +1238,16 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             <div className="invoice-title-context">
               <div className="invoice-business-identity">
                 {draft.design.showLogo !== false && (
-                  <img
-                    src={resolveStudioImage(draft.issuer?.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL)}
-                    alt=""
-                  />
+                  IS_COMMERCIAL_DEPLOYMENT ? (
+                    <button type="button" className="invoice-issuer-edit" aria-haspopup="dialog"
+                      aria-label="Edit studio logo and details" disabled={busy} onClick={() => setModal("business")}>
+                      <img src={resolveStudioImage(issuerLogo, API_BASE_URL)} alt="" />
+                      <Pencil size={16} aria-hidden="true" />
+                    </button>
+                  ) : <img src={resolveStudioImage(issuerLogo, API_BASE_URL)} alt="" />
                 )}
                 <div>
-                  <span className="invoice-issuer-label">Studio</span>
+                  <span className="invoice-issuer-label">Studio{IS_COMMERCIAL_DEPLOYMENT && draft.design.showLogo !== false && usesDefaultLogo && " · Default logo"}</span>
                   <h2>{draft.issuer?.name || "Team Alpha"}</h2>
                   <p>{draft.issuer?.address || "Add your studio address"}</p>
                   {(draft.issuer?.email || draft.issuer?.phone) && <p>
@@ -1255,7 +1265,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
           <InvoiceItemsEditor items={draft.items} onItemChange={itemChange} onMove={move} formatMoney={money}
             onAdd={() => change("items", [...draft.items, emptyItem()])} onItemsChange={items => change("items", items)} />
           <section className="invoice-editor-section document-editor-panel invoice-client-panel" aria-labelledby="invoice-client-title">
-            <h2 id="invoice-client-title">Client & project</h2>
+            <h2 id="invoice-client-title"><ContactRound className="document-section-icon" size={19} aria-hidden="true" />Client & project</h2>
             <div className="invoice-content-fields">
               <Field label="Contact">
                 <StudioSelect aria-label="Contact"
@@ -1360,7 +1370,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
           </details>
           {draft.paymentScheduleEnabled && (
             <section className="invoice-editor-section invoice-payment-plan document-editor-panel" aria-labelledby="invoice-payment-plan-title">
-              <h2 id="invoice-payment-plan-title" tabIndex={-1}>Payment schedule</h2>
+              <h2 id="invoice-payment-plan-title" tabIndex={-1}><CalendarClock className="document-section-icon" size={19} aria-hidden="true" />Payment schedule</h2>
               {allocationWarning && (
                 <p className="invoice-allocation-warning" id="invoice-allocation-warning" role="alert">
                   {allocationWarning}
@@ -1445,7 +1455,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             </section>
           )}
           <section className="invoice-editor-section document-editor-panel invoice-payment-record">
-            <h2>Payment record</h2>
+            <h2><ReceiptText className="document-section-icon" size={19} aria-hidden="true" />Payment record</h2>
             <div className="invoice-fields">
               <Field label="Payment status">
                 <StudioSelect aria-label="Payment status"
@@ -1480,7 +1490,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
         </div>
         <aside className="invoice-editor-settings document-editor-sidebar" aria-label={phoneEditor ? "Invoice summary" : "Invoice summary and settings"}>
           <section className="document-builder-summary" aria-labelledby="invoice-summary-heading">
-            <h2 id="invoice-summary-heading" ref={summaryHeading} tabIndex={-1}>Invoice summary</h2>
+            <h2 id="invoice-summary-heading" ref={summaryHeading} tabIndex={-1}><ReceiptText className="document-section-icon" size={19} aria-hidden="true" />Invoice summary</h2>
             <DocumentBuilderTotals
               documentName="Invoice" formatMoney={money}
               subtotal={subtotal} discount={discount} tax={tax} taxRateBps={draft.taxRateBps} total={totalPaise}
@@ -1491,6 +1501,10 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
               <span>Balance due</span>
               <strong>{draft.documentStatus === 'Cancelled' ? '—' : money(balanceDue)}</strong>
             </div>
+            {showDraftSave && !phoneEditor && <div className="invoice-builder-sharing">
+              <h3>Client access</h3>
+              {shareButton()}
+            </div>}
           </section>
           {!phoneEditor && editorSettings}
         </aside>
@@ -1725,7 +1739,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                 onChange={(v) =>
                   change("design", { ...draft.design, coverUrl: v })
                 }
-                placeholder="HTTPS image or /assets/studio-wedding.webp"
+                placeholder="HTTPS image URL"
               />
               <div className="invoice-dialog-pair">
               <Field

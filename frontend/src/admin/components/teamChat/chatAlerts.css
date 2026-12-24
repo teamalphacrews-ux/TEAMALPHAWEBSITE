@@ -9,16 +9,16 @@
   align-items: center;
   gap: 10px;
   padding: 10px 8px 10px 15px;
-  background: #19191b;
-  color: white;
-  border: 1px solid #ffffff30;
+  background: var(--vision-menu, #19191b);
+  color: var(--vision-text, white);
+  border: 1px solid var(--vision-outline, #ffffff30);
   border-radius: 21px;
   box-shadow: 0 10px 32px #0003;
   font-size: 14px;
 }
 .tc-call-notice > div { min-width: 0; flex: 1; }
 .tc-call-notice :is(strong, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tc-call-notice span { color: #d2d2d6; font-size: 13px; }
+.tc-call-notice span { color: var(--vision-muted, #d2d2d6); font-size: 13px; }
 .tc-call-notice :is(a, button) {
   display: inline-flex;
   align-items: center;
@@ -31,9 +31,9 @@
   background: none;
   cursor: pointer;
 }
-/* The alert sits next to the workspace shell. Use its root palette on dark glass. */
+/* The alert sits next to the workspace shell. Use the root palette here. */
 .tc-call-notice a {
-  color: color-mix(in srgb, var(--palette-accent, #f4a43a) 52%, white);
+  color: var(--vision-link, color-mix(in srgb, var(--palette-accent, #0075ff) 52%, white));
 }
 .tc-alert-details { display: grid; gap: 12px; font-size: 15px; line-height: 1.5; }
 .tc-alert-details p { margin: 0; }

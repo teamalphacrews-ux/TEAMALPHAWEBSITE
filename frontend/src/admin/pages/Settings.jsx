@@ -3,7 +3,7 @@ import { hasFullModuleAccess } from '../../utils/moduleAccess';
 import { canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import StudioButton from '../components/common/StudioButton';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   Save, Search, X, ArrowLeft, ChevronRight, RotateCcw, UserRound, UsersRound, CircleUserRound,
   SlidersHorizontal, Languages, Volume2, Smartphone, Building2,
@@ -39,9 +39,15 @@ import AccountDetails from '../components/settings/AccountDetails';
 import { canResetStudioData, resetCompletionNotice, studioResetNoticeKey } from '../../utils/studioDataReset';
 import { settingsWithDefaults, changedSettingsSections, settingsSectionKeys, restoreSettingsSection } from '../../utils/settingsEditorState';
 import { changedQuotePresetLists, quotePresetGroups, quotePresetListError } from '../../utils/quotePresets';
+import { findSettingsTopic } from '../../utils/settingsTopics';
+import { settingsSummaries } from '../../utils/settingsSummaries';
+import { TopicTable } from '../components/settings/SettingsTables';
 import { createSettingsActionGate } from '../../utils/settingsActionGate';
 import './studioSettings.css';
 import './settingsGrouped.css';
+import SettingsDashboard from '../components/settings/SettingsDashboard';
+import PreferenceSaveStatus from '../components/settings/PreferenceSaveStatus';
+import '../components/settings/settingsDashboard.css';
 
 const groupNames = ['Personal', 'Studio', 'Workflow', 'Workspace management'];
 const personalSectionIds = ['account', 'workspace', 'language', 'notifications', 'device'];
@@ -68,7 +74,7 @@ const directoryHints = {
 
 const sections = [
   ['account', 'Account details', 'Manage your name and review your sign-in and studio access.', CircleUserRound, 'indigo', 'Personal', 'email first last name profile password Google Apple membership delete account permanently close remove'],
-  ['workspace', 'My workspace', 'Appearance, text size, layout and overview.', SlidersHorizontal, 'violet', 'Personal', 'dark light daylight system theme accent color colour palette font text size slider overall view small default big spacing density animations reduced motion homepage landing dashboard cards order reset'],
+  ['workspace', 'My workspace', 'Appearance, text size, layout and overview.', SlidersHorizontal, 'violet', 'Personal', 'dark light daylight system device setting mode theme accent color colour palette font text size slider overall view small default big spacing density animations reduced motion homepage landing dashboard cards order reset' + (IS_COMMERCIAL_DEPLOYMENT ? ' vision navy indigo' : '')],
   ['language', 'Language & region', 'Choose your language, date formats and time zone.', Languages, 'blue', 'Personal', 'Indian Hindi Bengali Marathi Telugu Tamil Gujarati Urdu Kannada Odia Malayalam English country region locale timezone date time numbers'],
   ['notifications', 'Sound & notifications', 'Your in-app sounds, banners and quiet hours.', Volume2, 'rose', 'Personal', 'sound volume tone chime bell notification badge banner quiet hours do not disturb alerts mute'],
   ['device', 'App & device', 'Privacy lock, push alerts and offline drafts.', Smartphone, 'blue', 'Personal', 'Face ID Touch ID passcode offline drafts push iPhone app privacy'],
@@ -102,8 +108,16 @@ export default function Settings() {
     && (section.id !== 'backups' || !IS_COMMERCIAL_DEPLOYMENT || canResetStudioData(user))
     && (section.id !== 'quote-presets' || canManageQuotePresets));
   const availableSections = fullAccess ? managedSections : managedSections.filter(section => personalSectionIds.includes(section.id) || ['profile', 'branding', 'connections', 'security'].includes(section.id));
-  const { preferences, resolvedTheme } = useStudioPreferences();
+  const { preferences, syncState, retrySave } = useStudioPreferences();
+  const [entries, setEntries] = useState([]);
+  const registerTopic = useCallback(entry => {
+    setEntries(previous => [...previous, entry]);
+    return () => setEntries(previous => previous.filter(item => item.id !== entry.id));
+  }, []);
+  const register = IS_COMMERCIAL_DEPLOYMENT ? registerTopic : undefined;
+  const [selectedGroup, setSelectedGroup] = useState(groupNames[0]);
   const t = text => studioText(preferences.language, text);
+  const { state } = useLocation();
   const [params, setParams] = useSearchParams(), navigate = useNavigate();
   const [draft, setDraft] = useOutletContext().settingsDraft;
   const [baseline, setBaseline] = useState(null);
@@ -150,11 +164,12 @@ export default function Settings() {
   const personalSection = current?.group === 'Personal';
   const sharedEditor = Boolean(tab && settingsSectionKeys[tab] && !commercialData);
   const showSetupAction = IS_COMMERCIAL_DEPLOYMENT && canReviewStudioSetup(user);
-  const matching = availableSections.filter(section => {
+  const matching = searching ? availableSections.flatMap(section => {
     const setupKeywords = showSetupAction && section.id === 'profile' ? 'restart studio setup' : '';
     const text = [section.title, t(section.title), section.description, section.hint, section.keywords, setupKeywords].join(' ').toLocaleLowerCase();
-    return words.every(word => text.includes(word));
-  });
+    const topic = IS_COMMERCIAL_DEPLOYMENT ? findSettingsTopic(section.id, words) : undefined;
+    return topic || words.every(word => text.includes(word)) ? [{ ...section, topic }] : [];
+  }) : [];
   const edit = updateValues => {
     if (!canManageSettings || saveLock.current) return;
     setDraft(previous => {
@@ -179,6 +194,23 @@ export default function Settings() {
   // still see the outgoing page during a router transition.
   const visibleSection = browsing ? null : tab;
   const previousSection = useRef(visibleSection);
+  const rail = useRef(null);
+  useLayoutEffect(() => {
+    if (!visibleSection || !IS_COMMERCIAL_DEPLOYMENT) return;
+    const list = rail.current;
+    const link = list?.querySelector('[aria-current="page"]');
+    if (!link) return;
+    const center = () => {
+      if (list.scrollWidth > list.clientWidth) {
+        list.scrollLeft = link.offsetLeft - (list.clientWidth - link.offsetWidth) / 2;
+      }
+    };
+    center();
+    const observer = new ResizeObserver(center);
+    observer.observe(list);
+    observer.observe(link);
+    return () => observer.disconnect();
+  }, [visibleSection]);
   useLayoutEffect(() => {
     if (visibleSection === previousSection.current) return;
     previousSection.current = visibleSection;
@@ -314,8 +346,14 @@ export default function Settings() {
     else { setDraft(null); if (confirmation.kind === 'leave') navigate(confirmation.destination); }
     setSaveError(''); setConfirmation(null);
   };
+  const appearanceLabels = {
+    light: IS_COMMERCIAL_DEPLOYMENT ? 'Day mode' : 'Daylight',
+    dark: 'Dark mode',
+    vision: 'Default mode',
+    system: 'Device setting',
+  };
   const rowValues = {
-    workspace: preferences.theme === 'system' ? 'Device setting' : resolvedTheme === 'dark' ? 'Dark mode' : 'Daylight',
+    workspace: appearanceLabels[preferences.theme],
     notifications: preferences.notificationSound ? 'Sound on' : 'Silent',
   };
   const ScopeIcon = personalSection ? UserRound : UsersRound;
@@ -323,10 +361,13 @@ export default function Settings() {
     {IS_COMMERCIAL_DEPLOYMENT && <ScopeIcon size={16} aria-hidden="true" />}
     {personalSection ? 'Applies to you' : 'Shared with your studio'}
   </span>;
-  const sectionLink = (section, compact = false) => {
+  const summaries = IS_COMMERCIAL_DEPLOYMENT ? settingsSummaries(preferences, values) : null;
+  const sectionLink = (section, compact = false, inTable = false) => {
     const value = !compact && rowValues[section.id] && <span className="settings-row-value">{rowValues[section.id]}</span>;
     return (
       <Link key={section.id} to={sectionLocation(section.id)}
+        state={section.topic ? { settingsTopic: section.topic } : undefined}
+        onClick={() => setSelectedGroup(section.group)}
         className={'settings-directory-link' + (compact ? ' is-compact' : '') + (!browsing && tab === section.id ? ' is-current' : '')}
         aria-current={!browsing && tab === section.id ? 'page' : undefined}>
         {(!compact || IS_COMMERCIAL_DEPLOYMENT) && (
@@ -335,12 +376,12 @@ export default function Settings() {
         )}
         <span className="settings-row-label">
           <strong lang={preferences.language} dir="auto">{t(section.title)}</strong>
-          {IS_COMMERCIAL_DEPLOYMENT && value}
-          {!compact && <small>{section.hint}</small>}
+          {IS_COMMERCIAL_DEPLOYMENT && !inTable && value}
+          {!compact && (!inTable || summaries.sections[section.id]) && <small>{section.topic || section.hint}</small>}
         </span>
         {!IS_COMMERCIAL_DEPLOYMENT && value}
         {changed.includes(section.id) && <span className="settings-unsaved-dot" role="img" aria-label="Unsaved changes" />}
-        {!compact && <ChevronRight size={15} aria-hidden="true" />}
+        {!compact && !inTable && <ChevronRight size={15} aria-hidden="true" />}
       </Link>
     );
   };
@@ -363,12 +404,23 @@ export default function Settings() {
     {browsing ? <>
       <header className="settings-page-title">
         <WorkspaceMotionTitle>{t('Settings')}</WorkspaceMotionTitle>
-        <p>Manage your preferences and studio defaults.</p>
+        {IS_COMMERCIAL_DEPLOYMENT && !searching
+          ? <PreferenceSaveStatus syncState={syncState} retrySave={retrySave} />
+          : <p>Manage your preferences and studio defaults.</p>}
+        {IS_COMMERCIAL_DEPLOYMENT && !searching && (
+          <button type="button" className="sx-browse-jump" onClick={() => {
+            const directory = document.getElementById('settings-directory');
+            directory?.focus({ preventScroll: true });
+            directory?.scrollIntoView({ block: 'start' });
+          }}>{t('All settings')} <ChevronRight size={16} /></button>
+        )}
       </header>
       <form className="settings-search-row" role="search" aria-label="Settings" onSubmit={event => {
         event.preventDefault();
         if (searching && matching.length === 1) {
-          navigate(sectionLocation(matching[0].id));
+          const { id, group, topic } = matching[0];
+          setSelectedGroup(group);
+          navigate(sectionLocation(id), { state: { settingsTopic: topic } });
         }
       }}>
         <div className="settings-search">
@@ -379,7 +431,12 @@ export default function Settings() {
           {query && <button type="button" aria-label="Clear settings search" onClick={clearSearch}><X size={18} aria-hidden="true" /></button>}
         </div>
       </form>
-      <section className="settings-directory" aria-label="All settings" ref={heading} tabIndex={-1}>
+      {IS_COMMERCIAL_DEPLOYMENT && !searching ? (
+        <div className="sx-dashboard-frame" ref={heading} tabIndex={-1}>
+          <SettingsDashboard sections={availableSections} groups={groupNames} sectionLocation={sectionLocation}
+            sectionLink={sectionLink} summaries={summaries} t={t} changed={changed} selected={selectedGroup} onSelect={setSelectedGroup} />
+        </div>
+      ) : <section className="settings-directory" aria-label="All settings" ref={heading} tabIndex={-1}>
         {searching ? <div className="settings-results">
           <div className="settings-results-heading">
             <h2>Search results</h2>
@@ -404,7 +461,7 @@ export default function Settings() {
             })}
           </div>
         )}
-      </section>
+      </section>}
     </> : <>
       <div className="settings-detail-toolbar">
         <Link className="settings-back-button" to={sectionLocation()}><ArrowLeft size={17} aria-hidden="true" />{t('All settings')}</Link>
@@ -412,10 +469,11 @@ export default function Settings() {
       </div>
       <div className="settings-layout">
         <aside className="settings-rail">
-          <nav aria-label={current.group + ' settings'}>
+          <nav ref={rail} aria-label={current.group + ' settings'}>
             <p className="settings-rail-title">{t(current.group)}</p>
             {availableSections.filter(section => section.group === current.group).map(section => sectionLink(section, true))}
           </nav>
+          {summaries && <TopicTable key={tab} entries={entries} summaries={summaries.topics} busy={busy || photoUploading} />}
         </aside>
         <div className="settings-content">
           <header className="settings-section-heading">
@@ -428,18 +486,18 @@ export default function Settings() {
             {!IS_COMMERCIAL_DEPLOYMENT && scopeNote}
           </header>
           {!personalSection && !commercialData && <WorkspaceError error={error} retry={reload} />}
-          {tab === 'account' ? <AccountDetails disabled={busy || photoUploading} /> : personalSection ? <SettingsDisclosures key={tab}>
+          {tab === 'account' ? <AccountDetails disabled={busy || photoUploading} /> : personalSection ? <SettingsDisclosures key={tab} register={register} initialTitle={state?.settingsTopic}>
             {tab === 'device' ? <NativeDeviceSettings /> :
               tab === 'workspace' ? <WorkspacePreferences /> :
                 tab === 'language' ? <LocalePreferences studioTimezone={values?.timezone} /> : <NotificationPreferences />}
           </SettingsDisclosures> : commercialData ? (
             <div className="settings-studio-data">
               <StudioStartFresh disabled={busy || photoUploading} onComplete={finishReset} />
-              <SettingsDisclosures><SecurityRecoveryPanel mode="recovery" /></SettingsDisclosures>
+              <SettingsDisclosures register={register} initialTitle={state?.settingsTopic}><SecurityRecoveryPanel mode="recovery" /></SettingsDisclosures>
             </div>
           ) : values ? <>
             {sharedEditor && !canManageSettings && <p className="settings-read-only">You can view these settings. An owner or admin with editing access can make changes.</p>}
-            <SettingsDisclosures key={tab}>
+            <SettingsDisclosures key={tab} register={register} initialTitle={state?.settingsTopic}>
               {['security', 'backups'].includes(tab) ? (
                 <fieldset className="settings-edit-fields" disabled={busy}>
                   <SecurityRecoveryPanel mode={tab} settings={values} onChange={changeNested} />

@@ -1,0 +1,577 @@
+/* Shared commercial overview layout for Vision, Day and Dark. */
+html[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk {
+  --desk-panel: var(--vision-surface);
+  --desk-ink: var(--vision-text);
+  --desk-muted: var(--vision-muted);
+  --desk-well: var(--vision-field);
+  --desk-line: var(--vision-line);
+  --desk-track: color-mix(in srgb, var(--vision-muted) 35%, var(--vision-surface));
+  --desk-done: #007952;
+  --desk-done-text: white;
+  --desk-moving-text: var(--vision-on-blue);
+  --desk-moving: var(--vision-blue);
+  --desk-stage-waiting: #5e72ae;
+  --desk-stage-moving: var(--vision-blue);
+  --desk-stage-review: #2cd7ff;
+  --desk-shadow: none;
+  --desk-primary-background: var(--vision-blue);
+  --desk-primary-ink: var(--vision-on-blue);
+  --desk-primary-shadow: color-mix(in srgb, var(--vision-blue) 34%, transparent);
+  --ov-track: var(--desk-track);
+  --ov-track-edge: #7283bb;
+  --ov-bar: #8ebfff;
+  --ov-change-positive: var(--vision-success);
+  --ov-change-negative: var(--vision-danger);
+  --ov-accent-edge: #27d8ff;
+  --ov-orange: var(--vision-blue);
+  --ov-completed: var(--vision-blue);
+  --ov-series-accent: var(--vision-blue);
+  --ov-series-focus: #27d8ff;
+  --ov-heat-low: #25477b;
+  --ov-heat-mid: #125ab6;
+  --ov-gap: var(--sx-view-section, 24px);
+}
+html[data-vision-mode=light] #sx-workspace-shell .sx-studio-desk {
+  --ov-bar: #0d68db;
+  --ov-accent-edge: #076999;
+  --ov-heat-low: #c0dcff;
+  --ov-heat-mid: #69a5eb;
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .sx-desk-header {
+  align-items: center;
+  margin-bottom: var(--ov-gap);
+  min-height: 0;
+  position: relative;
+  z-index: 1;
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-header h1 {
+  font-size: clamp(26px, 2.5vw, 36px);
+  letter-spacing: -.03em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-tools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-tools .sx-desk-new {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-flow { --desk-card-gap: var(--ov-gap); }
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk :is(.sx-desk-card, .sx-desk-account, .ov-card, .overview-feature-card, .studio-metric, .studio-quick-action, .overview-day-schedule, .overview-workspace-card, .sx-up-next, .ov-week-strip) {
+  border: 0;
+  background: var(--vision-panel);
+  color: var(--desk-ink);
+  border-radius: 20px;
+  box-shadow: var(--vision-shadow);
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk :is(.sx-desk-card, .sx-desk-account) {
+  padding: var(--sx-view-panel, 22px);
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk :is(.sx-desk-card h2, .sx-desk-account header > span, .ov-card-heading h2) {
+  font-size: 18px;
+  line-height: 1.4;
+  letter-spacing: -.02em;
+  font-weight: 700;
+  color: var(--desk-ink);
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-dashboard { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-dashboard:has(.sx-vision-summary) > :last-child:nth-child(odd) { grid-column: auto; }
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-dashboard:has(.sx-vision-summary) > :last-child:nth-child(even),
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-dashboard > .sx-vision-summary:first-child { grid-column: 1 / -1; }
+[data-studio-design=vision] .sx-vision-summary { position: relative; isolation: isolate; }
+[data-studio-design=vision] .sx-vision-globe {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 50% 0 auto auto;
+  transform: translateY(-49%);
+  width: min(58%, 660px);
+  aspect-ratio: 1;
+  max-height: calc(100% + 60px);
+  object-fit: contain;
+  mask-image: linear-gradient(90deg, transparent, #000 20%);
+}
+[data-studio-design=vision] .sx-vision-stats { width: calc(50% - var(--desk-card-gap) / 2); }
+[data-studio-design=vision] .sx-vision-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--desk-card-gap);
+  margin-block-end: var(--desk-card-gap);
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-vision-metrics > a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--vision-panel);
+  box-shadow: var(--vision-shadow);
+  color: var(--desk-muted);
+  text-decoration: none;
+  border-radius: 20px;
+  padding: var(--sx-view-panel, 22px);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+[data-studio-design=vision] .sx-vision-metrics > a:only-child { grid-column: 1 / -1; }
+[data-studio-design=vision] .sx-vision-metrics > a > div { min-width: 0; }
+[data-studio-design=vision] .sx-vision-metrics strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--desk-ink);
+  line-height: 1.2;
+}
+[data-studio-design=vision] .sx-vision-metrics small { font-size: 12px; color: var(--ov-change-negative); }
+[data-studio-design=vision] .sx-vision-metrics i,
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .ov-card-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  background: var(--vision-blue);
+  color: var(--vision-on-blue);
+  width: 45px;
+  height: 45px;
+  border-radius: 15px;
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-vision-progress h2 { margin: 0; }
+[data-studio-design=vision] .sx-vision-progress header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: -6px 8px;
+}
+[data-studio-design=vision] .sx-vision-progress header button {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  background: var(--desk-well);
+  color: var(--desk-ink);
+  border-radius: 14px;
+}
+[data-studio-design=vision] .sx-vision-progress header button:hover { color: var(--vision-blue); }
+[data-studio-design=vision] .sx-vision-progress table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--desk-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  font-size: 14px;
+}
+[data-studio-design=vision] .sx-vision-progress :is(th, td) {
+  color: inherit;
+  font-weight: 600;
+  text-align: end;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+[data-studio-design=vision] .sx-vision-progress thead th { color: var(--desk-muted); font-size: 12px; font-weight: 500; }
+[data-studio-design=vision] .sx-vision-progress tbody tr + tr { border-top: 1px solid var(--desk-line); }
+[data-studio-design=vision] .sx-vision-progress th:first-child { text-align: start; }
+[data-studio-design=vision] .sx-vision-progress th a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+[data-studio-design=vision] .sx-vision-progress th a svg { color: var(--vision-blue); }
+[data-studio-design=vision] .sx-vision-progress th a:hover { text-decoration: underline; text-underline-offset: 4px; }
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .sx-desk-account {
+  background: radial-gradient(ellipse at 96% 50%, color-mix(in srgb, var(--vision-blue) 28%, transparent), transparent 55%), var(--vision-panel);
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .sx-desk-account :is(.sx-desk-account-link,header a),
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .sx-desk-filters button[aria-pressed=true] {
+  background: var(--vision-blue);
+  color: var(--vision-on-blue);
+  border-radius: 12px;
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-account :is(header a, .sx-desk-account-link),
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-status .sx-desk-card-head > a { min-height: 40px; min-width: 40px; }
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-account .sx-desk-account-link { padding-inline: 16px; font-weight: 600; }
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-account :is(dl > div, dt, small, .overview-hide-card) { color: var(--desk-muted); }
+[data-studio-design=vision] #sx-workspace-shell .sx-desk-account dl > div { background: var(--desk-well); }
+[data-studio-design=vision] .sx-desk-account dd { color: var(--desk-ink); }
+[data-studio-design=vision] .sx-desk-status .sx-desk-card-head > a { display: inline-flex; align-items: center; border-radius: 12px; }
+[data-studio-design=vision] .sx-desk-filters > div { border-radius: 14px; }
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .ov-card-icon { width: 32px; height: 32px; border-radius: 11px; }
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .studio-app-icon {
+  --symbol-top: var(--vision-blue);
+  --symbol-base: var(--vision-blue);
+  --symbol-ink: var(--vision-on-blue);
+  background: var(--vision-blue);
+  border-radius: 12px;
+  box-shadow: none;
+  color: var(--vision-on-blue);
+}
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .overview-day-event.tone-0 { background: var(--vision-blue); color: var(--vision-on-blue); }
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .overview-day-event.tone-1 { background: #22d0a4; color: #021d25; }
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .overview-day-event.tone-2 { background: #ffb547; color: #161020; }
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .overview-day-navigation button { border-radius: 12px; }
+[data-studio-design=vision] .sx-desk-plot-field {
+  background: repeating-linear-gradient(90deg, #9eaddf55 0 4px, transparent 4px 10px) 0 0 / 100% 1px;
+  background-repeat: no-repeat;
+}
+[data-studio-design=vision] .sx-desk-plot-field::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, #9eaddf55 0 4px, transparent 4px 10px);
+  mask-image: repeating-linear-gradient(0deg, black 0 1px, transparent 1px 25%);
+}
+[data-studio-design=vision] .sx-desk-column-track { display: none; }
+[data-studio-design=vision] .sx-desk-plot-line path { stroke: var(--vision-blue); stroke-width: 4; }
+html[data-studio-design=vision] .sx-desk-plot-line path.sx-vision-area { stroke: none; animation: none; }
+[data-studio-design=vision] .sx-desk-marker b { border-color: var(--vision-blue); background: var(--desk-panel); }
+[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .ov-welcome {
+  --ov-welcome-surface: #06113d;
+  --ov-welcome-edge: #254aff;
+  --ov-welcome-ink: #c1d6ff;
+  --ov-welcome-amber: rgb(63 67 255 / .58);
+  --ov-welcome-glint: rgb(88 196 255 / .85);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-studio-design=vision]:not([data-studio-motion=reduced]) .sx-vision-metrics > a {
+    transition: transform .25s var(--desk-expo-out), box-shadow .25s ease;
+  }
+  [data-studio-design=vision]:not([data-studio-motion=reduced]) .sx-vision-metrics > a:is(:hover,:focus-visible) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -15px #0008;
+  }
+}
+@container workdesk (max-width: 940px) {
+  [data-studio-design=vision] .sx-vision-stats { width: 59%; }
+  [data-studio-design=vision] .sx-vision-globe { width: 50%; }
+  [data-studio-design=vision] #sx-workspace-shell .sx-desk-dashboard { grid-template-columns: minmax(0, 1fr); }
+}
+@container workdesk (max-width: 790px) {
+  [data-studio-design=vision] .sx-vision-stats { width: 100%; }
+  [data-studio-design=vision] .sx-vision-globe {
+    top: 0; transform: translateY(-135px); width: min(72%, 340px); opacity: .36;
+    mask-image: linear-gradient(to right,transparent,#0004 45%,#000);
+  }
+}
+@media (max-width: 768px) {
+  html[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk { --ov-gap: var(--sx-view-gap, 12px); }
+  [data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .sx-desk-header { align-items: stretch; }
+  [data-studio-design=vision] #sx-workspace-shell .sx-desk-tools { justify-content: flex-start; }
+  [data-studio-design=vision] #sx-workspace-shell .sx-desk-account :is(header a, .sx-desk-account-link) { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 370px) {
+  [data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .sx-desk-tools .sx-desk-options > button {
+    padding-inline: 6px !important;
+    font-size: 12px !important;
+    gap: 4px;
+  }
+}
+@container workdesk (max-width: 545px) {
+  [data-studio-design=vision] #sx-workspace-shell .sx-studio-desk :is(.sx-desk-card, .sx-desk-account) {
+    border-radius: 16px;
+    padding: var(--workspace-phone-card-pad, 14px);
+  }
+  [data-studio-design=vision] #sx-workspace-shell .sx-vision-metrics > a {
+    padding: var(--workspace-phone-card-pad, 14px);
+    border-radius: 16px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  [data-studio-design=vision] .sx-vision-metrics i { width: 34px; height: 34px; border-radius: 11px; }
+  [data-studio-design=vision] .sx-vision-metrics i svg { width: 16px; height: 16px; }
+  [data-studio-design=vision] .sx-vision-progress table { font-size: 13px; }
+  [data-studio-design=vision] .sx-vision-progress thead th { font-size: 11px; }
+  [data-studio-design=vision] .sx-vision-progress th a { gap: 5px; }
+  [data-studio-design=vision] .sx-vision-progress tbody :is(td, th) { padding: 0; }
+}
+@container workdesk (max-width: 360px) {
+  [data-studio-design=vision] .sx-vision-progress th a svg { display: none; }
+  [data-studio-design=vision] .sx-vision-progress table { font-size: 12px; }
+  [data-studio-design=vision] #sx-workspace-shell .sx-vision-metrics > a { padding: 12px; }
+}
+
+/* Phone Overview uses the same three palettes with tighter spacing for touch. */
+@media (max-width: 768px) {
+  html[data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk {
+    --ov-gap: 14px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk .sx-desk-header {
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-intro time {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-intro h1 {
+    margin-block: 5px;
+    font-size: clamp(23px, 6.4vw, 32px);
+    line-height: 1.15;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-intro p {
+    font-size: 12px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-tools {
+    gap: 8px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk .sx-desk-tools .sx-desk-options > button {
+    min-height: 44px;
+    border: 1px solid var(--desk-line) !important;
+    background: var(--desk-well) !important;
+    color: var(--desk-ink);
+    box-shadow: none;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-tools .sx-desk-new {
+    min-height: 44px;
+    font-size: 13px;
+    text-transform: none;
+  }
+
+  #sx-workspace-shell.studio-native-phone .sx-up-next-compact {
+    background: var(--vision-panel);
+    border: 1px solid var(--desk-line);
+  }
+  #sx-workspace-shell.studio-native-phone .sx-up-next-compact h2 {
+    margin: 0 0 10px;
+    color: var(--desk-ink);
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-up-next-primary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 9px;
+    min-height: 58px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--vision-blue) 7%, var(--desk-well));
+    color: var(--desk-ink);
+    text-decoration: none;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-up-next-compact h3 {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-wrap: pretty;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-up-next-meta {
+    margin-top: 3px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-up-next-arrow {
+    color: var(--vision-link);
+  }
+  #sx-workspace-shell.studio-native-phone .sx-up-next-compact .sx-up-next-more {
+    margin-block: 4px -7px;
+    border-top: 0;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-up-next-more summary {
+    width: 100%;
+    justify-content: space-between;
+    color: var(--vision-link);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-metrics {
+    gap: 10px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-metrics > a {
+    position: relative;
+    align-items: flex-start;
+    min-height: 83px;
+    padding: 10px 12px;
+    border-radius: 16px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-metrics > a > div {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: 3px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-metrics strong {
+    order: -1;
+    max-width: calc(100% - 36px);
+    margin-top: 0;
+    font-size: clamp(23px, 6.4vw, 30px);
+    line-height: 1.1;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-metrics i {
+    position: absolute;
+    inset-block-start: 9px;
+    inset-inline-end: 10px;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--vision-blue) 11%, var(--desk-well));
+    color: var(--vision-link);
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-metrics small {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-progress header {
+    margin-block: -5px 3px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-progress thead th {
+    padding-block: 8px 6px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-progress tbody td {
+    font-weight: 500;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-progress tbody td:first-of-type {
+    font-weight: 700;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-vision-progress th a svg {
+    flex: none;
+  }
+
+  #sx-workspace-shell.studio-native-phone .sx-studio-desk [data-overview-card="actionQueue"] .studio-card-heading h3 {
+    font-size: 16px;
+    color: var(--desk-ink);
+  }
+  #sx-workspace-shell.studio-native-phone .sx-studio-desk .studio-task-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 7px;
+    min-height: 62px;
+    padding-block: 9px;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-studio-desk .studio-task-row h3 {
+    line-height: 1.35;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-studio-desk .studio-task-check {
+    grid-row: auto;
+    color: var(--vision-link);
+  }
+  #sx-workspace-shell.studio-native-phone .sx-studio-desk .studio-task-check::before {
+    inset: 9px;
+    border-color: var(--desk-line);
+    border-radius: 9px;
+    background: var(--desk-well);
+  }
+  #sx-workspace-shell.studio-native-phone .sx-studio-desk .studio-task-check .studio-button-content {
+    opacity: 1;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-overview-task-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 4px;
+    color: var(--desk-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-overview-task-meta .studio-task-due {
+    margin: 0;
+    padding: 2px 5px;
+    font-size: 11px;
+  }
+
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-filters > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: 3px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk .sx-desk-filters button {
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk .sx-desk-filters select {
+    justify-self: start;
+    min-height: 44px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-plot-axis {
+    min-height: 32px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-plot-axis small {
+    font-size: 10px;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk .ov-welcome {
+    --ov-welcome-ink: var(--desk-muted);
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-desk-dashboard .overview-day-schedule {
+    min-height: 0;
+  }
+  #sx-workspace-shell.studio-native-phone .overview-day-schedule .overview-day-top {
+    gap: 8px;
+    padding-inline-end: 0;
+    margin-bottom: 12px;
+  }
+  #sx-workspace-shell.studio-native-phone .overview-day-heading {
+    min-width: 0;
+    flex: 1 1 76px;
+  }
+  #sx-workspace-shell.studio-native-phone .overview-day-heading h2 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--desk-ink);
+  }
+  #sx-workspace-shell.studio-native-phone .overview-day-date {
+    margin: 3px 0 0;
+    color: var(--desk-muted);
+    font-size: 12px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-desk-dashboard :is(.overview-day-axis, .overview-day-landscape) {
+    display: none;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-desk-dashboard :is(.overview-day-scene, .overview-day-timeline) {
+    min-height: 0;
+    background: none;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-desk-dashboard .overview-day-empty {
+    min-height: 104px;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-desk-dashboard .overview-day-lane {
+    height: auto;
+    margin-bottom: 6px;
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk .overview-day-lane .overview-day-event {
+    position: static;
+    width: 100%;
+    min-height: 48px;
+    height: auto;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border-inline-start: 3px solid var(--vision-blue);
+    background: var(--desk-well);
+    color: var(--desk-ink);
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk .overview-day-lane .tone-1 {
+    border-inline-start-color: var(--vision-success);
+  }
+  [data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk .overview-day-lane .tone-2 {
+    border-inline-start-color: var(--vision-warning);
+  }
+  #sx-workspace-shell.studio-native-phone .sx-desk-dashboard .overview-day-event :is(strong,span) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #sx-workspace-shell.studio-native-phone .sx-desk-dashboard .overview-day-event span {
+    color: var(--desk-muted);
+  }
+}

@@ -18,7 +18,7 @@ const minuteOnDay = (value, day, timezone, end = false) => {
   return Number.isFinite(clock[0]) ? clock[0] * 60 + clock[1] : end ? 1440 : 0;
 };
 
-export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', preferences = {}, refreshKey = 0, remove, calendarResult, retryCalendar }) {
+export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', preferences = {}, refreshKey = 0, remove, calendarResult, retryCalendar, compact = false }) {
   const { token } = useAuth();
   const headingId = useId();
   const [localResult, setResult] = useState({ events: null, error: false });
@@ -82,14 +82,17 @@ export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', prefere
   return <section className="overview-day-schedule" aria-labelledby={headingId} data-overview-card="upcomingSchedule">
     {remove}
     <div className="overview-day-top">
-      <h2 id={headingId}>{label}</h2>
+      {compact ? <div className="overview-day-heading">
+        <h2 id={headingId}>Schedule</h2>
+        <p className="overview-day-date"><time dateTime={day}>{label}</time> · {timezone}</p>
+      </div> : <h2 id={headingId}>{label}</h2>}
       <div className="overview-day-navigation" aria-label="Choose schedule day">
         <button type="button" className="overview-day-today" onClick={() => setSelectedDay(null)} disabled={day === today}>Today</button>
         <button type="button" onClick={() => setSelectedDay(shiftDayKey(day, -1))} aria-label="Previous schedule day"><ChevronLeft size={14} /></button>
         <button type="button" onClick={() => setSelectedDay(shiftDayKey(day, 1))} aria-label="Next schedule day"><ChevronRight size={14} /></button>
       </div>
     </div>
-    <p className="overview-day-zone">Your day, in focus <span>· {timezone}</span></p>
+    {!compact && <p className="overview-day-zone">Your day, in focus <span>· {timezone}</span></p>}
     <div className="overview-day-scene">
       <div className="overview-day-landscape" aria-hidden="true"><i /><i /><i /></div>
       {result.error ? <div className="overview-day-empty" role="alert"><CalendarDays size={23} /><strong>Calendar unavailable</strong><span>Your schedule couldn’t be loaded.</span><button type="button" onClick={retryCalendar || (() => setRetry(value => value + 1))}><RefreshCw size={13} /> Try again</button></div>

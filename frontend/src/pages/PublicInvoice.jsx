@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { TEAM_ALPHA_LOGO } from "../utils/branding";
+import { DEFAULT_QUOTE_WALLPAPER } from "../utils/quoteWallpapers";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 import { Printer, Download } from "lucide-react";
@@ -67,7 +68,7 @@ export function InvoiceDocument({ invoice, preview = false, paymentEndpoint, onP
     /^\/assets\/[\w./-]+$/.test(design.coverUrl || "") ||
     /^https:\/\//.test(design.coverUrl || "")
       ? design.coverUrl
-      : "/assets/studio-wedding.webp";
+      : DEFAULT_QUOTE_WALLPAPER;
   return (
     <div
       className={`invoice-public invoice-review font-${design.fontFamily || "modern"}${IS_COMMERCIAL_DEPLOYMENT ? " studio-client-glass" : ""}`}

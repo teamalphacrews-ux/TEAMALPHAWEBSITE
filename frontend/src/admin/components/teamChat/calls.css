@@ -426,3 +426,14 @@
     height: max(100px, var(--tc-call-height) - 208px);
   }
 }
+
+/* Keep the video overlays neutral for contrast over any camera feed. */
+html[data-studio-design=vision] .tc-call {
+  --tc-call-bg: var(--vision-selected);
+}
+html[data-studio-design=vision] .tc-call-type button[aria-pressed=true] {
+  color: var(--vision-on-blue);
+  background: var(--vision-blue);
+  box-shadow: none;
+}
+html[data-studio-design=vision] .tc-call-type button[aria-pressed=true] svg { color: inherit; }

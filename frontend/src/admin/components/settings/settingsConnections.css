@@ -61,3 +61,106 @@
   .settings-connection-directory { gap: 16px; }
   .settings-connection-row { padding-inline: 12px; gap: 10px; }
 }
+
+.settings-connection-group:has(> .settings-connections-table) {
+  container: settings-services / inline-size;
+  min-width: 0;
+  padding: var(--sx-settings-inset, 16px);
+  border-radius: var(--studio-radius-panel, 20px);
+  background: var(--vision-panel, var(--studio-surface));
+  box-shadow: var(--vision-shadow);
+}
+.settings-connection-group:has(> .settings-connections-table) h2 {
+  margin-bottom: 6px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.settings-connections-table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+  color: var(--vision-muted, var(--studio-muted));
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.settings-connections-table :is(th, td) {
+  text-align: start;
+  vertical-align: middle;
+  padding: 12px 6px;
+}
+.settings-connections-table thead th {
+  padding-block: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.settings-connections-table thead th:first-child { width: clamp(224px, 37%, 320px); }
+.settings-connections-table thead th:last-child { width: 50px; }
+.settings-connections-table tbody :is(th, td) { border-top: 1px solid var(--vision-line, var(--studio-border)); }
+.settings-connections-table tbody th { position: relative; }
+.settings-connections-table td:last-child svg {
+  display: block;
+  margin-inline-start: 8px;
+  color: var(--vision-link, var(--studio-text));
+}
+.settings-service-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--vision-text, var(--studio-text));
+  text-decoration: none;
+}
+.settings-service-link strong { min-width: 0; font-size: 15px; font-weight: 600; }
+
+/* The single native link covers the row, including its description and arrow. */
+.settings-service-link::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 100cqi;
+  z-index: 1;
+  border-radius: 8px;
+}
+#sx-workspace-shell .settings-connections-table .settings-service-link:focus-visible { outline: none !important; }
+.settings-service-link:focus-visible::after {
+  outline: 2px solid var(--vision-focus, var(--studio-focus));
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .settings-connections-table tbody tr:hover { background: var(--vision-selected, var(--studio-hover)); }
+  .settings-service-link:hover strong { color: var(--vision-link, var(--studio-text)); }
+}
+
+/* Use the panel width, including when the settings rail is open. */
+@container settings-services (max-width: 530px) {
+  .settings-connections-table tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 42px;
+    align-items: center;
+    padding-block: 10px;
+    row-gap: 3px;
+  }
+  .settings-connections-table thead tr { padding-block: 6px; }
+  .settings-connections-table thead th:nth-child(2) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .settings-connections-table tbody tr { border-top: 1px solid var(--vision-line, var(--studio-border)); }
+  .settings-connections-table tr > :is(th, td):first-child,
+  .settings-connections-table tr > :is(th, td):last-child,
+  .settings-connections-table tbody td:nth-child(2) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .settings-connections-table tbody th { position: static; }
+  .settings-connections-table tbody td:nth-child(2) { margin-inline: 44px 6px; font-size: 13px; }
+  .settings-connections-table tbody td:last-child { grid-area: 1 / 2 / 3; }
+}

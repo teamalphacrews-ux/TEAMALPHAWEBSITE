@@ -14,6 +14,8 @@ import '../../studio-theme-transition.css';
 export { OVERVIEW_CARDS };
 
 const Context = createContext(null);
+// Only the initial preference is different. Explicit account and device choices always win.
+const workspaceDefaults = () => IS_COMMERCIAL_DEPLOYMENT ? { ...defaultPreferences(), theme: 'vision' } : defaultPreferences();
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
 const write = (key, value) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 function preferencePatch(value) {
@@ -35,7 +37,7 @@ export function StudioPreferencesProvider({ children }) {
 }
 
 function AccountPreferences({ children, storageKey, token, preview, user, frozen }) {
-  const [preferences, setPreferences] = useState(() => normalize(read(storageKey)));
+  const [preferences, setPreferences] = useState(() => normalize(read(storageKey) || workspaceDefaults()));
   const [syncState, setSyncState] = useState(preview ? 'preview' : 'loading');
   const [ready, setReady] = useState(preview || !token);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -44,7 +46,9 @@ function AccountPreferences({ children, storageKey, token, preview, user, frozen
   const intendedTheme = useRef(preferences.theme);
   const inFlight = useRef(null), timer = useRef(null), sending = useRef(false), mounted = useRef(true), hydrated = useRef(preview || !token), requestController = useRef(null);
   const location = useLocation(), navigate = useNavigate();
-  const resolvedTheme = preferences.theme === 'system' ? (systemDark ? 'dark' : 'light') : preferences.theme;
+  const appearance = preferences.theme === 'system' ? (systemDark ? 'dark' : 'light') : preferences.theme;
+  // Preserve the light/dark contract for native controls, charts and existing integrations.
+  const resolvedTheme = appearance === 'vision' ? 'dark' : appearance;
   useEffect(() => { intendedTheme.current = preferences.theme; }, [preferences.theme]);
   const persistPending = useCallback(() => write(storageKey + ':pending', inFlight.current || pending.current ? { ...inFlight.current, ...pending.current } : null), [storageKey]);
   const flush = useCallback(async () => {
@@ -94,17 +98,28 @@ function AccountPreferences({ children, storageKey, token, preview, user, frozen
   }, []);
   useLayoutEffect(() => {
     const html = document.documentElement;
+    const previousMode = html.dataset.visionMode;
     const previous = html.getAttribute('data-studio-appearance'), previousMotion = html.getAttribute('data-studio-motion');
+    if (IS_COMMERCIAL_DEPLOYMENT) {
+      html.dataset.studioDesign = 'vision';
+      html.dataset.visionMode = appearance;
+      html.toggleAttribute('data-studio-vision', appearance === 'vision');
+    }
     const previousColorTheme = html.getAttribute('data-studio-color-theme');
     html.setAttribute('data-studio-appearance', resolvedTheme);
     html.setAttribute('data-studio-motion', preferences.reduceMotion ? 'reduced' : 'standard');
     html.setAttribute('data-studio-color-theme', preferences.colorTheme);
     return () => {
+      if (IS_COMMERCIAL_DEPLOYMENT) {
+        delete html.dataset.studioDesign;
+        delete html.dataset.studioVision;
+        if (previousMode) html.dataset.visionMode = previousMode; else delete html.dataset.visionMode;
+      }
       if (previous) html.setAttribute('data-studio-appearance', previous); else html.removeAttribute('data-studio-appearance');
       if (previousMotion) html.setAttribute('data-studio-motion', previousMotion); else html.removeAttribute('data-studio-motion');
       if (previousColorTheme) html.setAttribute('data-studio-color-theme', previousColorTheme); else html.removeAttribute('data-studio-color-theme');
     };
-  }, [resolvedTheme, preferences.reduceMotion, preferences.colorTheme]);
+  }, [appearance, resolvedTheme, preferences.reduceMotion, preferences.colorTheme]);
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--sx-user-font-scale', String(preferences.fontSizePercent / 100));
@@ -114,9 +129,9 @@ function AccountPreferences({ children, storageKey, token, preview, user, frozen
       delete root.dataset.studioViewSize;
     };
   }, [preferences.fontSizePercent, preferences.viewSize]);
-  useLayoutEffect(() => installStudioBrowserTheme(document, resolvedTheme, {
-    canvasColor: resolvedTheme === 'dark' ? '#000000' : '#ffffff',
-  }), [resolvedTheme]);
+  useLayoutEffect(() => installStudioBrowserTheme(document, appearance, {
+    canvasColor: resolvedTheme === 'dark' ? (appearance === 'vision' ? '#0d0b1b' : '#000000') : '#ffffff',
+  }), [appearance, resolvedTheme]);
   useEffect(() => () => cancelStudioThemeTransition(), []);
   useEffect(() => {
     if (ready && location.pathname === '/admin' && location.state?.studioSignIn === true) navigate(canAccessStudioPath(user, preferences.landingPage) ? preferences.landingPage : '/admin', { replace: true, state: null });
@@ -163,7 +178,7 @@ function AccountPreferences({ children, storageKey, token, preview, user, frozen
     if (preview || !token) { setSyncState(write(storageKey, current.current) ? 'preview' : 'memory'); return; }
     pending.current ||= current.current; persistPending(); return flush();
   };
-  return <Context.Provider value={{ preferences, resolvedTheme, update, toggleTheme, toggleCard, moveCard, resetCards, resetPreferences: () => update(defaultPreferences()), syncState: frozen ? 'frozen' : syncState, retrySave }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ preferences, resolvedTheme, update, toggleTheme, toggleCard, moveCard, resetCards, resetPreferences: () => update(workspaceDefaults()), syncState: frozen ? 'frozen' : syncState, retrySave }}>{children}</Context.Provider>;
 }
 // eslint-disable-next-line react-refresh/only-export-components -- Shared preference provider and hook.
 export function useStudioPreferences() { const context = useContext(Context); if (!context) throw new Error('Studio preferences require their provider.'); return context; }

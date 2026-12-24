@@ -54,13 +54,16 @@ function PermissionDialog({ path, name, onClose }) {
   </WorkspaceDialog>;
 }
 
-export function MemberPermissions({ id, name, workspace, disabled }) {
+export function MemberPermissions({ id, name, workspace, disabled, featured = false }) {
   const [open, setOpen] = useState(false);
+  const className = featured ? 'team-primary' : 'studio-button small sx-member-permissions';
   if (!hasFeature(workspace, 'staffPermissions'))
-    return <PlanLock className="sx-member-permissions" feature="staffPermissions">Permissions</PlanLock>;
+    return <PlanLock className={featured ? className : "sx-member-permissions"} feature="staffPermissions">Permissions</PlanLock>;
   return <>
-    <button type="button" className="studio-button small sx-member-permissions" disabled={disabled}
-      aria-label={'Permissions for ' + name} onClick={() => setOpen(true)}>Permissions</button>
+    <button type="button" className={className} disabled={disabled}
+      aria-label={(featured ? 'Manage access for ' : 'Permissions for ') + name} onClick={() => setOpen(true)}>
+      {featured ? 'Manage access' : 'Permissions'}
+    </button>
     {open && <PermissionDialog path={'/members/' + encodeURIComponent(id) + '/permissions'} name={name} onClose={() => setOpen(false)} />}
   </>;
 }

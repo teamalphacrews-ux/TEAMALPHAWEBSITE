@@ -1,0 +1,42 @@
+@media screen {
+  /* The crew contact fields share one outline with their leading icons. */
+  html[data-studio-design=vision] #crew-profile-form .ops-input-icon {
+    border-radius: 15px;
+    border-color: var(--vision-outline);
+    background: var(--vision-field);
+  }
+  html[data-studio-design=vision] #crew-profile-form .ops-input-icon > input.studio-input {
+    border: 0 !important;
+    background: transparent !important;
+  }
+
+  /* Scrolling fields must not show through the pinned form actions. */
+  html[data-studio-design=vision] .studio-crm-overlay .studio-crm-form .studio-modal-footer {
+    z-index: 2;
+    background: var(--vision-field) !important;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  /* Keep each section in view, including Delivery on five-tab projects. */
+  html[data-studio-design=vision] #sx-workspace-shell #studio-main .project-record-detail .project-contact-detail-tabs {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  html[data-studio-design=vision] #sx-workspace-shell #studio-main .project-record-detail .project-contact-detail-tabs > button {
+    flex: 1 0 auto;
+    min-width: 44px;
+    padding-inline: 3px;
+    font-size: 13px;
+  }
+  html[data-studio-design=vision] #sx-workspace-shell #studio-main .project-record-detail .project-contact-detail-tabs > .sx-section-selection {
+    top: var(--section-rule-y);
+    bottom: auto;
+  }
+}
+
+@media screen and (max-width: 355px) {
+  html[data-studio-design=vision] #sx-workspace-shell #studio-main .project-record-detail .project-contact-detail-tabs:has(> button:nth-of-type(5)) > button {
+    flex-basis: 28%;
+  }
+}

@@ -51,5 +51,5 @@ export function normalizeOverviewPreferences(value) {
   let suppliedOrder = Array.isArray(value?.cardOrder) ? value.cardOrder : [];
   if ((value?.layoutVersion || 1) < 3 && JSON.stringify(suppliedOrder) === JSON.stringify(PREVIOUS_CARD_ORDER)) suppliedOrder = DEFAULT_CARD_ORDER;
   const cardOrder = [...new Set([...suppliedOrder.filter(id => ids.includes(id)), ...DEFAULT_CARD_ORDER])];
-  return { theme: ['light', 'dark', 'system'].includes(value?.theme) ? value.theme : 'light', reduceMotion: value?.reduceMotion === true, landingPage: normalizeLandingPage(value?.landingPage), layoutVersion: 3, visibleCards, cardOrder, ...normalizePersonalPreferences(value) };
+  return { theme: ['light', 'dark', 'system', 'vision'].includes(value?.theme) ? value.theme : 'light', reduceMotion: value?.reduceMotion === true, landingPage: normalizeLandingPage(value?.landingPage), layoutVersion: 3, visibleCards, cardOrder, ...normalizePersonalPreferences(value) };
 }

@@ -1,0 +1,185 @@
+/* The three schemes share one set of dimensions. Printed/client documents keep their own theme. */
+@media screen {
+  html[data-studio-design=vision] {
+    --vision-blue: #0075ff;
+    --vision-on-blue: white;
+    --vision-focus: #0061cc;
+    --vision-link: #005fc9;
+    --vision-text: #17223e;
+    --vision-muted: #546584;
+    --vision-canvas: #fff;
+    --vision-sky: none;
+    --vision-panel: linear-gradient(127.09deg,#fff 19.41%,#f8faff 76.65%);
+    --vision-surface: #fff;
+    --vision-field: #f7f9fe;
+    --vision-menu: #fff;
+    --vision-selected: #eaf2ff;
+    --vision-line: #dce3ef;
+    --vision-outline: #c3cfe2;
+    --vision-shadow: 0 5px 23px #233f800b, inset 0 0 0 1px #e8edf7;
+    --vision-edge: #c6d3eb;
+    --vision-success: #007856;
+    --vision-danger: #c62a38;
+    --vision-warning: #965000;
+    --studio-workspace-canvas: var(--vision-canvas);
+  }
+  html[data-studio-design=vision][data-studio-appearance=dark] {
+    --vision-text: #fff;
+    --vision-muted: #b3b3b8;
+    --vision-focus: #82c1ff;
+    --vision-link: #79baff;
+    --vision-canvas: #000;
+    --vision-panel: linear-gradient(127.09deg,#111 19.41%,#1a1a1a 76.65%);
+    --vision-surface: #121212;
+    --vision-field: #1a1a1a;
+    --vision-menu: #191919;
+    --vision-selected: #252525;
+    --vision-line: #ffffff21;
+    --vision-outline: #ffffff44;
+    --vision-shadow: none;
+    --vision-edge: #ffffff78;
+    --vision-success: #1ed6a2;
+    --vision-danger: #ff747b;
+    --vision-warning: #ffb547;
+  }
+  html[data-studio-design=vision][data-studio-vision] {
+    --vision-muted: #a0aec0;
+    --vision-canvas: #0d0b1b;
+    --vision-sky:
+      radial-gradient(ellipse 43% 54% at 83% 86%,#3857a8 0%,#302bab88 62%,transparent 96%),
+      radial-gradient(ellipse 49% 51% at 40% 76%,#384daf 0%,#302cadcc 49%,transparent 100%),
+      linear-gradient(155deg,#0d0917 12%,#131329 54%,#12042d 76%,#3128ad);
+    --vision-panel: linear-gradient(127.09deg,rgba(6,11,40,.94) 19.41%,rgba(10,14,35,.49) 76.65%);
+    --vision-surface: #080e2b;
+    --vision-field: #0f1535;
+    --vision-menu: #0d1330;
+    --vision-selected: #1a1f37;
+    --vision-line: #313865;
+  }
+  /* Accent choices are independent of appearance. */
+  html[data-studio-design=vision][data-studio-color-theme=default] {
+    --studio-palette-accent: var(--vision-blue);
+    --studio-palette-sheen: #35b4ff;
+    --studio-palette-on-accent: var(--vision-on-blue);
+    --studio-palette-ink: var(--vision-link);
+    --studio-palette-surface: var(--vision-selected);
+    --studio-palette-border: var(--vision-outline);
+  }
+  html[data-studio-design=vision][data-studio-color-theme]:not([data-studio-color-theme=default]) {
+    --vision-blue: var(--palette-accent);
+    --vision-on-blue: var(--palette-on-accent);
+    --vision-focus: var(--palette-focus);
+    --vision-link: var(--palette-on-tint);
+  }
+  html[data-studio-design=vision], html[data-studio-design=vision] body {
+    background: var(--vision-canvas) !important;
+    color: var(--vision-text);
+  }
+  html[data-studio-design=vision] :is(#sx-workspace-shell, body, body > div, [role=dialog], .studio-commercial-glass, .studio-workspace, .studio-main) {
+    --studio-font: "Plus Jakarta Display",system-ui,sans-serif !important;
+    --studio-canvas: var(--vision-canvas) !important;
+    --studio-canvas-image: var(--vision-sky) !important;
+    --studio-workspace-canvas: var(--vision-canvas) !important;
+    --studio-text: var(--vision-text) !important;
+    --studio-muted: var(--vision-muted) !important;
+    --studio-border: var(--vision-line) !important;
+    --studio-surface: var(--vision-surface) !important;
+    --studio-surface-2: var(--vision-field) !important;
+    --studio-accent: var(--vision-blue) !important;
+    --studio-signature-gradient: linear-gradient(var(--vision-blue),var(--vision-blue)) !important;
+    --studio-on-accent: var(--vision-on-blue) !important;
+    --studio-accent-hover: color-mix(in srgb,var(--vision-blue) 88%,black) !important;
+    --studio-accent-ink-text: var(--vision-link) !important;
+    --studio-focus: var(--vision-focus) !important;
+    --studio-control-border: var(--vision-outline) !important;
+    --studio-control-tint: var(--vision-selected) !important;
+    --studio-control-accent: var(--vision-blue) !important;
+    --studio-control-ring: var(--vision-focus) !important;
+    --studio-hover: var(--vision-selected) !important;
+    --studio-selected: var(--vision-selected) !important;
+    --studio-glass-bg: var(--vision-surface) !important;
+    --studio-glass-elevated: var(--vision-menu) !important;
+    --studio-glass-strong: var(--vision-field) !important;
+    --studio-glass-border: var(--vision-line) !important;
+    --studio-glass-highlight: none !important;
+    --studio-glass-rim: inset 0 0 0 0 transparent !important;
+    --studio-glass-shadow: var(--vision-shadow) !important;
+    --studio-button-radius: 12px !important;
+    --studio-radius-panel: 20px !important;
+    --studio-radius-control: 15px !important;
+    --studio-field-surface: var(--vision-field) !important;
+    --studio-field-border: var(--vision-outline) !important;
+    --desk-panel: var(--vision-surface) !important;
+    --desk-control: var(--vision-field) !important;
+    --desk-ink: var(--vision-text) !important;
+    --desk-muted: var(--vision-muted) !important;
+    --desk-line: var(--vision-line) !important;
+    --desk-selected: var(--vision-selected) !important;
+    --desk-selected-ink: var(--vision-text) !important;
+    --desk-shadow: var(--vision-shadow) !important;
+    font-family: var(--studio-font) !important;
+  }
+  html[data-studio-design=vision] #sx-workspace-shell {
+    background-color: var(--vision-canvas) !important;
+    background-image: var(--vision-sky) !important;
+    background-attachment: fixed !important;
+    color: var(--vision-text) !important;
+    font-size: 14px;
+    accent-color: var(--vision-blue);
+  }
+  html[data-studio-design=vision] #sx-workspace-shell :is(.studio-workspace,.studio-main) { background: transparent !important; }
+  @scope (html[data-studio-design=vision] body) to (.invoice-public,.sq-document,.qw-read-document,.pdf-page,.qw-email-preview,.invoice-email-preview,.studio-document-preview,[data-document-preview]) {
+    :is(#sx-workspace-shell, .studio-commercial-glass, [role=dialog]) :is(h1,h2,h3,h4,button,input,textarea,select,.studio-button,.studio-field) {
+      font-family: var(--studio-font) !important;
+      letter-spacing: normal;
+    }
+    #sx-workspace-shell .studio-main :is(.studio-card,.studio-metric,.studio-empty) {
+      background: var(--vision-panel) !important;
+      border: 0 !important;
+      border-radius: 20px !important;
+      box-shadow: var(--vision-shadow) !important;
+      color: var(--vision-text);
+    }
+    #sx-workspace-shell .studio-main :is(.studio-card,.studio-metric):not(.calendar-panel) {
+      padding: clamp(16px,1.55vw,22px);
+    }
+    #sx-workspace-shell :is(.studio-page-header,.studio-page-heading,.studio-page-head) h1 {
+      color: var(--vision-text); font-weight: 700; font-size: clamp(24px,2.2vw,32px); line-height: 1.3;
+    }
+    #sx-workspace-shell :is(.studio-card,.studio-card-heading) > h2 {
+      color: var(--vision-text); font-size: 18px; font-weight: 700;
+    }
+    :is(#sx-workspace-shell, [role=dialog]) :is(.studio-input,.studio-field > input,.studio-field > textarea,.studio-field > select,.studio-select-trigger):not(.studio-select,[type=checkbox],[type=radio],[type=range],[type=file],[type=hidden],[type=color],[aria-invalid=true]) {
+      border: 1px solid var(--vision-outline) !important; border-radius: 15px !important;
+      background-color: var(--vision-field) !important; color: var(--vision-text) !important; box-shadow: none !important;
+    }
+    :is(#sx-workspace-shell,[role=dialog]) :is(input,textarea)::placeholder { color: var(--vision-muted); opacity: .9; }
+    :is(#sx-workspace-shell,[role=dialog]) .studio-button:not(.is-icon-only,.studio-icon-button) {
+      border-radius: 12px !important;
+      font-weight: 700;
+      box-shadow: none !important;
+    }
+    :is(#sx-workspace-shell,[role=dialog]) .studio-button:is([data-variant=secondary],[data-variant=outline]):not(.danger,.primary,[aria-pressed=true],[aria-expanded=true]) {
+      background: var(--vision-field) !important; color: var(--vision-text) !important; border: 1px solid var(--vision-outline) !important;
+    }
+    :is(#sx-workspace-shell,[role=dialog]) :is(.studio-button.primary,.studio-button[data-variant=primary],.studio-quick-create > button):not(.danger,[disabled]) {
+      background: var(--vision-blue) !important; color: var(--vision-on-blue) !important;
+      border-color: transparent !important; box-shadow: 0 3px 7px #0001 !important;
+      text-transform: uppercase; font-size: 11px !important;
+      font-weight: 700 !important;
+    }
+    #sx-workspace-shell :is(.studio-table,.studio-data-table) :is(td,th) { border-color: var(--vision-line) !important; }
+    #sx-workspace-shell :is(.studio-table,.studio-data-table) th { background: transparent !important; color: var(--vision-muted); font-size: 11px; text-transform: uppercase; }
+    #sx-workspace-shell :is(button,a,input,textarea,select):focus-visible { outline: 2px solid var(--vision-focus) !important; outline-offset: 2px; }
+    @media (hover:hover) {
+      #sx-workspace-shell :is(.studio-button,.vision-rail-button):not(:disabled):hover { filter: brightness(1.12); }
+      #sx-workspace-shell .studio-nav-item:not(.is-active):hover { background: var(--vision-selected) !important; }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      html:not([data-studio-motion=reduced]) #sx-workspace-shell :is(.studio-button,.studio-nav-item,.vision-rail-button,.studio-input,.studio-topbar) {
+        transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, filter .15s ease, transform .15s ease;
+      }
+      html:not([data-studio-motion=reduced]) #sx-workspace-shell .studio-button:not(:disabled):active { transform: scale(.97); }
+    }
+  }
+}

@@ -70,11 +70,18 @@ test('sign-in uses a white safe-area canvas rather than the public ivory theme, 
 });
 
 
-test('commercial sign-in stays white from the initial HTML through loading and rotation', () => {
+test('commercial sign-in starts navy while legacy account pages retain the white theme', () => {
   const html = '<html><head><meta name="theme-color" content="#F6F3ED" /></head><body></body></html>';
   assert.equal(transformDeploymentHtml(html), html);
   const shell = transformDeploymentHtml(html, { VITE_STUDIO_DEPLOYMENT: 'commercial' });
-  assert.match(shell, /<meta name="theme-color" content="#ffffff"/);
+  assert.match(shell, /<meta name="theme-color" content="#060b25"/);
+  const commercial = fakeDocument();
+  const release = installStudioBrowserTheme(commercial, 'vision');
+  assert.equal(commercial.meta.getAttribute('content'), '#060b25');
+  assert.equal(commercial.documentElement.style.colorScheme, 'dark');
+  assert.match(commercial.querySelector('meta[name="viewport"]').getAttribute('content'), /viewport-fit=cover/);
+  release();
+  assert.equal(commercial.meta.getAttribute('content'), '#F6F3ED');
   for (const pathname of ['/studio-os/login', '/studio-os/login/', '/AUTH', '/auth/']) {
     const doc = fakeDocument();
     const restore = installStudioBrowserTheme(doc, studioAccountTheme(pathname));

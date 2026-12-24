@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { albumPageCountError, quoteAlbumFields } from '../../../utils/quoteAlbumOptions';
 import { defaultQuotePresets } from '../../../utils/quotePresets';
 import StudioSelect from '../common/StudioSelect';
+import { BookOpen } from 'lucide-react';
 import './quoteAlbumOptionsEditor.css';
 
 export default function QuoteAlbumOptionsEditor({ value = {}, onChange, className = '', presets = defaultQuotePresets }) {
@@ -16,7 +17,7 @@ export default function QuoteAlbumOptionsEditor({ value = {}, onChange, classNam
 
   return (
     <section className={`quote-album-editor ${className}`} aria-labelledby={id}>
-      <h2 id={id}>Album options</h2>
+      <h2 id={id}><BookOpen className="document-section-icon" size={19} aria-hidden="true" />Album options</h2>
       <div className="quote-album-fields">
         {quoteAlbumFields.map(({ key, label, presetKey }) => {
           const fieldId = `${id}-${key}`;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, Check, ChevronDown, Plus, Settings2, X } from 'lucide-react';
 import StudioProductBrand from '../components/StudioProductBrand';
@@ -6,12 +6,16 @@ import { useAuth } from '../context/AuthContext';
 import { openWorkspaceSession, roleLabel, saasRequest, workspaceId } from './api';
 import './saas.css';
 
-export default function WorkspaceSwitcher({ compact = false, onNavigate }) {
+export default function WorkspaceSwitcher({ compact = false, inline = false, onNavigate }) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false), [workspaces, setWorkspaces] = useState([]), [loading, setLoading] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [creating, setCreating] = useState(false), [studioName, setStudioName] = useState('');
   const panel = useRef(null), trigger = useRef(null), controller = useRef(null); const active = user?.workspace;
   useEffect(() => { if (!open) return; const close = event => { if (!panel.current?.contains(event.target) && !busy) setOpen(false); }; const escape = event => { if (event.key === 'Escape' && !busy) { setOpen(false); trigger.current?.focus(); } }; document.addEventListener('pointerdown', close); document.addEventListener('keydown', escape); return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); }; }, [open, busy]);
   useEffect(() => () => controller.current?.abort(), []);
+  // In the phone menu the picker expands in the scrollable list, below its trigger.
+  useLayoutEffect(() => {
+    if (inline && open) panel.current?.scrollIntoView({ block: 'nearest' });
+  }, [inline, open, loading, creating]);
   if (!active) return null;
   const closeWithKeyboard = event => {
     if (event.key !== 'Escape' || !open) return;

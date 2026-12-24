@@ -30,6 +30,9 @@ import {
   messageRequestId,
 } from "../utils/clientProjectData";
 import { InvoiceDocument } from "./PublicInvoice";
+import SmartLinkGift from './SmartLinkGift';
+import { hasOpenedWelcome, welcomeKey } from '../utils/smartLinkWelcome';
+import { SmartLinkHeader, SmartLinkOverview } from './SmartLinkOverview';
 import ClientFeatureCard from './ClientFeatureCard';
 import ClientPaymentDialog from './ClientPaymentDialog';
 import useClientPayment from './useClientPayment';
@@ -38,7 +41,7 @@ import { clientDashboardSummary, clientPaymentRows } from '../utils/clientDashbo
 import "./clientProjectWorkspace.css";
 import './clientSmartDashboard.css';
 import './studioClientGlass.css';
-import './studioClientRadiance.css';
+
 import '../saas/commercialPublicSurface.css';
 import './clientSmartLinkHome.css';
 import './clientSmartLinkSections.css';
@@ -57,6 +60,7 @@ function ProjectSection({
   subtitle,
   icon: Icon,
   badge,
+  value,
   good,
   open,
   onToggle,
@@ -65,6 +69,8 @@ function ProjectSection({
   level = 2,
 }) {
   const Heading = `h${level}`;
+  const badgeTone = good ? 'good' : ['Overdue', 'Expired'].includes(badge) ? 'attention' : '';
+  const badgeLabel = badge && <span className={'cp-badge ' + badgeTone}>{badge}</span>;
   return (
     <section
       id={id}
@@ -95,16 +101,12 @@ function ProjectSection({
             <span>{title}</span>
             {subtitle && <small>{subtitle}</small>}
           </span>
-          {badge && (
-            <span
-              className={
-                "cp-badge " +
-                (good ? "good" : badge === "Overdue" ? "attention" : "")
-              }
-            >
-              {badge}
+          {IS_COMMERCIAL_DEPLOYMENT && !nested ? (
+            <span className="sl-row-summary">
+              {value && <span className="sl-value">{value}</span>}
+              {badgeLabel}
             </span>
-          )}
+          ) : badgeLabel}
           <ChevronDown
             className="cp-accordion-chevron"
             size={18}
@@ -136,14 +138,42 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
     [chatOpen, setChatOpen] = useState(
       () => typeof window !== 'undefined' && window.location.hash === "#project-support",
     );
+  // The workspace is keyed by share token. A direct link to a particular
+  // document, payment or chat should still open that destination immediately.
+  const giftKey = IS_COMMERCIAL_DEPLOYMENT ? welcomeKey(quote) : null;
+  const [showGift, setShowGift] = useState(() =>
+    Boolean(giftKey) && !sectionFromHash() && !chatOpen && !hasOpenedWelcome(giftKey));
+  const enteredFromGift = useRef(false);
+  const enterWorkspace = useCallback(() => {
+    enteredFromGift.current = true;
+    setShowGift(false);
+  }, []);
+  useLayoutEffect(() => {
+    if (!showGift && enteredFromGift.current) {
+      enteredFromGift.current = false;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      document.getElementById('client-project-title')?.focus({ preventScroll: true });
+    }
+  }, [showGift]);
   const [refreshKey, setRefreshKey] = useState(0);
   const refreshProject = useCallback(() => setRefreshKey(key => key + 1), []);
-  const [appearance, setAppearance] = useState(() => { try { return localStorage.getItem('teamalpha-client-appearance') === 'dark' ? 'dark' : 'daylight'; } catch { return 'daylight'; } });
-  useEffect(() => { try { localStorage.setItem('teamalpha-client-appearance', appearance); } catch { /* Appearance still works for this visit. */ } }, [appearance]);
+  const appearanceKey = IS_COMMERCIAL_DEPLOYMENT ? 'studioxos.client.appearance' : 'teamalpha-client-appearance';
+  const [appearance, setAppearance] = useState(() => {
+    try {
+      const saved = localStorage.getItem(appearanceKey);
+      if (!IS_COMMERCIAL_DEPLOYMENT) return saved === 'dark' ? 'dark' : 'daylight';
+      const mode = saved || localStorage.getItem('studioxos.vision.mode');
+      if (['vision', 'light', 'dark'].includes(mode)) return mode;
+    } catch { /* Storage may be disabled on private links. */ }
+    return IS_COMMERCIAL_DEPLOYMENT ? 'vision' : 'daylight';
+  });
+  useEffect(() => {
+    try { localStorage.setItem(appearanceKey, appearance); } catch { /* Keep this visit's preference. */ }
+  }, [appearance, appearanceKey]);
   useLayoutEffect(() => {
     if (IS_COMMERCIAL_DEPLOYMENT) {
-      const dark = appearance === 'dark';
-      return installStudioBrowserTheme(document, dark ? 'dark' : 'light', { canvasColor: dark ? '#080808' : '#f6f5f3' });
+      const canvasColor = { vision: '#060b25', light: '#f5f8fe', dark: '#08090b' }[appearance];
+      return installStudioBrowserTheme(document, appearance, { canvasColor });
     }
   }, [appearance]);
   const accepted = quote.status === 'Accepted';
@@ -263,6 +293,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
   }, []);
   useEffect(() => {
     const hashChanged = () => {
+      if (sectionFromHash() || window.location.hash === '#project-support') setShowGift(false);
       if (window.location.hash === "#project-support") {
         stickToLatest.current = true;
         setChatOpen(true);
@@ -374,6 +405,11 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
   const paymentStatus = summary.payments.available ? summary.payments.balance === 0 ? 'Paid in full' : !summary.payments.scheduleKnown ? 'Schedule pending' : summary.payments.next?.state === 'Awaiting date' ? 'Date to confirm' : summary.payments.dueNow > 0 ? 'Payment due' : 'Scheduled' : invoiceStatus;
   const options = paymentOptions(invoice, { allowCheckout: true });
   const payment = useClientPayment(invoice, endpoint, refreshProject);
+  // Keep the gateway's choice between the next instalment and the full balance.
+  // For a direct transfer, bind the displayed row so a refresh can invalidate it.
+  const nextRow = invoice?.paymentScheduleEnabled && !payment.review && !options.canChooseBalance
+    ? clientPaymentRows(invoice).find(row => row.remaining > 0) : null;
+  const nextSelection = nextRow ? { amountPaise: nextRow.remaining, rowNumber: nextRow.number } : undefined;
   const paymentAction = payment.review ? "Check payment status" : options.available ? "Make payment" : "Payment details";
   const paymentGuidance = payment.review ? "Check the payment status before making another payment." : !options.available
     ? "Contact your studio to arrange payment."
@@ -387,10 +423,14 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
         .map((task) => [task.crew.name + task.crew.role, task.crew]),
     ).values(),
   ];
+  const showBilling = IS_COMMERCIAL_DEPLOYMENT ? summary.invoice.visible : visibility.showPayments !== false;
+  const showProduction = IS_COMMERCIAL_DEPLOYMENT ? Boolean(project && summary.production.visible) : visibility.showProgress !== false || visibility.showDeliverables !== false;
+  const showCrew = visibility.showCrew !== false && (!IS_COMMERCIAL_DEPLOYMENT || Boolean(project));
   const invoiceSummary = (
     <ProjectSection
       id="project-invoice"
       title="Your invoice"
+      value={summary.invoice.total !== null ? money(summary.invoice.total) : null}
       subtitle={
         invoice?.documentNumber ||
         project?.invoice?.number ||
@@ -436,7 +476,8 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
     </ProjectSection>
   );
   const paymentsSummary = (
-    <ProjectSection id="project-payments" title="Payments & schedule" subtitle="Confirmed payments and your next instalment." icon={Wallet} badge={paymentStatus} good={summary.payments.available && summary.payments.balance === 0} open={activeSection === 'payments'} onToggle={() => toggleSection('payments')}>
+    <ProjectSection id="project-payments" title="Payments & schedule"
+      value={summary.payments.balance !== null ? money(summary.payments.balance) + ' left' : null} subtitle="Confirmed payments and your next instalment." icon={Wallet} badge={paymentStatus} good={summary.payments.available && summary.payments.balance === 0} open={activeSection === 'payments'} onToggle={() => toggleSection('payments')}>
       {summary.payments.available ? (<>
           {summary.payments.balance > 0 && (
             <div className="cp-payment-action">
@@ -528,6 +569,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
     <ProjectSection
       id="project-delivery"
       title="Post-production & delivery"
+      value={summary.production.completionPercent !== null ? summary.production.completionPercent + '%' : null}
       subtitle={
         started
           ? visibility.showProgress === false ? 'Files published by your studio.' : completed === null ? 'Your studio is preparing the next update.' : `${completed} of ${deliveries.length} deliverables ready`
@@ -547,7 +589,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
               level={3}
               title={task.title}
               subtitle={task.type}
-              badge={task.stage}
+              badge={visibility.showProgress !== false ? task.stage : null}
               good={["Ready", "Uploaded to Drive", "Delivered"].includes(
                 task.stage,
               )}
@@ -558,21 +600,21 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
                 )
               }
             >
-              {task.update && <p className="cp-public-update">{task.update}</p>}
+              {visibility.showProgress !== false && task.update && <p className="cp-public-update">{task.update}</p>}
               <div className="cp-delivery-meta">
                 {visibility.showProgress !== false &&
                 <span>
                   <Clock3 size={14} />
                   {date(task.dueDate)}
                 </span>}
-                {task.crew && (
+                {showCrew && task.crew && (
                   <span>
                     <UsersRound size={14} />
                     {task.crew.name}
                   </span>
                 )}
               </div>
-              {task.url && (
+              {visibility.showDeliverables !== false && task.url && (
                 <a
                   className="cp-button secondary"
                   href={task.url}
@@ -591,7 +633,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
           <FolderOpen size={26} />
           <div>
             <h3>
-              {invoiceIssued
+              {invoiceIssued || !showBilling
                 ? "We’ll keep you in the loop"
                 : "First, your studio will issue the invoice"}
             </h3>
@@ -643,7 +685,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
       done: delivered,
     },
   ].filter(step => visibility.showPayments !== false || step.label !== 'Invoice & payments');
-  const featureCards = [
+  const featureCards = IS_COMMERCIAL_DEPLOYMENT ? [] : [
     { id: 'quotation', label: 'Quotation', icon: FileText, tone: 'quote', status: accepted ? 'Accepted' : summary.quotation.status === 'Expired' ? 'Expired' : 'Ready to review', value: money(summary.quotation.total, summary.quotation.currency), detail: accepted ? 'Your celebration, confirmed.' : 'Your proposal, thoughtfully prepared.', footnote: accepted ? 'View accepted quotation' : 'Review your quotation' },
     { id: 'invoice', label: 'Invoice', icon: Receipt, tone: 'invoice', status: invoiceStatus, value: approved ? money(summary.invoice.total) : '—', detail: approved ? summary.invoice.number : !accepted ? 'Available after quote acceptance.' : summary.invoice.state === 'hidden' ? 'Managed by your studio.' : error ? 'Please refresh for updates.' : 'Your studio will issue it here.', footnote: approved ? 'View issued invoice' : 'See the next step', disabled: summary.invoice.state === 'hidden' },
     { id: 'payments', label: 'Payments', icon: Wallet, tone: 'payments', status: paymentStatus, value: summary.payments.available ? money(summary.payments.balance) : '—', detail: summary.payments.available ? summary.payments.balance === 0 ? 'All confirmed payments received.' : 'Remaining balance' : !accepted ? 'Instalments follow your invoice.' : summary.invoice.state === 'hidden' ? 'Managed by your studio.' : 'Dates appear once your invoice is issued.', footnote: summary.payments.next ? `${summary.payments.next.state} · ${date(summary.payments.next.dueDate)}` : 'View payment schedule', disabled: summary.invoice.state === 'hidden' },
@@ -658,98 +700,113 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
     >
       <meta name="robots" content="noindex,nofollow" />
       <meta name="referrer" content="no-referrer" />
-      <header className="cp-topbar">
-        <div>
-          <img src={resolveStudioImage(quote.studio.logoUrl || (IS_COMMERCIAL_DEPLOYMENT ? '/assets/studio-x-os/mark-20261104.webp' : TEAM_ALPHA_LOGO), API_BASE_URL)} alt="" />
-          <span>
-            {quote.studio.name}
-            <small>{IS_COMMERCIAL_DEPLOYMENT ? 'Client Smart Link' : 'YOUR CLIENT DASHBOARD'}</small>
+      {showGift && summary.quotation.status !== 'Expired' ? (
+        <SmartLinkGift quote={quote} storageKey={giftKey} onEnter={enterWorkspace}
+          finished={summary.production.state === 'delivered'} />
+      ) : <>
+      {IS_COMMERCIAL_DEPLOYMENT ? (
+        <SmartLinkHeader studio={quote.studio} appearance={appearance} onChange={setAppearance} />
+      ) : (
+        <header className="cp-topbar">
+          <div>
+            <img src={resolveStudioImage(quote.studio.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL)} alt="" />
+            <span>
+              {quote.studio.name}
+              <small>YOUR CLIENT DASHBOARD</small>
+            </span>
+          </div>
+          <div className="cp-topbar-tools">
+            <button type="button" className="cp-theme-toggle" aria-label={appearance === 'dark' ? 'Switch to Daylight mode' : 'Switch to Dark mode'} onClick={() => setAppearance(mode => mode === 'dark' ? 'daylight' : 'dark')}>{appearance === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
+          <span className="cp-private-label">
+            <LockKeyhole size={13} strokeWidth={1.5} aria-hidden="true" /> Private
+            project
           </span>
-        </div>
-        <div className="cp-topbar-tools">
-          <button type="button" className="cp-theme-toggle" aria-label={appearance === 'dark' ? 'Switch to Daylight mode' : 'Switch to Dark mode'} onClick={() => setAppearance(mode => mode === 'dark' ? 'daylight' : 'dark')}>{appearance === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
-        <span className="cp-private-label">
-          <LockKeyhole size={13} strokeWidth={1.5} aria-hidden="true" /> Private
-          project
-        </span>
-        </div>
-      </header>
+          </div>
+        </header>
+      )}
       <main className="cp-main">
-        <section className="cp-welcome" aria-labelledby="client-project-title" style={quoteWallpaperStyle(quote.design?.coverImage)}>
-          <div className="cp-welcome-content">
-            <span className="cp-eyebrow">YOUR PROJECT OVERVIEW</span>
-            <h1 id="client-project-title">
-              {quote.clientName || 'Your celebration'}
-            </h1>
-            <p>{quote.title || 'Your quotation, payments and creative journey.'}</p>
-            <div className="cp-cover-footer">
-              <span>{quote.documentNumber}</span>
-              <span>
-                <span className="cp-status-dot" />
-                {currentStage}
-              </span>
-            </div>
-          </div>
-        </section>
-        <section className="cp-feature-grid" aria-label="Your project at a glance">
-          {featureCards.map(card => (
-            <ClientFeatureCard
-              key={card.id}
-              {...card}
-              minimal={IS_COMMERCIAL_DEPLOYMENT}
-              open={activeSection === card.id}
-              onClick={() => openSection(card.id)}
-            />
-          ))}
-        </section>
-        {summary.payments.available && summary.payments.balance > 0 && <section className="cp-payment-action cp-next-action" aria-label="Your next payment"><div><span className="cp-eyebrow">{summary.payments.next ? 'NEXT PAYMENT' : 'REMAINING BALANCE'}</span><h2>{money(summary.payments.next?.amount ?? summary.payments.balance)} <span>{summary.payments.next ? `${summary.payments.next.state} · ${date(summary.payments.next.dueDate)}` : 'Contact your studio for the schedule'}</span></h2><p>{summary.invoice.number} · Updated after your studio confirms receipt.</p></div><button type="button" className="cp-button" onClick={() => payment.open()}><Wallet size={17} /> {paymentAction}<ArrowUpRight size={15} /></button></section>}
-        {visibility.showProgress !== false && <section
-          className="cp-journey-card"
-          aria-labelledby="client-journey-title"
-        >
-          <div className="cp-journey-heading">
-            <h2 id="client-journey-title">Your journey</h2>
-            <span>FROM THE FIRST YES TO THE FINAL FRAME</span>
-          </div>
-          <ol className="cp-journey">
-            {journey.map((step, index) => (
-              <li
-                key={step.label}
-                className={
-                  step.done
-                    ? "complete"
-                    : step.state === "In progress"
-                      ? "current"
-                      : ""
-                }
-              >
-                <span className="cp-step-marker">
-                  {step.done ? (
-                    <Check size={12} strokeWidth={1.7} aria-hidden="true" />
-                  ) : (
-                    String(index + 1).padStart(2, "0")
-                  )}
+        {IS_COMMERCIAL_DEPLOYMENT ? (
+          <SmartLinkOverview appearance={appearance} quote={quote} summary={summary} money={money}
+            loading={accepted && !project && !error} error={error}
+            paymentAction={paymentAction} onPay={() => payment.open(nextSelection)}
+            openSection={openSection} />
+        ) : <>
+          <section className="cp-welcome" aria-labelledby="client-project-title" style={quoteWallpaperStyle(quote.design?.coverImage)}>
+            <div className="cp-welcome-content">
+              <span className="cp-eyebrow">YOUR PROJECT OVERVIEW</span>
+              <h1 id="client-project-title">
+                {quote.clientName || 'Your celebration'}
+              </h1>
+              <p>{quote.title || 'Your quotation, payments and creative journey.'}</p>
+              <div className="cp-cover-footer">
+                <span>{quote.documentNumber}</span>
+                <span>
+                  <span className="cp-status-dot" />
+                  {currentStage}
                 </span>
-                <span className="cp-step-label">{step.label}</span>
-                <small>{step.state}</small>
-              </li>
+              </div>
+            </div>
+          </section>
+          <section className="cp-feature-grid" aria-label="Your project at a glance">
+            {featureCards.map(card => (
+              <ClientFeatureCard
+                key={card.id}
+                {...card}
+                minimal={IS_COMMERCIAL_DEPLOYMENT}
+                open={activeSection === card.id}
+                onClick={() => openSection(card.id)}
+              />
             ))}
-          </ol>
-        </section>}
-        <div className="cp-workspace-heading">
-          <span className="cp-eyebrow">YOUR PROJECT</span>
-          <h2>Every detail, {IS_COMMERCIAL_DEPLOYMENT ? <em>in one place.</em> : 'in one place.'}</h2>
-          <p>
-            Open a section to explore your documents, updates and project team.
-          </p>
-        </div>
+          </section>
+          {summary.payments.available && summary.payments.balance > 0 && <section className="cp-payment-action cp-next-action" aria-label="Your next payment"><div><span className="cp-eyebrow">{summary.payments.next ? 'NEXT PAYMENT' : 'REMAINING BALANCE'}</span><h2>{money(summary.payments.next?.amount ?? summary.payments.balance)} <span>{summary.payments.next ? `${summary.payments.next.state} · ${date(summary.payments.next.dueDate)}` : 'Contact your studio for the schedule'}</span></h2><p>{summary.invoice.number} · Updated after your studio confirms receipt.</p></div><button type="button" className="cp-button" onClick={() => payment.open()}><Wallet size={17} /> {paymentAction}<ArrowUpRight size={15} /></button></section>}
+          {visibility.showProgress !== false && <section
+            className="cp-journey-card"
+            aria-labelledby="client-journey-title"
+          >
+            <div className="cp-journey-heading">
+              <h2 id="client-journey-title">Your journey</h2>
+              <span>FROM THE FIRST YES TO THE FINAL FRAME</span>
+            </div>
+            <ol className="cp-journey">
+              {journey.map((step, index) => (
+                <li
+                  key={step.label}
+                  className={
+                    step.done
+                      ? "complete"
+                      : step.state === "In progress"
+                        ? "current"
+                        : ""
+                  }
+                >
+                  <span className="cp-step-marker">
+                    {step.done ? (
+                      <Check size={12} strokeWidth={1.7} aria-hidden="true" />
+                    ) : (
+                      String(index + 1).padStart(2, "0")
+                    )}
+                  </span>
+                  <span className="cp-step-label">{step.label}</span>
+                  <small>{step.state}</small>
+                </li>
+              ))}
+            </ol>
+          </section>}
+          <div className="cp-workspace-heading">
+            <span className="cp-eyebrow">YOUR PROJECT</span>
+            <h2>Every detail, in one place.</h2>
+            <p>
+              Open a section to explore your documents, updates and project team.
+            </p>
+          </div>
+        </>}
         {error && (
           <div className="cp-error" role="alert">
             <span>{error}</span>
             <button type="button" className="cp-button secondary" onClick={() => setRefreshKey(key => key + 1)}><RefreshCw size={15} /> Try again</button>
           </div>
         )}
-        {accepted && !project && !error && (
+        {!IS_COMMERCIAL_DEPLOYMENT && accepted && !project && !error && (
           <p className="cp-loading" role="status">
             <RefreshCw size={18} />
             Loading your project…
@@ -758,6 +815,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
         <ProjectSection
           id="project-quotation"
           title="Your quotation"
+          value={summary.quotation.total !== null ? money(summary.quotation.total, summary.quotation.currency) : null}
           subtitle={quote.documentNumber}
           icon={CheckCircle2}
           badge={accepted ? 'Accepted' : summary.quotation.status === 'Expired' ? 'Expired' : 'Open'}
@@ -777,13 +835,14 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
             {children}
           </div>
         </ProjectSection>
-        {visibility.showPayments !== false && invoiceSummary}
-        {visibility.showPayments !== false && paymentsSummary}
-        {(visibility.showProgress !== false || visibility.showDeliverables !== false) && deliveryCards}
-        {visibility.showCrew !== false && <ProjectSection
+        {showBilling && invoiceSummary}
+        {showBilling && paymentsSummary}
+        {showProduction && deliveryCards}
+        {showCrew && <ProjectSection
           id="project-crew"
           title="The people on your project"
-          subtitle="Assigned work and its current stage."
+          subtitle={visibility.showProgress === false ? "Your studio team." : "Assigned work and its current stage."}
+          value={crew.length ? crew.length + (crew.length === 1 ? ' person' : ' people') : null}
           icon={UsersRound}
           open={activeSection === "crew"}
           onToggle={() => toggleSection("crew")}
@@ -807,7 +866,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
                     )
                   }
                 >
-                  <ul>
+                  {showProduction && visibility.showProgress !== false && deliveries.some(task => task.crew?.name === person.name) ? <ul>
                     {deliveries
                       .filter((task) => task.crew?.name === person.name)
                       .map((task) => (
@@ -816,7 +875,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
                           <span>{task.stage}</span>
                         </li>
                       ))}
-                  </ul>
+                  </ul> : <p className="cp-muted">No assignments shared for this team member.</p>}
                 </ProjectSection>
               ))}
             </div>
@@ -966,6 +1025,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
           <a href={`mailto:${quote.studio.email}`}>{quote.studio.email}</a>
         </>}
       </footer>
+      </>}
     </div>
   );
 }

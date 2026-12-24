@@ -3,7 +3,11 @@ import axios from 'axios';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, ImagePlus, LogOut, RotateCcw } from 'lucide-react';
 import { useLoginWelcome } from './useLoginWelcome';
 import { useAuth } from '../context/AuthContext';
-import { normalizeOverviewPreferences } from '../utils/overviewPreferences';
+import { isWorkspaceAccountFrozen } from '../utils/workspaceActions';
+import { StudioPreferencesProvider, useStudioPreferences } from '../admin/components/common/StudioPreferences';
+import { IS_COMMERCIAL_DEPLOYMENT } from './release';
+import { VisionAppearance } from './VisionAppearance';
+import '../admin/vision/foundation.css';
 import StudioProductBrand from '../components/StudioProductBrand';
 import API from '../utils/apiConfig';
 import { confirmProfileImage, isStudioProfileImagePath, resolveProfileImage } from '../utils/studioProfileImage';
@@ -67,17 +71,16 @@ function validateDetails(step, values) {
   return errors;
 }
 
-function setupTheme(storageKey, media) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-    if (saved?.theme) {
-      const { theme } = normalizeOverviewPreferences(saved);
-      if (theme !== 'system') return theme;
-    } else if (document.documentElement.dataset.studioAppearance) {
-      return document.documentElement.dataset.studioAppearance;
-    }
-  } catch { /* The device preference remains available with storage disabled. */ }
-  return media.matches ? 'dark' : 'light';
+function cachedPreferences(key) {
+  try { return JSON.parse(localStorage.getItem(key) || 'null'); }
+  catch { return null; }
+}
+
+function setupTheme(storageKey) {
+  const pending = IS_COMMERCIAL_DEPLOYMENT && cachedPreferences(storageKey + ':pending');
+  const theme = pending?.theme || cachedPreferences(storageKey)?.theme;
+  if (['light', 'dark', 'system', 'vision'].includes(theme)) return theme;
+  return IS_COMMERCIAL_DEPLOYMENT ? 'vision' : document.documentElement.dataset.studioAppearance || 'system';
 }
 
 function SetupHelp() {
@@ -92,18 +95,34 @@ function SetupHelp() {
   </button>;
 }
 
-export function StudioSetupFrame({ children, onSignOut, workspacePicker }) {
+export function StudioSetupFrame(props) {
   const { user } = useAuth();
-  const loginWelcome = useLoginWelcome();
+  // Existing studios can use normal preference sync while reviewing their setup.
+  if (IS_COMMERCIAL_DEPLOYMENT && user?.workspace?.setupRequired === false) {
+    return <StudioPreferencesProvider><ReviewFrame {...props} /></StudioPreferencesProvider>;
+  }
   const memberId = user?._id || user?.id || user?.email || 'current';
   const epoch = user?.workspaceDataVersion > 0 ? ':epoch-' + user.workspaceDataVersion : '';
   const storageKey = 'teamalpha-studio-preferences:' + memberId + epoch;
-  const [theme, setTheme] = useState(() => setupTheme(storageKey, window.matchMedia('(prefers-color-scheme: dark)')));
+  return <InitialFrame key={storageKey} storageKey={storageKey} {...props} user={user} />;
+}
+
+function ReviewFrame(props) {
+  const { preferences, resolvedTheme, update } = useStudioPreferences();
+  const theme = preferences.theme === 'system' ? resolvedTheme : preferences.theme;
+  return <SetupFrame {...props} theme={theme} choose={(theme, origin) => update({ theme }, { origin })} />;
+}
+
+function InitialFrame({ user, storageKey, ...props }) {
+  const [choice, setChoice] = useState(() => setupTheme(storageKey));
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const theme = choice === 'system' ? (systemDark ? 'dark' : 'light') : choice;
   useLayoutEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const update = () => setTheme(setupTheme(storageKey, media));
-    const syncCache = event => { if (event.key === null || event.key === storageKey) update(); };
-    update();
+    const update = () => setSystemDark(media.matches);
+    const syncCache = event => {
+      if (!event.key || event.key === storageKey || event.key === storageKey + ':pending') setChoice(setupTheme(storageKey));
+    };
     media.addEventListener('change', update);
     window.addEventListener('storage', syncCache);
     return () => {
@@ -111,18 +130,55 @@ export function StudioSetupFrame({ children, onSignOut, workspacePicker }) {
       window.removeEventListener('storage', syncCache);
     };
   }, [storageKey]);
-  useLayoutEffect(() => installStudioBrowserTheme(document, theme), [theme]);
+  useLayoutEffect(() => {
+    const restore = installStudioBrowserTheme(document, theme, {
+      canvasColor: IS_COMMERCIAL_DEPLOYMENT ? { vision: '#0d0b1b', dark: '#000000', light: '#ffffff' }[theme] : undefined,
+    });
+    if (!IS_COMMERCIAL_DEPLOYMENT) return restore;
+    const root = document.documentElement;
+    const previous = ['data-studio-design', 'data-studio-appearance', 'data-studio-vision']
+      .map(key => [key, root.getAttribute(key)]);
+    root.dataset.studioDesign = 'vision';
+    root.dataset.studioAppearance = theme === 'vision' ? 'dark' : theme;
+    root.toggleAttribute('data-studio-vision', theme === 'vision');
+    return () => {
+      restore();
+      for (const [key, value] of previous) {
+        if (value == null) root.removeAttribute(key);
+        else root.setAttribute(key, value);
+      }
+    };
+  }, [theme]);
+  function choose(theme) {
+    setChoice(theme);
+    if (isWorkspaceAccountFrozen(user)) return;
+    // Initial setup blocks the preferences API. Queue only the explicit theme
+    // change for the workspace provider to sync after setup is complete.
+    try {
+      for (const key of [storageKey + ':pending', storageKey]) {
+        localStorage.setItem(key, JSON.stringify({ ...cachedPreferences(key), theme }));
+      }
+    } catch { /* Keep the choice for this session when storage is disabled. */ }
+  }
+  return <SetupFrame {...props} theme={theme} choose={choose} />;
+}
+
+function SetupFrame({ children, onSignOut, workspacePicker, theme, choose }) {
+  const loginWelcome = useLoginWelcome();
+  const resolved = theme === 'vision' ? 'dark' : theme;
   useEffect(() => {
     const previous = document.title;
     document.title = 'Studio setup · Studio X OS';
     return () => { document.title = previous; };
   }, []);
-  return <SupportProvider setupTheme={theme}><div className="studio-setup" data-studio-theme={theme}>
+  return <SupportProvider setupTheme={resolved}><div className="studio-setup" data-studio-theme={resolved}
+    data-vision-mode={IS_COMMERCIAL_DEPLOYMENT ? theme : undefined}>
     <header className="studio-setup-header"><StudioProductBrand />
+      {IS_COMMERCIAL_DEPLOYMENT && <VisionAppearance value={theme} onChange={choose} />}
       <div className="studio-setup-account">{workspacePicker}
         <SetupHelp />
         <RestartPreviewLink className="studio-setup-signout" />
-        {onSignOut && <button type="button" className="studio-setup-signout" onClick={onSignOut}><LogOut size={16} aria-hidden="true" />Sign out</button>}
+        {onSignOut && <button type="button" className="studio-setup-signout" aria-label="Sign out" title="Sign out" onClick={onSignOut}><LogOut size={16} aria-hidden="true" /><span>Sign out</span></button>}
       </div>
     </header>
     <main className="studio-setup-main">
@@ -357,7 +413,7 @@ export default function StudioSetup({ onComplete, onReturn, onSignOut, workspace
         <header><h2 id="studio-setup-title" ref={heading} tabIndex={-1}>{current.title}</h2><p>{current.description}</p></header>
         <fieldset disabled={busy}>
           <legend className="studio-setup-sr">{current.title}</legend>
-          {step === 1 && <>{field('studioName')}{field('legalName')}{field('website')}<LogoField value={values.logoUrl} validationError={errors.logoUrl} onChange={change} disabled={saving} onBusyChange={setUploading} sessionToken={sessionToken} /></>}
+          {step === 1 && <><div className={IS_COMMERCIAL_DEPLOYMENT ? "studio-setup-pair" : "studio-setup-names"}>{field('studioName')}{field('legalName')}</div>{field('website')}<LogoField value={values.logoUrl} validationError={errors.logoUrl} onChange={change} disabled={saving} onBusyChange={setUploading} sessionToken={sessionToken} /></>}
           {step === 2 && <>{field('email')}<div className="studio-setup-pair">{field('phone')}{field('whatsappNumber')}</div>{field('address')}
             <div className="studio-setup-disclosure">
               <button type="button" aria-expanded={socialOpen} aria-controls="studio-setup-social" onClick={() => setSocialOpen(value => !value)}>

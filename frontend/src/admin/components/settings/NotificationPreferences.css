@@ -39,3 +39,85 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#sx-workspace-shell #studio-main .settings-notifications {
+  & .sx-sound-fields {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    align-items: center;
+    gap: 12px 28px;
+    & .sx-volume-dial { grid-row: 1/3; justify-self: center; }
+    & input[type=range] { accent-color: var(--vision-blue); }
+  }
+  & .sx-quiet-hours {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 9px;
+    margin-block: 16px;
+    font-size: 14px;
+    color: var(--vision-text);
+    & .sx-quiet-track {
+      grid-column: 1/-1;
+      height: 10px;
+      position: relative;
+      background: var(--vision-line);
+      border-radius: 8px;
+      overflow: hidden;
+      & span { position: absolute; height: 100%; background: var(--vision-blue); }
+      &[data-enabled=false] span { background: var(--vision-muted); }
+    }
+    & .sx-quiet-labels {
+      grid-column: 1/-1;
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      color: var(--vision-muted);
+    }
+  }
+  & .sx-alert-count {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: 10px;
+    & strong { margin-right: auto; font-size: 15px; }
+    & button { min-height: 44px; font-weight: 600; font-size: 14px; color: var(--vision-link); }
+    & button:disabled { color: var(--vision-muted); cursor: default; }
+  }
+  & .sx-alert-matrix {
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    border-spacing: 0;
+    table-layout: fixed;
+    & :is(th,td) {
+      padding: 12px 0;
+      font-size: 15px;
+      font-weight: 600;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      border: 0;
+      line-height: 1.4;
+      text-align: start;
+      color: var(--vision-text);
+    }
+    & thead th { color: var(--vision-muted); font-size: 13px; }
+    & thead th:last-child { text-align: end; width: 68px; }
+    & tbody :is(th,td) { border-top: 1px solid var(--vision-line); }
+    & small { display: block; font-weight: 400; margin-top: 3px; color: var(--vision-muted); font-size: 14px; }
+    & .settings-toggle {
+      justify-content: flex-end;
+      min-height: 44px;
+      padding: 0;
+      & > :is(span:first-child,.studio-switch-state) { display: none; }
+    }
+  }
+  @container editor (max-width: 470px) {
+    & .sx-sound-fields {
+      grid-template-columns: minmax(0,1fr);
+      & .sx-volume-dial { grid-row: auto; }
+    }
+    & .sx-alert-count strong { flex-basis: 100%; }
+  }
+}

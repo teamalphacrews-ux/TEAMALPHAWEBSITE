@@ -12,6 +12,9 @@ import {
   Clock3,
   Gauge,
   KeyRound,
+  LayoutDashboard,
+  Megaphone,
+  Tickets,
   LogOut,
   RefreshCw,
   Search,
@@ -28,7 +31,9 @@ import { SIGNUP_PLAN_NAMES, signupPlanId } from '../saas/signupIntent';
 import { safeAuthorizationUrl, validSocialCode, callbackParameters } from '../saas/socialAuthFlow';
 import { AccessBadge, AccountAccess, ChangeHistory, ConfirmChange } from './AccountControls';
 import SupportConsole from './SupportConsole';
+import { VisionAppearance } from '../saas/VisionAppearance';
 import './platform.css';
+import './visionPlatform.css';
 
 const proofKey = 'sx-platform-google-proof';
 const policies = {
@@ -37,6 +42,7 @@ const policies = {
   paused: ['Signup paused', 'Stop public signups until you reopen registration.', Pause],
 };
 const sections = { overview: 'Overview', tickets: 'Tickets', updates: 'Updates & offers' };
+const sectionIcons = { overview: LayoutDashboard, tickets: Tickets, updates: Megaphone };
 const states = {
   registered: 'Registered',
   active: 'Active now',
@@ -108,7 +114,7 @@ function Brand() {
   return (
     <div className="brand">
       <img src="/assets/studio-x-os/mark-pack-20261104.png" alt="" />
-      Studio X OS <span>Platform</span>
+      <strong>Studio X OS</strong> <span>Platform</span>
     </div>
   );
 }
@@ -181,9 +187,12 @@ function Login({ onSession, message }) {
       <header>
         <div className="wrap between">
           <Brand />
-          <a className="home" href="/">
-            Back to site <ArrowUpRight size={16} />
-          </a>
+          <div className="platformActions">
+            <VisionAppearance />
+            <a className="home" href="/" aria-label="Back to site" title="Back to site">
+              <span>Back to site</span> <ArrowUpRight size={16} />
+            </a>
+          </div>
         </div>
       </header>
       <main className="loginPanel wrap">
@@ -330,7 +339,12 @@ function Trend({ daily, range, setRange }) {
   const step = 100 / (range - 1),
     x = (i) => step * i,
     y = (d) => 100 - (100 * d.count) / max;
-  const path = data.map((d, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(d)).join(' ');
+  // Horizontal tangents at the observations keep smoothing inside each day's range.
+  const path = data.map((d, i) => {
+    if (!i) return `M0 ${y(d)}`;
+    const mid = x(i) - step / 2;
+    return `C${mid} ${y(data[i - 1])} ${mid} ${y(d)} ${x(i)} ${y(d)}`;
+  }).join(' ');
   const chosen = point != null && point < range ? point : range - 1;
   return (
     <section className="panel trend">
@@ -354,7 +368,11 @@ function Trend({ daily, range, setRange }) {
       <div className="chartStat">
         <strong>{total}</strong> registrations in {range} days · UTC
       </div>
-      <div className="chart" onPointerLeave={() => setPoint(null)}>
+      <div
+        className="chart"
+        style={{ '--axis-digits': String(max).length }}
+        onPointerLeave={() => setPoint(null)}
+      >
         {[0, 1, 2, 3, 4].map((n) => (
           <div className="gridline" key={n} style={{ bottom: n * 25 + '%' }}>
             <span>{(n * max) / 4}</span>
@@ -362,16 +380,16 @@ function Trend({ daily, range, setRange }) {
         ))}
         <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
           <defs>
-            <linearGradient id="fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#ffad29" stopOpacity=".3" />
-              <stop offset="100%" stopColor="#ffad29" stopOpacity=".02" />
+            <linearGradient id="sxPlatformFill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--sx-plot)" stopOpacity=".3" />
+              <stop offset="100%" stopColor="var(--sx-plot)" stopOpacity=".02" />
             </linearGradient>
           </defs>
-          <path d={path + ' L100 100 L0 100 Z'} fill="url(#fill)" />
+          <path d={path + ' L100 100 L0 100 Z'} fill="url(#sxPlatformFill)" />
           <path
             d={path}
-            stroke="#d87b00"
-            strokeWidth="2.6"
+            stroke="var(--sx-plot)"
+            strokeWidth="3.5"
             strokeLinejoin="round"
             strokeLinecap="round"
             fill="none"
@@ -1022,16 +1040,34 @@ function Dashboard({ request, clear }) {
         : policies[policy.mode][0]);
   return (
     <>
-      <header>
-        <div className="wrap between">
+      <header className="platformHead">
+        <div className="platformRail">
           <Brand />
-          <div className="tools">
+          <nav aria-label="Platform">
+            {Object.entries(sections).map(([id, label]) => (
+              <button key={id} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}>
+                {createElement(sectionIcons[id], { size: 17, 'aria-hidden': true })}
+                {label}
+                {id === 'tickets' && !!data?.tickets && <b>{data.tickets}</b>}
+              </button>
+            ))}
+          </nav>
+        </div>
+        <div className="platformBar between">
+          <div className="platformTrail" aria-hidden="true">
+            <ShieldCheck size={16} /> Platform <ChevronRight size={14} /> <b>{sections[section]}</b>
+          </div>
+          <div className="platformActions">
+            <VisionAppearance />
             {section === 'overview' && (
               <button className="icon" onClick={reload} aria-label="Refresh dashboard">
                 <RefreshCw size={17} />
               </button>
             )}
             <button
+              className="platformLogout"
+              aria-label="Sign out"
+              title="Sign out"
               onClick={async () => {
                 try {
                   await request('/logout', { method: 'POST' });
@@ -1042,18 +1078,10 @@ function Dashboard({ request, clear }) {
               }}
             >
               <LogOut size={17} />
-              Sign out
+              <span>Sign out</span>
             </button>
           </div>
         </div>
-        <nav className="wrap" aria-label="Platform">
-          {Object.entries(sections).map(([id, label]) => (
-            <button key={id} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}>
-              {label}
-              {id === 'tickets' && !!data?.tickets && <b>{data.tickets}</b>}
-            </button>
-          ))}
-        </nav>
       </header>
       <main className="wrap">
         <div className="intro between">
