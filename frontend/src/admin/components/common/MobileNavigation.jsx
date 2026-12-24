@@ -15,7 +15,7 @@ const dockIcons = {
   '/admin/post-production': 'tasks',
   '/admin/studio-projects': 'projects',
   '/admin/finance': 'finance',
-  '/admin/calendar': 'calendar',
+  '/admin/team-chat': 'teamChat',
 };
 
 export default function MobileNavigation({ onMenuClick, menuOpen, onNavigate, appMenu = false, controlsId = 'studio-navigation-drawer' }) {

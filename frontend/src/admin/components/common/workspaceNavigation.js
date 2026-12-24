@@ -111,7 +111,7 @@ export function workspaceMobileTabs(user, mobileTab) {
     workspacePages.get('/admin'),
     IS_COMMERCIAL_DEPLOYMENT ? commercialTasks : workspacePages.get('/admin/crm'),
     workspacePages.get(mobileTab === 'finance' && canAccessStudioPath(user, '/admin/finance') ? '/admin/finance' : '/admin/studio-projects'),
-    workspacePages.get('/admin/calendar'),
+    workspacePages.get(IS_COMMERCIAL_DEPLOYMENT ? '/admin/team-chat' : '/admin/calendar'),
   ];
   return tabs.filter(item => canAccessStudioPath(user, item.path)).map(item => ({
     label: item.name,

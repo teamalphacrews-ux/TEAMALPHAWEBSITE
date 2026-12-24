@@ -19,10 +19,10 @@ const glyphs = {
     <path d="M18.75 7V5a1.75 1.75 0 0 0-2-1.73L5.1 4.88A2.7 2.7 0 0 0 2.75 7.6V17A3.5 3.5 0 0 0 6.25 20.5h12a3 3 0 0 0 3-3V10a3 3 0 0 0-3-3H3" />
     <path d="M21.25 11.25h-4a2.5 2.5 0 0 0 0 5h4Z" fill="currentColor" fillOpacity=".2" />
   </>,
-  calendar: <>
-    <path d="M3 10V8a3.5 3.5 0 0 1 3.5-3.5h11A3.5 3.5 0 0 1 21 8v2Z" fill="currentColor" fillOpacity=".2" />
-    <path d="M3 10v7.5A3.5 3.5 0 0 0 6.5 21h11a3.5 3.5 0 0 0 3.5-3.5V10M7.75 2.5v4m8.5-4v4" />
-    <path d="M7.5 14H8m3.75 0h.5M16 14h.5m-9 3.5H8m3.75 0h.5" />
+  teamChat: <>
+    <path d="M21 9.25v6.5a3 3 0 0 1-3 3h-1.25V22l-4.5-3.25h-3" />
+    <path d="M5.75 3a3 3 0 0 0-3 3v11l4.5-3.25h7.5a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3Z" fill="currentColor" fillOpacity=".2" />
+    <path d="M6.75 8.5h7" />
   </>,
   more: <>
     <circle cx="12" cy="12" r="9.5" fill="currentColor" fillOpacity=".14" />

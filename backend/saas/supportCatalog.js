@@ -167,7 +167,7 @@ article('whatsapp','whatsapp','whatsapp','whatsapp','whatsapp#identify-route',
 article('team-chat','team-chat','team-chat','teamChat','team-access#team-chat',
   'Find a conversation or schedule a meeting in Team chat','internal channel general direct message teammate meeting invite schedule reply search messages pin emoji reaction attachment file star archive',
   'Shared channels and direct messages have different audiences.',
-  'Open Communication → Team chat. On a phone, start in More. Pick a channel, Project chat or Direct message. To schedule a meeting, tap the plus button beside Message and choose Create meeting.',
+  'On a phone, tap Team chat in the floating dock. On desktop, open Communication → Team chat. Pick a channel, Project chat or Direct message. To schedule a meeting, tap the plus button beside Message and choose Create meeting.',
   'Tap the channel title to check Members. A direct message is visible only to its two participants.|In a group meeting, choose Whole group or One person. A one-person invitation goes to a private chat.|Enter the time and duration, add a link if needed and select Schedule meeting. Add to calendar downloads the invitation.|Only owners and administrators with Tasks access can assign a task from chat.',
   'The selected conversation shows the expected update or meeting details.');
 article('chat-members','team-chat','team-chat','teamChat','team-access#team-chat',

@@ -1082,7 +1082,7 @@ export const DOC_GUIDES = [
         "id": "team-chat",
         "title": "Talk with your team",
         "paragraphs": [
-          "Open Team chat under Communication. On your phone, open More first. The studio owner can grant Team chat separately from Client support and Team & access."
+          "On your phone, tap Team chat in the floating dock. On desktop, open Communication → Team chat. The studio owner can grant Team chat separately from Client support and Team & access."
         ],
         "steps": [
           {

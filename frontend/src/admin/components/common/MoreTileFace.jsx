@@ -14,6 +14,8 @@ function TileIcon({ tile }) {
   const kind = tile.path ?? tile.id;
   let drawing;
   switch (kind) {
+    case '/admin/calendar':
+      return <span className="sx-tile-icon" aria-hidden="true"><CalendarDays color="var(--more-accent)" /></span>;
     case '/admin/crm':
       drawing = <g className="sx-plane">
         <path fill={paint} d="M2 11.5 24 2Q26-.1 25.2 3.6l-6.3 21q-.4 1.5-1.8.4l-6.8-7.5-8.1-4.1Q.1 12.4 2 11.5Z"/>
@@ -70,25 +72,31 @@ function TileIcon({ tile }) {
   </span>;
 }
 
-function OperationsPreview({ items }) {
+function CalendarLeaf() {
   const { preferences } = useStudioPreferences();
   const { identity } = useStudioIdentity();
   const today = new Date();
   const date = options => formatWorkspaceDate(today, preferences, identity?.timezone, options);
+  return <span className="sx-calendar-leaf">
+    <span>{date({ month: 'short' })}</span>
+    <strong>{date({ day: 'numeric' })}</strong>
+  </span>;
+}
+
+function OperationsPreview({ items, language }) {
   const showDate = items.some(item => item.path === '/admin/shoot-day');
   const crew = items.find(item => item.path === '/admin/crew');
   return <span className="sx-ops-preview">
-    {showDate && <span className="sx-calendar-leaf">
-      <span>{date({ month: 'short' })}</span>
-      <strong>{date({ day: 'numeric' })}</strong>
-    </span>}
-    {crew && <span className="sx-ops-crew"><crew.icon size={17} />{studioText(preferences.language, 'Crew')}</span>}
+    {showDate && <CalendarLeaf />}
+    {crew && <span className="sx-ops-crew"><crew.icon size={17} />{studioText(language, 'Crew')}</span>}
   </span>;
 }
 
 function Preview({ tile, language }) {
   const t = text => studioText(language, text);
   switch (tile.path ?? tile.id) {
+    case '/admin/calendar':
+      return <span className="sx-ops-preview"><CalendarLeaf /></span>;
     case '/admin/crm':
       return <span className="sx-pipeline-art"><Inbox /><Clock3 /><CalendarDays /></span>;
     case '/admin/contacts':
@@ -104,7 +112,7 @@ function Preview({ tile, language }) {
         <span className="sx-payment-mark" />
       </span>;
     case 'operations':
-      return <OperationsPreview items={tile.items} />;
+      return <OperationsPreview items={tile.items} language={language} />;
     case 'communication':
       return <span className="sx-channels">
         {tile.items.map(item => <span key={item.path} data-channel={item.path}><item.icon size={17} /></span>)}
@@ -124,6 +132,7 @@ function Preview({ tile, language }) {
 const directTileCaptions = {
   '/admin/crm': 'Pipeline',
   '/admin/contacts': 'People',
+  '/admin/calendar': 'Schedule',
   '/admin/studio-projects': 'Timeline',
 };
 
