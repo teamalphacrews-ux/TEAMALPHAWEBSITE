@@ -79,7 +79,9 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
     { id: 'shortcuts', label: 'Workspace shortcuts', items: workspacePrimaryItems },
     ...workspaceNavigationGroups.map(group => ({ ...group, label: group.id === 'communication' ? 'Connections' : t(group.label) })),
   ].filter(section => section.items.length);
-  const menuSections = IS_COMMERCIAL_DEPLOYMENT ? moreMenuSections(sections, workspaceMobileTabs(user, preferences.mobileTab)) : [];
+  const menuSections = IS_COMMERCIAL_DEPLOYMENT
+    ? moreMenuSections(commercialNavSections(user, t, { phoneMenu: true }), workspaceMobileTabs(user, preferences.mobileTab))
+    : [];
   const selectedGroup = workspaceNavigationGroups.find(group => group.id === groupId);
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.name || 'Your profile';
   const initials = [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join('') || 'ST';

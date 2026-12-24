@@ -52,8 +52,8 @@ test('commercial sidebar and both phone dock layouts keep every permitted module
   const { commercialNavSections, workspaceMobileTabs } = navigation('commercial');
   const owner = { role: 'admin', accountId: 'account', studioOwner: true, workspace: { id: 'studio' } };
   const sections = user => Array.from(commercialNavSections(user, label => label));
-  const pages = user => sections(user)
-    .flatMap(section => Array.from(section.items, item => item.path));
+  const pages = user => sections(user).flatMap(section => Array.from(section.items, item => item.path));
+  const phoneSections = user => commercialNavSections(user, label => label, { phoneMenu: true });
   const expected = [
     '/admin', '/admin/crm', '/admin/contacts', '/admin/studio-projects', '/admin/post-production', '/admin/calendar',
     '/admin/quotations', '/admin/invoices', '/admin/finance', '/admin/shoot-day', '/admin/crew',
@@ -63,16 +63,29 @@ test('commercial sidebar and both phone dock layouts keep every permitted module
   assert.deepEqual(pages(owner).sort(), expected.sort());
   const staff = { ...owner, studioOwner: false, workspaceRole: 'staff', moduleAccess: ['teamChat', 'projects'] };
   assert.deepEqual(pages(staff), ['/admin', '/admin/studio-projects', '/admin/team-chat']);
-  for (const user of [owner, staff]) {
+  const scheduler = { ...staff, moduleAccess: ['calendar'] };
+  assert.deepEqual(pages(scheduler), ['/admin', '/admin/calendar', '/admin/shoot-day']);
+  assert.ok(sections(owner).find(section => section.id === 'workspace').items.some(item => item.path === '/admin/calendar'));
+  for (const user of [owner, staff, scheduler]) {
     for (const mobileTab of ['projects', 'finance']) {
       const tabs = workspaceMobileTabs(user, mobileTab);
       const dock = Array.from(tabs, item => item.path);
-      const [moreMenu] = moreMenuSections(sections(user), tabs);
+      const [moreMenu] = moreMenuSections(phoneSections(user), tabs);
       const more = moreMenu?.items.flatMap(item => item.path ?? Array.from(item.items, child => child.path)) ?? [];
-      assert.equal(dock.at(-1), '/admin/team-chat');
+      assert.equal(dock.includes('/admin/team-chat'), user !== scheduler);
       assert.equal(dock.includes('/admin/calendar'), false);
-      assert.equal(more.includes('/admin/calendar'), user === owner);
+      assert.equal(more.includes('/admin/calendar'), user !== staff);
       assert.deepEqual([...dock, ...more].sort(), pages(user).sort());
+      if (user !== staff) {
+        const operations = moreMenu.items.find(item => item.id === 'operations');
+        assert.ok(operations.items.some(item => item.path === '/admin/calendar'));
+        assert.ok(!moreMenu.items.some(item => item.path === '/admin/calendar'));
+      }
+      if (user === owner && mobileTab === 'projects') {
+        assert.deepEqual(moreMenu.items.map(item => item.id ?? item.path), [
+          '/admin/crm', '/admin/contacts', 'billing', 'operations', 'communication', 'studio',
+        ]);
+      }
     }
   }
 });

@@ -89,7 +89,7 @@ article('projects','projects','studio-projects','projects','projects-crew#projec
 article('calendar','calendar','calendar','calendar','calendar-shoot-day#calendar',
   'Locate a scheduled event','calendar schedule event missing date today agenda',
   'The selected date or crew filter may exclude the event.',
-  'Open Calendar and check the event date and crew filter.',
+  'Open Calendar and check the event date and crew filter. On your phone, open More → Operations → Calendar.',
   'Select the event month and day.|Check All crew and compare Agenda with the month view.',
   'The correct event appears on the selected day.');
 article('shoot-day','shoot-day','shoot-day','calendar','calendar-shoot-day#shoot-day',
