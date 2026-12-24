@@ -178,7 +178,7 @@ export const DOC_GUIDES = [
           },
           {
             "title": "Move a tile or page",
-            "body": "Use the up and down arrows beside its name. The first move selects Custom order. Choose Save order, then reopen the menu to check the result."
+            "body": "Drag the handle beside the name, or select the row to show its up and down arrows. With a keyboard, focus the row and press the up or down arrow key. Moving an item selects Custom. Choose Save order to keep your changes."
           },
           {
             "title": "Change the phone dock",
@@ -186,7 +186,7 @@ export const DOC_GUIDES = [
           }
         ],
         "tips": [
-          "To reset your layout, select Studio default under Sort all sections and save.",
+          "To reset your layout, select Default under Sort all sections and save.",
           "If a group has one page, move its tile in More menu. If a page is missing from both the dock and the menu, ask your studio owner to check your access."
         ]
       },

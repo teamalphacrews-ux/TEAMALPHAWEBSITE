@@ -338,10 +338,10 @@ article('cleanup-status','data','settings','settings data','troubleshooting#conn
 // These guides describe the controls in the signed-in workspace. Keep the
 // first guide for each module stable as the audience for operator articles.
 article('organize-menu','account','','','overview-appearance#organize-menu',
-  'Reorder the More menu or sidebar','organize button rearrange sort pages navigation order move groups tiles alphabetical customize menu position arrows',
+  'Reorder the More menu or sidebar','organize button rearrange sort pages navigation order move groups tiles alphabetical customize menu position arrows drag handle',
   'The phone menu and desktop sidebar have different layouts.',
-  'On your phone, tap More → Organize. Use the More menu section to move whole tiles, or choose a group to reorder its pages. Use the up and down arrows, then tap Save order.',
-  'On desktop, choose Organize at the bottom of the sidebar and pick a section. Arrows switch to Custom order.|A group with one page can only move as a tile on your phone. Dock shortcuts are separate.|To undo the arrangement, choose Studio default and Save order. Alphabetical sorts by page name.',
+  'On your phone, tap More → Organize. Use the More menu section to move whole tiles, or choose a group to reorder its pages. Drag a handle or tap a row to show its arrows, then tap Save order.',
+  'On desktop, choose Organize at the bottom of the sidebar and pick a section. Moving a row selects Custom.|A group with one page can only move as a tile on your phone. Dock shortcuts are separate.|To undo the arrangement, choose Default and Save order. A–Z sorts by name.',
   'Reopen the menu and check the saved order.', {workspaceOnly:true});
 article('support-ticket','account','','','troubleshooting#ask-support',
   'Contact support or follow a ticket','help contact support tickets complaint issue human case reply report bug agent assistance reach submit create',

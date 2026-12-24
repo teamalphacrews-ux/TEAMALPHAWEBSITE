@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-  ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, List, Play, VolumeX,
+  ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Layers3, List, MonitorSmartphone, MoonStar, Play, Sun, VolumeX,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useStudioIdentity } from '../../../utils/studioIdentity';
@@ -16,25 +16,16 @@ import VolumeDial from './VolumeDial';
 import { SettingsTable } from './SettingsTables';
 
 const modes = [
-  ['vision', 'Default'], ['light', 'Day'], ['dark', 'Dark'], ['system', 'Device'],
+  ['vision', 'Default', <Layers3 />],
+  ['light', 'Day', <Sun />],
+  ['dark', 'Dark', <MoonStar />],
+  ['system', 'Device', <MonitorSmartphone />],
 ];
-
-function DisplayPreview({ mode }) {
-  return <span className="sx-display-preview" data-mode={mode} aria-hidden="true">
-    <span className="sx-preview-nav"><i /><i /><i /></span>
-    <span className="sx-preview-chart">
-      <span><i /><i /></span>
-      <svg viewBox="0 0 72 24" preserveAspectRatio="none" fill="none">
-        <path d="M0 20C8 20 10 8 18 8S28 16 34 16S44 2 52 2S64 12 72 5V24H0Z" fill="currentColor" opacity=".18" />
-        <path d="M0 20C8 20 10 8 18 8S28 16 34 16S44 2 52 2S64 12 72 5" stroke="currentColor" strokeWidth="2.5" />
-      </svg>
-    </span>
-  </span>;
-}
 
 function Appearance({ location }) {
   const { preferences, update } = useStudioPreferences();
   const { theme, fontSizePercent, colorTheme } = preferences;
+  const currentColor = STUDIO_COLOR_THEMES.find(color => color.value === colorTheme);
   const id = useId();
   const progress = (fontSizePercent - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN);
   return <section className="sx-preference-card sx-appearance" aria-label="Appearance">
@@ -43,11 +34,15 @@ function Appearance({ location }) {
       <Link to={location} aria-label="All workspace settings">Customize <ArrowUpRight size={16} /></Link>
     </div>
     <fieldset className="sx-display-choices" aria-label="Display mode">
-      {modes.map(([mode, label]) => <label key={mode}>
+      {modes.map(([mode, label, icon]) => <label key={mode}>
         <input type="radio" name={id + '-mode'} checked={theme === mode} value={mode}
           aria-label={mode === 'system' ? 'Device setting' : label + ' mode'}
           onChange={event => update({ theme: mode }, { origin: event.currentTarget.closest('label') })} />
-        <DisplayPreview mode={mode} />
+        <span className="sx-display-preview" data-mode={mode} aria-hidden="true">
+          {icon}
+          {mode === 'system' && <MonitorSmartphone className="sx-device-dark" />}
+          {theme === mode && <span className="sx-mode-check"><Check size={12} strokeWidth={3} /></span>}
+        </span>
         <span>{label}</span>
       </label>)}
     </fieldset>
@@ -63,12 +58,12 @@ function Appearance({ location }) {
       </div>
     </div>
     <div className="sx-accent-row">
-      <span>Accent color</span>
+      <div className="sx-accent-name"><span>Accent color</span><span>{currentColor?.label}</span></div>
       <fieldset aria-label="Accent color">
         {STUDIO_COLOR_THEMES.map(({ value, label }) => <label key={value} title={label} data-studio-palette-preview={value}>
           <input type="radio" name={id + '-color'} checked={colorTheme === value} value={value}
             aria-label={label} onChange={() => update({ colorTheme: value })} />
-          <span>{colorTheme === value && <Check size={15} strokeWidth={3} aria-hidden="true" />}</span>
+          <span>{colorTheme === value && <Check size={16} strokeWidth={3} aria-hidden="true" />}</span>
         </label>)}
       </fieldset>
     </div>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { editableSidebarOrder, moreMenuSections, moveSidebarItem, sidebarItemKey, sortSidebarItems } from '../src/utils/sidebarOrder.js';
+import { editableSidebarOrder, moreMenuSections, moveSidebarItem, moveSidebarItemTo, sidebarItemKey, sortSidebarItems } from '../src/utils/sidebarOrder.js';
 import { normalizeOverviewPreferences } from '../src/utils/overviewPreferences.js';
 
 const { parsePreferences } = createRequire(import.meta.url)('../../backend/utils/studioPreferences');
@@ -42,6 +42,33 @@ test('moving an item updates only the visible section and retains unsorted new p
   for (const [path, delta] of [[hidden, -1], [projects.path, -1], [calendar.path, 1], [calendar.path, -2]]) {
     assert.deepEqual(moveSidebarItem(order, section, path, delta), order);
   }
+});
+
+test('absolute moves insert at the final index in either direction and preserve hidden slots', () => {
+  const order = Object.freeze([projects.path, finance.path, enquiries.path, calendar.path]);
+  const visible = Object.freeze([...section]);
+  assert.deepEqual(moveSidebarItemTo(order, visible, projects.path, 2), [enquiries.path, finance.path, calendar.path, projects.path]);
+  assert.deepEqual(moveSidebarItemTo(order, visible, calendar.path, 0), [calendar.path, finance.path, projects.path, enquiries.path]);
+  assert.deepEqual(moveSidebarItemTo(order, visible, projects.path, 1), moveSidebarItem(order, visible, projects.path, 1));
+});
+
+test('invalid or unchanged drop targets and unknown items leave the original order untouched', () => {
+  const order = [projects.path, enquiries.path];
+  for (const index of [-1, 1, 3, 0.5, NaN, Infinity, '0', null, undefined]) {
+    assert.equal(moveSidebarItemTo(order, section, enquiries.path, index), order);
+  }
+  assert.equal(moveSidebarItemTo(order, section, finance.path, 0), order);
+  assert.equal(moveSidebarItemTo(order, [], projects.path, 0), order);
+  assert.equal(moveSidebarItem(order, section, projects.path, 2), order);
+});
+
+test('dragging a More group across multiple links keeps desktop and dock positions intact', () => {
+  const [tiles, billing, communication] = moreMenuSections(sections, [calendar, projects]);
+  const order = editableSidebarOrder([...sections, tiles], 'default', [], 'en');
+  const moved = moveSidebarItemTo(order, tiles.items, sidebarItemKey(communication), 0);
+  assert.deepEqual(sortSidebarItems(tiles.items, 'custom', moved), [communication, enquiries, contacts, billing]);
+  assert.deepEqual(sortSidebarItems(sections[0].items, 'custom', moved), sections[0].items);
+  assert.deepEqual(parsePreferences({ sidebarOrder: moved }).sidebarOrder, moved);
 });
 
 test('saved sorts round trip and legacy or invalid cached values use safe defaults', () => {

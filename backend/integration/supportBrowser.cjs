@@ -122,7 +122,17 @@ async function scenario(browser, f, owner, other, width, height) {
       const tileOrder = () => tiles.evaluateAll(items => items.map(el => el.dataset.tile));
       const original = await tileOrder();
       await button(tools, 'Organize').tap();
+      const handles = order.locator('.sx-order-grip');
+      const names = () => order.locator('.sx-order-name').allTextContents();
+      const initial = await names();
+      await handles.first().dragTo(handles.nth(2), { steps: 6 });
+      assert.deepEqual(await names(), [initial[1], initial[2], initial[0], ...initial.slice(3)]);
+      assert.equal(await order.getByRole('radio', { name: 'Custom order' }).isChecked(), true);
+      await order.getByRole('radio', { name: 'Studio default' }).check();
+      assert.deepEqual(await names(), initial);
+      await button(order, 'Reorder Enquiries').tap();
       await button(order, 'Move Enquiries down').tap();
+      assert.equal(await order.getByRole('radio', { name: 'Custom order' }).isChecked(), true);
       const saved = member.waitForResponse(r => r.url().endsWith('/api/studio/preferences') &&
         r.request().method() === 'PATCH' && r.request().postData()?.includes('sidebarOrder'));
       await button(order, 'Save order').tap();

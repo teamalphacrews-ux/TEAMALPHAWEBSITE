@@ -78,11 +78,18 @@ export function editableSidebarOrder(sections, mode, order, language) {
 }
 
 export function moveSidebarItem(order, visibleSectionItems, path, delta) {
+  if (delta !== -1 && delta !== 1) return order;
+  const from = visibleSectionItems.findIndex(item => sidebarItemKey(item) === path);
+  return moveSidebarItemTo(order, visibleSectionItems, path, from + delta);
+}
+
+export function moveSidebarItemTo(order, visibleSectionItems, path, targetIndex) {
+  if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= visibleSectionItems.length) return order;
   const paths = visibleSectionItems.map(sidebarItemKey);
   const from = paths.indexOf(path);
-  const to = from + delta;
-  if (![-1, 1].includes(delta) || from < 0 || to < 0 || to >= paths.length) return order;
+  if (from < 0 || from === targetIndex) return order;
 
-  [paths[from], paths[to]] = [paths[to], paths[from]];
+  paths.splice(from, 1);
+  paths.splice(targetIndex, 0, path);
   return replaceVisibleOrder(order, paths);
 }
