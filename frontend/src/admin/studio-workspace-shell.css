@@ -228,7 +228,7 @@ html:has(#sx-workspace-shell .studio-topbar) {
 #sx-workspace-shell :is(.studio-notification-heading, .studio-notification-footer) { flex: none; }
 #sx-workspace-shell .studio-notification-list {
   flex: 1 1 auto;
-  min-block-size: min(4rem, 18dvh);
+  min-block-size: 0;
   max-block-size: none;
   overscroll-behavior: contain;
 }
@@ -361,13 +361,15 @@ html[data-studio-motion=reduced] #sx-workspace-shell .studio-loader { animation:
     padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
   }
 }
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) and (max-width: 1024px) {
   #sx-workspace-shell .studio-notification-wrap { position: static; }
   #sx-workspace-shell .studio-notification-panel {
     position: absolute;
     inset-block-start: calc(100% + 6px);
     inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
     width: auto;
+    max-inline-size: 28rem;
+    margin-inline-start: auto;
     max-block-size: max(0px, calc(var(--studio-visible-height, 100dvh) - var(--studio-topbar-height, 6rem) - max(12px, env(safe-area-inset-bottom, 0px)) - 6px));
   }
 }
