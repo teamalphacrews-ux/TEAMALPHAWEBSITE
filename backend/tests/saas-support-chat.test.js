@@ -198,6 +198,14 @@ test(
     const metric = () =>
       require('../saas/supportMetrics').metrics({ operator: { actorId: 'fixture-admin' }, query: {} });
     const key = randomUUID();
+    const index = await call('issues?module=overview');
+    assert.ok(index.topics.some(t => t.id === 'account' && t.label.includes('Menu')));
+    assert.ok(index.shortcuts.some(question => question.includes('reorder my menu')));
+    const guides = await call('articles', { module: 'account', query: 'Organise my menu' });
+    assert.equal(guides.articles[0].id, 'organize-menu');
+    assert.equal(guides.articles[0].source, '/docs/overview-appearance#organize-menu');
+    assert.ok(guides.articles.every(article => article.module === 'account'));
+    assert.deepEqual((await call('articles', { module: 'calendar', query: 'Organise my menu' })).articles, []);
     const quote = await ask('How do I share a quote?', {}, key);
     assert.equal(quote.article.id, 'share-quote');
     assert.match(quote.article.path, /^\/admin\/quotations/);

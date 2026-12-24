@@ -2,7 +2,7 @@ import { VisionAppearance } from './VisionAppearance';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Menu, Moon, Search, Sun, X, Rocket, Users, Files, CalendarDays, Building2, MessagesSquare, LifeBuoy, Link2 } from 'lucide-react';
 import { workflowLinks } from './workflowLinks';
-import { guideMetadata } from './guideSearch';
+import { createGuideSearch, guideMetadata } from './guideSearch';
 import { DOC_CATEGORIES, guidesForDeployment } from './productDocsContent';
 import { IS_COMMERCIAL_DEPLOYMENT } from './release';
 import { PRODUCT_SCREENSHOTS } from './productScreenshotCatalog';
@@ -28,13 +28,7 @@ const screenshots = Array.isArray(PRODUCT_SCREENSHOTS) ? PRODUCT_SCREENSHOTS : O
 const screenshotById = new Map(screenshots.map(screenshot => [screenshot.id, screenshot]));
 const categoryById = new Map(DOC_CATEGORIES.map(category => [category.id, category]));
 const guideBySlug = new Map(DOC_GUIDES.map(guide => [guide.slug, guide]));
-const normalize = text => String(text || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const searchableGuide = guide => normalize([
-  guide.title, guide.summary, categoryById.get(guide.category)?.title,
-  ...(guide.prerequisites || []), ...(guide.outcome || []),
-  ...guide.sections.flatMap(section => [section.title, ...(section.paragraphs || []), ...(section.tips || []), ...(section.steps || []).flatMap(step => [step.title, step.body]), section.screenshot?.caption]),
-].join(' '));
-const guideSearch = new Map(DOC_GUIDES.map(guide => [guide.slug, searchableGuide(guide)]));
+const searchGuides = createGuideSearch(DOC_GUIDES, DOC_CATEGORIES);
 const readImageTheme = () => { try { return localStorage.getItem(screenshotThemeKey) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } };
 
 function docsRoute(pathname = typeof window === 'undefined' ? '/docs' : window.location.pathname) {
@@ -73,7 +67,8 @@ function GuideScreenshot({ screenshot, theme, onThemeChange }) {
 }
 
 function GuideLink({ guide, base, compact = false }) {
-  return <a className={compact ? 'docs-guide-link is-compact' : 'docs-guide-link'} href={`${base}/${encodeURIComponent(guide.slug)}`}><div><h3>{guide.title}</h3>{!compact && <p>{guide.summary}</p>}</div><ArrowUpRight size={19} aria-hidden="true" /></a>;
+  const anchor = guide.match ? '#' + encodeURIComponent(guide.match.id) : '';
+  return <a className={compact ? 'docs-guide-link is-compact' : 'docs-guide-link'} href={base + '/' + encodeURIComponent(guide.slug) + anchor}><div><h3>{guide.match?.title || guide.title}</h3>{!compact && <p>{guide.match ? guide.title : guide.summary}</p>}</div><ArrowUpRight size={19} aria-hidden="true" /></a>;
 }
 
 export default function ProductDocs({ pathname }) {
@@ -87,8 +82,7 @@ export default function ProductDocs({ pathname }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [imageTheme, setImageTheme] = useState(readImageTheme);
   const menuButton = useRef(null), searchInput = useRef(null), resultsStatus = useRef(null);
-  const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
-  const filteredGuides = DOC_GUIDES.filter(item => (category === 'all' || item.category === category) && terms.every(term => guideSearch.get(item.slug).includes(term)));
+  const filteredGuides = searchGuides(query, category);
   const metadata = IS_COMMERCIAL_DEPLOYMENT && (guide || isHub) ? guideMetadata(guide) : null;
   const pageTitle = metadata?.title ?? (isHub ? 'Guides · Studio X OS' : guide ? `${guide.title} · Studio X OS Guides` : 'Guide not found · Studio X OS');
 
@@ -173,7 +167,11 @@ export default function ProductDocs({ pathname }) {
             <div className="docs-search" id="docs-search"><Search size={21} aria-hidden="true" /><label className="docs-sr-only" htmlFor="docs-guide-query">Search all guide content</label><input ref={searchInput} id="docs-guide-query" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search quotations, payments, delivery…" aria-controls="docs-guide-results" autoComplete="off" spellCheck="false" />{query && <button type="button" aria-label="Clear guide search" onClick={() => { setQuery(''); focusSearch(); }}><X size={18} aria-hidden="true" /></button>}</div>
             <p ref={resultsStatus} className="docs-result-count" role="status" aria-live="polite" tabIndex={-1}>{filteredGuides.length} {filteredGuides.length === 1 ? 'guide' : 'guides'}{query.trim() ? ` matching “${query.trim()}”` : category !== 'all' ? ` in ${categoryById.get(category)?.title}` : ' to help you find your next step'}</p>
           </header>
-          <div id="docs-guide-results" className="docs-guide-results">{filteredGuides.length ? DOC_CATEGORIES.map(item => {
+          <div id="docs-guide-results" className="docs-guide-results">{filteredGuides.length && query.trim() ? (
+            <section className="docs-guide-group" aria-label="Matching guides">
+              {filteredGuides.map(candidate => <GuideLink key={candidate.slug} guide={candidate} base={base} />)}
+            </section>
+          ) : filteredGuides.length ? DOC_CATEGORIES.map(item => {
             const matches = filteredGuides.filter(candidate => candidate.category === item.id);
             return matches.length ? <section className="docs-guide-group" key={item.id} aria-labelledby={'docs-category-' + item.id}><h2 id={'docs-category-' + item.id}>{item.title}<span>{matches.length} {matches.length === 1 ? 'guide' : 'guides'}</span></h2>{matches.map(candidate => <GuideLink key={candidate.slug} guide={candidate} base={base} />)}</section> : null;
           }) : <section className="docs-empty"><Search size={26} aria-hidden="true" /><h2>No guides found.</h2><p>Try a shorter phrase, another word, or browse all categories.</p><button type="button" className="docs-button" onClick={clearSearch}>Show all guides<ArrowRight size={16} aria-hidden="true" /></button></section>}</div>

@@ -165,15 +165,59 @@ export const DOC_GUIDES = [
         "tips": []
       },
       {
+        "id": "organize-menu",
+        "deployment": "commercial",
+        "title": "Reorder the More menu and sidebar",
+        "paragraphs": [
+          "Use Organize to move your most-used pages to the top. Your choices apply to your own account."
+        ],
+        "steps": [
+          {
+            "title": "Choose what to move",
+            "body": "On a phone, tap More in the dock, then Organize. Select More menu to move tiles, or choose a group to move pages inside it. On desktop, select Organize at the bottom of the sidebar and choose a section."
+          },
+          {
+            "title": "Move a tile or page",
+            "body": "Use the up and down arrows beside its name. The first move selects Custom order. Choose Save order, then reopen the menu to check the result."
+          },
+          {
+            "title": "Change the phone dock",
+            "body": "Pages pinned to the dock stay out of the More menu. Open More → Settings → My workspace → Phone layout & overview. Under Bottom navigation, choose Show Projects or Show Finance if available."
+          }
+        ],
+        "tips": [
+          "To reset your layout, select Studio default under Sort all sections and save.",
+          "If a group has one page, move its tile in More menu. If a page is missing from both the dock and the menu, ask your studio owner to check your access."
+        ]
+      },
+      {
+        "id": "notification-sounds",
+        "deployment": "commercial",
+        "title": "Change notification sounds or schedule quiet hours",
+        "paragraphs": [
+          "Open Settings → Sound & notifications. On your phone, find Settings under More."
+        ],
+        "steps": [
+          {
+            "title": "Check the sound",
+            "body": "Enable Notification sounds, pick an Alert sound, set Volume above zero and select Play test sound. If you hear nothing, check your device volume and the browser’s sound permissions."
+          },
+          {
+            "title": "Choose when to hear alerts",
+            "body": "Review Alert categories and In-app banners. To mute alerts overnight, enable Schedule quiet hours and choose a start and end time. The test sound can still play during quiet hours."
+          }
+        ]
+      },
+      {
         "id": "appearance",
-        "title": "Adjust reading and motion",
+        "title": "Change your theme, text size or motion",
         "paragraphs": [
           "Personal appearance controls help you work comfortably in daylight and dark environments. They do not recolor a client’s financial paper or edit document totals. The welcome film and client light effects have their own pause controls."
         ],
         "steps": [
           {
             "title": "Switch appearance",
-            "body": "Use the theme control, or the available appearance preference, to select a comfortable mode."
+            "body": "Open Settings → My workspace. Choose Day mode for white, Dark mode for black, Default mode for navy and indigo, or Device setting to follow your phone or computer."
           },
           {
             "title": "Set personal preferences",
@@ -932,6 +976,24 @@ export const DOC_GUIDES = [
         ]
       },
       {
+        "id": "booking-payment",
+        "deployment": "commercial",
+        "title": "Record a booking payment",
+        "paragraphs": [
+          "In Finance → Bookings, find the client and choose Record payment. This updates the booking separately from invoice receipts and cash ledger entries. The action requires an owner or administrator with Finance and Enquiries access."
+        ],
+        "steps": [
+          {
+            "title": "Check the booking amounts",
+            "body": "Review Project value and the existing Deposit received. Enter the confirmed deposit total, up to the project value. Include each payment only once."
+          },
+          {
+            "title": "Save and verify",
+            "body": "Set Payment status to Unpaid, Deposit Paid or Paid as appropriate. Choose Save payment and check the balance and status in Bookings."
+          }
+        ]
+      },
+      {
         "id": "transactions",
         "title": "Record a ledger transaction",
         "paragraphs": [
@@ -1123,12 +1185,12 @@ export const DOC_GUIDES = [
         "id": "identity-documents",
         "title": "Review identity and document defaults",
         "paragraphs": [
-          "Brand & documents contains studio identity and document appearance. Defaults apply to new documents; an existing quotation or invoice can retain its own branding. A contact link or social number is not an inbox connection."
+          "In Settings → Studio profile, enter your business details and GSTIN. Brand & documents controls document appearance. Defaults apply to new documents. Existing quotations and invoices can retain their own branding."
         ],
         "steps": [
           {
             "title": "Find the setting",
-            "body": "Use Find a setting or open Brand & documents, then check Studio name, legal/contact details and Studio address."
+            "body": "Use Find a setting or open Studio profile, then check Studio name, Legal business name, contact details and Studio address."
           },
           {
             "title": "Set document appearance",
@@ -1136,7 +1198,7 @@ export const DOC_GUIDES = [
           },
           {
             "title": "Save deliberately",
-            "body": "Use Save all changes for studio edits, or Revert section or Discard if the proposed changes are not intended."
+            "body": "Check your edits and choose Save changes. Use Discard to drop edits you do not intend to save."
           }
         ],
         "screenshot": {
@@ -1155,7 +1217,7 @@ export const DOC_GUIDES = [
         "steps": [
           {
             "title": "Review financial defaults",
-            "body": "Check prefixes, numbering, due days, tax and discount, then enter Bank transfer details, UPI ID and Payment instructions."
+            "body": "In Settings → Billing & payments, check numbering and due days. Open Tax & discounts to review Default tax (%). Under UPI & bank details, check the UPI ID, bank details and Payment instructions before you choose Save changes."
           },
           {
             "title": "Review the default plan",
@@ -1643,6 +1705,50 @@ export const DOC_GUIDES = [
           "alt": "Overview with view selection and recovery controls."
         },
         "tips": []
+      },
+      {
+        "id": "recover-password",
+        "deployment": "commercial",
+        "title": "Reset a forgotten password",
+        "paragraphs": [
+          "Choose Forgot password? on the sign-in page. Password recovery applies to your account across studios. Save any open work first."
+        ],
+        "steps": [
+          {
+            "title": "Verify your email",
+            "body": "For a password account, enter the email you use to sign in and follow the verification option shown. If you use Google to sign in, use the same Google account. Never send a password, reset link or code to support."
+          },
+          {
+            "title": "Use the latest email",
+            "body": "If you chose Send reset link, the link works once and expires in 15 minutes. Check spam and wait two minutes before asking for another. If recovery is unavailable, use Contact support."
+          },
+          {
+            "title": "Sign in again",
+            "body": "Enter and confirm your new password. A successful password change signs you out of all your studios. Sign in again and check the studio name."
+          }
+        ]
+      },
+      {
+        "id": "ask-support",
+        "deployment": "commercial",
+        "title": "Ask for help and check a support ticket",
+        "paragraphs": [
+          "Choose Help from the desktop sidebar or More → Help on your phone. If the guide library opens directly, search for a feature or visit Support on the studio website."
+        ],
+        "steps": [
+          {
+            "title": "Describe the issue",
+            "body": "In Ask StudioXOS, pick a suggested question or type the page name, the step you tried and what you saw. Leave out passwords, verification codes, bank details and private client links."
+          },
+          {
+            "title": "Find a guide",
+            "body": "In Help articles, enter a phrase or an error code. Choose a topic to narrow the results. Return to All topics if the answer may belong to a different page."
+          },
+          {
+            "title": "Follow up",
+            "body": "If the steps fail, choose Still not working when available. When Create support ticket appears, review the preview before choosing Submit ticket. Open My tickets to check replies or add details."
+          }
+        ]
       },
       {
         "id": "connection-errors",

@@ -3,9 +3,13 @@ import {
   ArrowUp,
   ArrowUpRight,
   BookOpen,
+  ChevronDown,
   ChevronRight,
   CircleCheck,
   History,
+  Library,
+  MessageCircleQuestion,
+  RotateCw,
   Plus,
   Search,
   ThumbsDown,
@@ -53,12 +57,12 @@ async function sendForReply(token, path, payload, signal, onQuestion) {
   return data;
 }
 
-function Article({ item, open = false }) {
+function Article({ item, open = false, topic }) {
   return (
     <details className="sx-guide" open={open || undefined}>
       <summary>
         <BookOpen size={17} aria-hidden="true" />
-        {item.title}
+        <span>{topic && <small>{topic}</small>}{item.title}</span>
         <ChevronRight aria-hidden="true" size={16} />
       </summary>
       {!open && <p>{item.answer}</p>}
@@ -69,43 +73,46 @@ function Article({ item, open = false }) {
           ))}
         </ol>
       )}
-      {item.verification && <p className="sx-aside">{item.verification}</p>}
-      {item.path && (
-        <a href={item.path} target="_blank" rel="noopener noreferrer">
-          Open in workspace <ArrowUpRight size={16} aria-hidden="true" />
-        </a>
-      )}
+      {item.verification && <p className="sx-guide-check"><CircleCheck size={16} aria-hidden="true" />{item.verification}</p>}
+      <div className="sx-guide-links">
+        {item.path && (
+          <a href={item.path} target="_blank" rel="noopener noreferrer">
+            Open in workspace <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        )}
+        {/^\/docs\/[a-z0-9-]+#[a-z0-9-]+$/.test(item.source) && (
+          <a href={'/studio-os' + item.source} target="_blank" rel="noopener noreferrer">
+            Full guide <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        )}
+      </div>
     </details>
   );
 }
 
-function ArticleList({ token, context, onAsk }) {
-  const [query, setQuery] = useState('');
+function ArticleList({ token, topics, search, setSearch, onAsk, onResume }) {
+  const { query, topic } = search;
   const [result, setResult] = useState({});
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(
       () => {
-        send(
-          token,
-          'articles',
-          query.trim() ? { query } : { module: context.module, code: context.code },
-          controller.signal,
-        )
+        send(token, 'articles', { query: query.trim(), module: topic || undefined }, controller.signal)
           .then(({ articles }) => {
-            if (!controller.signal.aborted) setResult({ query, articles });
+            if (!controller.signal.aborted) setResult({ search, articles });
           })
           .catch((error) => {
-            if (!controller.signal.aborted) setResult({ query, error: getError(error) });
+            if (!controller.signal.aborted) setResult({ search, error: getError(error) });
           });
       },
-      query ? 240 : 0,
+      query ? 220 : 0,
     );
     return () => {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [query, token, context]);
+  }, [search, token, query, topic]);
+  const loading = result.search !== search;
   return (
     <div className="sx-assist-scroll">
       <label className="sx-article-search">
@@ -116,24 +123,54 @@ function ArticleList({ token, context, onAsk }) {
           placeholder="Search guides or enter an error code"
           maxLength={200}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => setSearch({ query: e.target.value, topic })}
         />
       </label>
-      {result.query !== query ? (
+      {!!topics.length && (
+        <label className="sx-help-topic">
+          <Library size={17} aria-hidden="true" />
+          <select
+            aria-label="Filter guides by topic"
+            value={topic}
+            onChange={(e) => setSearch({ query, topic: e.target.value })}
+          >
+            <option value="">All topics</option>
+            {topics.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <ChevronDown size={16} aria-hidden="true" />
+        </label>
+      )}
+      {loading ? (
         <p role="status">Finding guides…</p>
       ) : result.error ? (
-        <p role="alert">{result.error}</p>
+        <div role="alert">
+          <p>{result.error}</p>
+          <StudioButton variant="ghost" icon={RotateCw} type="button" onClick={() => setSearch({ ...search })}>
+            Try again
+          </StudioButton>
+        </div>
       ) : result.articles?.length ? (
         <div className="sx-guide-stack">
+          <p role="status" className="sx-aside">
+            {result.articles.length === 1 ? '1 guide' : result.articles.length + ' guides'}
+            {result.articles.length === 20 && ' shown · Narrow your search for more specific results.'}
+          </p>
           {result.articles.map((item) => (
-            <Article key={item.id} item={item} />
+            <Article key={item.id} item={item} topic={!topic && topics.find((t) => t.id === item.module)?.label} />
           ))}
         </div>
       ) : (
-        <p role="status">No matching guide for your access. Try a different phrase or ask for help.</p>
+        <>
+          <p role="status">{topic ? 'No match in this topic.' : 'No matching guides. Try a shorter phrase or ask for help.'}</p>
+          {topic && (
+            <StudioButton type="button" variant="ghost" onClick={() => setSearch({ query, topic: '' })}>
+              Search all topics
+            </StudioButton>
+          )}
+        </>
       )}
-      <StudioButton variant="ghost" onClick={() => onAsk(query)} type="button">
-        Ask about this issue
+      <StudioButton variant="ghost" icon={MessageCircleQuestion} onClick={onResume || (() => onAsk(query))} type="button">
+        {onResume ? 'Back to your question' : 'Ask about this issue'}
       </StudioButton>
     </div>
   );
@@ -141,6 +178,9 @@ function ArticleList({ token, context, onAsk }) {
 
 export default function SupportChat({ token, context, tab, onTab, onPreview, onTicket, submittedTicket }) {
   const [index, setIndex] = useState({});
+  const [search, setSearch] = useState({ query: context.code || '', topic: '' });
+  const topics = index.topics || [];
+  const pageTopic = topics.find((item) => item.id === context.module);
   const [revision, refresh] = useState(0);
   const [rawIssue, setIssue] = useState(null);
   const issue = useMemo(
@@ -182,12 +222,7 @@ export default function SupportChat({ token, context, tab, onTab, onPreview, onT
   }, [issue, tab, pending, failure]);
 
   function start(value = '') {
-    // An article can start a new conversation while a reply is still pending.
-    if (typing) {
-      active.current?.abort();
-      active.current = null;
-      setPending(null);
-    }
+    if (active.current) return;
     setIssue(null);
     setInput(value);
     setFromError(false);
@@ -264,16 +299,25 @@ export default function SupportChat({ token, context, tab, onTab, onPreview, onT
     perform('issues/' + issue.id + '/preview', {}, 'Preparing preview', (data) =>
       data.ticketId ? onTicket(data.ticketId) : onPreview(data),
     );
-  if (tab === 'articles') return <ArticleList token={token} context={context} onAsk={start} />;
+  function guides(topic = '', query = '') {
+    setSearch({ topic, query: query.slice(0, 200) });
+    onTab('articles');
+  }
+  if (tab === 'articles') {
+    return (
+      <ArticleList
+        token={token} topics={topics} search={search} setSearch={setSearch} onAsk={start}
+        onResume={pending || input.trim() ? () => onTab('ask') : undefined}
+      />
+    );
+  }
   const askFeedback =
     !issue?.showTickets &&
     !issue?.submitted &&
     !issue?.resolution &&
     last?.state === 'checked' &&
     last.source !== 'uncertain';
-  const prompt = fromError
-    ? 'I couldn’t finish that step in ' + context.module + '.'
-    : 'What are you trying to do?';
+  const prompt = fromError ? 'What went wrong?' : 'How can we help?';
   return (
     <>
       {(issue || typing) && (
@@ -295,6 +339,11 @@ export default function SupportChat({ token, context, tab, onTab, onPreview, onT
         {!issue && !typing && (
           <>
             <h3>{prompt}</h3>
+            {!fromError && (
+              <p className="sx-ask-context">
+                {pageTopic ? 'Common questions about ' + pageTopic.label : 'Common questions'}
+              </p>
+            )}
             {fromError && (
               <p className="sx-aside">
                 {context.code ? 'Error ' + context.code + '. ' : ''}Describe what you expected, or check this error.
@@ -318,7 +367,19 @@ export default function SupportChat({ token, context, tab, onTab, onPreview, onT
                 </button>
               ))}
             </div>
-            {index.error && <p role="alert">{index.error}</p>}
+            {index.error && (
+              <div role="alert">
+                <p>{index.error}</p>
+                <StudioButton variant="ghost" icon={RotateCw} type="button" onClick={() => refresh((n) => n + 1)}>
+                  Try again
+                </StudioButton>
+              </div>
+            )}
+            <button className="sx-help-browse" type="button" onClick={() => guides(pageTopic?.id)}>
+              <BookOpen size={18} aria-hidden="true" />
+              {pageTopic ? 'Browse guides for this page' : 'Browse all guides'}
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
             {!!index.issues?.length && (
               <details className="sx-past">
                 <summary>
@@ -399,6 +460,13 @@ export default function SupportChat({ token, context, tab, onTab, onPreview, onT
                 </StudioButton>
               )}
             </div>
+            {last?.source === 'uncertain' && (
+              <button className="sx-help-browse" type="button" onClick={() => guides('', last.message)}>
+                <Search size={18} aria-hidden="true" />
+                Search guides for this question
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            )}
             {issue.eligible && (
               <div className="sx-ask-preview">
                 <p>
@@ -490,7 +558,7 @@ export default function SupportChat({ token, context, tab, onTab, onPreview, onT
             <textarea
               ref={editor}
               aria-label="Message StudioXOS"
-              placeholder={issue?.needsRecord ? 'Enter the document number' : 'Describe what happened…'}
+              placeholder={issue?.needsRecord ? 'Enter the document number' : issue ? 'Ask a follow-up…' : 'Ask a question…'}
               maxLength={1200}
               readOnly={!!pending}
               value={pending?.question ? '' : input}

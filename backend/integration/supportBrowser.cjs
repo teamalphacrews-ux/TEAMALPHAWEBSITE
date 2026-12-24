@@ -106,8 +106,35 @@ async function scenario(browser, f, owner, other, width, height) {
       localStorage.setItem('user', JSON.stringify(user));
     }, session);
     await member.goto(f.base + '/admin/invoices');
-    if (width <= 768) await button(member, 'More workspace pages').click();
-    else if (width <= 1100) await button(member, 'Open navigation').click();
+    if (width <= 768) {
+      await button(member, 'More workspace pages').click();
+      const tools = member.getByRole('navigation', { name: 'More options' });
+      await member.locator('#studio-iphone-more .sx-more-identity').scrollIntoViewIfNeeded();
+      await member.screenshot({ path: file('more') });
+      const targets = await tools.locator(':scope > a, :scope > button').evaluateAll(items =>
+        items.map(el => [el.offsetWidth, el.offsetHeight, el.getBoundingClientRect().top]));
+      assert.equal(targets.length, 3);
+      for (const [w,h,top] of targets) {
+        assert.ok(w >= 44 && h >= 44 && Math.abs(top - targets[0][2]) < 1, 'aligned More touch targets');
+      }
+      const order = member.getByRole('dialog', { name: 'Organize menu' });
+      const tiles = member.locator('#studio-iphone-more .sx-more-tile');
+      const tileOrder = () => tiles.evaluateAll(items => items.map(el => el.dataset.tile));
+      const original = await tileOrder();
+      await button(tools, 'Organize').tap();
+      await button(order, 'Move Enquiries down').tap();
+      const saved = member.waitForResponse(r => r.url().endsWith('/api/studio/preferences') &&
+        r.request().method() === 'PATCH' && r.request().postData()?.includes('sidebarOrder'));
+      await button(order, 'Save order').tap();
+      assert.equal((await saved).status(), 200);
+      const expected = [original[1], original[0], ...original.slice(2)];
+      assert.deepEqual(await tileOrder(), expected);
+      await member.evaluate(() => localStorage.clear());
+      await member.reload();
+      await button(member, 'More workspace pages').tap();
+      await eventually(async () => (await tileOrder())[0] === expected[0], 'Saved More menu order');
+      assert.deepEqual(await tileOrder(), expected);
+    } else if (width <= 1100) await button(member, 'Open navigation').click();
     await button(member, 'Help & Support').click();
     await panel.waitFor();
 
@@ -131,7 +158,19 @@ async function scenario(browser, f, owner, other, width, height) {
     await article.locator('summary').click();
     await article.locator('a[href="/admin/quotations"]').waitFor();
     await shot(member, 'help-search');
+    const topics = panel.getByLabel('Filter guides by topic');
+    await topics.selectOption('account');
+    await helpButton('Search all topics').waitFor();
+    await panel.getByLabel('Search help articles').fill('how do I organise my menu?');
+    await panel.locator('.sx-guide summary').filter({ hasText: 'Reorder the More menu' }).click();
+    await panel.getByText(/tap More → Organize/).waitFor();
+    await shot(member, 'more-guide');
     await helpButton('Ask StudioXOS').click();
+    await panel.getByLabel('Message StudioXOS').fill('Draft question');
+    await helpButton('Help articles').click();
+    assert.equal(await topics.inputValue(), 'account');
+    await helpButton('Back to your question').click();
+    assert.equal(await panel.getByLabel('Message StudioXOS').inputValue(), 'Draft question');
 
     const quote = await ask('How do I share a quote?', { checkTyping: true });
     assert.equal(quote.turns[0].articleId || quote.articleId, 'share-quote');

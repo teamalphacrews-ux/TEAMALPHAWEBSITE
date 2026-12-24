@@ -113,7 +113,7 @@ html[data-studio-appearance=dark] :is(#sx-workspace-shell,.studio-commercial-gla
   grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
 }
 #sx-workspace-shell:not(.studio-sidebar-compact) .sx-desk-nav-foot .studio-nav-item {
-  flex-direction: column; justify-content: center; gap: 4px; padding: 6px 2px;
+  flex-direction: column; justify-content: flex-start; gap: 5px; padding: 6px 2px;
   margin: 0; min-height: 48px; text-align: center; font-size: .8125rem;
 }
 #sx-workspace-shell .sx-desk-account-panel { position:relative; flex:none; padding:12px; }

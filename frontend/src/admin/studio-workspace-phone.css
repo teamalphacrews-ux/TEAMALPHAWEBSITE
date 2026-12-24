@@ -487,36 +487,53 @@ html[data-studio-appearance=dark] .studio-commercial-glass.studio-iphone-more-ov
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  padding: 2px 5px;
+  gap: 4px;
+  padding: 5px 6px;
 }
 .studio-commercial-glass #studio-iphone-more .studio-more-settings {
+  display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: flex-start;
   gap: 5px;
   min-width: 0;
-  min-height: 46px;
+  min-height: 60px;
   margin: 0;
-  padding: 4px 2px;
+  padding: 5px 2px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 15px;
   color: var(--more-ink);
   background: transparent;
-  font: 500 12px/1.3 var(--studio-font);
+  font: 600 12px/1.3 var(--studio-font);
   text-align: center;
   overflow-wrap: anywhere;
+  -webkit-tap-highlight-color: transparent;
 }
 .studio-commercial-glass #studio-iphone-more .studio-more-settings > svg:first-child {
+  --tool-tone: #1262cb;
+  box-sizing: border-box;
+  flex: none;
   margin: 0;
-  width: 20px;
-  height: 20px;
-  color: var(--more-ink);
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 12px;
+  stroke-width: 1.9;
+  color: var(--tool-tone);
+  background: color-mix(in srgb, var(--tool-tone) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tool-tone) 12%, transparent);
 }
-#studio-iphone-more .studio-more-settings > svg:last-child { display: none; }
+.studio-commercial-glass #studio-iphone-more .studio-more-settings > svg.lucide-arrow-up-down { --tool-tone: #7043cc; }
+.studio-commercial-glass #studio-iphone-more .studio-more-settings > svg.lucide-headset { --tool-tone: #007663; }
+html[data-studio-appearance=dark] #studio-iphone-more .studio-more-settings > svg:first-child { --tool-tone: #8abaff; }
+html[data-studio-appearance=dark] #studio-iphone-more .studio-more-settings > svg.lucide-arrow-up-down { --tool-tone: #c3a8ff; }
+html[data-studio-appearance=dark] #studio-iphone-more .studio-more-settings > svg.lucide-headset { --tool-tone: #66e2c7; }
+.studio-commercial-glass #studio-iphone-more .studio-more-settings > svg:last-child { display: none; }
 .studio-commercial-glass #studio-iphone-more .sx-more-identity {
   display: flex;
   align-items: center;
-  padding-block: 2px;
-  gap: 8px;
+  padding-block: 6px;
+  gap: 10px;
   margin-inline: 12px;
   border-top: 1px solid var(--more-line);
 }
@@ -526,15 +543,17 @@ html[data-studio-appearance=dark] .studio-commercial-glass.studio-iphone-more-ov
   background: transparent;
   color: var(--more-ink);
   border: none;
-  padding-inline: 0;
+  min-height: 46px;
+  padding: 3px 0;
   gap: 9px;
 }
-.studio-commercial-glass #studio-iphone-more .saas-switcher-icon { width: 32px; height: 32px; }
+.studio-commercial-glass #studio-iphone-more .saas-switcher-icon { width: 34px; height: 34px; border-radius: 11px; }
 .studio-commercial-glass #studio-iphone-more .saas-switcher-name strong { font: 600 13px/1.35 var(--studio-font); color: var(--more-ink); }
 .studio-commercial-glass #studio-iphone-more .saas-switcher-name small { font-size: 11px; color: var(--more-muted); }
 .studio-commercial-glass #studio-iphone-more .studio-more-account {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   padding: 0;
   margin-inline-start: auto;
 }
@@ -544,7 +563,7 @@ html[data-studio-appearance=dark] .studio-commercial-glass.studio-iphone-more-ov
   width: 44px;
   height: 44px;
   justify-content: center;
-  color: var(--more-ink);
+  color: var(--more-muted);
   background: color-mix(in srgb, var(--more-inner) 56%, transparent);
   box-shadow: inset 0 0 0 1px var(--more-rim);
   border: 0;
@@ -591,10 +610,12 @@ html[data-studio-appearance=dark] .studio-commercial-glass.studio-iphone-more-ov
   }
   .studio-commercial-glass #studio-iphone-more .studio-more-settings {
     min-height: 44px;
-    font-size: 10.5px;
-    gap: 4px;
+    font-size: 11.5px;
+    padding-block: 2px;
+    gap: 3px;
   }
-  .studio-commercial-glass #studio-iphone-more .studio-more-settings > svg:first-child { width: 18px; height: 18px; }
+  .studio-commercial-glass #studio-iphone-more .studio-more-settings > svg:first-child { width: 28px; height: 28px; padding: 5px; border-radius: 10px; }
+  .studio-commercial-glass #studio-iphone-more .sx-more-identity { padding-block: 3px; }
   .studio-commercial-glass #studio-iphone-more .studio-more-header { padding-bottom: 5px; }
 }
 @media (max-width: 340px) {
@@ -607,6 +628,11 @@ html[data-studio-appearance=dark] .studio-commercial-glass.studio-iphone-more-ov
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  html:not([data-studio-motion=reduced]) #studio-iphone-more .studio-more-settings > svg {
+    transition: transform 180ms var(--desk-ease);
+  }
+  html:not([data-studio-motion=reduced]) #studio-iphone-more .studio-more-settings:active > svg { transform: scale(.92); }
+  html:not([data-studio-motion=reduced]) #studio-iphone-more .studio-more-settings:active > .lucide-settings { transform: rotate(24deg); }
   html:not([data-studio-motion=reduced]) #studio-iphone-more .sx-more-tile {
     transition: transform 190ms var(--desk-ease), border-color 160ms ease, background-color 160ms ease;
   }
