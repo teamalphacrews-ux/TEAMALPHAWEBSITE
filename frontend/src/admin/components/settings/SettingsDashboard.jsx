@@ -5,7 +5,9 @@ import {
   ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Layers3, List, MonitorSmartphone, MoonStar, Play, Sun, VolumeX,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { useStudioIdentity } from '../../../utils/studioIdentity';
+import { studioImageUrl, useStudioIdentity } from '../../../utils/studioIdentity';
+import { studioBadgeImage } from '../../../utils/studioProfileImage';
+import { initials } from '../studio/leadUtils';
 import { roleLabel } from '../../../saas/workspaceValues';
 import { FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_STEP } from '../../../utils/personalPreferences';
 import { STUDIO_COLOR_THEMES } from '../../../utils/studioColorThemes';
@@ -127,12 +129,24 @@ function Notifications({ location }) {
   </section>;
 }
 
+function StudioBadge({ image, name }) {
+  const [failed, setFailed] = useState(false);
+  return <span className="sx-studio-badge" aria-hidden="true">
+    {image && !failed
+      ? <img src={studioImageUrl(image.url)} alt="" data-kind={image.kind} onError={() => setFailed(true)} />
+      : initials(name)}
+  </span>;
+}
+
 function StudioPanel({ sectionLocation, t }) {
   const { user } = useAuth();
-  const { name } = useStudioIdentity();
+  const { identity, name } = useStudioIdentity();
+  const studioName = user?.workspace?.name || name;
+  const image = studioBadgeImage(identity);
   const person = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.name;
   return <section className="sx-preference-card sx-studio-portrait" aria-label="Current studio">
-    <h2 dir="auto">{user?.workspace?.name || name}</h2>
+    <StudioBadge key={image?.url} image={image} name={studioName} />
+    <h2 dir="auto">{studioName}</h2>
     <p>{person && <><bdi>{person}</bdi> · </>}{roleLabel(user?.workspaceRole)}</p>
     <Link to={sectionLocation('profile')}>{t('Studio profile')} <ArrowRight size={17} aria-hidden="true" /></Link>
   </section>;

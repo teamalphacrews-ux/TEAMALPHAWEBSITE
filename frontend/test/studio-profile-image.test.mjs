@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isStudioProfileImagePath, resolveProfileImage, confirmProfileImage, profilePhotoRemoval } from '../src/utils/studioProfileImage.js';
+import { studioBadgeImage, isStudioProfileImagePath, resolveProfileImage, confirmProfileImage, profilePhotoRemoval } from '../src/utils/studioProfileImage.js';
+import { STUDIO_X_MARK, TEAM_ALPHA_LOGO } from '../src/utils/branding.js';
 
 const image = '/api/studio/profile-images/507f1f77bcf86cd799439022';
 const scoped = '/api/studio/profile-images/607f1f77bcf86cd799439011.507f1f77bcf86cd799439022';
@@ -33,4 +34,14 @@ test('removing a profile photo clears an identical default logo while preserving
   assert.equal(values.logoUrl, image);
   assert.deepEqual(profilePhotoRemoval({ profilePhotoUrl: image, logoUrl: '/assets/custom.png' }), { profilePhotoUrl: '' });
   assert.deepEqual(profilePhotoRemoval({ profilePhotoUrl: '', logoUrl: '/assets/custom.png' }), { profilePhotoUrl: '' });
+});
+
+test('studio badge prefers the saved logo and falls back to a studio photo or initials', () => {
+  assert.deepEqual(studioBadgeImage({ logoUrl: scoped, profilePhotoUrl: image }), { url: scoped, kind: 'logo' });
+  assert.deepEqual(studioBadgeImage({ logoUrl: image, profilePhotoUrl: image }), { url: image, kind: 'logo' });
+  for (const logoUrl of ['', undefined, '/assets/studio-os-mark.svg', STUDIO_X_MARK, TEAM_ALPHA_LOGO]) {
+    assert.deepEqual(studioBadgeImage({ logoUrl, profilePhotoUrl: scoped }), { url: scoped, kind: 'photo' });
+    assert.equal(studioBadgeImage({ logoUrl, profilePhotoUrl: logoUrl }), null);
+  }
+  assert.equal(studioBadgeImage(null), null);
 });

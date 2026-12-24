@@ -1,3 +1,5 @@
+import { STUDIO_X_MARK, TEAM_ALPHA_LOGO } from './branding.js';
+
 // Personal and commercial workspaces share the same upload and document paths.
 export function isStudioProfileImagePath(value) {
   return typeof value === 'string' && /^\/api\/studio\/profile-images\/(?:[a-f\d]{24}\.)?[a-f\d]{24}$/i.test(value);
@@ -5,6 +7,17 @@ export function isStudioProfileImagePath(value) {
 
 export function resolveProfileImage(value, apiOrigin = '') {
   return isStudioProfileImagePath(value) ? apiOrigin.replace(/\/$/, '') + value : value;
+}
+
+// The shared setup artwork is not a studio's own brand.
+const placeholders = new Set(['/assets/studio-os-mark.svg', STUDIO_X_MARK, TEAM_ALPHA_LOGO]);
+
+export function studioBadgeImage(identity) {
+  const logo = identity?.logoUrl;
+  const photo = identity?.profilePhotoUrl;
+  if (logo && !placeholders.has(logo)) return { url: logo, kind: 'logo' };
+  if (photo && !placeholders.has(photo)) return { url: photo, kind: 'photo' };
+  return null;
 }
 
 export function profilePhotoRemoval(values) {
