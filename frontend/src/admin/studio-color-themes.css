@@ -230,6 +230,7 @@ html[data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-works
   html[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .ov-welcome {
     --ov-welcome-surface: color-mix(in srgb, var(--palette-accent) 5%, white);
     --ov-welcome-edge: var(--palette-tint);
+    --ov-welcome-strong: var(--studio-text);
     --ov-welcome-ink: var(--palette-on-tint);
     --ov-welcome-amber: color-mix(in srgb, var(--palette-accent) 20%, transparent);
   }

@@ -33,3 +33,13 @@ test('live and product-preview chart tokens retain AA text and distinguishable d
     }
   }
 });
+
+test('the blue Overview welcome card keeps both text colors legible across the gradient', () => {
+  const css = readFileSync(new URL('../src/admin/pages/visionOverview.css', import.meta.url), 'utf8');
+  const tokens = declarations(css, '.sx-studio-desk .ov-welcome {');
+  for (const foreground of ['--ov-welcome-strong', '--ov-welcome-ink']) {
+    for (const background of ['--ov-welcome-surface', '--ov-welcome-edge']) {
+      assert.ok(contrast(tokens[foreground], tokens[background]) >= 4.5, `${foreground} on ${background}`);
+    }
+  }
+});
