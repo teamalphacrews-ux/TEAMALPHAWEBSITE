@@ -135,6 +135,13 @@ async function scenario(browser, f, owner, other, width, height) {
       await eventually(async () => (await tileOrder())[0] === expected[0], 'Saved More menu order');
       assert.deepEqual(await tileOrder(), expected);
     } else if (width <= 1100) await button(member, 'Open navigation').click();
+    if (width > 1100) {
+      await button(member, 'Help & Support').waitFor();
+      const labels = await member.locator('.sx-desk-nav-foot .studio-nav-text').evaluateAll(items =>
+        items.map(el => el.getBoundingClientRect().top));
+      assert.equal(labels.length, 3);
+      assert.ok(Math.max(...labels) - Math.min(...labels) < 1, 'desktop footer labels align');
+    }
     await button(member, 'Help & Support').click();
     await panel.waitFor();
 

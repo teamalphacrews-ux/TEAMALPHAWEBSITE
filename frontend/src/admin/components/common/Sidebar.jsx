@@ -103,7 +103,9 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
           "studio-nav-item" + (isActive ? " is-active" : "")
         }
       >
-        <StudioAppIcon icon={item.icon} tone={iconTones[item.path]} size={28} />
+        {IS_COMMERCIAL_DEPLOYMENT && item.path === '/admin/settings'
+          ? <Settings size={18} aria-hidden="true" />
+          : <StudioAppIcon icon={item.icon} tone={iconTones[item.path]} size={28} />}
         <span className="studio-nav-text" lang={preferences.language} dir="auto">{t(item.name)}</span>
         {locked && !compact && <PlanBadge feature={feature} />}
         {item.path === "/admin/chats" && hasUnreadMessages && (

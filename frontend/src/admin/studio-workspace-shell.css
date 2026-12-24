@@ -116,6 +116,36 @@ html[data-studio-appearance=dark] :is(#sx-workspace-shell,.studio-commercial-gla
   flex-direction: column; justify-content: flex-start; gap: 5px; padding: 6px 2px;
   margin: 0; min-height: 48px; text-align: center; font-size: .8125rem;
 }
+/* Keep all three menu actions on the same icon and label baselines. */
+:is(#sx-workspace-shell .sx-desk-nav-foot, #studio-iphone-more .sx-more-utilities) {
+  --tool-settings: #1262cb;
+  --tool-order: #7043cc;
+  --tool-help: #007663;
+}
+html[data-studio-appearance=dark] :is(#sx-workspace-shell .sx-desk-nav-foot, #studio-iphone-more .sx-more-utilities) {
+  --tool-settings: #8abaff;
+  --tool-order: #c3a8ff;
+  --tool-help: #66e2c7;
+}
+#sx-workspace-shell .sx-desk-sidebar .sx-desk-nav-foot .studio-nav-item > svg:first-child,
+.studio-commercial-glass #studio-iphone-more .studio-more-settings > svg:first-child {
+  --desk-item-icon: var(--tool-settings);
+  box-sizing: border-box;
+  flex: none;
+  margin: 0;
+  width: var(--tool-size, 34px);
+  height: var(--tool-size, 34px);
+  padding: var(--tool-padding, 7px);
+  border-radius: 35%;
+  stroke-width: 1.9;
+  color: var(--desk-item-icon);
+  background: color-mix(in srgb, var(--desk-item-icon) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--desk-item-icon) 12%, transparent);
+  &.lucide-arrow-up-down { --desk-item-icon: var(--tool-order); }
+  &.lucide-headset { --desk-item-icon: var(--tool-help); }
+}
+#sx-workspace-shell .sx-desk-nav-foot { --tool-size: 28px; --tool-padding: 5px; }
+#sx-workspace-shell.studio-sidebar-compact .sx-desk-nav-foot { --tool-size: 22px; --tool-padding: 2px; }
 #sx-workspace-shell .sx-desk-account-panel { position:relative; flex:none; padding:12px; }
 #sx-workspace-shell .sx-desk-account-panel .saas-switcher-trigger {
   display:flex; text-align:left; width:100%; min-height:44px; color:var(--desk-ink);

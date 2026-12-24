@@ -509,25 +509,6 @@ html[data-studio-appearance=dark] .studio-commercial-glass.studio-iphone-more-ov
   overflow-wrap: anywhere;
   -webkit-tap-highlight-color: transparent;
 }
-.studio-commercial-glass #studio-iphone-more .studio-more-settings > svg:first-child {
-  --tool-tone: #1262cb;
-  box-sizing: border-box;
-  flex: none;
-  margin: 0;
-  width: 34px;
-  height: 34px;
-  padding: 7px;
-  border-radius: 12px;
-  stroke-width: 1.9;
-  color: var(--tool-tone);
-  background: color-mix(in srgb, var(--tool-tone) 11%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tool-tone) 12%, transparent);
-}
-.studio-commercial-glass #studio-iphone-more .studio-more-settings > svg.lucide-arrow-up-down { --tool-tone: #7043cc; }
-.studio-commercial-glass #studio-iphone-more .studio-more-settings > svg.lucide-headset { --tool-tone: #007663; }
-html[data-studio-appearance=dark] #studio-iphone-more .studio-more-settings > svg:first-child { --tool-tone: #8abaff; }
-html[data-studio-appearance=dark] #studio-iphone-more .studio-more-settings > svg.lucide-arrow-up-down { --tool-tone: #c3a8ff; }
-html[data-studio-appearance=dark] #studio-iphone-more .studio-more-settings > svg.lucide-headset { --tool-tone: #66e2c7; }
 .studio-commercial-glass #studio-iphone-more .studio-more-settings > svg:last-child { display: none; }
 .studio-commercial-glass #studio-iphone-more .sx-more-identity {
   display: flex;
