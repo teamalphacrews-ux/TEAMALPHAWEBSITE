@@ -6,6 +6,11 @@
     background-color: var(--studio-browser-canvas);
   }
 
+  #root > .min-h-screen:has(.client-project.studio-client-radiance) {
+    min-height: 100dvh;
+    background-color: var(--studio-browser-canvas, #060b25);
+  }
+
   .client-project.cp-dashboard.studio-client-glass.studio-client-radiance[data-theme] {
     --sx-public-font: "Plus Jakarta Display", system-ui, sans-serif;
     --client-canvas: #060b25;
@@ -44,6 +49,7 @@
     color: var(--client-ink);
     font: 400 16px/1.5 var(--sx-public-font);
     min-height: 100svh;
+    min-height: 100dvh;
     overflow-wrap: anywhere;
 
     &[data-theme="light"] {

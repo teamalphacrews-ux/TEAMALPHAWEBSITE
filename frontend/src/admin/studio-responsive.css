@@ -132,9 +132,16 @@
 .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .workspace-calendar .studio-toolbar>.studio-select{width:220px;max-width:100%;flex:0 1 220px}
 .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .workspace-calendar .studio-toolbar>.studio-search{flex:1 1 260px;max-width:none}
 @media(max-width:768px){
- .studio-app.studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay .studio-modal.ops-modal{max-height:calc(var(--studio-visible-height,100dvh) - 24px - env(safe-area-inset-bottom,0px))}
  .studio-app.studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay .studio-modal-header{padding:16px}
  .studio-app.studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay .ops-modal-body{padding:16px}
  .studio-app.studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay .studio-modal-footer{padding:12px 16px}
  .studio-app.studio-app.studio-personal-workspace.studio-personal-workspace .workspace-calendar .studio-toolbar>.studio-select{width:100%;flex:1 1 100%}
+}
+
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) and (max-width: 1024px) {
+  .studio-app.studio-app.studio-personal-workspace.studio-ops.studio-modal-overlay .studio-modal.ops-modal {
+    max-height: 100%;
+    margin: 0;
+    box-sizing: border-box;
+  }
 }

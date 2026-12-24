@@ -175,6 +175,49 @@ html:has(#sx-workspace-shell .studio-topbar) {
 #sx-workspace-shell .studio-topbar .studio-notification-wrap { display:block; }
 #sx-workspace-shell .studio-topbar .sx-record-search-short { display:none; }
 #sx-workspace-shell .studio-topbar .studio-notification-button { position:relative; display:grid; place-items:center; width:44px; height:44px; padding:0; }
+#sx-workspace-shell .sx-help-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--studio-canvas);
+  border-radius: 50%;
+  background: var(--studio-accent);
+}
+#sx-workspace-shell .sx-help-links {
+  flex: none;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-bottom: 1px solid var(--studio-border);
+}
+#sx-workspace-shell .sx-help-links button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 10px;
+  text-align: start;
+  font-size: .875rem;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--studio-text);
+  background: transparent;
+  cursor: pointer;
+}
+#sx-workspace-shell .sx-help-links button:hover { background: var(--studio-surface-2); }
+#sx-workspace-shell .sx-help-links span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#sx-workspace-shell .sx-help-links :is(svg, small) { flex: none; }
+#sx-workspace-shell .sx-help-links small {
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: var(--studio-selected);
+  font-size: .75rem;
+}
 #sx-workspace-shell .studio-notification-panel {
   display: flex;
   flex-direction: column;
@@ -184,7 +227,8 @@ html:has(#sx-workspace-shell .studio-topbar) {
 }
 #sx-workspace-shell :is(.studio-notification-heading, .studio-notification-footer) { flex: none; }
 #sx-workspace-shell .studio-notification-list {
-  min-block-size: min(4rem, 20dvh);
+  flex: 1 1 auto;
+  min-block-size: min(4rem, 18dvh);
   max-block-size: none;
   overscroll-behavior: contain;
 }
@@ -195,7 +239,8 @@ html:has(#sx-workspace-shell .studio-topbar) {
 #sx-workspace-shell .studio-notification-list .studio-status-dot { flex: none; }
 #sx-workspace-shell .studio-notification-list strong { font-size: .8125rem; }
 #sx-workspace-shell .studio-notification-list p { font-size: .75rem; }
-#sx-workspace-shell .studio-notification-footer a { min-block-size: 44px; font-size: .8125rem; }
+#sx-workspace-shell .studio-notification-footer { flex-wrap: wrap; gap: 4px 12px; }
+#sx-workspace-shell .studio-notification-footer :is(a, button) { min-block-size: 44px; font-size: .8125rem; }
 #sx-workspace-shell .sx-desk-badge { position:absolute; right:0; top:0; padding:0 4px; min-width:16px; border-radius:999px; background:#f29b23; color:#231509; font:700 10px/16px var(--studio-font); }
 #sx-workspace-shell .studio-topbar .studio-profile-button {
   display:inline-flex; flex:none; align-items:center; width:auto; height:46px; min-height:44px;
@@ -317,9 +362,13 @@ html[data-studio-motion=reduced] #sx-workspace-shell .studio-loader { animation:
   }
 }
 @media (max-width: 768px) {
+  #sx-workspace-shell .studio-notification-wrap { position: static; }
   #sx-workspace-shell .studio-notification-panel {
-    inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
-    max-block-size: calc(var(--studio-visible-height, 100dvh) - var(--studio-topbar-height, 6rem) - env(safe-area-inset-bottom) - 8px);
+    position: absolute;
+    inset-block-start: calc(100% + 6px);
+    inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
+    width: auto;
+    max-block-size: max(0px, calc(var(--studio-visible-height, 100dvh) - var(--studio-topbar-height, 6rem) - max(12px, env(safe-area-inset-bottom, 0px)) - 6px));
   }
 }
 @media (prefers-reduced-motion:no-preference) {

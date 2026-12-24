@@ -172,10 +172,12 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
   }, [appearance, appearanceKey]);
   useLayoutEffect(() => {
     if (IS_COMMERCIAL_DEPLOYMENT) {
-      const canvasColor = { vision: '#060b25', light: '#f5f8fe', dark: '#08090b' }[appearance];
-      return installStudioBrowserTheme(document, appearance, { canvasColor });
+      const palette = showGift
+        ? { vision: '#080b25', light: '#e4e9ff', dark: '#060709' }
+        : { vision: '#060b25', light: '#f5f8fe', dark: '#08090b' };
+      return installStudioBrowserTheme(document, appearance, { canvasColor: palette[appearance], viewportCover: true });
     }
-  }, [appearance]);
+  }, [appearance, showGift]);
   const accepted = quote.status === 'Accepted';
   const [error, setError] = useState(""),
     [messageError, setMessageError] = useState(""),

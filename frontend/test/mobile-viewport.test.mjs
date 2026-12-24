@@ -5,12 +5,12 @@ function target() {
  const listeners=new Map();
  return {listeners,addEventListener(n,f){if(!listeners.has(n))listeners.set(n,new Set());listeners.get(n).add(f);},removeEventListener(n,f){listeners.get(n)?.delete(f);},emit(n){for(const f of listeners.get(n)||[])f();}};
 }
-function fixture({visualViewport=true}={}){
+function fixture({visualViewport=true,coarse=false}={}){
  let id=0;const frames=new Map(),timers=new Map(),attributes=new Set(),styles=new Map();
  const root={clientWidth:390,clientHeight:844,hasAttribute:n=>attributes.has(n),toggleAttribute(n,v){if(v)attributes.add(n);else attributes.delete(n);},style:{getPropertyValue:n=>styles.get(n)||'',setProperty:(n,v)=>styles.set(n,v),removeProperty:n=>styles.delete(n)}};
  const doc=Object.assign(target(),{documentElement:root,activeElement:null});
  const viewport=Object.assign(target(),{height:844,width:390,scale:1,offsetTop:0});
- const win=Object.assign(target(),{innerWidth:390,innerHeight:844,visualViewport:visualViewport?viewport:undefined,requestAnimationFrame(f){frames.set(++id,f);return id;},cancelAnimationFrame(k){frames.delete(k);},setTimeout(f){timers.set(++id,f);return id;},clearTimeout(k){timers.delete(k);}});
+ const win=Object.assign(target(),{innerWidth:390,innerHeight:844,matchMedia:()=>({matches:coarse}),visualViewport:visualViewport?viewport:undefined,requestAnimationFrame(f){frames.set(++id,f);return id;},cancelAnimationFrame(k){frames.delete(k);},setTimeout(f){timers.set(++id,f);return id;},clearTimeout(k){timers.delete(k);}});
  const tick=()=>{const pending=[...frames.values()];frames.clear();for(const f of pending)f();};
  const focus=()=>{doc.activeElement={matches:()=>true};doc.emit('focusin');tick();};
  const blur=()=>{doc.activeElement=null;doc.emit('focusout');tick();};
@@ -42,5 +42,35 @@ test('without visualViewport native layout shrinking still detects and restores 
 test('event bursts coalesce and cleanup removes listeners, timers and geometry',()=>{
  const e=fixture();e.focus();e.viewport.emit('resize');e.viewport.emit('scroll');e.win.emit('resize');assert.equal(e.frames.size,1);e.cleanup();e.cleanup();assert.equal(e.frames.size,0);assert.equal(e.timers.size,0);
  for(const item of [e.win,e.doc,e.viewport])for(const listeners of item.listeners.values())assert.equal(listeners.size,0);
- assert.equal(e.root.style.getPropertyValue('--studio-visible-height'),'');assert.equal(e.root.style.getPropertyValue('--studio-visible-top'),'');assert.equal(e.keyboard(),false);
+ assert.equal(e.root.style.getPropertyValue('--studio-visible-height'),'');assert.equal(e.root.style.getPropertyValue('--studio-visible-top'),'');assert.equal(e.root.style.getPropertyValue('--studio-visible-bottom'),'');assert.equal(e.keyboard(),false);
+});
+
+test('dock clearance excludes layout below the visual viewport and follows Safari panning', () => {
+ const e=fixture();
+ e.resize(780);
+ assert.equal(e.keyboard(),false);
+ assert.equal(e.root.style.getPropertyValue('--studio-visible-bottom'),'64px');
+ e.viewport.offsetTop=28;
+ e.viewport.emit('scroll');
+ e.tick();
+ assert.equal(e.root.style.getPropertyValue('--studio-visible-bottom'),'36px');
+ e.viewport.scale=2;
+ e.viewport.emit('scroll');
+ e.tick();
+ assert.equal(e.root.style.getPropertyValue('--studio-visible-bottom'),'0px');
+});
+
+test('landscape phones hide bottom controls when the software keyboard opens', () => {
+ const e=fixture({coarse:true});
+ e.win.innerWidth=844;
+ e.win.innerHeight=390;
+ e.viewport.height=390;
+ e.win.emit('orientationchange');
+ e.tick();
+ e.focus();
+ e.resize(236,236);
+ assert.equal(e.keyboard(),true);
+ e.blur();
+ e.resize(390,390);
+ assert.equal(e.keyboard(),false);
 });

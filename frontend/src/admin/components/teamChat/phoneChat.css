@@ -9,7 +9,7 @@ body:has(.tc-shell[data-phone=true]) {
   min-height: 0;
   height: 100dvh;
   overflow: hidden;
-  --tc-bottom: env(safe-area-inset-bottom, 0px);
+  --tc-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 }
 #sx-workspace-shell:has(.tc-shell[data-phone=true]) .studio-workspace {
   position: fixed;
@@ -28,6 +28,11 @@ body:has(.tc-shell[data-phone=true]) {
 #sx-workspace-shell:has(.tc-shell[data-phone=true][data-selected=true]) .sx-first-band { display: none; }
 #sx-workspace-shell:has(.tc-shell[data-phone=true][data-selected=true]) .studio-workspace {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+@media (display-mode: standalone) {
+  #sx-workspace-shell:has(.tc-shell[data-phone=true]) {
+    --tc-bottom: max(22px, calc(12px + env(safe-area-inset-bottom, 0px)));
+  }
 }
 html[data-studio-keyboard] #sx-workspace-shell:has(.tc-shell[data-phone=true]) { --tc-bottom: 0px; }
 #sx-workspace-shell:has(.tc-shell[data-phone=true]) .sx-first-card { display: flex; align-items: center; padding: 10px 42px 10px 12px; }
@@ -289,8 +294,14 @@ html[data-studio-appearance=dark] .tc-shell[data-phone=true] .tc-conversation {
   min-height: 40px;
   max-height: clamp(40px, calc(var(--studio-visible-height, 100dvh) * .2), 128px);
 }
-#sx-workspace-shell .tc-shell[data-phone=true] .tc-message-field textarea:focus::placeholder { opacity: 0; }
-html:not([data-studio-keyboard]) .tc-shell[data-phone=true] .tc-message-field:has(textarea:focus-visible) { border-color: var(--studio-accent); }
+html[data-studio-design] #sx-workspace-shell .tc-shell[data-phone=true] .tc-message-field textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+#sx-workspace-shell .tc-shell[data-phone=true] .tc-message-field:has(textarea:focus-visible) {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: -2px;
+}
 #sx-workspace-shell .tc-shell[data-phone=true] .tc-entry .tc-by time { font-size: 11px; }
 html[data-studio-appearance=dark] .tc-shell[data-phone=true] .tc-link-card { background: rgb(0 0 0 / 13%); }
 @media (max-width: 360px) {

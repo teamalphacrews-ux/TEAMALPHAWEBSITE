@@ -282,7 +282,7 @@
         & > .document-editor-dock {
           border-top: var(--prep-rule);
           background: var(--vision-surface);
-          padding-block: 8px calc(8px + env(safe-area-inset-bottom, 0px));
+          padding-block: 8px calc(12px + env(safe-area-inset-bottom, 0px));
         }
         & .document-editor-dock > .document-editor-actions {
           padding: 0;

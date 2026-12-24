@@ -130,6 +130,7 @@ function AccountPreferences({ children, storageKey, token, preview, user, frozen
     };
   }, [preferences.fontSizePercent, preferences.viewSize]);
   useLayoutEffect(() => installStudioBrowserTheme(document, appearance, {
+    viewportCover: IS_COMMERCIAL_DEPLOYMENT,
     canvasColor: resolvedTheme === 'dark' ? (appearance === 'vision' ? '#0d0b1b' : '#000000') : '#ffffff',
   }), [appearance, resolvedTheme]);
   useEffect(() => () => cancelStudioThemeTransition(), []);

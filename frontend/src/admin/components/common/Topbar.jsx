@@ -255,13 +255,13 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen, onToggl
           {notificationPresence.present && <section inert={notificationPresence.leaving} aria-hidden={notificationPresence.leaving || undefined} data-leaving={notificationPresence.leaving || undefined} className="studio-notification-panel" id="studio-notifications" aria-label="Notifications"><div className="studio-notification-heading"><h2>Notifications</h2><StudioButton type="button" variant="icon" className="studio-icon-button" label="Close notifications" icon={X} onClick={closeNotifications} /></div>
             {scope && <div className="sx-help-links">
               <button type="button" aria-haspopup="dialog" onClick={() => openHelp('bulletins')}>
-                <Megaphone size={17} aria-hidden="true" />Updates &amp; offers{hasUpdates && <small>New</small>}<ChevronRight size={16} aria-hidden="true" />
+                <Megaphone size={17} aria-hidden="true" /><span>Updates &amp; offers</span>{hasUpdates && <small>New</small>}<ChevronRight size={16} aria-hidden="true" />
               </button>
               {hasReplies && <button type="button" aria-haspopup="dialog" onClick={() => openHelp('tickets')}>
-                <LifeBuoy size={17} aria-hidden="true" />Ticket updates<small>New</small><ChevronRight size={16} aria-hidden="true" />
+                <LifeBuoy size={17} aria-hidden="true" /><span>Ticket updates</span><small>New</small><ChevronRight size={16} aria-hidden="true" />
               </button>}
               <button type="button" aria-haspopup="dialog" onClick={() => openHelp(support.enabled ? 'ask' : 'report')}>
-                <LifeBuoy size={17} aria-hidden="true" />{support.enabled ? 'Help & Support' : 'Report an issue'}<ChevronRight size={16} aria-hidden="true" />
+                <LifeBuoy size={17} aria-hidden="true" /><span>{support.enabled ? 'Help & Support' : 'Report an issue'}</span><ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>}
             {fullAccess && <NotificationFeed workspace={user?.workspace} notifications={notifications} error={notificationError}

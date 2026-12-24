@@ -1399,7 +1399,11 @@ export default function Quotations() {
           )}
           {mode === 'editor' && (phoneEditor ? <footer className="document-editor-dock" aria-label="Quote actions">{editorActions}</footer> : editorTools)}
           {designOpen && (
-            <OperationsModal title="Quotation design" description="Choose how this document appears to your client." onClose={() => setDesignOpen(false)} footer={<StudioButton type="button" variant="primary" onClick={() => setDesignOpen(false)}>Done</StudioButton>}>
+            <OperationsModal title="Quotation design" description="Choose how this document appears to your client." onClose={() => setDesignOpen(false)}
+              footer={<>
+                <StudioButton type="button" variant="secondary" onClick={preview}>Preview Quote</StudioButton>
+                <StudioButton type="button" variant="primary" onClick={() => setDesignOpen(false)}>Done</StudioButton>
+              </>}>
             <div className="document-design-content">
               <QuoteCoverPicker
                 value={form.design?.coverImage}
@@ -1447,9 +1451,6 @@ export default function Quotations() {
                 alt="Selected quotation cover"
                 referrerPolicy="no-referrer"
               />
-              <button className="qw-primary" onClick={preview}>
-                Preview Quote
-              </button>
             </div></OperationsModal>
           )}
         </div>

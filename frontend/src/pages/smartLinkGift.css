@@ -10,7 +10,10 @@
   min-height: 100vh;
   min-height: 100dvh;
   overflow: clip;
-  padding: max(16px, env(safe-area-inset-top)) var(--sl-gutter) max(36px, 8svh, env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top, 0px))
+    max(var(--sl-gutter), env(safe-area-inset-right, 0px))
+    calc(clamp(18px, 4svh, 36px) + env(safe-area-inset-bottom, 0px))
+    max(var(--sl-gutter), env(safe-area-inset-left, 0px));
   background: radial-gradient(ellipse at 50% 38%, #2938a37a, transparent 57%),
     radial-gradient(ellipse at 50% 120%, #3835b3, transparent 65%), #080b25;
   color: var(--client-ink);
@@ -160,7 +163,7 @@
 
 @media (max-height: 510px) and (min-width: 540px) {
   .studio-client-radiance[data-theme] .sl-gift {
-    padding: 8px max(var(--sl-gutter), env(safe-area-inset-left), env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom));
+    padding-block: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-bottom, 0px));
     & .sl-gift-head { margin-top: 0; }
     & .sl-gift-stage {
       display: grid;
