@@ -32,14 +32,14 @@ import { quotationStatus } from '../../utils/quotationStatus';
 import { documentClientLink } from '../../utils/documentClientLink';
 import { albumPageCountError } from '../../utils/quoteAlbumOptions';
 import { quotePresetsWithDefaults } from '../../utils/quotePresets';
-import { LEGACY_DEFAULT_QUOTE_COVER, quotePreviewCover, quoteWallpapers } from '../../utils/quoteWallpapers';
+import { DEFAULT_QUOTE_WALLPAPER, defaultDocumentCover, quotePreviewCover, quoteWallpapers } from '../../utils/quoteWallpapers';
 import { removeQuoteItem, restoreQuoteItem } from '../utils/quoteItemUndo';
 import { buildQuotationRegister, formatQuoteDay, quoteDateOnly, QUOTATION_STATUSES } from '../utils/quotationRegister';
 import { formatStudioDate } from '../../utils/studioTime';
 import {useOfflineDraft,OfflineDraftStatus} from '../../offline/OfflineDrafts';
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import {
-  Save, Send, Mail, Link2, Palette, CalendarDays, Ellipsis, Share,
+  Save, Send, Mail, Link2, ReceiptText, Palette, CalendarDays, Ellipsis, Share,
   Plus,
   ArrowLeft,
   X,
@@ -73,15 +73,6 @@ import { WorkspaceActionMenu } from "../components/operations/WorkspaceActionMen
 import QuotationRegister from "./QuotationRegister";
 import "./documentRegister.css";
 import "./quotationEditorHeader.css";
-const covers = [
-  ['Classic banner', '/assets/quote-wallpapers/classic-banner.webp'],
-  ['Wedding', '/assets/services/wedding.jpg'],
-  ['Pre-wedding', '/assets/services/pre_wedding.jpg'],
-  ['Engagement', '/assets/services/engagement.jpg'],
-  ['Haldi', '/assets/services/haldi.jpg'],
-  ['Studio wedding', '/assets/studio-wedding.webp'],
-  ['Studio pre-wedding', '/assets/studio-pre-wedding.webp'],
-].map(([title, cover]) => ({ title, cover }));
 const itemDescriptionLimit = 4000;
 const blankItem = () => ({
   title: "Photography coverage",
@@ -121,7 +112,7 @@ const defaultForm = (settings) => ({
   reminderDays: [3, 7, 14, 21, 30],
   ...quotationDefaults(settings),
   design: {
-    coverImage: settings.coverImage || LEGACY_DEFAULT_QUOTE_COVER,
+    coverImage: defaultDocumentCover(settings.coverImage),
     colorTheme: settings.colorTheme || "#202622",
     fontTheme: settings.fontTheme || "modern",
   },
@@ -153,7 +144,7 @@ const normalize = (q) => ({
   expiryEnabled: q.expiryEnabled !== false,
   reminderDays: q.reminderDays || [3, 7, 14, 21, 30],
   design: q.design || {
-    coverImage: LEGACY_DEFAULT_QUOTE_COVER,
+    coverImage: DEFAULT_QUOTE_WALLPAPER,
     colorTheme: "#202622",
     fontTheme: "modern",
   },
@@ -191,46 +182,37 @@ function Toggle({ label, checked, onChange, help, disabled = false }) {
 function QuoteCoverPicker({ value, onChange, onAddPhoto }) {
   const id = useId();
   const selectedCover = quotePreviewCover(value);
-  const customCover = ![...quoteWallpapers, ...covers].some(({ cover }) => cover === selectedCover);
-  const sections = [
-    { title: "Wallpapers", choices: quoteWallpapers },
-    { title: "Studio photos", choices: customCover ? [...covers, { title: "Custom photo", cover: selectedCover }] : covers },
-  ];
 
   return (
     <div className="qw-cover-picker">
       <div className="qw-cover-picker-heading">
-        <h3 id={id}>Cover image</h3>
+        <h3>Cover image</h3>
         <StudioButton type="button" icon={ImagePlus} onClick={onAddPhoto}>Add photo</StudioButton>
       </div>
-      <div className="qw-cover-choices" role="radiogroup" aria-labelledby={id}>
-        {sections.map(({ title, choices }) => (
-          <div className="qw-cover-group" key={title}>
-            <h4>{title}</h4>
-            <div className="qw-cover-options">
-              {choices.map(({ title: name, cover, thumbnail }) => (
-                <label className="qw-cover-option" key={cover}>
-                  <input
-                    className="sr-only"
-                    type="radio"
-                    name={id}
-                    value={cover}
-                    checked={selectedCover === cover}
-                    onChange={() => onChange(cover)}
-                    aria-label={name}
-                  />
-                  <span className="qw-cover-option-tile">
-                    <img src={thumbnail || cover} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-                    <span className="qw-cover-option-caption">{name}</span>
-                    {selectedCover === cover && (
-                      <span className="qw-cover-option-check" aria-hidden="true"><Check size={14} strokeWidth={2.5} /></span>
-                    )}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-        ))}
+      <div className="qw-cover-group">
+        <h4 id={id + "-wallpapers"}>Wallpapers</h4>
+        <div className="qw-cover-options" role="radiogroup" aria-labelledby={id + "-wallpapers"}>
+          {quoteWallpapers.map(({ title, cover, thumbnail }) => (
+            <label className="qw-cover-option" key={cover}>
+              <input
+                className="sr-only"
+                type="radio"
+                name={id}
+                value={cover}
+                checked={selectedCover === cover}
+                onChange={() => onChange(cover)}
+                aria-label={title}
+              />
+              <span className="qw-cover-option-tile">
+                <img src={thumbnail} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                <span className="qw-cover-option-caption">{title}</span>
+                {selectedCover === cover && (
+                  <span className="qw-cover-option-check" aria-hidden="true"><Check size={14} strokeWidth={2.5} /></span>
+                )}
+              </span>
+            </label>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -1340,7 +1322,7 @@ export default function Quotations() {
               </section>
               <aside className="qw-settings document-editor-sidebar quote-builder-rail" aria-label={phoneEditor ? "Quote summary" : "Quote summary and settings"}>
                 <section className="document-builder-summary" aria-labelledby="quote-summary-heading">
-                  <h2 id="quote-summary-heading" ref={summaryHeading} tabIndex={-1}>Quote summary</h2>
+                  <h2 id="quote-summary-heading" ref={summaryHeading} tabIndex={-1}><ReceiptText className="document-section-icon" size={19} aria-hidden="true" />Quote summary</h2>
                   <DocumentBuilderTotals
                     documentName="Quote" formatMoney={rupees}
                     subtotal={subtotal} discount={discountPaise} tax={tax} taxRateBps={form.taxRateBps} total={total}

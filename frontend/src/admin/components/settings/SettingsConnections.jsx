@@ -29,22 +29,35 @@ const openClaw = { to: assistantsPath, title: 'OpenClaw', copy: 'Check your priv
 
 function ConnectionGroup({ title, entries, workspace }) {
   const titleId = useId();
+  const rows = entries.map(({ to, title, copy, brand, symbol, icon, tone, feature }, index) => {
+    const logo = brand ? <IntegrationLogo brand={brand} size={34} /> : <SettingsIcon id={symbol} icon={icon} tone={tone} size={34} />;
+    const label = <strong>{title}{feature && !hasFeature(workspace, feature) && <> <PlanBadge feature={feature} /></>}</strong>;
+    const arrow = <ArrowUpRight size={16} aria-hidden="true" />;
+    if (!IS_COMMERCIAL_DEPLOYMENT) return <li key={title}>
+      <Link className="settings-connection-row" to={to}>
+        {logo}
+        <span className="settings-connection-label">{label}<span>{copy}</span></span>
+        {arrow}
+      </Link>
+    </li>;
+
+    const descriptionId = `${titleId}-description-${index}`;
+    return <tr key={title}>
+      <th scope="row">
+        <Link className="settings-service-link" to={to} aria-describedby={descriptionId}>{logo}{label}</Link>
+      </th>
+      <td id={descriptionId}>{copy}</td>
+      <td>{arrow}</td>
+    </tr>;
+  });
   return <section className="settings-connection-group" aria-labelledby={titleId}>
     <h2 id={titleId}>{title}</h2>
-    <ul>
-      {entries.map(({ to, title, copy, brand, symbol, icon, tone, feature }) => (
-        <li key={title}>
-          <Link className="settings-connection-row" to={to}>
-            {brand ? <IntegrationLogo brand={brand} size={34} /> : <SettingsIcon id={symbol} icon={icon} tone={tone} size={34} />}
-            <span className="settings-connection-label">
-              <strong>{title}{feature && !hasFeature(workspace, feature) && <> <PlanBadge feature={feature} /></>}</strong>
-              <span>{copy}</span>
-            </span>
-            <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
-        </li>
-      ))}
-    </ul>
+    {IS_COMMERCIAL_DEPLOYMENT ? <table className="settings-connections-table" aria-labelledby={titleId}>
+      <thead>
+        <tr><th scope="col">Service</th><th scope="col">Description</th><th scope="col">Open</th></tr>
+      </thead>
+      <tbody>{rows}</tbody>
+    </table> : <ul>{rows}</ul>}
   </section>;
 }
 

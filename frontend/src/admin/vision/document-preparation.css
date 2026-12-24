@@ -1,0 +1,305 @@
+/* The preparation workspace only. Saved views and client documents have their own layout. */
+@media screen {
+  html:not([data-studio-design=vision]) .document-section-icon { display: none; }
+
+  html[data-studio-design=vision] #sx-workspace-shell {
+    & #studio-main:has(> .invoice-polished-editor) {
+      padding-inline: 0;
+    }
+
+    & .document-editor-shell:is(.quote-builder, .invoice-polished-editor) {
+      --prep-tint: color-mix(in srgb, var(--vision-blue) 11%, var(--vision-surface));
+      --prep-rule: 1px solid var(--vision-line);
+      --prep-space: clamp(16px, 1.6vw, 24px);
+      --prep-radius: 12px;
+      color: var(--vision-text);
+      background: var(--vision-canvas);
+
+      & > .document-editor-header {
+        background: var(--vision-surface);
+        border-bottom: var(--prep-rule);
+      }
+      & .document-editor-back {
+        background: var(--vision-field);
+        border: var(--prep-rule);
+        border-radius: var(--prep-radius);
+      }
+      & .document-editor-back:hover { color: var(--vision-link); }
+      & .document-status-chip {
+        background: var(--prep-tint);
+        color: var(--vision-link);
+        padding: 3px 10px;
+        border-radius: 10px;
+        font-weight: 650;
+      }
+      & .document-editor-actions .studio-button[data-variant=primary] {
+        text-transform: none;
+        font-size: var(--document-copy-size) !important;
+        &:enabled {
+          background: color-mix(in srgb, var(--vision-blue) 91%, black) !important;
+        }
+      }
+
+      /* Keep the editor and the summary on the same baseline. The quote scrolls
+         inside its column, while the invoice header measures its sticky offset. */
+      @media (min-width: 769px) {
+        & > :is(.invoice-editor-body, .qw-editor) {
+          background-image: linear-gradient(var(--vision-canvas), color-mix(in srgb, var(--vision-canvas) 70%, transparent)), var(--vision-sky);
+        }
+        & :is(.qw-editor-scroll, .invoice-editor-content, .document-editor-sidebar) {
+          border: var(--prep-rule);
+          border-radius: 16px;
+          background: var(--vision-panel), var(--vision-surface);
+        }
+        & .qw-editor-scroll > .qw-paper { background: transparent; }
+        & :is(.qw-editor-scroll > .qw-paper, .invoice-editor-content) {
+          padding-block-start: 12px;
+        }
+        & :is(.document-editor-sidebar, .qw-editor-scroll) {
+          scrollbar-width: thin;
+          scrollbar-color: var(--vision-outline) transparent;
+        }
+      }
+
+      & :is(.qw-editor-scroll > .qw-paper, .invoice-editor-content) {
+        row-gap: var(--prep-space);
+      }
+      & .document-editor-panel + .document-editor-panel {
+        border-block-start: var(--prep-rule);
+        padding-block-start: var(--prep-space);
+      }
+      & .document-section-icon {
+        display: inline-block;
+        flex-shrink: 0;
+        margin-inline-end: 9px;
+        vertical-align: -.16em;
+        stroke-width: 1.85;
+        color: var(--vision-link);
+      }
+      & :is(.quote-builder-items-heading, .invoice-items-heading) {
+        margin-block-end: 12px;
+      }
+      & :is(.quote-builder-items-heading, .invoice-items-heading) > button {
+        padding: 0 14px;
+        min-height: 44px;
+        background: var(--prep-tint) !important;
+        color: var(--vision-link);
+        font-size: var(--document-copy-size);
+        font-weight: 650;
+      }
+      & :is(.quote-builder-items-heading, .invoice-items-heading) > button .studio-button-content {
+        padding: 0;
+        background: transparent;
+      }
+      & .qw-item-count {
+        background: var(--vision-selected);
+        color: var(--vision-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      & :is(input, textarea)::placeholder { opacity: 1; }
+      & .document-title-edit { color: var(--vision-link); }
+      & .invoice-issuer-panel .invoice-business-identity {
+        margin: 0;
+        padding: 0;
+      }
+      & .invoice-business-identity img { border-radius: 10px; }
+      & .invoice-issuer-edit {
+        position: relative;
+        flex: 0 0 48px;
+        width: 48px;
+        height: 48px;
+        align-items: flex-start;
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+      }
+      & .invoice-issuer-panel .invoice-issuer-edit img {
+        flex: none;
+        width: 40px;
+        height: 40px;
+      }
+      & .invoice-issuer-edit svg {
+        position: absolute;
+        inset: auto 0 0 auto;
+        width: 22px;
+        height: 22px;
+        padding: 4px;
+        border-radius: 50%;
+        border: var(--prep-rule);
+        background: var(--vision-field);
+        color: var(--vision-link);
+      }
+      & .quote-builder-context dd { margin-block-start: 3px; }
+      & :is(.document-title-panel, .invoice-content-fields, .document-settings-group, .quote-album-field)
+        :is(input:not([type=checkbox],[type=radio],[type=range]), textarea, select, .studio-select-trigger):not([aria-invalid=true]) {
+        background-color: var(--vision-field);
+        border: 1px solid var(--vision-outline);
+        border-radius: var(--prep-radius);
+      }
+
+      /* Title and description share one outline. Retain a separate keyboard focus
+         target and autosizing for each field, including the menu inside short rows. */
+      & .document-item + .document-item {
+        border-top: var(--prep-rule);
+        margin-top: 16px;
+        padding-top: 16px;
+      }
+      & .document-item .document-item-copy {
+        background: var(--vision-field);
+        border: 1px solid var(--vision-outline);
+        border-radius: var(--prep-radius);
+      }
+      & .document-item-copy textarea.studio-input:not([aria-invalid=true]) {
+        border: none !important;
+        background: transparent !important;
+        border-radius: var(--prep-radius) var(--prep-radius) 0 0 !important;
+        padding-block: 10px;
+      }
+      & .document-item-copy textarea.document-item-description:not([aria-invalid=true]) {
+        border-block-start: var(--prep-rule) !important;
+        border-radius: 0 0 var(--prep-radius) var(--prep-radius) !important;
+        font-weight: 400;
+      }
+      & .document-item-copy textarea:focus-visible { outline-offset: -1px !important; }
+      & .document-item .document-item-label {
+        color: var(--vision-muted);
+        font-weight: 550;
+      }
+      & .document-item .document-item-amount strong { font-weight: 700; }
+      & .document-item .document-item-menu > button { color: var(--vision-link); }
+      & .document-item :is(.document-item-price, .document-item-quantity) input {
+        border-radius: var(--prep-radius) !important;
+      }
+      & .quote-requirements-trigger > button { color: var(--vision-link); }
+      & .quote-deliverables-options {
+        gap: 6px 12px;
+      }
+      & .quote-deliverables-options > label {
+        min-height: 44px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        padding-inline: 8px;
+      }
+      & .quote-deliverables-options > label:has(input:checked) {
+        background: var(--prep-tint);
+        border-color: color-mix(in srgb, var(--vision-blue) 42%, transparent);
+      }
+      & .quote-deliverables-count { color: var(--vision-link); }
+      & .quote-deliverables-options label:has(input:disabled) { cursor: default; opacity: .65; }
+      @media (forced-colors: none) {
+        & .quote-deliverables-options input[type=checkbox] {
+          appearance: none;
+          border: 1px solid var(--vision-muted);
+          border-radius: 25%;
+          background: var(--vision-field);
+          display: grid;
+          place-items: center;
+          cursor: inherit;
+        }
+        & .quote-deliverables-options input[type=checkbox]:checked {
+          background: var(--vision-blue);
+          border-color: var(--vision-blue);
+        }
+        & .quote-deliverables-options input[type=checkbox]:checked::after {
+          content: "";
+          width: 6px;
+          height: 10px;
+          margin-block-end: 2px;
+          border: solid var(--vision-on-blue);
+          border-width: 0 2px 2px 0;
+          transform: rotate(45deg);
+        }
+      }
+
+      /* One ledger, with shared number alignment and a distinct settings section. */
+      & .document-builder-summary {
+        gap: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      & .document-builder-totals dt { color: var(--vision-muted); }
+      & .document-builder-totals dd { font-weight: 650; }
+      & .document-adjustments {
+        gap: 8px;
+        margin: 0;
+      }
+      & .document-adjustments > button {
+        flex: 1 1 auto;
+        justify-content: center;
+        padding-inline: 8px;
+        min-height: 44px;
+        background: var(--vision-field);
+        border: var(--prep-rule);
+        color: var(--vision-link);
+        font-weight: 600;
+      }
+      & .document-builder-total {
+        background: var(--prep-tint);
+        padding: 14px 16px;
+      }
+      & .document-builder-total output {
+        font-weight: 700;
+        letter-spacing: -.025em;
+      }
+      & .invoice-builder-sharing {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: space-between;
+      }
+      & .invoice-builder-sharing h3 {
+        margin: 0;
+        font-size: var(--document-copy-size);
+      }
+      & .invoice-builder-sharing > button { min-height: 44px; }
+      & .document-builder-summary + .document-builder-settings {
+        border-top: var(--prep-rule);
+        padding-block-start: var(--prep-space);
+      }
+      & .document-settings-group + .document-settings-group {
+        border-top: var(--prep-rule);
+        padding-top: 16px;
+      }
+      @media (hover: hover) {
+        & :is(.invoice-items-heading, .quote-builder-items-heading, .document-adjustments) > button:enabled:hover,
+        & .quote-deliverables-options > label:has(input:enabled):hover {
+          background: color-mix(in srgb, var(--vision-blue) 17%, var(--vision-surface)) !important;
+          text-decoration: none;
+        }
+      }
+
+      @media (max-width: 768px) {
+        & > .document-editor-header { padding-block-end: 8px; }
+        & .document-running-total {
+          background: var(--vision-field);
+          border: var(--prep-rule);
+          border-radius: var(--prep-radius);
+        }
+        & .document-running-total :is(svg, strong) { color: var(--vision-link); }
+        & .document-item { scroll-margin-block: 16px; }
+        & .document-builder-summary { border-top: var(--prep-rule); }
+        & > .document-editor-dock {
+          border-top: var(--prep-rule);
+          background: var(--vision-surface);
+          padding-block: 8px calc(8px + env(safe-area-inset-bottom, 0px));
+        }
+        & .document-editor-dock > .document-editor-actions {
+          padding: 0;
+          background: transparent;
+          font-size: max(12px, calc(.9375rem * var(--sx-screen-type-scale, 1)));
+        }
+        & .document-editor-dock .document-editor-actions :is([data-document-action], .document-actions-menu > button) {
+          font-size: inherit !important;
+        }
+        & .document-editor-dock .document-editor-actions .studio-button:not([data-variant=primary]) {
+          background: transparent !important;
+          border-color: transparent !important;
+        }
+        & .document-editor-dock .studio-button:not([data-variant=primary]):is(:active,[aria-expanded=true]) {
+          background: var(--prep-tint) !important;
+        }
+      }
+    }
+  }
+}

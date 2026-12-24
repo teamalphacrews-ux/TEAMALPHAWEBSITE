@@ -1,4 +1,5 @@
 import { ArrowUpRight, ChevronDown, ChevronRight, UsersRound } from 'lucide-react';
+import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import './calendarInsights.css';
@@ -25,6 +26,9 @@ export default function CalendarInsights({
         <div><dt>Upcoming in studio</dt><dd>{upcomingCount}</dd></div>
       </dl>
     </div>
+    {IS_COMMERCIAL_DEPLOYMENT && monthLoad.peak > 0 && <div className="vision-event-chart" aria-hidden="true">
+      {monthLoad.days.map(day => <span key={day.key} style={{ height: (day.count / monthLoad.peak * 100) + '%' }} />)}
+    </div>}
     {scheduledDays.length > 0 && <details className="calendar-overview-details">
       <summary><span>{scheduledDays.length} scheduled {scheduledDays.length === 1 ? 'day' : 'days'} this month</span><ChevronDown size={16} aria-hidden="true" /></summary>
       <ul className="calendar-overview-days">

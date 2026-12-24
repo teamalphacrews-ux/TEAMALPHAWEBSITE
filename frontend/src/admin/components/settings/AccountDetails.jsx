@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { LogOut, Save, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { isWorkspaceSession, roleLabel, saasRequest, safeDate, workspaceId } from '../../../saas/api';
-import { SAAS_RELEASE_ENABLED } from '../../../saas/release';
+import { IS_COMMERCIAL_DEPLOYMENT, SAAS_RELEASE_ENABLED } from '../../../saas/release';
 import { sessionIdentity } from '../../../utils/authSession';
 import StudioButton from '../common/StudioButton';
 import { OperationsError, OperationsLoading, OperationsModal } from '../operations/OperationsUI';
@@ -246,11 +246,21 @@ function AccountPanel({ identity, user, token, disabled }) {
         <div><dt>Sign-in method</dt><dd>{providers[account.provider]}</dd></div>
         <div><dt>Member since</dt><dd>{safeDate(account.createdAt)}</dd></div>
       </dl>
-      <ul className="account-studios" aria-label="Your studios">
+      {IS_COMMERCIAL_DEPLOYMENT ? <table className="account-studios-table" aria-label="Your studios">
+        <thead>
+          <tr><th scope="col">Studio</th><th scope="col">Role</th></tr>
+        </thead>
+        <tbody>
+          {account.studios.map(studio => <tr key={studio.id}>
+            <th scope="row"><bdi>{studio.name}</bdi></th>
+            <td>{roleLabel(studio.role)}</td>
+          </tr>)}
+        </tbody>
+      </table> : <ul className="account-studios" aria-label="Your studios">
         {account.studios.map(studio => <li key={studio.id}>
           <strong dir="auto">{studio.name}</strong><span>{roleLabel(studio.role)}</span>
         </li>)}
-      </ul>
+      </ul>}
     </section>
     <section className="account-details-panel account-delete" aria-labelledby={id + '-delete'}>
       <div><h2 id={id + '-delete'}>Delete account permanently</h2>

@@ -1,0 +1,88 @@
+@media screen {
+  html[data-studio-design=vision] #sx-workspace-shell #studio-main {
+    & :is(.settings-grouped-rows,.settings-rail,.settings-group,.calendar-overview,.vision-next-events,.scheduling-connection,.qw-list-panel,.enquiry-summary,.ops-metric) {
+      color: var(--vision-text);
+      background: var(--vision-panel) !important;
+      box-shadow: var(--vision-shadow) !important;
+      border-radius: 20px !important;
+      border: none !important;
+    }
+    & .settings-symbol, & .ops-metric-icon {
+      --ribbon-start: var(--vision-on-blue) !important;
+      --ribbon-end: var(--vision-on-blue) !important;
+      background: var(--vision-blue) !important;
+      color: var(--vision-on-blue) !important;
+      box-shadow: none !important; border: 0 !important; border-radius: 12px !important;
+    }
+    & .settings-directory-link.is-compact:not(.is-current) .settings-symbol {
+      --ribbon-start: var(--vision-text) !important;
+      --ribbon-end: var(--vision-text) !important;
+      color: var(--vision-text) !important;
+      background: transparent !important;
+    }
+    & .settings-display-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+    & .settings-display-option { border-radius: 15px; color: var(--vision-text); background: var(--vision-field); }
+    & .settings-display-option:has(input:checked) { box-shadow: inset 0 0 0 1px var(--vision-blue); background: var(--vision-selected); }
+    & [data-studio-palette-preview=default] {
+      --palette-accent: #0075ff !important; --palette-on-accent: #fff !important;
+      --palette-gradient: linear-gradient(#0075ff,#0075ff) !important;
+    }
+    & [data-section-selector=pill] > .sx-section-selection { border-radius: 12px; background: var(--vision-blue) !important; box-shadow: none; }
+    & [data-section-selector=pill]:has(.sx-section-selection:not([hidden])) > button[aria-pressed=true] { color: var(--vision-on-blue) !important; }
+    & :is(.settings-display-check,.settings-disclosure-chevron) { color: var(--vision-link); }
+    & .calendar-month-grid { border: 0; border-radius: 0; }
+    & .calendar-month-cell:not([data-selected]), & .calendar-weekday { background: transparent; }
+    & .calendar-month-cell[data-selected] { background: color-mix(in srgb,var(--vision-blue) 14%,transparent); }
+    & .calendar-month-grid > :nth-child(7n) { border-inline-end: none; }
+    & .calendar-date-control { justify-content: center; font-weight: 500; }
+    & .calendar-date-control[aria-pressed=true] > span { background: var(--vision-blue); color: var(--vision-on-blue); }
+    & .calendar-weekday { color: var(--vision-text); }
+    & :is(.calendar-cell-event,.sx-week-booking) {
+      --event-bg: var(--vision-blue);
+      --event-ink: var(--vision-on-blue);
+      background: var(--event-bg); border: none; border-radius: 9px;
+      color: var(--event-ink); font-weight: 700;
+    }
+    & .calendar-cell-event { min-height: 27px; }
+    & .sx-week-booking :is(small,span,strong) { color: inherit; }
+    & [data-event-type=Wedding] { --event-bg: #5134ed; --event-ink: white; }
+    & [data-event-type=Pre-Wedding] { --event-bg: #ffb547; --event-ink: #39220a; }
+    & [data-event-type=Birthday] { --event-bg: #e31a1a; --event-ink: white; }
+    & [data-event-type=Engagement] { --event-bg: #01b574; --event-ink: #001c11; }
+    & .vision-month { display: grid; gap: 24px; grid-template-columns: minmax(0,1fr); align-items: start; }
+    & .vision-month .calendar-widgets { display: grid; gap: 24px; min-width: 0; }
+    & .vision-month :is(.calendar-overview,.vision-next-events) { padding: clamp(16px,1.6vw,24px); margin: 0; }
+    & .calendar-register-body { display: contents; }
+    & .calendar-register-body > .calendar-widgets { display: contents; }
+    & .calendar-register-body .calendar-overview { padding: 20px; }
+    & .vision-month .calendar-overview-summary { flex-direction: column; align-items: flex-start; }
+    & .vision-month .calendar-overview-totals { flex-wrap: wrap; }
+    & .vision-month .calendar-overview h2, & .vision-next-events h2 {
+      font-size: 18px; font-weight: 700; color: var(--vision-text); margin: 0 0 14px;
+    }
+    & .vision-next-events button {
+      background: none; border: 0; color: inherit; text-align: start; width: 100%; padding: 10px 0;
+      display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 14px; align-items: center; cursor: pointer; border-radius: 12px;
+    }
+    & .vision-next-events button:hover { background: var(--vision-selected); }
+    & .vision-next-events button > span:first-child {
+      width: 44px; height: 44px; display: grid; place-items: center;
+      background: var(--vision-blue); color: var(--vision-on-blue); border-radius: 12px;
+    }
+    & .vision-next-events :is(strong,small) { display: block; overflow-wrap: anywhere; }
+    & .vision-next-events small { color: var(--vision-muted); margin-top: 4px; font-size: 13px; line-height: 1.5; }
+    & .vision-event-chart { display: flex; gap: 1.4%; align-items: end; height: 78px; margin: 8px 0; }
+    & .vision-event-chart span { flex: 1; min-height: 3px; border-radius: 8px 8px 0 0; background: var(--vision-blue); }
+  }
+}
+@media screen and (min-width: 1300px) {
+  html[data-studio-design=vision] #sx-workspace-shell #studio-main .vision-month {
+    grid-template-columns: minmax(0,2.05fr) minmax(290px,1fr);
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html[data-studio-design=vision][data-studio-motion=standard] .vision-event-chart span {
+    transform-origin: bottom; animation: studio-event-arrival .48s ease-out both;
+  }
+}
+@keyframes studio-event-arrival { from { transform: scaleY(.05); } to { transform: scaleY(1); } }

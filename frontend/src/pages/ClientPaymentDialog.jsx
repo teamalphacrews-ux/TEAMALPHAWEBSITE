@@ -96,8 +96,11 @@ export default function ClientPaymentDialog({
     };
   }, [close, isGatewayOpen]);
   useEffect(() => {
-    if (checkout.status && !busy && !pending) titleRef.current?.focus();
-  }, [checkout.status, busy, pending]);
+    // Crediting a transfer or returning to options removes the focused button.
+    if (!busy && !pending && (checkout.status || document.activeElement === document.body)) {
+      titleRef.current?.focus();
+    }
+  }, [checkout.status, busy, pending, credited]);
   useEffect(() => { if (manual) { manualRef.current?.focus(); manualRef.current?.select(); } }, [manual]);
   const copy = async label => {
     const text = copyValues[label];

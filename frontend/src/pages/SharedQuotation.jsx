@@ -62,6 +62,7 @@ export default function SharedQuotation() {
     request
       .then((q) => {
         if (active) {
+          setNow(Date.now());
           setData({ ...q, requestKey: key });
           setError("");
         }
@@ -78,15 +79,16 @@ export default function SharedQuotation() {
     };
   }, [token, id, key, preview]);
   useEffect(() => {
+    if (!quote?.expiresAt || quote.expiryEnabled === false || quote.status !== 'Sent') return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [quote?.expiresAt, quote?.expiryEnabled, quote?.status]);
   const expired =
     quote &&
-    quote.status !== "Accepted" &&
+    (quote.status === "Expired" || (quote.status !== "Accepted" &&
     quote.expiryEnabled !== false &&
     quote.expiresAt &&
-    now >= Date.parse(quote.expiresAt);
+    now >= Date.parse(quote.expiresAt)));
   const accept = async () => {
     if (preview || busy || expired) return;
     setBusy(true);
@@ -156,10 +158,13 @@ export default function SharedQuotation() {
           {IS_COMMERCIAL_DEPLOYMENT && <StudioProductBrand tone={preview ? "light" : "inverse"} />}
           <h1>Your quotation</h1>
           <p role={error ? "alert" : "status"}>{error || "Loading your quote…"}</p>
+          {error && !preview && IS_COMMERCIAL_DEPLOYMENT && (
+            <button type="button" onClick={() => window.location.reload()}>Try again</button>
+          )}
         </main>
       ) : (
         <>
-          <header className="sq-hero" style={quoteWallpaperStyle(quote.design?.coverImage)}>
+          <header className="sq-hero" style={preview || !IS_COMMERCIAL_DEPLOYMENT ? quoteWallpaperStyle(quote.design?.coverImage) : undefined}>
             <div className="sq-hero-brand">
               <img src={resolveStudioImage(quote.studio.logoUrl || TEAM_ALPHA_LOGO, API_BASE_URL)} alt="" />
               <strong>{quote.studio.name}</strong>

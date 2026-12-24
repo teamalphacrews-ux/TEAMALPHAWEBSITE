@@ -1,6 +1,6 @@
 @media screen {
   .shared-quotation.studio-client-glass:has(> .sq-smart-link-state) {
-    background: #09090a;
+    background: radial-gradient(ellipse at 80% 100%, #283598, transparent 65%), #060b25;
   }
 
   .shared-quotation.studio-client-glass > .sq-smart-link-state {
@@ -13,7 +13,17 @@
     margin: 0 auto;
     padding: 40px clamp(24px, 6vw, 64px);
     color: #f8f6f2;
-    font-family: Urbanist, system-ui, sans-serif;
+    font-family: "Plus Jakarta Display", system-ui, sans-serif;
+  }
+
+  .sq-smart-link-state button {
+    background: #066bec;
+    color: white;
+    border-radius: 12px;
+    border: none;
+    padding: 12px 24px;
+    font: 600 15px/1.5 "Plus Jakarta Display", system-ui, sans-serif;
+    cursor: pointer;
   }
 
   .sq-smart-link-state .studio-x-brand-art { width: 128px; margin-bottom: 10px; }
@@ -21,7 +31,7 @@
   .shared-quotation.studio-client-glass .sq-smart-link-state h1 {
     margin: 0;
     color: inherit;
-    font: 600 clamp(38px, 6vw, 58px)/1.02 Urbanist, system-ui, sans-serif;
+    font: 600 clamp(38px, 6vw, 58px)/1.02 "Plus Jakarta Display", system-ui, sans-serif;
     letter-spacing: -.045em;
   }
 
@@ -29,7 +39,7 @@
     margin: 0;
     padding: 0;
     background: transparent;
-    color: #e1d9cf;
+    color: #b7c4eb;
     font-size: 17px;
     line-height: 1.55;
   }
@@ -44,18 +54,18 @@
   }
 
   .client-project.studio-client-glass :is(.sq-document-header, .invoice-paper-tools) button {
-    background: #f7f6f3;
-    border-color: #ccc8c2;
-    color: #34312f;
+    background: #f2f6ff;
+    border-color: #cddbf0;
+    color: #16233e;
   }
 
   .client-project.studio-client-glass :is(.sq-document-header, .invoice-paper-tools) button:is(:hover, :focus-visible) {
-    background: #fff1da;
-    border-color: #885c26;
-    color: #4e3010;
+    background: #e2edff;
+    border-color: #0967db;
+    color: #044ca2;
   }
 
   .client-project.studio-client-glass :is(.sq-document-header, .invoice-paper-tools) button:focus-visible {
-    outline-color: #885c26;
+    outline-color: #0967db;
   }
 }

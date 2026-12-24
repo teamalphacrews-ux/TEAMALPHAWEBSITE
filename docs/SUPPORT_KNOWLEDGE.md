@@ -426,6 +426,7 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/admin/components/overview/OverviewDaySchedule.jsx | 562a34889881
 ../frontend/src/admin/components/projects/ProjectOperations.jsx | 36457a99871d, f8ce7fc5a4a7
 ../frontend/src/admin/components/settings/SecurityRecoveryPanel.jsx | 1513dfc18305, 611769136e18, 790093bed116, f7daec26df21
+../frontend/src/admin/components/settings/SettingsDashboard.jsx | 33e3b2e7b2f1
 ../frontend/src/admin/components/settings/SettingsEditor.jsx | 12c1a1a32da0, 8bd646a508d0, a29630d34aa6, a6fae405cc12, acb8af391864
 ../frontend/src/admin/components/settings/WorkspaceBackupPanel.jsx | 2a4a1a58f9c4, f43c51dbe859
 ../frontend/src/admin/components/studio/StudioLeadDetails.jsx | 462a3c32aa36, 84bf5d0c80e6, 888825b32531

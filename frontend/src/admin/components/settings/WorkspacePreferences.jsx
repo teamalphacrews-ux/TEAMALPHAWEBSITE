@@ -1,7 +1,8 @@
 import StudioSelect from '../common/StudioSelect';
 import StudioButton from '../common/StudioButton';
 import { createElement, useId, useState } from 'react';
-import { Sun, Moon, Monitor, SlidersHorizontal, RotateCcw, Check, Cloud, RefreshCw } from 'lucide-react';
+import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
+import { Layers3, Sun, Moon, Monitor, SlidersHorizontal, RotateCcw, Check, Cloud, RefreshCw } from 'lucide-react';
 import { useStudioPreferences } from '../common/StudioPreferences';
 import OverviewCustomizerDialog from '../common/OverviewCustomizerDialog';
 import { SettingsToggle } from './SettingsEditor';
@@ -13,8 +14,9 @@ import WorkspaceColorThemes from './WorkspaceColorThemes';
 import './WorkspacePreferences.css';
 
 const themes = [
-  { value: 'light', label: 'Daylight', description: 'Light workspace surfaces', icon: Sun },
+  { value: 'light', label: IS_COMMERCIAL_DEPLOYMENT ? 'Day mode' : 'Daylight', description: 'White workspace surfaces', icon: Sun },
   { value: 'dark', label: 'Dark mode', description: 'Black workspace background', icon: Moon },
+  ...(IS_COMMERCIAL_DEPLOYMENT ? [{ value: 'vision', label: 'Default mode', description: 'Navy and indigo', icon: Layers3 }] : []),
   { value: 'system', label: 'Device setting', description: 'Follows your device appearance', icon: Monitor },
 ];
 const syncMessages = {
@@ -99,7 +101,7 @@ export default function WorkspacePreferences() {
       <div className="settings-pref-row"><div><p>{preferences.visibleCards.length} of {OVERVIEW_CARDS.length} cards visible. Show, hide or reorder your overview cards.</p></div><button type="button" className="studio-button" onClick={() => setCustomizing(true)}><SlidersHorizontal size={16} />Customize overview</button></div>
     </SettingsGroup>
     <SettingsGroup className="settings-pref-section settings-pref-reset" title="Reset preferences" description="Restore the default personal workspace.">
-      <div className="settings-pref-row"><div><p>Restore Daylight mode, English, India region, default display formats and notification preferences, the Overview start page and all default cards. Studio settings and records are kept.</p></div><button type="button" className="studio-button" onClick={() => { setConfirmReset(true); setNotice(''); }}><RotateCcw size={15} />Reset personal preferences</button></div>
+      <div className="settings-pref-row"><div><p>Restore {IS_COMMERCIAL_DEPLOYMENT ? 'Default' : 'Daylight'} mode, English, India region, default display formats and notification preferences, the Overview start page and all default cards. Studio settings and records are kept.</p></div><button type="button" className="studio-button" onClick={() => { setConfirmReset(true); setNotice(''); }}><RotateCcw size={15} />Reset personal preferences</button></div>
       {confirmReset && <div className="settings-pref-confirm" role="group" aria-label="Confirm preference reset"><p>Reset your personal workspace preferences?</p><div><button type="button" className="studio-button" onClick={() => setConfirmReset(false)}>Cancel</button><button type="button" className="studio-button primary" onClick={() => { resetPreferences(); setConfirmReset(false); setNotice('Default personal preferences applied.'); }}>Reset preferences</button></div></div>}
       {notice && <p className="settings-pref-notice" role="status">{notice}</p>}
     </SettingsGroup>

@@ -574,7 +574,7 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
   margin-top: -6px;
   background: white;
   border-radius: 9px;
-  font: 800 clamp(12px, 3.2vw, 15px)/1.15 system-ui, sans-serif;
+  font: 800 clamp(12px, 3.2vw, 15px)/1.15 var(--studio-font, system-ui, sans-serif);
   letter-spacing: -.03em;
 }
 .tc-body .tc-sticker strong { font-size: 18px; }
@@ -616,4 +616,58 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
   .tc-title p svg { display: none; }
   .tc-title p { font-size: 12px; }
   .tc-title h2 { font-size: 16px; }
+}
+
+/* Keep the people and reply hues independent of the workspace accent. */
+@media screen {
+  html[data-studio-design=vision] .tc-shell {
+    --tc-well: var(--vision-field);
+    --tc-thread: var(--vision-field);
+    --tc-incoming: var(--vision-surface);
+    --tc-outgoing: color-mix(in srgb, var(--vision-blue) 17%, var(--vision-surface));
+    --tc-tint: color-mix(in srgb, var(--vision-blue) 13%, var(--vision-surface));
+    --studio-danger-ink: var(--vision-danger);
+    background: var(--vision-panel);
+    box-shadow: var(--vision-shadow);
+  }
+  html[data-studio-design=vision][data-studio-appearance=dark] .tc-shell {
+    --tc-thread: var(--vision-surface);
+    --tc-incoming: var(--vision-selected);
+    --tc-outgoing: color-mix(in srgb, var(--vision-blue) 23%, var(--vision-surface));
+  }
+  html[data-studio-design=vision] .tc-shell .tc-directory,
+  html[data-studio-design=vision] .tc-shell[data-phone=false] .tc-conversation {
+    background: transparent;
+  }
+  html[data-studio-design=vision] .tc-shell .tc-search {
+    border-color: var(--vision-line);
+    background: var(--vision-field);
+    border-radius: 15px;
+  }
+  html[data-studio-design=vision] .tc-shell .tc-tabs button[aria-pressed=true],
+  html[data-studio-design=vision] .tc-shell .tc-room[aria-current] .tc-symbol {
+    background: var(--vision-blue);
+    color: var(--vision-on-blue);
+    box-shadow: none;
+  }
+  html[data-studio-design=vision] .tc-shell .tc-tabs button[aria-pressed=true] .tc-count {
+    background: var(--vision-surface);
+    color: var(--vision-link);
+  }
+  html[data-studio-design=vision] .tc-shell[data-phone=false] .tc-write {
+    background: var(--vision-menu);
+    border-color: var(--vision-line);
+  }
+  html[data-studio-design=vision] .tc-shell[data-phone=false] .tc-write:focus-within {
+    border-color: var(--vision-focus);
+  }
+  /* Chat dialogs render in a portal, outside the thread. */
+  html[data-studio-design=vision] .studio-modal-overlay:is(
+    .tc-call, .tc-sheet, .tc-media-dialog, .tc-media-viewer, .tc-emoji-dialog,
+    .tc-poll-dialog, .sx-meeting-dialog, :has(.tc-choices, #tc-change-form)
+  ) > .studio-modal.ops-modal {
+    --studio-danger-ink: var(--vision-danger);
+    --studio-success-ink: var(--vision-success);
+    background: var(--vision-menu) !important;
+  }
 }

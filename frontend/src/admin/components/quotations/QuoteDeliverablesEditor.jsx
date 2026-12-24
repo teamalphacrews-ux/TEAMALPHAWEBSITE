@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { defaultQuotePresets } from '../../../utils/quotePresets';
+import { Images } from 'lucide-react';
 import './quoteDeliverablesEditor.css';
 
 const softCopyLimit = 30;
@@ -13,9 +14,9 @@ export default function QuoteDeliverablesEditor({ value = [], onChange, classNam
 
   return (
     <section className={`quote-deliverables-editor ${className}`} aria-labelledby={headingId}>
-      <h2 id={headingId}>Client deliverables</h2>
+      <h2 id={headingId}><Images className="document-section-icon" size={19} aria-hidden="true" />Client deliverables</h2>
       <fieldset>
-        <legend>Soft copies</legend>
+        <legend>Soft copies{selected.size > 0 && <span className="quote-deliverables-count"> · {selected.size} selected</span>}</legend>
         {!options.length && <p className="studio-muted">Your studio has no soft copy presets configured.</p>}
         {atLimit && <p className="studio-muted">Up to {softCopyLimit} soft copies can be selected per quote.</p>}
         <div className="quote-deliverables-options">

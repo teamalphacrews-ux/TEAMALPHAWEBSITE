@@ -41,3 +41,27 @@ test('legacy navigation keeps Client support without a Team chat entry', () => {
   assert.equal(items.some(item => item.path === '/admin/team-chat'), false);
   assert.equal(workspacePageNames['team-chat'], undefined);
 });
+
+test('commercial sidebar and both phone dock layouts keep every permitted module reachable', () => {
+  const { commercialNavSections, workspaceMobileTabs } = navigation('commercial');
+  const owner = { role: 'admin', accountId: 'account', studioOwner: true, workspace: { id: 'studio' } };
+  const pages = user => Array.from(commercialNavSections(user, label => label))
+    .flatMap(section => Array.from(section.items, item => item.path));
+  const expected = [
+    '/admin', '/admin/crm', '/admin/contacts', '/admin/studio-projects', '/admin/post-production', '/admin/calendar',
+    '/admin/quotations', '/admin/invoices', '/admin/finance', '/admin/shoot-day', '/admin/crew',
+    '/admin/team-chat', '/admin/chats', '/admin/email', '/admin/whatsapp', '/admin/data', '/admin/offline-drafts',
+    '/admin/activity-log', '/admin/integrations', '/admin/users', '/admin/workspace',
+  ];
+  assert.deepEqual(pages(owner).sort(), expected.sort());
+  const staff = { ...owner, studioOwner: false, workspaceRole: 'staff', moduleAccess: ['teamChat', 'projects'] };
+  assert.deepEqual(pages(staff), ['/admin', '/admin/studio-projects', '/admin/team-chat']);
+  for (const user of [owner, staff]) {
+    for (const mobileTab of ['projects', 'finance']) {
+      const dock = Array.from(workspaceMobileTabs(user, mobileTab), item => item.path);
+      const more = pages(user).filter(path => !dock.includes(path));
+      assert.ok(more.includes('/admin/team-chat'));
+      assert.deepEqual([...dock, ...more].sort(), pages(user).sort());
+    }
+  }
+});

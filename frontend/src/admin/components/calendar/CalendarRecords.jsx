@@ -54,7 +54,7 @@ export function CalendarMonth({ days, month, selected, today, eventsByDay, selec
             {events.length > 0 && <small className="calendar-date-count" aria-hidden="true">{events.length}</small>}
           </button>
           {events.length > 0 && <div className="calendar-cell-events">
-            {events.slice(0, 2).map(event => <button type="button" key={event._id} className="calendar-cell-event" onClick={() => openEvent(event)}>{event.title}</button>)}
+            {events.slice(0, 2).map(event => <button type="button" key={event._id} className="calendar-cell-event" data-event-type={event.type} onClick={() => openEvent(event)}>{event.title}</button>)}
             {events.length > 2 && <button type="button" className="calendar-cell-more" onClick={() => onOpenDay(day)}>+{events.length - 2} more<span className="sr-only"> on {dateLabel(day, fullDate)}</span></button>}
           </div>}
         </div>;

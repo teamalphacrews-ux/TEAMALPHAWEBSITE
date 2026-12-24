@@ -6,7 +6,7 @@ const syncMessages = {
   loading: 'Loading your personal preferences…',
   saving: 'Saving your personal preferences…',
   frozen: 'Preference changes apply only to this session while your account is frozen.',
-  saved: 'Saved to your Studio X OS account.',
+  saved: 'Personal preferences saved to your account.',
   local: 'Saved on this device. Account sync is unavailable.',
   preview: 'Saved on this device for this sample preview.',
   memory: 'Applied for this session. Retry to save your preferences.',

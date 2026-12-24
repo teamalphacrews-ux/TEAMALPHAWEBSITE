@@ -76,7 +76,7 @@ function AgendaDay({ day, events, dateLabel, eventTime, openEvent, dense = false
     {dense ? <h4>{heading}</h4> : <h3>{heading}</h3>}
     <div className="sx-week-agenda-events">
       {events.map(event => (
-        <button className="sx-week-agenda-event" type="button" key={event._id} onClick={() => openEvent(event)}>
+        <button className="sx-week-agenda-event" data-event-type={event.type} type="button" key={event._id} onClick={() => openEvent(event)}>
           <span>
             <strong>{event.title}</strong>
             <small><span className="sx-week-agenda-time">{eventTime(event, day)}</span>{event.location && ' · ' + event.location}</small>

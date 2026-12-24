@@ -20,9 +20,10 @@ export default function WorkspaceNavIndicator({ navRef, selection }) {
       ink.hidden = false;
     };
     render(true);
-    let first = true;
-    const observer = new ResizeObserver(() => { if (first) first = false; else render(); });
+    // Fonts, lazy route CSS and user text sizes can change rows after first paint.
+    const observer = new ResizeObserver(() => render());
     observer.observe(nav);
+    nav.querySelectorAll(".sx-desk-nav-group").forEach(group => observer.observe(group));
     return () => observer.disconnect();
   }, [navRef, selection]);
   return <span ref={ref} className="sx-desk-nav-indicator" hidden aria-hidden="true" />;

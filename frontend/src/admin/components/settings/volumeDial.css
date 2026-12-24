@@ -1,0 +1,67 @@
+.sx-volume-dial {
+  width: 138px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50% 50% 24px 24px;
+  color: var(--vision-text, #17223e);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sx-volume-dial:focus-visible {
+  outline: 2px solid var(--vision-focus, #0061cc);
+  outline-offset: 5px;
+}
+
+.sx-volume-dial > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.sx-volume-dial__track { stroke: var(--vision-line, #dce3ef); }
+
+.sx-volume-dial__thumb {
+  fill: white;
+  stroke: #47689e55;
+  stroke-width: 1;
+  filter: drop-shadow(0 2px 3px #06133355);
+}
+
+.sx-volume-dial:is(:hover, :focus-visible) .sx-volume-dial__thumb { r: 8.5px; }
+.sx-volume-dial:active .sx-volume-dial__thumb { r: 9px; }
+
+.sx-volume-dial__value {
+  fill: currentColor;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.sx-volume-dial__limits {
+  fill: var(--vision-muted, #546584);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-studio-motion=reduced]) .sx-volume-dial__value {
+    animation: sx-volume-change 180ms cubic-bezier(.16, 1, .3, 1);
+  }
+}
+
+@keyframes sx-volume-change {
+  from { transform: translateY(2px); opacity: .78; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (forced-colors: active) {
+  .sx-volume-dial__track { stroke: GrayText; }
+  .sx-volume-dial__level { stroke: Highlight; }
+  .sx-volume-dial__thumb { fill: Canvas; stroke: CanvasText; filter: none; }
+  .sx-volume-dial__value, .sx-volume-dial__limits { fill: CanvasText; }
+}

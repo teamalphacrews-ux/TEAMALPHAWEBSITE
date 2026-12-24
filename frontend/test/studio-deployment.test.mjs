@@ -35,8 +35,8 @@ test('commercial HTML starts with product identity and does not preload personal
   assert.doesNotMatch(html, /team-alpha-(?:favicon|apple-touch)|The Wedding Artist|assets\/banner\//);
   assert.match(html, /name="viewport"/);
   assert.match(html, /src="\/src\/main.jsx"/);
-  assert.match(html, /rel="preload" as="font" type="font\/woff2" href="\/assets\/fonts\/manrope-latin-variable\.woff2" crossorigin="anonymous"/);
-  assert.equal((html.match(/manrope-latin-variable\.woff2/g) || []).length, 1);
+  assert.match(html, /rel="preload" as="font" type="font\/ttf" href="\/fonts\/PlusJakartaDisplay-Regular\.ttf" crossorigin="anonymous"/);
+  assert.equal((html.match(/PlusJakartaDisplay-Regular\.ttf/g) || []).length, 1);
   assert.equal((html.match(/property="og:title"/g) || []).length, 1);
   assert.equal(transformDeploymentHtml(html, { VITE_STUDIO_DEPLOYMENT: 'commercial' }), html);
 });
@@ -47,7 +47,7 @@ test('commercial font loading is local while personal typography stays independe
   assert.match(html, /font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap/);
   assert.match(html, /src:url\('\/assets\/fonts\/inter-latin-ext-variable\.woff2'\)/);
   assert.equal((html.match(/id="studio-commercial-fonts"/g) || []).length, 1);
-  assert.equal((html.match(/href="\/assets\/fonts\/inter-latin-variable\.woff2"/g) || []).length, 1);
+  assert.equal((html.match(/href="\/fonts\/vision\.css"/g) || []).length, 1);
 
   for (const path of ['inter-latin-variable.woff2', 'inter-latin-ext-variable.woff2']) {
     const bytes = readFileSync(new URL(`../public/assets/fonts/${path}`, import.meta.url));

@@ -137,17 +137,17 @@ function App() {
   const accountTheme = isAccountPage ? studioAccountTheme(location.pathname) : null;
   const phoneSignIn = useProductPhoneWidth(accountTheme === 'auth');
   const darkAccount = accountTheme === 'product-auth';
-  const darkLoading = isDocsPage || darkAccount;
+  const darkLoading = IS_COMMERCIAL_DEPLOYMENT || isDocsPage || darkAccount;
   const isStudioPage = IS_COMMERCIAL_DEPLOYMENT || location.pathname.startsWith("/studio-os") || location.pathname === "/auth" || location.pathname === '/signup' || /^\/(?:join|invite)\//.test(location.pathname) || location.pathname === "/admin" || location.pathname.startsWith("/admin/");
 
   return (
     <div className={`font-sans text-[#1C1C1C] ${darkAccount ? "bg-black" : isStudioPage ? "bg-white" : "bg-[#F7F5F2]"} min-h-screen selection:bg-black selection:text-white`}>
       {import.meta.env.DEV && <StudioPreviewNavigation />}
-      {isStudioPage && <StudioProductMetadata accountTheme={accountTheme} />}
+      {isStudioPage && <StudioProductMetadata accountTheme={IS_COMMERCIAL_DEPLOYMENT && isAccountPage ? 'vision' : accountTheme} />}
       <Toaster position="top-right" containerStyle={isStudioPage ? { top: 'calc(80px + env(safe-area-inset-top, 0px))' } : undefined} toastOptions={{ className: isStudioPage ? "studio-toast" : undefined }} />
       <Suspense
         fallback={
-          isStudioPage ? <div className="studio-product-loading" role="status" style={darkLoading ? { background: '#000', color: '#c8c8cf' } : undefined}><StudioProductBrand tone={darkLoading ? 'inverse' : 'auto'} /><p>{isDocsPage ? 'Opening guides…' : isHelpPage ? 'Opening Studio X OS…' : isAccountPage ? 'Opening your account…' : 'Opening your workspace…'}</p></div> : <div className="flex h-screen w-full items-center justify-center text-xl">Loading...</div>
+          isStudioPage ? <div className="studio-product-loading" role="status" style={darkLoading ? { background: IS_COMMERCIAL_DEPLOYMENT ? '#060b25' : '#000', color: '#c8c8cf' } : undefined}><StudioProductBrand tone={darkLoading ? 'inverse' : 'auto'} /><p>{isDocsPage ? 'Opening guides…' : isHelpPage ? 'Opening Studio X OS…' : isAccountPage ? 'Opening your account…' : 'Opening your workspace…'}</p></div> : <div className="flex h-screen w-full items-center justify-center text-xl">Loading...</div>
         }
       >
         <RoutePresence>

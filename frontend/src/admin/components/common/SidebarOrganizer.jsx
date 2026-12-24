@@ -58,7 +58,7 @@ function SidebarOrderDialog({ sections, onClose }) {
   </OperationsModal>;
 }
 
-export default function SidebarOrganizer({ sections, mobile = false }) {
+export default function SidebarOrganizer({ sections, mobile = false, label }) {
   const [open, setOpen] = useState(false);
   if (!sections.length) return null;
   return <>
@@ -67,7 +67,7 @@ export default function SidebarOrganizer({ sections, mobile = false }) {
         event.currentTarget.focus({ preventScroll: true });
         setOpen(true);
       }}>
-      <ListOrdered size={18} aria-hidden="true" /><span className={mobile ? undefined : 'studio-nav-text'}>{mobile ? 'Organize sidebar' : 'Organize'}</span>
+      <ListOrdered size={18} aria-hidden="true" /><span className={mobile ? undefined : 'studio-nav-text'}>{label ?? (mobile ? 'Organize sidebar' : 'Organize')}</span>
     </button>
     {open && <SidebarOrderDialog sections={sections} onClose={() => setOpen(false)} />}
   </>;

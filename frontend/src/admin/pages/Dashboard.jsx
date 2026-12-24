@@ -5,7 +5,7 @@ import { hasFullModuleAccess, canAccessStudioPath } from '../../utils/moduleAcce
 import { workspacePrimaryItems, workspaceNavigationGroups } from '../components/common/workspaceNavigation';
 import StudioButton from '../components/common/StudioButton';
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { Plus, ArrowUpRight, CalendarDays, MessageSquare, Folder, Clapperboard, Check, RefreshCw, ArrowRight, CircleCheck, FileText, Wallet, ChevronRight, GripVertical, X, Sparkles, ArrowDown, Undo2 } from 'lucide-react';
@@ -36,6 +36,7 @@ import './overviewReference.css';
 import './overviewPhone.css';
 import './overviewRecovery.css';
 import './overviewReflow.css';
+import './visionOverview.css';
 
 const OverviewCardGrid = lazy(() => import('../components/overview/OverviewCardGrid'));
 const API = import.meta.env.VITE_API_URL || '';
@@ -60,6 +61,8 @@ export default function Dashboard() {
   </div>;
 }
 function FullDashboard({ loginWelcome }) {
+  const outlet = useOutletContext();
+  const phoneLayout = IS_COMMERCIAL_DEPLOYMENT && Boolean(outlet?.phoneLayout);
   const { user, logout } = useAuth();
   const { preferences, toggleCard, resetCards, update } = useStudioPreferences();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -224,7 +227,7 @@ function FullDashboard({ loginWelcome }) {
           </Link>{remove(metric.id, metric.title)}</div>])),
     upcomingSchedule: <OverviewDaySchedule timezone={timezone} preferences={preferences} refreshKey={refreshKey} remove={remove('upcomingSchedule', 'Upcoming schedule')} />,
     actionQueue: (<section ref={element => taskControls.current.set('queue', element)} id="overview-work" tabIndex={-1} className="studio-card studio-action-card overview-workspace-card" aria-labelledby="overview-tasks-title" data-overview-card="actionQueue">
-          <div className="studio-card-heading"><div><h3 id="overview-tasks-title" lang={preferences.language} dir="auto">{IS_COMMERCIAL_DEPLOYMENT && todayMode ? 'Up next for you' : t('Action queue')}<span className="studio-inline-count">{summary.pendingTasks ?? '—'}</span></h3><p className="studio-card-subtitle">{work.overdueTasks ? work.overdueTasks + ' overdue. Start with the earliest deadline.' : 'Your next tasks, ordered by deadline.'}</p></div><div className="overview-card-actions"><Link to="/admin/post-production">View all<ArrowUpRight size={14} /></Link>{remove('actionQueue', 'Action queue')}</div></div>
+          <div className="studio-card-heading"><div><h3 id="overview-tasks-title" lang={preferences.language} dir="auto">{IS_COMMERCIAL_DEPLOYMENT && todayMode && !phoneLayout ? 'Up next for you' : t('Action queue')}<span className="studio-inline-count">{summary.pendingTasks ?? '—'}</span></h3><p className="studio-card-subtitle">{work.overdueTasks ? work.overdueTasks + ' overdue. Start with the earliest deadline.' : 'Your next tasks, ordered by deadline.'}</p></div><div className="overview-card-actions"><Link to="/admin/post-production">View all<ArrowUpRight size={14} /></Link>{remove('actionQueue', 'Action queue')}</div></div>
 
           <div className="studio-task-list">
             {recoverableTasks.length > 0 && <div className="ov-task-recovery" aria-label="Recently completed tasks">
@@ -238,11 +241,16 @@ function FullDashboard({ loginWelcome }) {
             </div>}
             {tasks.length ? tasks.slice(0, 4).map(task => {
               const overdue = taskIsOverdue(task, today, timezone);
+              const due = <span className={'studio-task-due' + (overdue ? ' overdue' : '')}>{overdue ? 'Overdue' : task.dueDate ? dateFormat(task.dueDate, { day: 'numeric', month: 'short' }) : 'No due date'}</span>;
+              const client = task.lead?.name || 'Studio task';
               return (
                 <div className="studio-task-row" key={task._id}>
                   <StudioButton ref={element => taskControls.current.set(task._id + ':complete', element)} type="button" variant="icon" className="studio-task-check" icon={Check} label={'Complete task: ' + task.title} loading={completing === task._id} loadingLabel={'Completing task: ' + task.title} disabled={Boolean(completing)} onClick={() => changeTaskStatus(task, 'completed')} />
-                  <div><h3><Link to={task.lead?._id ? recordDestination('enquiry', task.lead._id) : '/admin/post-production'}>{task.title}</Link></h3><p>{task.lead?.name || 'Studio task'}</p></div>
-                  <span className={'studio-task-due' + (overdue ? ' overdue' : '')}>{overdue ? 'Overdue' : task.dueDate ? dateFormat(task.dueDate, { day: 'numeric', month: 'short' }) : 'No due date'}</span>
+                  <div>
+                    <h3><Link to={task.lead?._id ? recordDestination('enquiry', task.lead._id) : '/admin/post-production'}>{task.title}</Link></h3>
+                    {phoneLayout ? <div className="sx-overview-task-meta"><span>{client}</span>{due}</div> : <p>{client}</p>}
+                  </div>
+                  {!phoneLayout && due}
                 </div>
               );
             }) : !recoverableTasks.length && <div className="studio-empty"><CircleCheck size={26} /><span>{overview && !error ? 'You’re all caught up. No pending tasks.' : emptyLabel}</span></div>}
@@ -277,7 +285,7 @@ function FullDashboard({ loginWelcome }) {
   });
   const welcome = <OverviewWelcome key={ideaRevision} name={user?.firstName || identity?.name || 'your studio'} greeting={greeting} date={dateFormat(today, { day: 'numeric', month: 'short', year: 'numeric' })} todayCount={overview ? work.todayEvents : null} pending={summary.pendingTasks} />;
   const workdesk = IS_COMMERCIAL_DEPLOYMENT && todayMode;
-  const nextActions = workdesk && !error && <OverviewNextActions overview={overview} now={today} timezone={timezone} date={dateFormat} time={timeFormat} canCreateEnquiry={canCreateEnquiry} />;
+  const nextActions = workdesk && !error && <OverviewNextActions overview={overview} now={today} timezone={timezone} date={dateFormat} time={timeFormat} canCreateEnquiry={canCreateEnquiry} compact={phoneLayout} />;
   const deskHasCards = preferences.visibleCards.some(id => !['activityMap', 'enquiryPipeline', 'bookingMomentum'].includes(id));
   return (
     <div className={'studio-overview studio-overview-modern overview-organized studio-overview-reference overview-phone-refined' + (IS_COMMERCIAL_DEPLOYMENT ? ' sx-studio-desk' : '')}>
@@ -288,7 +296,9 @@ function FullDashboard({ loginWelcome }) {
       {IS_COMMERCIAL_DEPLOYMENT && <StudioResetNotice />}
       {error && <div className="studio-error" role="alert"><span>{error}</span><HelpWithError /><button className="studio-button small" onClick={() => setRefreshKey(value => value + 1)}><RefreshCw size={14} />Retry</button></div>}
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="ov-view-controls"><div role="group" aria-label="Overview view"><button type="button" aria-pressed={todayMode} onClick={()=>chooseView('today')}>Today</button><button type="button" aria-pressed={!todayMode} onClick={()=>chooseView('insights')}>Insights</button></div><div className="ov-view-tools">{!todayMode && visibleOrder.includes('actionQueue') && <a className="ov-phone-work-link" href="#overview-work">Jump to work<ArrowDown size={14} aria-hidden="true" /></a>}<Link className="studio-button ov-shoot-day-link" to="/admin/shoot-day" aria-label="Open Shoot day" title="Shoot day"><CalendarDays size={15}/><span>Shoot day</span></Link><button type="button" className="studio-button ov-customize-button" aria-label="Customize overview" title="Customize overview" onClick={() => setCustomizing(true)}><GripVertical size={17}/><span>Customize</span></button></div></div>}
-      {workdesk ? <CommercialWorkdesk overview={overview} overviewError={error} refreshOverview={refreshOverview} preferences={preferences} timezone={timezone} now={today} date={dateFormat} refreshKey={refreshKey} cardContent={cardContent} remove={remove} nextActions={nextActions} welcome={welcome}/> : <Suspense fallback={<div className="studio-loading" role="status">Loading overview cards…</div>}>
+      {workdesk ? <CommercialWorkdesk
+        metrics={metrics.filter(metric => preferences.visibleCards.includes(metric.id)).map(metric => ({ ...metric, title: t(metric.title) }))}
+        overview={overview} overviewError={error} refreshOverview={refreshOverview} preferences={preferences} timezone={timezone} now={today} date={dateFormat} refreshKey={refreshKey} phoneLayout={phoneLayout} cardContent={cardContent} remove={remove} nextActions={nextActions} welcome={welcome}/> : <Suspense fallback={<div className="studio-loading" role="status">Loading overview cards…</div>}>
         <OverviewCardGrid items={layoutItems} todayMode={todayMode} reduceMotion={preferences.reduceMotion}
           cardContent={cardContent} welcome={welcome} overview={overview} error={error} remove={remove} />
       </Suspense>}

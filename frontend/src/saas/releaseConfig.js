@@ -4,8 +4,8 @@ export const PRODUCT_METADATA = Object.freeze({
   title: 'Photography Studio Management Software in India · Studio X OS',
   description: 'Manage photography enquiries, bookings, quotes, invoices and delivery. Share UPI details with clients. Try Studio X OS free for 14 days. Plans from ₹199/month.',
   socialDescription: 'Manage bookings, quotes and payments for your photography studio. Share project updates through one private client link.',
-  // Match the white public shell before route-specific browser colors take over.
-  themeColor: '#ffffff',
+  // Match the commercial canvas before route-specific browser colors take over.
+  themeColor: '#060b25',
 });
 
 // Deployment identity changes routing, never server-side signup or billing gates.
@@ -42,9 +42,8 @@ export function transformDeploymentHtml(html, env = {}) {
   result = setMeta(result, 'property', 'og:type', 'website');
   result = result.replace(/<link\b(?=[^>]*\brel=["']icon["'])[^>]*>/i, `<link rel="icon" type="image/png" sizes="64x64" href="${STUDIO_X_FAVICON}" />`);
   result = result.replace(/<link\b(?=[^>]*\brel=["']apple-touch-icon["'])[^>]*>/i, `<link rel="apple-touch-icon" sizes="180x180" href="${STUDIO_X_TOUCH_ICON}" />`);
-  const displayFont = '/assets/fonts/manrope-latin-variable.woff2';
-  if (!result.includes(`href="${displayFont}"`)) {
-    result = result.replace('</head>', `  <link rel="preload" as="font" type="font/woff2" href="${displayFont}" crossorigin="anonymous" />\n  </head>`);
+  if (!result.includes('href="/fonts/vision.css"')) {
+    result = result.replace('</head>', '  <link rel="preload" as="font" type="font/ttf" href="/fonts/PlusJakartaDisplay-Regular.ttf" crossorigin="anonymous" />\n  <link rel="stylesheet" href="/fonts/vision.css" />\n  </head>');
   }
   // Personal typography stays untouched. Commercial UI needs Inter, but not a
   // third-party stylesheet or Playfair; other scripts retain system fallbacks.
@@ -52,9 +51,6 @@ export function transformDeploymentHtml(html, env = {}) {
   if (!result.includes('id="studio-commercial-fonts"')) {
     result = result.replace('</head>', `  ${LOCAL_INTER_FACE}\n  </head>`);
   }
-  const bodyFont = '/assets/fonts/inter-latin-variable.woff2';
-  if (!result.includes(`href="${bodyFont}"`)) {
-    result = result.replace('</head>', `  <link rel="preload" as="font" type="font/woff2" href="${bodyFont}" crossorigin="anonymous" />\n  </head>`);
-  }
+
   return result.replace(/<link\b(?=[^>]*\brel=["']preload["'])(?=[^>]*\bas=["']image["'])(?=[^>]*\bhref=["']\/assets\/banner\/)[^>]*>\s*/gi, '');
 }

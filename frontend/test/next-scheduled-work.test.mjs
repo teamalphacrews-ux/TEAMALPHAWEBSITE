@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nextCalendarSession, nextProductionTask } from '../src/admin/components/operations/nextScheduledWork.js';
+import { upcomingCalendarSessions, nextCalendarSession, nextProductionTask } from '../src/admin/components/operations/nextScheduledWork.js';
 
 test('task guidance uses the earliest real pending deadline within the provided view', () => {
   const done = { _id: 'complete', status: 'completed', dueDate: '2026-01-01' };
@@ -26,4 +26,13 @@ test('all-day event guidance follows calendar dates in the studio timezone', () 
   const day = { _id: 'day', allDay: true, startDate: '2026-11-23', endDateExclusive: '2026-11-24' };
   assert.equal(nextCalendarSession([day], Date.parse('2026-11-23T18:29Z'), 'Asia/Kolkata'), day);
   assert.equal(nextCalendarSession([day], Date.parse('2026-11-23T18:30Z'), 'Asia/Kolkata'), undefined);
+});
+
+test('calendar widget caps and orders current and future events without mutating the month', () => {
+  const events = [8, 1, 3, 4, 5, 7, 9].map(day => ({
+    _id: String(day), start: '2026-11-0' + day + 'T12:00Z', end: '2026-11-0' + day + 'T13:00Z',
+  }));
+  const now = Date.parse('2026-11-03T12:15Z');
+  assert.deepEqual(upcomingCalendarSessions(events, now, 'UTC').map(e => e._id), ['3', '4', '5', '7']);
+  assert.equal(events[0]._id, '8');
 });

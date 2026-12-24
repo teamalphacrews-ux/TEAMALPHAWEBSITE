@@ -161,8 +161,7 @@ html[data-studio-appearance=dark] .studio-app.studio-app.studio-personal-workspa
   .studio-app.studio-app.studio-personal-workspace .qw-quote-editor :is(.qw-secondary-settings, .qw-editor-notes) > summary > svg { transition: none; }
 }
 .studio-app.studio-app.studio-personal-workspace[data-studio-motion="reduced"] .qw-quote-editor :is(.qw-secondary-settings, .qw-editor-notes) > summary > svg { transition: none; }
-.qw-cover-picker,
-.qw-cover-choices {
+.qw-cover-picker {
   display: grid;
   gap: 20px;
 }

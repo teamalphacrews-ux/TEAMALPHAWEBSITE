@@ -1,0 +1,286 @@
+/* Platform admin uses a device preference independent of individual workspaces. */
+html:has(.sxPlatform), body:has(.sxPlatform) {
+  margin: 0;
+  background: #080b22;
+  color-scheme: dark;
+}
+html[data-vision-mode=light]:has(.sxPlatform),
+html[data-vision-mode=light] body:has(.sxPlatform) { background: white; color-scheme: light; }
+html[data-vision-mode=dark]:has(.sxPlatform),
+html[data-vision-mode=dark] body:has(.sxPlatform) { background: #000; }
+.sxPlatform {
+  --ink: #fff;
+  --muted: #b3c1db;
+  --line: #aabce431;
+  --accent: #0075ff;
+  --sx-plot: #2691ff;
+  --link: #82c9ff;
+  --base: radial-gradient(ellipse at 74% 100%, #3551b3, transparent 54%),
+    radial-gradient(ellipse at 32% 63%, #2929a0, transparent 49%),
+    linear-gradient(145deg, #0e0817 15%, #12132b 68%, #210c61);
+  --surface: linear-gradient(125deg, rgb(6 11 40 / 97%) 10%, rgb(10 14 35 / 59%));
+  --elevated: #0c1133;
+  --bar: rgb(9 14 46 / 72%);
+  --control: #101636;
+  --outline: #47516e;
+  --over: #839bff1a;
+  --active: #1b2039;
+  --danger: #ffafb9;
+  --caution: #ffce81;
+  --rail: 235px;
+  --space: clamp(16px, 1.6vw, 24px);
+  color: var(--ink);
+  color-scheme: dark;
+  background: var(--base);
+  font: 400 14px/1.5 "Plus Jakarta Display", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  padding: calc(16px + env(safe-area-inset-top)) var(--space) 0;
+}
+html[data-vision-mode=light] .sxPlatform {
+  --ink: #161719;
+  --muted: #5f636a;
+  --line: #e3e5ea;
+  --accent: #006be9;
+  --sx-plot: #006be9;
+  --link: #075ebd;
+  --base: #fff;
+  --surface: #fff;
+  --elevated: #fff;
+  --bar: rgb(255 255 255 / 94%);
+  --control: #f6f7f9;
+  --outline: #9298a3;
+  --over: #f1f3f7;
+  --active: #e8eef8;
+  --danger: #a6273e;
+  --caution: #815006;
+  color-scheme: light;
+}
+html[data-vision-mode=dark] .sxPlatform {
+  --muted: #b9b9b9;
+  --line: #303030;
+  --base: #000;
+  --surface: #111;
+  --elevated: #121212;
+  --bar: rgb(12 12 12 / 94%);
+  --control: #191919;
+  --outline: #686868;
+  --over: #242424;
+  --active: #303030;
+}
+.sxPlatform .wrap, .sxPlatform header { width: min(100%, 1440px); margin-inline: auto; }
+.sxPlatform header {
+  padding: 0 16px;
+  background: var(--bar);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  -webkit-backdrop-filter: blur(26px);
+  backdrop-filter: blur(26px);
+}
+.sxPlatform .platformHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.sxPlatform .platformRail { display: contents; }
+.sxPlatform .platformTrail { display: none; }
+.sxPlatform .platformBar { min-height: 66px; }
+.sxPlatform .platformActions, .sxPlatform .platformTrail { align-items: center; gap: 8px; }
+.sxPlatform .platformActions { display: flex; }
+.sxPlatform .brand { font-size: 14px; letter-spacing: .1em; text-transform: uppercase; }
+.sxPlatform .brand span { border-color: var(--line); }
+.sxPlatform nav { width: 100%; order: 3; }
+.sxPlatform nav button svg { color: var(--link); }
+.sxPlatform header .icon, .sxPlatform .icon, .sxPlatform .end { color: var(--muted); }
+.sxPlatform button:hover { background-color: var(--over); }
+.sxPlatform .primary, .sxPlatform .secure {
+  background: var(--accent);
+  color: white;
+  font-weight: 700;
+}
+.sxPlatform .primary, .sxPlatform .loginPanel .primary {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .02em;
+  border-radius: 12px;
+}
+.sxPlatform .primary:not(:disabled):hover { background: #0061d8; }
+.sxPlatform :focus-visible, .sxPlatform button:focus-visible, .sxPlatform .field:focus-within {
+  outline-color: var(--link);
+}
+.sxPlatform h1, .sxPlatform h2, .sxPlatform h3 { font-weight: 700; letter-spacing: -.02em; }
+.sxPlatform .panel, .sxPlatform dialog {
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 20px;
+  box-shadow: none;
+}
+.sxPlatform dialog { background: var(--elevated); border-color: var(--line); }
+.sxPlatform dialog::backdrop { background: #02041891; }
+html[data-vision-mode=light] .sxPlatform .panel:not(.metrics) { border-color: var(--line); }
+.sxPlatform .loginPanel { min-height: calc(100svh - 110px); padding-block: 36px; }
+.sxPlatform .loginPanel > section { border-color: var(--line); }
+.sxPlatform .loginPanel .primary { min-height: 46px; }
+.sxPlatform .platformTrail, .sxPlatform .metricLabel, .sxPlatform .field input::placeholder,
+.sxPlatform .switch button, .sxPlatform .psConsole .switch button { color: var(--muted); }
+.sxPlatform .platformTrail b, .sxPlatform .health span:first-child,
+.sxPlatform .psConsole .dialog p { color: var(--ink); }
+.sxPlatform .quiet, .sxPlatform .psConsole .psSuggest, .sxPlatform .health span svg { color: var(--link); }
+.sxPlatform .switch, .sxPlatform .psConsole .switch, .sxPlatform .accountActions button,
+.sxPlatform .platformSupport .psMessage, .sxPlatform .labels,
+.sxPlatform .planChoices label:has(input:disabled:not(:checked)) { background: var(--control); }
+.sxPlatform .psConsole .psDialogHeader { background: var(--elevated); }
+.sxPlatform .switch button[aria-pressed=true] { background: var(--accent); color: #fff; }
+.sxPlatform .psConsole .switch button[aria-pressed=true] { color: #fff; }
+.sxPlatform .accountActions button:hover { background: var(--active); }
+.sxPlatform .accountActions .suspended, .sxPlatform .platformSupport [role=alert],
+.sxPlatform .psConsole .dialog p[role=alert] { color: var(--danger); }
+.sxPlatform .platformSupport .notice[role=alert] { color: #9c233a; }
+.sxPlatform .psConsole .psPrivate { background: #bd8b2128; color: var(--caution); }
+.sxPlatform .psConsole .psPrivate small { color: var(--caution); }
+.sxPlatform .radioGroup label { border-color: var(--outline); }
+.sxPlatform .radioGroup label:has(input:checked) { background: var(--active); border-color: var(--accent); }
+.sxPlatform .radioGroup input { accent-color: var(--accent); }
+.sxPlatform .grant input, .sxPlatform .loginPanel input, .sxPlatform .field,
+.sxPlatform .platformSupport :is(input, select, textarea), .sxPlatform option {
+  background: var(--control);
+  border-color: var(--outline);
+  color: var(--ink);
+  border-radius: 13px;
+}
+.sxPlatform .history li + li, .sxPlatform .row { border-color: var(--line); }
+.sxPlatform .labels { text-transform: uppercase; font-size: 11px; letter-spacing: .04em; }
+.sxPlatform .dot { background: #00c682; box-shadow: 0 0 0 4px #00c68222; }
+.sxPlatform .columns { gap: var(--space); margin-top: var(--space); }
+.sxPlatform .health { margin-block: var(--space); }
+.sxPlatform .health:hover { background: var(--elevated); }
+.sxPlatform .metrics.panel { gap: var(--space); border: none; background: none; padding: 0; }
+.sxPlatform .metrics button {
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 21px;
+  border: 1px solid transparent;
+}
+html[data-vision-mode=light] .sxPlatform .metrics button { border-color: var(--line); }
+.sxPlatform .metrics button:enabled:hover { border-color: var(--link); }
+.sxPlatform .metrics button + button::before { display: none; }
+.sxPlatform .metricLabel { font-size: 13px; font-weight: 600; }
+.sxPlatform .stat { font-size: 26px; letter-spacing: -.02em; font-weight: 700; }
+.sxPlatform .metricLabel svg, .sxPlatform .eventIcon, .sxPlatform .history li:first-child .eventIcon,
+.sxPlatform .platformSupport .psRecord .eventIcon {
+  color: #fff;
+  background: var(--accent);
+  border-radius: 13px;
+}
+.sxPlatform .metricLabel svg {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 42px;
+  height: 42px;
+  padding: 11px;
+}
+.sxPlatform .metricLabel, .sxPlatform .stat { padding-right: 46px; }
+.sxPlatform .chart { margin-left: max(22px, calc(var(--axis-digits, 2) * 8px + 9px)); }
+.sxPlatform .gridline { background: transparent; border-top: 1px dashed var(--outline); }
+.sxPlatform .gridline span { right: calc(100% + 9px); white-space: nowrap; }
+.sxPlatform .point i, .sxPlatform .point .chosen { background: var(--sx-plot); border-color: var(--sx-plot); }
+.sxPlatform .point .chosen { box-shadow: 0 0 0 5px #0075ff40; }
+.sxPlatform .chart svg { pointer-events: none; }
+.sxPlatform .hit button:hover { background: transparent; }
+@media (min-width: 1160px) {
+  .sxPlatform:has(.platformHead) { padding-left: calc(var(--rail) + 16px + var(--space)); }
+  .sxPlatform .platformHead {
+    background: none;
+    border: none;
+    padding: 0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .sxPlatform .platformBar {
+    width: 100%;
+    background: var(--bar);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding-inline: 18px;
+  }
+  .sxPlatform .platformTrail { display: flex; }
+  .sxPlatform .platformRail {
+    display: block;
+    width: var(--rail);
+    position: fixed;
+    inset: 16px auto 16px 16px;
+    overflow: auto;
+    padding: 16px;
+    border-radius: 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .sxPlatform .platformRail .brand {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 9px;
+    padding: 8px 10px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .sxPlatform .platformRail .brand img { grid-row: span 2; }
+  .sxPlatform .brand span { font-size: 12px; text-transform: none; }
+  .sxPlatform .platformRail .brand span { border: none; padding: 0; margin: 0; }
+  .sxPlatform nav { flex-direction: column; gap: 5px; margin-top: 24px; }
+  .sxPlatform nav button {
+    width: 100%;
+    justify-content: flex-start;
+    padding-inline: 11px;
+    min-height: 54px;
+    gap: 10px;
+    font-size: 14px;
+    border-radius: 15px;
+    color: var(--ink);
+  }
+  .sxPlatform nav button[aria-current] { background: var(--active); }
+  .sxPlatform nav button[aria-current]::after { display: none; }
+  .sxPlatform nav button svg { width: 32px; height: 32px; padding: 8px; border-radius: 11px; background: var(--active); }
+  .sxPlatform nav button[aria-current] svg, .sxPlatform nav button b { color: white; background: var(--accent); }
+  .sxPlatform nav button b { margin-left: auto; }
+}
+@media (max-width: 1210px) {
+  .sxPlatform .metrics button { padding: 16px; }
+  .sxPlatform .metricLabel svg { top: 16px; right: 14px; width: 35px; height: 35px; padding: 9px; }
+}
+@media (max-width: 960px) {
+  .sxPlatform .metrics.panel { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 690px) {
+  .sxPlatform { --space: 12px; padding-top: calc(10px + env(safe-area-inset-top)); }
+  .sxPlatform header { padding: 0 10px; border-radius: 16px; }
+  .sxPlatform .platformBar { min-height: 58px; }
+  .sxPlatform .platformActions { gap: 2px; }
+  .sxPlatform .brand { font-size: 12px; }
+  .sxPlatform .primary.policy { min-height: 44px; }
+  .sxPlatform .metrics button { border-radius: 16px; }
+  .sxPlatform .panel { border-radius: 16px; }
+  .sxPlatform nav { gap: 8px; }
+  .sxPlatform nav button { gap: 4px; }
+}
+@media (max-width: 535px) {
+  .sxPlatform .metricLabel svg { position: static; width: 28px; height: 28px; padding: 6px; border-radius: 9px; }
+  .sxPlatform .metricLabel, .sxPlatform .stat { padding-right: 0; }
+  .sxPlatform .metrics button { padding: 14px 12px; }
+  .sxPlatform .metricLabel { font-size: 12px; }
+  .sxPlatform .home span, .sxPlatform .platformLogout span, .sxPlatform nav button svg { display: none; }
+  .sxPlatform .home, .sxPlatform .platformLogout { width: 44px; justify-content: center; padding: 0; }
+  .sxPlatform .home svg { width: 18px; height: 18px; }
+}
+@media (max-width: 405px) {
+  .sxPlatform .platformHead .brand strong { display: none; }
+  .sxPlatform .brand { font-size: 11px; letter-spacing: .04em; }
+  .sxPlatform .metrics button { padding: 13px 10px; }
+  .sxPlatform nav { gap: 3px; }
+  .sxPlatform nav button { font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sxPlatform button { transition: color .18s, background-color .18s, border-color .18s, transform .18s; }
+  .sxPlatform .metrics button:hover { transform: translateY(-2px); }
+  .sxPlatform .primary:active:not(:disabled) { transform: scale(.98); }
+}

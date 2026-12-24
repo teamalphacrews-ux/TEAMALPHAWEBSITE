@@ -56,7 +56,13 @@ import '../../studio-workspace-phone.css';
 import '../../workspace-route-motion.css';
 import '../../studio-color-themes.css';
 import '../../studio-view-size.css';
-import { enterWorkspacePage, followPrimaryAction, routeDirection } from './workspaceRouteMotion';
+import '../../vision/foundation.css';
+import '../../vision/navigation.css';
+import '../../vision/modules.css';
+import '../../vision/operations-fixes.css';
+import '../../vision/settings-fixes.css';
+import '../../vision/document-preparation.css';
+import { enterWorkspacePage, followPrimaryAction, isPhoneDockNavigation, routeDirection } from './workspaceRouteMotion';
 
 const StudioControlReview = import.meta.env.DEV ? lazy(() => import('./StudioControlReview')) : null;
 const PHONE_WORKSPACE_QUERY = '(max-width: 768px)';
@@ -149,10 +155,10 @@ function IPhoneNavigation({ routeKey }) {
   </div>;
 }
 
-function StudioOutlet({ setIsFocusMode }) {
+function StudioOutlet({ setIsFocusMode, phoneLayout }) {
   // Browser history can leave a section without going through its discard dialog.
   const settingsDraft = useState(null);
-  return <Outlet context={{ setIsFocusMode, settingsDraft }} />;
+  return <Outlet context={{ setIsFocusMode, settingsDraft, phoneLayout }} />;
 }
 
 function StudioLayout() {
@@ -211,7 +217,11 @@ function StudioLayout() {
     const direction = lastArrival.current && lastArrival.current !== location.pathname
       ? routeDirection(lastArrival.current, location.pathname) : 0;
     lastArrival.current = location.pathname;
-    return enterWorkspacePage(mainRef.current, direction);
+    return enterWorkspacePage(mainRef.current, direction, {
+      fromPhoneDock: isPhoneDockNavigation(location),
+    });
+  // A view or query change within the same page should not replay its entrance.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
   useEffect(() => {
     if (IS_COMMERCIAL_DEPLOYMENT && mainRef.current) return followPrimaryAction(mainRef.current);
@@ -280,7 +290,7 @@ function StudioLayout() {
     </>}
     {/* The dialog hook owns background isolation, including its cleanup. */}
     <div className="studio-workspace">
-      {!isFocusMode && <Topbar nativeNavigation={iPhoneNavigation} navOpen={drawerOpen} onMenuClick={openSidebar} />}
+      {!isFocusMode && <Topbar onToggleRail={isDrawerLayout ? undefined : toggleSidebar} compact={compact} nativeNavigation={iPhoneNavigation} navOpen={drawerOpen} onMenuClick={openSidebar} />}
       {sessionError && <div className="studio-session-warning" role="status"><span>{sessionError}</span><HelpWithError /><button className="studio-button small" type="button" onClick={() => window.location.reload()}>Retry connection</button></div>}
       {frozen && <div className="studio-session-warning studio-subscription-notice" role="status">
         <span><strong>Account frozen.</strong> You can view your studios, but you can’t make changes.</span>
@@ -295,7 +305,7 @@ function StudioLayout() {
         <Suspense fallback={<div className="studio-loading" role="status"><span className="studio-loader" /> Opening your workspace…</div>}>
           {!canAccessStudioPath(user, location.pathname) ? <section className="studio-card studio-empty" role="status"><h1>Module unavailable</h1><p>Your account has not been assigned access to this area.</p><HelpWithError /><Link className="studio-button" to="/admin">Open your workspace</Link></section> :
             feature && !hasFeature(user?.workspace, feature) ? <LockedPage feature={feature} /> :
-            StudioControlReview && new URLSearchParams(location.search).get('controls') === 'review' ? <StudioControlReview /> : <StudioOutlet key={outletKey} setIsFocusMode={setIsFocusMode} />}
+            StudioControlReview && new URLSearchParams(location.search).get('controls') === 'review' ? <StudioControlReview /> : <StudioOutlet key={outletKey} setIsFocusMode={setIsFocusMode} phoneLayout={smallScreen} />}
         </Suspense>
       </main>
       {!isFocusMode && <footer className="studio-footer"><span className="studio-product-footer-identity"><StudioProductBrand /><span>{user?.workspace?.name || 'Team Alpha'}</span></span>{IS_COMMERCIAL_DEPLOYMENT && user?.isPreview ? <span className="studio-preview-label">Sample workspace · Changes in this preview are temporary.</span> : <span>Made for the stories you create.</span>}</footer>}

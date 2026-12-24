@@ -29,8 +29,7 @@ import { deriveCrewSchedule } from "../components/operations/crewSchedule";
 import { operationAPI } from "../components/operations/operationsUtils";
 import { useAuth } from "../../context/AuthContext";
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
-import ScheduledWorkAction from '../components/operations/ScheduledWorkAction';
-import { nextCalendarSession } from '../components/operations/nextScheduledWork';
+import { upcomingCalendarSessions } from '../components/operations/nextScheduledWork';
 import { useStudioIdentity } from "../../utils/studioIdentity";
 import { eventStartDay, studioDayKey, studioDateTimeToISO, validStudioDay } from "../../utils/studioTime";
 import { eventScheduleLabel } from "../../utils/eventSchedule";
@@ -169,9 +168,9 @@ export default function Calendar() {
     return () => clearInterval(timer);
   }, []);
   const schedule = useMemo(() => deriveCrewSchedule(crew, events, now), [crew, events, now]);
-  const nextEvent = IS_COMMERCIAL_DEPLOYMENT && view === 'month' && !loading && !error
-    ? nextCalendarSession(monthLoad.events, now, timezone)
-    : null;
+  const nextEvents = IS_COMMERCIAL_DEPLOYMENT && view === 'month' && !loading && !error
+    ? upcomingCalendarSessions(monthLoad.events, now, timezone)
+    : [];
   const calendarPanel = useRef(null);
   const dayAgendaFocus = useRef(false);
   const dayHeading = useRef(null);
@@ -343,6 +342,7 @@ export default function Calendar() {
       {returnTo && <Link className="studio-button small calendar-return-link" to={returnTo}><ChevronLeft size={15} aria-hidden="true" /> Back to previous page</Link>}
       <WorkspaceError error={error} retry={reload} />
       {eventId && !loading && !error && !linkedEvent && <WorkspaceError error="This event could not be found. It may have been removed or is no longer accessible." />}
+      <div className={IS_COMMERCIAL_DEPLOYMENT && view === 'month' ? 'vision-month' : 'calendar-register-body'}>
       <section className="studio-card workspace-calendar calendar-panel" ref={calendarPanel} aria-label="Studio calendar">
         <div className="calendar-tools">
           <div className="calendar-period-bar">
@@ -391,13 +391,21 @@ export default function Calendar() {
           )}
         </div>
       </section>
-      {nextEvent && !selectedEvents.includes(nextEvent) && <div className="calendar-register-next"><ScheduledWorkAction
-        title={'Next event · ' + nextEvent.title}
-        detail={[dateLabel(eventStartDay(nextEvent, timezone)), eventTime(nextEvent), nextEvent.location].filter(Boolean).join(' · ')}
-        action="Review event" onOpen={() => { selectDay(eventStartDay(nextEvent, timezone)); setDetail(nextEvent); }}
-      /></div>}
+      <div className="calendar-widgets">
+        {nextEvents.length > 0 && <section className="vision-next-events" aria-label="Next events this month">
+          <h2>Next events</h2>
+          {nextEvents.map(event => {
+            const day = eventStartDay(event, timezone);
+            return <button type="button" key={event._id} onClick={() => { selectDay(day); setDetail(event); }}>
+              <span><CalendarDays size={19} aria-hidden="true" /></span>
+              <span><strong>{event.title}</strong><small>{[dateLabel(day), eventTime(event), event.location].filter(Boolean).join(' · ')}</small></span>
+            </button>;
+          })}
+        </section>}
       <CalendarInsights key={month + timezone} monthLoad={monthLoad} dayLabels={dayLabels} onSelect={openDayAgenda}
         loading={loading} error={error} upcomingCount={schedule.upcomingEvents.length} conflictCount={schedule.conflicts.length} canReviewCrew={canReadCrew} />
+      </div>
+      </div>
       {googleConnection}
       {canSyncGoogle && sync.syncError && <WorkspaceError error={'Google sync: ' + sync.syncError} />}
       <p className="calendar-time-note">Times shown in {timezone}.{sync.lastSyncAt && ' Last Google sync ' + dateLabel(sync.lastSyncAt)}</p>

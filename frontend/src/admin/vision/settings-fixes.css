@@ -1,0 +1,22 @@
+@media screen {
+  /* The picker follows the current appearance, independent of the navy account panel. */
+  html[data-studio-design=vision] #sx-workspace-shell .sx-desk-account-panel .saas-switcher-panel {
+    --studio-text: var(--vision-text);
+    --studio-muted: var(--vision-muted);
+    --desk-ink: var(--vision-text);
+    --desk-muted: var(--vision-muted);
+    color: var(--vision-text);
+  }
+  /* Keep bottom: 100% relative to the studio trigger on the collapsed rail. */
+  html[data-studio-design=vision] #sx-workspace-shell .saas-switcher.is-compact .saas-switcher-panel {
+    position: absolute;
+    left: 0;
+  }
+  /* The studio picker can be narrower than its two actions in the sidebar. */
+  html[data-studio-design=vision] .saas-switcher-create > div {
+    flex-wrap: wrap;
+  }
+  html[data-studio-design=vision] .saas-switcher-create > div > button {
+    flex: 1 0 auto;
+  }
+}

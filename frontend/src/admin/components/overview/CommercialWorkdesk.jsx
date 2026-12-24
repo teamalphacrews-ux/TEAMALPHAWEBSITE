@@ -10,6 +10,7 @@ import { operationAPI } from '../operations/operationsUtils';
 import { WorkspaceActionMenu } from '../operations/WorkspaceActionMenu';
 import OverviewDaySchedule from './OverviewDaySchedule';
 import WorkloadPlot from './WorkloadPlot';
+import VisionSummary from './VisionSummary';
 import WorkdeskNumber from './WorkdeskNumber';
 import WorkspaceMotionTitle from '../common/WorkspaceMotionTitle';
 import RestartPreviewLink from '../../../saas/RestartPreviewLink';
@@ -71,13 +72,9 @@ function useWorkdeskList(endpoint, enabled, token, refreshKey, retry) {
 const sum = values => values.reduce((total, value) => total + value, 0);
 const stageLabels = ['Done', 'Moving', 'Waiting'];
 
-function WorkSummary({ rows, format, numberFormat, retry }) {
-  if (!rows.length) return null;
-  return <section className="sx-desk-card sx-desk-work" aria-labelledby="desk-work-heading">
-    <header className="sx-desk-card-head">
-      <div><h2 id="desk-work-heading">Where the work stands</h2><p>Status across your studio’s work</p></div>
-      <ul className="sx-desk-key" aria-label="Status legend">{stageLabels.map((label, i) => <li key={label}><i data-stage={i}/>{label}</li>)}</ul>
-    </header>
+function WorkBreakdown({ rows, format, numberFormat }) {
+  return <>
+    <ul className="sx-desk-key" aria-label="Status legend">{stageLabels.map((label, i) => <li key={label}><i data-stage={i}/>{label}</li>)}</ul>
     <div>{rows.map((row, rowIndex) => {
       const { id, label, counts, to, failed } = row;
       const total = counts && sum(counts);
@@ -88,8 +85,7 @@ function WorkSummary({ rows, format, numberFormat, retry }) {
         <i className="sx-desk-row-arrow"><ArrowUpRight size={14}/></i>
       </Link>;
     })}</div>
-    {rows.some(row => row.failed) && <button type="button" className="sx-desk-text-button" onClick={retry}>Retry work totals</button>}
-  </section>;
+  </>;
 }
 
 function StudioPulse({ tasks, events, timezone, today, date, numberFormat, retry }) {
@@ -141,7 +137,7 @@ function TaskStatus({ counts, format, numberFormat, failed, retry }) {
   </section>;
 }
 
-export default function CommercialWorkdesk({ overview, overviewError, refreshOverview, preferences, timezone, now, date, refreshKey, cardContent, remove, nextActions, welcome }) {
+export default function CommercialWorkdesk({ metrics, overview, overviewError, refreshOverview, preferences, timezone, now, date, refreshKey, cardContent, remove, nextActions, welcome, phoneLayout }) {
   const visible = id => preferences.visibleCards.includes(id);
   const pulse = visible('productionPulse');
   const hasTasks = visible('pendingTasks') || pulse;
@@ -162,17 +158,20 @@ export default function CommercialWorkdesk({ overview, overviewError, refreshOve
     { id: 'openEnquiries', label: 'Enquiries', icon: MessageSquare, to: '/admin/crm', counts: enquiryBreakdown(overview?.pipeline), failed: Boolean(overviewError) },
     { id: 'upcomingEvents', label: 'Sessions', icon: CalendarDays, to: '/admin/calendar', counts: sessionBreakdown(events, now.getTime(), today), failed: events === null },
   ].filter(row => visible(row.id));
-  const schedule = visible('upcomingSchedule') && <OverviewDaySchedule timezone={timezone} preferences={preferences} refreshKey={refreshKey}
+  const schedule = visible('upcomingSchedule') && <OverviewDaySchedule compact={phoneLayout} timezone={timezone} preferences={preferences} refreshKey={refreshKey}
     calendarResult={{ events: events || null, error: events === null }} retryCalendar={retry} remove={remove('upcomingSchedule', 'Upcoming schedule')}/>;
+  const actionQueue = visible('actionQueue') && cardContent.actionQueue;
   return <div className="sx-desk-flow">
     <div className="sx-desk-dashboard">
-      <WorkSummary rows={rows} format={format} numberFormat={preferences.numberFormat} retry={overviewError ? refreshOverview : retry}/>
+      {phoneLayout && nextActions}
+      <VisionSummary showGlobe={!phoneLayout} metrics={metrics} rows={rows} format={format} numberFormat={preferences.numberFormat} retry={overviewError ? refreshOverview : retry}>
+        <WorkBreakdown rows={rows} format={format} numberFormat={preferences.numberFormat}/>
+      </VisionSummary>
+      {phoneLayout && <>{schedule}{actionQueue}</>}
       {visible('financePulse') && cardContent.financePulse}
       {pulse && <StudioPulse tasks={tasks} events={events} timezone={timezone} today={today} date={date} numberFormat={preferences.numberFormat} retry={retry}/>}
       {visible('pendingTasks') && <TaskStatus counts={counts} format={format} numberFormat={preferences.numberFormat} failed={tasks === null} retry={retry}/>}
-      {nextActions}
-      {visible('actionQueue') && cardContent.actionQueue}
-      {schedule}
+      {!phoneLayout && <>{nextActions}{actionQueue}{schedule}</>}
     </div>
     {visible('recentEnquiries') && cardContent.recentEnquiries}
     {preferences.showInspiration && welcome}
