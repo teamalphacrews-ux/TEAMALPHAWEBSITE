@@ -14,7 +14,7 @@ import { studioText } from '../../../utils/studioTranslations';
 import WorkspaceSwitcher from '../../../saas/WorkspaceSwitcher';
 import StudioProductBrand from '../../../components/StudioProductBrand';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
-import { X, LogOut, Settings2, ArrowUpRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Search, CircleHelp } from "lucide-react";
+import { X, LogOut, Settings, ArrowUpRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Search, Headset } from "lucide-react";
 import { commercialNavSections, workspaceNavTarget, workspaceIconTones as iconTones, workspacePrimaryItems as primaryItems, workspaceNavigationGroups as groups } from "./workspaceNavigation";
 
 import { useSupport } from './useSupport';
@@ -103,7 +103,9 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
           "studio-nav-item" + (isActive ? " is-active" : "")
         }
       >
-        <StudioAppIcon icon={item.icon} tone={iconTones[item.path]} size={28} />
+        {IS_COMMERCIAL_DEPLOYMENT && item.path === '/admin/settings'
+          ? <Settings size={18} aria-hidden="true" />
+          : <StudioAppIcon icon={item.icon} tone={iconTones[item.path]} size={28} />}
         <span className="studio-nav-text" lang={preferences.language} dir="auto">{t(item.name)}</span>
         {locked && !compact && <PlanBadge feature={feature} />}
         {item.path === "/admin/chats" && hasUnreadMessages && (
@@ -131,14 +133,17 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
     }).filter(section => section.items.length);
     const showSettings = canAccessStudioPath(user, '/admin/settings') && matches({ name: 'Settings' });
     const showHelp = matches({ name: 'Help' }) || (support.enabled && matches({ name: 'Help & Support tickets articles' }));
+    const showOrganize = !searchTerm || matches({ name: 'Organize sidebar reorder sort navigation menu' });
     const utilityLinks = <>
-      {showSettings && renderLink({ name: 'Settings', path: '/admin/settings', icon: Settings2 })}
+      {showSettings && renderLink({ name: 'Settings', path: '/admin/settings', icon: Settings })}
+      {showOrganize &&
+        <SidebarOrganizer sections={sections} label={t('Organize')} />}
       {showHelp && (support.enabled
-        ? <button type="button" className="studio-nav-item" title={compact ? 'Help & Support' : undefined}
+        ? <button type="button" className="studio-nav-item" title="Help & Support"
           aria-label="Help & Support" aria-haspopup="dialog" onClick={event => { event.currentTarget.focus({ preventScroll: true }); support.open(); }}>
-          <CircleHelp size={17} aria-hidden="true" /><span className="studio-nav-text">Help &amp; Support</span></button>
+          <Headset size={17} aria-hidden="true" /><span className="studio-nav-text">{searchTerm ? 'Help & Support' : t('Help')}</span></button>
         : <Link to="/studio-os/docs" className="studio-nav-item" title={compact ? t('Help') : undefined} onClick={closeNavigation} aria-label={t('Help')}>
-        <CircleHelp size={17} aria-hidden="true" /><span className="studio-nav-text">{t('Help')}</span></Link>)}
+        <Headset size={17} aria-hidden="true" /><span className="studio-nav-text">{t('Help')}</span></Link>)}
     </>;
     return <aside ref={railRef} className="studio-sidebar sx-desk-sidebar" aria-label="Studio navigation">
       <div className="sx-desk-nav-panel">
@@ -180,12 +185,11 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
               </>}
             </section>;
           })}
-          {!visibleSections.length && !showSettings && !showHelp && <p role="status" className="studio-menu-empty">No matching pages.</p>}
+          {!visibleSections.length && !showSettings && !showHelp && !showOrganize && <p role="status" className="studio-menu-empty">No matching pages.</p>}
           {searchTerm && utilityLinks}
         </nav>
         {!searchTerm && <div className="sx-desk-nav-foot">
           {utilityLinks}
-          <SidebarOrganizer sections={sections} />
         </div>}
       </div>
       <div className="sx-desk-account-panel">
@@ -235,7 +239,7 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
         {matchingPrimary.length > 0 && <div className="studio-nav-section-label" lang={preferences.language} dir="auto">{t('Workspace')}</div>}
         <div className="studio-nav-primary">{matchingPrimary.map(renderLink)}</div>
         {!matchingPrimary.length && !matchingGroups.length && !matches({ name: "Settings" }) && <p className="studio-menu-empty" role="status">No pages found. Try “calendar” or “settings”.</p>}
-        {searchTerm && matches({ name: 'Settings' }) && renderLink({ name: 'Settings', path: '/admin/settings', icon: Settings2 })}
+        {searchTerm && matches({ name: 'Settings' }) && renderLink({ name: 'Settings', path: '/admin/settings', icon: Settings })}
         {matchingGroups.map((group) => {
           const containsCurrentPage = group.items.some(
             (item) =>
@@ -281,7 +285,7 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
       </nav>
       <div className="studio-sidebar-bottom">
         <div className="studio-sidebar-utilities">
-          {canAccessStudioPath(user, "/admin/settings") && renderLink({ name: "Settings", path: "/admin/settings", icon: Settings2 })}
+          {canAccessStudioPath(user, "/admin/settings") && renderLink({ name: "Settings", path: "/admin/settings", icon: Settings })}
           <Link to="/" onClick={onClose} className="studio-website-shortcut" aria-label={t('View website')} title={t('View website')}><ArrowUpRight size={18} /></Link>
         </div>
         <div className="studio-sidebar-profile">

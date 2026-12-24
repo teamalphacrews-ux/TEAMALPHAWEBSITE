@@ -17,38 +17,38 @@ The release check compares static member routes, navigation labels, linked guide
 
 Route | Navigation label | Related articles
 ---|---|---
-/admin | Overview | overview
-/admin/account | — | permissions, account-frozen, account, maintenance, signin-check, authorization, support-preview, timeout
+/admin | Overview | overview, organize-menu, support-ticket
+/admin/account | — | permissions, account-frozen, account, maintenance, signin-check, authorization, support-preview, timeout, recover-password
 /admin/activity-log | Activity | notifications, activity
-/admin/calendar | Calendar | calendar, calendar-sync, calendar-connection
+/admin/calendar | Calendar | calendar, calendar-sync, connect-calendar, calendar-connection, new-event
 /admin/chats | Client support | client-support
 /admin/clients | — | contacts
-/admin/contacts | Contacts | contacts
-/admin/contacts/:id | — | contacts
+/admin/contacts | Contacts | contacts, create-contact
+/admin/contacts/:id | — | contacts, create-contact
 /admin/crew | Crew & scheduling | crew
-/admin/crm | Enquiries | enquiry
+/admin/crm | Enquiries | enquiry, create-enquiry, follow-up
 /admin/data | Data & backups | backup
 /admin/email | Email | email
-/admin/finance | Finance | finance
+/admin/finance | Finance | finance, ledger-entry, booking-payment
 /admin/gallery/* | — | gallery-stalled
-/admin/integrations | Integrations | connection, integration-pending
-/admin/invoices | Invoices | invoice-review, payment-pending, invoice-conflict, payment-options, payment-amount
-/admin/invoices/:id | — | invoice-review, payment-pending, invoice-conflict, payment-options, payment-amount
-/admin/invoices/new | — | invoice-review, payment-pending, invoice-conflict, payment-options, payment-amount
+/admin/integrations | Integrations | connection, integration-pending, ai-draft
+/admin/invoices | Invoices | invoice-review, payment-pending, invoice-conflict, payment-options, payment-amount, invoice-design, payment-schedule, invoice-receipt
+/admin/invoices/:id | — | invoice-review, payment-pending, invoice-conflict, payment-options, payment-amount, invoice-design, payment-schedule, invoice-receipt
+/admin/invoices/new | — | invoice-review, payment-pending, invoice-conflict, payment-options, payment-amount, invoice-design, payment-schedule, invoice-receipt
 /admin/offline-drafts | Offline drafts | offline
-/admin/post-production | Tasks | tasks, delivery
+/admin/post-production | Tasks | tasks, delivery, new-task, publish-update, gallery-link
 /admin/projects | — | projects
-/admin/quotations | Quotations | share-quote, review-quote, quote-access, client-link, email-sending
+/admin/quotations | Quotations | share-quote, review-quote, quote-access, client-link, email-sending, create-quote, quote-design, quote-to-invoice, client-view
 /admin/quote-templates | — | templates
-/admin/settings | — | settings, reset-status, cover-file, cleanup-status
+/admin/settings | — | settings, reset-status, cover-file, cleanup-status, appearance, phone-dock, alert-sounds, document-brand, payment-details, tax-settings
 /admin/setup | — | setup
 /admin/shoot-day | Shoot day | shoot-day
-/admin/studio-projects | Projects | gallery-stalled, projects
-/admin/studio-projects/:id | — | gallery-stalled, projects
+/admin/studio-projects | Projects | gallery-stalled, projects, create-project
+/admin/studio-projects/:id | — | gallery-stalled, projects, create-project
 /admin/subscription | — | subscriptions
-/admin/team-chat | Team chat | team-chat, team-chat-storage, project-chat
+/admin/team-chat | Team chat | team-chat, chat-members, team-chat-storage, project-chat, chat-call, chat-file, chat-task
 /admin/templates | — | templates
-/admin/users | Team & access | team
+/admin/users | Team & access | team, team-invite
 /admin/whatsapp | WhatsApp | whatsapp
 /admin/workspace | Workspace & plan | subscriptions
 
@@ -82,6 +82,7 @@ connection | integrations | integrations | owner, admin | Read | /docs/integrati
 email | email | email | owner, admin | Read | /docs/email#connect · Connect the mailbox when available → Open Email → Choose Connect Gmail → Verify the account
 whatsapp | whatsapp | whatsapp | owner, admin, staff | Connected WhatsApp provider calls are restricted in independent studios. | /docs/whatsapp#identify-route · Identify your provider workflow → Open WhatsApp → Check the intended contact → Read the available controls
 team-chat | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
+chat-members | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
 team-chat-storage | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
 project-chat | team-chat | teamChat + projects | owner, admin | Writable | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
 client-support | support | support | owner, admin, staff | Read | /docs/client-support#find-thread · Find the existing conversation → Open Client support → Read the context → Check the next step
@@ -99,6 +100,7 @@ integration-pending | integrations | integrations | owner, admin | Read | /docs/
 cover-file | settings | settings | owner, admin | Read | /docs/studio-settings#identity-documents · Review identity and document defaults → Find the setting → Set document appearance → Save deliberately
 activity | activity | activity | owner, admin, staff | Full | /docs/offline-drafts-activity#activity · Read activity as notifications → Open Activity → Manage attention → Clear only intentionally
 invoice-conflict | invoices | invoices | owner, admin | Writable | /docs/invoices#draft · Prepare the draft → Open the invoice → Check the billing details → Review the total and plan
+connect-calendar | calendar | calendar | owner | Writable · studio / scale | /docs/calendar-shoot-day#calendar · Create and review an event → Choose Schedule event → Set the date and venue → Assign and save
 calendar-connection | calendar | calendar | owner, admin | Read | /docs/calendar-shoot-day#calendar · Create and review an event → Choose Schedule event → Set the date and venue → Assign and save
 payment-options | invoices | invoices | owner, admin, staff | Read | /docs/client-guide#payments-progress · Handle payments, updates and questions → Follow payment instructions → Check creative updates → Ask or adjust the view
 payment-amount | invoices | invoices | owner, admin, staff | Read | /docs/payment-schedules#plan · Build a readable payment plan → Enable the schedule → Review each installment → Check the client version
@@ -107,9 +109,58 @@ authorization | account | Current account | owner, admin, staff | Only the provi
 support-preview | account | Current account | owner, admin, staff | Read | /docs/troubleshooting#connection-errors · Handle errors without duplicating work → Read the exact message → Verify before repeating → Ask for focused help
 timeout | account | Current account | owner, admin, staff | Read | /docs/troubleshooting#connection-errors · Handle errors without duplicating work → Read the exact message → Verify before repeating → Ask for focused help
 cleanup-status | data | settings + data | owner | Full · Managed storage cleanup requires a verified server result. | /docs/troubleshooting#connection-errors · Handle errors without duplicating work → Read the exact message → Verify before repeating → Ask for focused help
+organize-menu | account | Current account | owner, admin, staff | After setup | /docs/overview-appearance#organize-menu · Reorder the More menu and sidebar → Choose what to move → Move a tile or page → Change the phone dock
+support-ticket | account | Current account | owner, admin, staff | Read | /docs/troubleshooting#ask-support · Ask for help and check a support ticket → Describe the issue → Find a guide → Follow up
+appearance | settings | settings | owner, admin, staff | Read | /docs/overview-appearance#appearance · Change your theme, text size or motion → Switch appearance → Set personal preferences → Pause the welcome film
+phone-dock | settings | settings | owner, admin, staff | Read | /docs/overview-appearance#organize-menu · Reorder the More menu and sidebar → Choose what to move → Move a tile or page → Change the phone dock
+alert-sounds | settings | settings | owner, admin, staff | Read | /docs/overview-appearance#notification-sounds · Change notification sounds or schedule quiet hours → Check the sound → Choose when to hear alerts
+create-contact | contacts | contacts | owner, admin | Writable | /docs/contacts#create-contact · Add a contact → Check existing records → Select New contact → Complete useful details
+create-enquiry | enquiries | enquiries | owner, admin | Writable | /docs/enquiries#capture · Capture the enquiry → Choose New enquiry → Record the event request → Set the next action
+follow-up | enquiries | enquiries | owner, admin | Writable | /docs/enquiries#follow-through · Follow through on the same record → Save a follow-up → Continue the workflow → Keep records connected
+create-project | projects | projects + contacts | owner, admin | Writable | /docs/projects-crew#project-setup · Create or review the project → Create the project → Add the engagement details → Review readiness
+create-quote | quotes | quotations | owner, admin | Writable | /docs/quotations#setup · Start with the correct relationship → Set up the quotation → Check the project link → Continue to the editor
+quote-design | quotes | quotations | owner, admin | Writable | /docs/quotations#setup · Start with the correct relationship → Set up the quotation → Check the project link → Continue to the editor
+quote-to-invoice | invoices | quotations + invoices | owner, admin | Full · Writable | /docs/invoices#draft · Prepare the draft → Open the invoice → Check the billing details → Review the total and plan
+document-brand | settings | settings | owner, admin | Writable | /docs/studio-settings#identity-documents · Review identity and document defaults → Find the setting → Set document appearance → Save deliberately
+invoice-design | invoices | invoices | owner, admin | Writable | /docs/invoices#draft · Prepare the draft → Open the invoice → Check the billing details → Review the total and plan
+payment-schedule | invoices | invoices | owner, admin | Writable | /docs/payment-schedules#plan · Build a readable payment plan → Enable the schedule → Review each installment → Check the client version
+client-view | client-link | quotations | owner, admin | Full | /docs/client-smart-link#prepare · Prepare the client view → Open the linked project → Prepare missing context → Inspect Open link
+new-event | calendar | calendar | owner, admin, staff | Writable | /docs/calendar-shoot-day#calendar · Create and review an event → Choose Schedule event → Set the date and venue → Assign and save
+ledger-entry | finance | finance | owner, admin | Full · Writable | /docs/finance#transactions · Record a ledger transaction → Choose Record transaction → Use the correct status → Review after saving
+chat-call | team-chat | teamChat | owner, admin, staff | Writable | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
+chat-file | team-chat | teamChat | owner, admin, staff | Writable | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
+chat-task | team-chat | teamChat + production | owner, admin | Writable | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
+new-task | tasks | production | owner, admin, staff | Writable | /docs/post-production-delivery#tasks · Create an actionable task → Choose Add task → Choose the deliverable and owner → Save and track
+publish-update | production | production | owner, admin, staff | Writable | /docs/post-production-delivery#publish · Publish a considered client update → Enable the client update → Write for the client → Verify access and visibility
+team-invite | team | team | owner | Full · Writable · studio / scale | /docs/team-access#invitations · Use alternate account controls only when displayed → Follow the displayed account form → Review permissions → Remove access carefully
+ai-draft | integrations | integrations | owner | Writable · scale | /docs/integrations-ai#drafts · Review assistant drafts when enabled → Choose the draft task → Give deliberate consent → Review and use the result
+recover-password | account | Current account | owner, admin, staff | Read | /docs/troubleshooting#recover-password · Reset a forgotten password → Verify your email → Use the latest email → Sign in again
+payment-details | settings | settings | owner, admin | Full · Writable | /docs/studio-settings#billing-visibility · Check payment and visibility defaults → Review financial defaults → Review the default plan → Review client visibility
+tax-settings | settings | settings | owner, admin | Full · Writable | /docs/studio-settings#billing-visibility · Check payment and visibility defaults → Review financial defaults → Review the default plan → Review client visibility
+invoice-receipt | invoices | invoices | owner, admin | Writable | /docs/payment-schedules#receipts · Record verified receipts separately → Check the actual receipt → Update the invoice record → Review the remaining balance
+booking-payment | finance | finance + enquiries | owner, admin | Writable | /docs/finance#booking-payment · Record a booking payment → Check the booking amounts → Save and verify
+gallery-link | production | production | owner, admin, staff | Writable | /docs/post-production-delivery#publish · Publish a considered client update → Enable the client update → Write for the client → Verify access and visibility
 
 ## Interface controls
 
+- components/common/SidebarOrganizer.jsx — Organize menu, Organize sidebar, Sort all sections, Custom order, Save order, Studio default
+- components/common/SupportChat.jsx — Still not working, Create support ticket
+- components/common/SupportPanel.jsx — Ask StudioXOS, Help articles, My tickets
+- components/settings/WorkspacePreferences.jsx — Day mode, Dark mode, Default mode, Bottom navigation, Show Projects, Show Finance, Start page, Reduce motion
+- components/settings/NotificationPreferences.jsx — Notification sounds, Play test sound, Schedule quiet hours, Alert categories
+- components/settings/SettingsEditor.jsx — Document identity, Document logo URL, Document typography
+- components/studio/StudioLeadForm.jsx — Create enquiry
+- components/studio/StudioLeadDetails.jsx — Save follow-up, Create project
+- components/calendar/EventForm.jsx — Save event, Event title
+- components/integrations/AssistantConnections.jsx — Generate draft, Copy draft
+- pages/Calendar.jsx — Connect Google, Schedule event
+- pages/Contacts.jsx — New contact
+- pages/StudioProjects.jsx — New project
+- pages/TaskDialogs.jsx — Internal task title, Assigned crew member, Publish update to client
+- pages/Finance.jsx — Record transaction
+- pages/QuotationRegister.jsx — New quote
+- pages/QuoteTemplates.jsx — New template, Use template, Save template
+- pages/Settings.jsx — My workspace, Sound & notifications, Save changes
 - components/common/SupportTickets.jsx — Refresh preview, Submit ticket
 - components/teamChat/ChatControls.jsx — Direct message, Project chat, Assign team, Schedule meeting, Search messages, Media & files, Starred
 - components/teamChat/Composer.jsx — Add emoji, Voice message, Create meeting, Assign task, Share location
@@ -117,8 +168,8 @@ cleanup-status | data | settings + data | owner | Full · Managed storage cleanu
 - components/teamChat/Meeting.jsx — Whole group, One person, Add to calendar
 - components/teamChat/Calls.jsx — Voice call, Video call, Group voice call, Group video call
 - components/teamChat/AlertSoundsDialog.jsx — Turn on sounds, Test sound
-- pages/InvoiceWorkspace.jsx — Review latest invoice, Reload and discard edits, Save invoice
-- pages/Quotations.jsx — Save to studio, Actions, Share quote link, Preview, Share link, Smart client link, Copy link, Share via WhatsApp, Open smart client link
+- pages/InvoiceWorkspace.jsx — Review latest invoice, Reload and discard edits, Save invoice, Edit design, Edit document design, Show studio logo, Use installments
+- pages/Quotations.jsx — Save to studio, Actions, Create draft invoice, Edit design, Edit document design, Share quote link, Preview, Share link, Smart client link, Copy link, Share via WhatsApp, Open smart client link
 - components/settings/StudioStartFresh.jsx — Check reset status
 - components/overview/CommercialWorkdesk.jsx — View options
 - components/operations/documentGuidance.js — Approve & issue

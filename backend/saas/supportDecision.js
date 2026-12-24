@@ -1,21 +1,58 @@
 const { redact } = require('./supportCore');
 const { hasModule, hasFullAccess } = require('../utils/moduleAccess');
+const { canReadGuide, modules } = require('./supportKnowledge');
 const { createRanker, configured, translateGuide, languageOf } = require('./supportAssistant');
 const { accessStatus } = require('./plans');
 const { validId } = require('./access');
 const rank = createRanker();
 
-const modules = new Set(
-  'overview quotes invoices projects tasks calendar finance galleries production settings contacts enquiries crew subscriptions integrations notifications client-link email whatsapp team team-chat support data account shoot-day offline activity templates setup'.split(
-    ' ',
-  ),
-);
+// Suggestions use the same visibility checks as the answers they point to.
+const examples = {
+  overview: [
+    ['overview', 'How do I customize my Overview cards?'],
+    ['organize-menu', 'How do I reorder my menu?'],
+    ['appearance', 'How do I change the theme?'],
+  ],
+  account: [['organize-menu', 'How do I reorder my menu?'], ['support-ticket', 'How do I reach support?']],
+  settings: [
+    ['appearance', 'How do I change the theme?'],
+    ['alert-sounds', 'How do I change notification sounds?'],
+    ['phone-dock', 'How do I change the phone dock?'],
+  ],
+  'team-chat': [
+    ['team-chat', 'How do I find a conversation in Team chat?'],
+    ['chat-task', 'How do I assign a task in Team chat?'],
+    ['team-chat', 'How do I schedule a meeting?'],
+    ['chat-call', 'How do I make a video call?'],
+  ],
+  contacts: [['contacts', 'How do I find an existing contact?'], ['create-contact', 'How do I add a client?']],
+  'shoot-day': [['shoot-day', 'Where is my shoot day checklist?']],
+  templates: [['templates', 'How do I reuse a quote template?']],
+  offline: [['offline', 'Where are my offline drafts?']],
+  crew: [['crew', 'How do I check a crew assignment?']],
+  data: [['backup', 'How do I check my backup?']],
+  activity: [['activity', 'Where is my activity history?']],
+  email: [['email', 'How do I connect Gmail?']],
+  whatsapp: [['whatsapp', 'How can I share via WhatsApp?']],
+  support: [['client-support', 'How do I find a client conversation?']],
+  enquiries: [['create-enquiry', 'How do I add a lead?'], ['follow-up', 'How do I set an enquiry follow-up?']],
+  projects: [['create-project', 'How do I create a project?'], ['client-view', 'What can clients see in a Smart Link?']],
+  quotes: [['share-quote', 'How do I share a quote?'], ['quote-design', 'How do I change the quote cover?']],
+  invoices: [['payment-schedule', 'How do I split an invoice into installments?'], ['quote-to-invoice', 'How do I create an invoice from a quote?']],
+  'client-link': [['client-view', 'What can clients see in a Smart Link?']],
+  calendar: [['new-event', 'How do I schedule a shoot?'], ['calendar-sync', 'Why did my calendar event not sync?']],
+  tasks: [['new-task', 'How do I create an editing task?'], ['publish-update', 'How do I publish a delivery link?']],
+  production: [['publish-update', 'How do I publish a delivery link?']],
+  finance: [['ledger-entry', 'How do I record an expense?'], ['finance', 'How do I compare finance balances?']],
+  notifications: [['alert-sounds', 'How do I change notification sounds?']],
+  team: [['team-invite', 'How do I invite a team member?']],
+  subscriptions: [['subscriptions', 'What are my monthly limits?']],
+  integrations: [['ai-draft', 'How do I draft a reply with AI?']],
+};
 function shortcuts(req, module) {
-  const items = [];
-  if (req.saas.workspace.setupStep) return ['How do I finish studio setup?', 'Why can’t I see this option?'];
-  if (module === 'team-chat' && hasModule(req.user, 'teamChat')) items.push('How do I find a conversation in Team chat?');
-  if (module === 'quotes' && hasModule(req.user, 'quotations')) items.push('How do I share a quote?');
-  if (module === 'invoices' && hasModule(req.user, 'invoices')) items.push('Explain this invoice status');
+  if (req.saas.workspace.setupStep != null) return ['How do I finish studio setup?', 'Why can’t I see this option?'];
+  const items = (examples[module] || []).filter(([id]) => canReadGuide(req,id)).map(([,question]) => question);
+  if (module === 'invoices' && hasModule(req.user, 'invoices')) items.unshift('Explain this invoice status');
   if (
     ['invoices', 'projects', 'quotes', 'client-link'].includes(module) &&
     req.saas.membership.role !== 'staff' &&
@@ -27,12 +64,11 @@ function shortcuts(req, module) {
   if (
     ['team', 'settings', 'subscriptions'].includes(module) &&
     req.saas.membership.role === 'owner' &&
-    !req.saas.workspace.setupStep &&
     accessStatus(req.saas.workspace) !== 'read_only'
   )
     items.push('Refresh team seats');
-  if (!items.length && req.saas.membership.role !== 'staff' && hasFullAccess(req.user))
-    items.push('How do I share a quote?');
+
+  if (!items.length && canReadGuide(req, 'organize-menu')) items.push('How do I reorder my menu?');
   items.push('Why can’t I see this option?');
   return items;
 }
@@ -72,7 +108,7 @@ const failed =
 const invoiceRef = /(?:^|[\s#])((?:IN(?:V|TA)|Q(?:UOTE|ATA)?)[\w./-]*[-/][\w./-]*\d[\w./-]*)(?=$|[\s,!?])/i;
 const number = /^#?[a-zA-Z0-9][a-zA-Z0-9_./-]{0,39}$/;
 function infer(message, issue) {
-  const text = message.toLowerCase();
+  const text = message.toLowerCase().replace(/\b(?:csl|smartlink)\b/g, 'smart link');
   const module = /\b(?:team chat|project chat|direct messages?)\b/.test(text)
     ? 'team-chat'
     : /\binvoice/.test(text)
@@ -90,27 +126,36 @@ function infer(message, issue) {
                 : /\b(?:gallery|galleries)/.test(text)
                   ? 'galleries'
                   : issue.module;
+  // An explicit access problem always takes priority. Mentioning an option
+  // while asking how to use it is not by itself evidence of an access issue.
   if (
-    /(?:button|option|permission|access denied|module_access_denied|can.t see|not visible|no access|role restriction)/.test(
-      text,
-    )
+    /(?:permission|access denied|module_access_denied|can.t see|cannot see|not visible|no access|role restriction)/.test(text) ||
+    (/\b(?:button|option)\b/.test(text) && /(?:missing|hidden|unavailable|disabled|can.t find|cannot find)/.test(text))
   )
     return { kind: 'permission', module };
+  const howTo = /\b(?:how (?:do|can|to|should|would)|where (?:do|can|is|to)|can (?:i|we|you)|what (?:can|does|is))\b/.test(text);
+  const linkProblem = /(?:expired|broken|invalid|denied|won.t|can.t|cannot|unable|doesn.t|not (?:working|opening|open))/.test(text);
   if (
     /(?:client|smart|quote|invoice|public|project|shared?|expired).{0,24}link|link.{0,35}(?:open|access|expired|work)/.test(
       text,
     ) &&
-    !/^(?:how|where).{0,25}(?:create|share|send|copy)/.test(text)
+    (linkProblem || !(howTo || /\b(?:create|share|send|copy|publish|preview|visibility|delivery|smart link)\b/.test(text)))
   )
     return { kind: 'link', module: ['invoices', 'projects'].includes(module) ? module : 'quotes' };
+  // Recording a receipt or setting payment instructions needs a guide.
+  // A discrepancy still needs the authorized invoice diagnostic.
+  const paymentSetup = /\b(?:record|enter|log|add|set up|setup|change|configure)\b.{0,40}\b(?:payments?|receipts?|transactions?|upi|bank)\b|\bpayment (?:instructions|details|schedule|plan)\b/.test(text);
   if (
     /paid|payment|reconcil|invoice status|transaction|pending invoice/.test(text) &&
-    !/^(?:how|where)\b/.test(text)
+    !(paymentSetup && !/\b(?:pending|failed|missing|discrepancy|still|wrong|reconcil\w*)\b/.test(text)) &&
+    !/^(?:how|where)\b/.test(text) &&
+    !(howTo && /\b(?:install?ments?|payment (?:plan|schedule)|record (?:a |an )?transaction)\b/.test(text))
   )
     return { kind: 'payment', module: 'invoices' };
   if (
-    /(?:stuck|upload|processing|preview|quota|storage)/.test(text) &&
-    /(?:gallery|upload|storage|quota|processing|photo|video)/.test(text) &&
+    /(?:stuck|upload|processing|preview|\bquotas?\b|storage)/.test(text) &&
+    /(?:gallery|upload|storage|\bquotas?\b|processing|photo|video)/.test(text) &&
+    !(howTo && /\b(?:upload|add|share)\b/.test(text) && !failed.test(text)) &&
     !/^how\b/.test(text)
   )
     return { kind: 'upload', module };
@@ -254,12 +299,12 @@ async function decide(req, issue, raw, { interrupted = false, ranker = rank, run
   const query =
     issue.turns.length &&
     message.length < 40 &&
-    /^(?:what about|how about|and |then|where|it |that |why|what next)/i.test(message)
+    /^(?:what about|how about|and |then|it |that |what next|where (?:is|do i find) (?:it|that)|why (?:is it|does it))/i.test(message)
       ? issue.turns.at(-1).message + ' ' + message
       : message;
-  let entries = await (search || require('./supportKnowledge').search)(req, { query, code: issue.code, limit: 6 });
+  let entries = await (search || require('./supportKnowledge').search)(req, { query, code: issue.code, context: issue.module, limit: 6 });
   const semantic = !entries.length && !issue.code && !/\b\w+_\w+\b/.test(query) && configured(process.env);
-  if (semantic) entries = await require('./supportKnowledge').available(req);
+  if (semantic) entries = await require('./supportKnowledge').available(req,issue.module);
   if (!entries.length) return unknown();
   const { entry, source } =
     issue.code && entries[0].codes?.includes(issue.code.toUpperCase())

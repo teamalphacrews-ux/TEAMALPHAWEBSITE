@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, Headphones, X } from 'lucide-react';
+import { BookOpen, Headset, X } from 'lucide-react';
 import useMobileViewport from './useMobileViewport';
 import useStudioDialog from '../studio/useStudioDialog';
 import StudioButton from './StudioButton';
@@ -60,7 +60,7 @@ export default function SupportPanel({ setupTheme, initialTab, token, context, o
   return createPortal(<Surface id="sx-support-layer" data-studio-theme={setupTheme}>
     <section className="sx-support-panel" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Help & Support">
       <header className="sx-support-heading">
-        <Headphones size={21} aria-hidden="true" /><h2>Help &amp; Support</h2>
+        <Headset size={21} aria-hidden="true" /><h2>Help &amp; Support</h2>
         <a href="/studio-os/docs" target="_blank" rel="noopener noreferrer" aria-label="Open guides in a new tab" title="Open guides in a new tab"><BookOpen size={19} aria-hidden="true" /></a>
         <StudioButton variant="icon" label="Close help" icon={X} type="button" onClick={onClose} disabled={busy} data-autofocus />
       </header>

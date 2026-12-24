@@ -232,12 +232,29 @@ html[data-vision-mode=light] #sx-workspace-shell .sx-studio-desk {
 [data-studio-design=vision] .sx-desk-plot-line path { stroke: var(--vision-blue); stroke-width: 4; }
 html[data-studio-design=vision] .sx-desk-plot-line path.sx-vision-area { stroke: none; animation: none; }
 [data-studio-design=vision] .sx-desk-marker b { border-color: var(--vision-blue); background: var(--desk-panel); }
-[data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .ov-welcome {
-  --ov-welcome-surface: #06113d;
-  --ov-welcome-edge: #254aff;
-  --ov-welcome-ink: #c1d6ff;
-  --ov-welcome-amber: rgb(63 67 255 / .58);
-  --ov-welcome-glint: rgb(88 196 255 / .85);
+/* The wide welcome card has its own surface. Phones use the ordinary desk panel. */
+@media (width > 768px) {
+  [data-studio-design=vision] #sx-workspace-shell .sx-studio-desk .ov-welcome {
+    --ov-welcome-surface: #06113d;
+    --ov-welcome-edge: #254aff;
+    --ov-welcome-strong: #ffffff;
+    --ov-welcome-ink: #e6efff;
+    --ov-welcome-amber: rgb(63 67 255 / .58);
+    --ov-welcome-glint: rgb(88 196 255 / .85);
+    --vision-focus: var(--ov-welcome-strong);
+
+    & :is(.ov-inspiration-story h2, .ov-inspiration-actions > button, .ov-welcome-note strong) {
+      color: var(--ov-welcome-strong);
+    }
+    /* Keep the brightest part of the moving glow beyond the text column. */
+    & .ov-fluid-backdrop {
+      --copy-end: calc(45rem * var(--sx-user-font-scale, 1));
+      mask-image: linear-gradient(to right, transparent 14%, #0002 var(--copy-end), #000 calc(var(--copy-end) + 22rem));
+    }
+  }
+}
+html[data-studio-design=vision][data-studio-color-theme=default] #sx-workspace-shell .ov-inspiration-actions > a {
+  background: var(--studio-accent-hover);
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-studio-design=vision]:not([data-studio-motion=reduced]) .sx-vision-metrics > a {

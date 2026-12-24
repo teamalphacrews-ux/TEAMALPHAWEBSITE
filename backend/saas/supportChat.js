@@ -417,6 +417,7 @@ function memberRouter() {
             resolution: r.resolution,
           })),
         aiEnabled: require('./supportAssistant').configured(process.env),
+        topics: require('./supportKnowledge').topics(req),
         shortcuts: shortcuts(req, modules.has(req.query.module) ? req.query.module : 'overview'),
       };
     }),

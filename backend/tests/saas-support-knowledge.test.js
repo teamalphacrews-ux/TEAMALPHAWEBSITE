@@ -153,3 +153,106 @@ test('staff-only article workflow, concurrent review, withdrawal and aggregated 
   await resolved();
   assert.deepEqual((await call()).suggestions,[{module:'calendar',count:3,title:'Common questions about calendar'}]);
 });
+
+test('everyday questions resolve to the reviewed workflow, even away from its page', async () => {
+  const { decide } = require('../saas/supportDecision');
+  const { createRanker } = require('../saas/supportAssistant');
+  const req = member('owner', null, { planId: 'scale' });
+  const options = { ranker: createRanker({ env: {} }), runTool: assert.fail };
+  const examples = {
+    'organize-menu': ['How do I reorder my menu?', 'Where is the Organise button?', 'Can I sort the tiles alphabetically?', 'Organize option not working'],
+    'phone-dock': ['Can I move Finance to the bottom bar?', 'How do I change my start page?'],
+    appearance: ['Can I switch to day mode?', 'How do I change my font size?', 'Enable Vision mode'],
+    'alert-sounds': ['Why don’t I hear notifications?', 'How do I mute alerts at night?', 'Set quiet hours'],
+    'recover-password': ['How do I reset my password?'],
+    'payment-details': ['How do I add my UPI ID?', 'How to share my bank details?'],
+    'tax-settings': ['Where can I enter GST details?', 'How can I change my tax?'],
+    'invoice-review': ['How do I add an invoice?'],
+    'invoice-receipt': ['How do I record a payment on an invoice?'],
+    'booking-payment': ['Can I record a payment?', 'How do I record a booking payment?'],
+    'gallery-link': ['Can I upload photos to my gallery?', 'I want to add photos to my gallery', 'Where do I upload photos for delivery?', 'How to upload my gallery?'],
+    'support-ticket': ['Where is Help?', 'How do I contact support?'],
+    'create-enquiry': ['How do I add a lead?'],
+    'follow-up': ['Can I set an enquiry follow up?'],
+    'create-contact': ['How do I add a client?'],
+    'create-project': ['Convert my enquiry to a project'],
+    'create-quote': ['How do I prepare a quote?', 'Can you help me create a new quotation?'],
+    'quote-design': ['How do I change the cover on my quotation?'],
+    'document-brand': ['How do I change the default logo?'],
+    'email-sending': ['How do I send my quote by email?'],
+    'invoice-design': ['How do I edit the invoice design?'],
+    'quote-to-invoice': ['Can you help me create an invoice from an accepted quotation?'],
+    'payment-schedule': ['How do I split an invoice into instalments?', 'Can I create a payment schedule?'],
+    'client-view': ['What can clients see in a Smart Link?', 'How do I share a CSL?'],
+    'ledger-entry': ['How do I record an expense?'],
+    'new-event': ['How can I schedule a shoot?'],
+    'connect-calendar': ['How do I connect Google Calendar?'],
+    'team-chat': ['How do I schedule a meeting?'],
+    'chat-members': ['How do I add someone to my Team chat channel?'],
+    'chat-task': ['How do I assign a task in Team chat?'],
+    'chat-call': ['How do I make a video call?'],
+    'chat-file': ['How do I send a voice note?'],
+    'team-invite': ['How do I invite a team member?'],
+    'new-task': ['How do I assign a task?'],
+    'publish-update': ['How do I publish a delivery link?'],
+    'ai-draft': ['How do I draft a reply with AI?'],
+  };
+  for (const [id,questions] of Object.entries(examples)) {
+    for (const question of questions) {
+      const reply = await decide(req, { module: 'overview', turns: [] }, question, options);
+      assert.equal(reply.articleId, id, question);
+      assert.equal(reply.state, 'checked', question);
+    }
+  }
+  for (const query of ['How do I order lunch?', 'How do I buy a camera?', 'Can I edit a photo?']) {
+    assert.deepEqual(await search(req,{query}),[],query);
+  }
+});
+
+test('guide topics, suggestions and semantic candidates follow account visibility', async () => {
+  const { topics, available, modules } = require('../saas/supportKnowledge');
+  const { shortcuts } = require('../saas/supportDecision');
+  const basic = member('staff',['teamChat']);
+  assert.deepEqual(topics(basic).map(t=>t.id), ['account','team-chat']);
+  assert.equal(shortcuts(basic,'team-chat').some(q=>q.includes('assign a task')),false);
+  assert.equal(shortcuts(basic,'overview').some(q=>q.includes('theme')),false);
+  assert.equal(await lookup(basic,'chat-task'),null);
+  assert.equal(await lookup(member('staff',['teamChat','production']),'chat-task'),null);
+  assert.equal(await lookup(member('admin',['teamChat']),'chat-task'),null);
+  assert.equal(await lookup(member('owner'),'ai-draft'),null);
+  assert.equal(await lookup(member('owner'),'team-invite'),null);
+  assert.equal(await lookup(member('owner',null,{setupStep:1}),'organize-menu'),null);
+  assert.equal(await lookup(member('owner',null,{subscriptionStatus:'expired'}),'create-quote'),null);
+  assert.deepEqual(topics(member('owner',null,{state:'suspended'})),[]);
+  const req = member('owner',null,{planId:'scale'});
+  assert.ok(shortcuts(req,'team-chat').some(q=>q.includes('assign a task')));
+  const candidates = await available(req,'integrations');
+  assert.ok(candidates.length<=50 && candidates.some(a=>a.id==='ai-draft'));
+  assert.ok((await available(basic,'integrations')).every(a=>['account','team-chat'].includes(a.module)));
+  for (const {id,label} of topics(req)) {
+    assert.ok(modules.has(id) && label.length);
+    const entries = await search(req,{module:id});
+    assert.ok(entries.length && entries.every(a=>a.module===id),id);
+  }
+});
+
+test('how-to questions stay distinct from diagnostics and troubleshooting follow-ups', async () => {
+  const { infer, decide } = require('../saas/supportDecision');
+  assert.equal(infer('What is the Organize option?',{}).kind,'guide');
+  assert.equal(infer('Why is the Organize button missing?',{}).kind,'permission');
+  assert.equal(infer('My quotation is ready',{}).kind,'guide');
+  assert.equal(infer('Check my upload quota',{}).kind,'upload');
+  assert.equal(infer('My client cannot open the Smart Link',{}).kind,'link');
+  assert.equal((await search(member(),{context:'invoices',query:'Can I record a payment?'}))[0].id,'invoice-receipt');
+  assert.equal((await search(member(),{query:'How do I reset my password?'})).some(guide=>guide.id==='reset-status'),false);
+  assert.equal(infer('My CSL is not opening',{}).kind,'link');
+  assert.equal(infer('I recorded the payment but it is still pending',{}).kind,'payment');
+  assert.equal((await search(member(),{query:'My client says the CSL is not opening'}))[0].id,'client-link');
+  assert.equal(infer('The client paid, why is it pending?',{}).kind,'payment');
+  const req=member();
+  assert.equal((await search(req,{query:'My client cannot open the Smart Link'}))[0].id,'client-link');
+  const { createRanker } = require('../saas/supportAssistant');
+  const reply = await decide(req, {module:'quotes',turns:[{message:'How do I share a quote?',articleId:'share-quote'}]},
+    'Where is the Organize button?', {ranker:createRanker({env:{}}),runTool:assert.fail});
+  assert.equal(reply.articleId,'organize-menu');
+});

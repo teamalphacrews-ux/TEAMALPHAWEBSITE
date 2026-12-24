@@ -70,10 +70,13 @@ export const workspaceNavigationGroups = [
 ];
 
 
+const workspacePaths = ['/admin', '/admin/crm', '/admin/contacts', '/admin/studio-projects', '/admin/post-production'];
+const operationsPaths = ['/admin/shoot-day', '/admin/crew'];
+
 const commercialGroups = [
-  { id: 'workspace', label: 'Workspace', icon: LayoutDashboard, paths: ['/admin', '/admin/crm', '/admin/contacts', '/admin/studio-projects', '/admin/post-production', '/admin/calendar'] },
+  { id: 'workspace', label: 'Workspace', icon: LayoutDashboard, paths: [...workspacePaths, '/admin/calendar'], morePaths: workspacePaths },
   { id: 'billing', label: 'Billing & payments', icon: Wallet, paths: ['/admin/quotations', '/admin/invoices', '/admin/finance'] },
-  { id: 'operations', label: 'Operations', icon: Clapperboard, paths: ['/admin/shoot-day', '/admin/crew'] },
+  { id: 'operations', label: 'Operations', icon: Clapperboard, paths: operationsPaths, morePaths: ['/admin/calendar', ...operationsPaths] },
   workspaceNavigationGroups.find(group => group.id === 'communication'),
   workspaceNavigationGroups.find(group => group.id === 'studio'),
 ];
@@ -95,15 +98,12 @@ export const workspacePageNames = {
 
 const commercialTasks = { name: 'Tasks', path: '/admin/post-production', icon: ListTodo };
 
-export function commercialNavSections(user, translate) {
-  return commercialGroups.map(({ id, label, icon, paths, items }) => ({
-    id,
-    label: translate(label),
-    name: label,
-    icon,
-    items: (items ?? paths.map(path => path === commercialTasks.path ? commercialTasks : workspacePages.get(path)))
-      .filter(item => canAccessStudioPath(user, item.path)),
-  })).filter(section => section.items.length);
+export function commercialNavSections(user, translate, { phoneMenu = false } = {}) {
+  return commercialGroups.map(({ id, label, icon, paths, morePaths, items }) => {
+    const pagePaths = phoneMenu && morePaths ? morePaths : paths;
+    const pages = items ?? pagePaths.map(path => path === commercialTasks.path ? commercialTasks : workspacePages.get(path));
+    return { id, label: translate(label), name: label, icon, items: pages.filter(item => canAccessStudioPath(user, item.path)) };
+  }).filter(section => section.items.length);
 }
 
 export function workspaceMobileTabs(user, mobileTab) {
@@ -111,7 +111,7 @@ export function workspaceMobileTabs(user, mobileTab) {
     workspacePages.get('/admin'),
     IS_COMMERCIAL_DEPLOYMENT ? commercialTasks : workspacePages.get('/admin/crm'),
     workspacePages.get(mobileTab === 'finance' && canAccessStudioPath(user, '/admin/finance') ? '/admin/finance' : '/admin/studio-projects'),
-    workspacePages.get('/admin/calendar'),
+    workspacePages.get(IS_COMMERCIAL_DEPLOYMENT ? '/admin/team-chat' : '/admin/calendar'),
   ];
   return tabs.filter(item => canAccessStudioPath(user, item.path)).map(item => ({
     label: item.name,
