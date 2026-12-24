@@ -115,3 +115,14 @@ test('dark commercial account routes use a dark edge-to-edge canvas and restore 
   assert.equal(doc.meta.getAttribute('content'), '#F6F3ED');
   assert.equal(doc.attr.has('data-studio-browser-theme'), false);
 });
+
+test('commercial workspace appearances retain safe-area access and restore the page viewport', () => {
+  const doc = fakeDocument();
+  const viewport = doc.querySelector('meta[name="viewport"]');
+  for (const theme of ['vision', 'light', 'dark']) {
+    const restore = installStudioBrowserTheme(doc, theme, { viewportCover: true });
+    assert.equal(viewport.getAttribute('content'), 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+    restore();
+    assert.equal(viewport.getAttribute('content'), 'width=device-width, initial-scale=1.0');
+  }
+});

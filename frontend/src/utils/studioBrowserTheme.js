@@ -7,7 +7,7 @@ export function studioAccountTheme(pathname) {
 }
 
 /** Match browser chrome and safe-area canvas to the workspace; restore public-page branding on exit. */
-export function installStudioBrowserTheme(document, theme, { canvasColor } = {}) {
+export function installStudioBrowserTheme(document, theme, { canvasColor, viewportCover = false } = {}) {
   const workspace = theme === 'dark' || theme === 'light' || theme === 'vision';
   const color = workspace && /^#[0-9a-f]{6}$/i.test(canvasColor) ? canvasColor : colors[theme] || colors.light;
   const root = document.documentElement;
@@ -18,7 +18,7 @@ export function installStudioBrowserTheme(document, theme, { canvasColor } = {})
     meta.setAttribute('name', 'theme-color');
     document.head.appendChild(meta);
   }
-  const viewport = (theme === 'product-auth' || theme === 'vision') ? document.querySelector('meta[name="viewport"]') : null;
+  const viewport = (viewportCover || theme === 'product-auth' || theme === 'vision') ? document.querySelector('meta[name="viewport"]') : null;
   const viewportContent = viewport?.getAttribute('content');
   if (viewport && viewportContent != null) {
     const options = viewportContent.split(',').map(option => option.trim()).filter(option => option && !/^viewport-fit\s*=/i.test(option));

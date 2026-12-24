@@ -1,5 +1,8 @@
 const editableSelector = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]), [contenteditable=true]';
-const properties = ['--studio-visible-height', '--studio-visible-top'];
+// Short, coarse-pointer landscape viewports are phones too.
+export const studioPhoneQuery = '(max-width: 768px), (pointer: coarse) and (max-height: 500px) and (max-width: 1024px)';
+
+const properties = ['--studio-visible-height', '--studio-visible-top', '--studio-visible-bottom'];
 const positive = (value, fallback) => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : fallback;
 
 /** Track occlusion without treating hardware-keyboard focus or pinch zoom as a keyboard. */
@@ -34,11 +37,14 @@ export function installStudioMobileViewport(win, doc) {
     const occlusion = Math.max(layoutHeight - visibleHeight, baseline - visibleHeight);
     const obscured = occlusion > Math.max(120, baseline * .15);
     // Focusout can precede the end of the keyboard's closing animation.
-    keyboard = width <= 768 && !zoomed && obscured && (editing || keyboard);
+    const phone = width <= 768 || (win.matchMedia?.(studioPhoneQuery).matches ?? false);
+    keyboard = phone && !zoomed && obscured && (editing || keyboard);
     if (!keyboard && !editing && !zoomed) baseline = Math.max(layoutHeight, visibleHeight);
     root.toggleAttribute('data-studio-keyboard', keyboard);
     publish('--studio-visible-height', `${Math.round(visibleHeight)}px`);
     publish('--studio-visible-top', `${Math.round(top)}px`);
+    const bottom = zoomed ? 0 : Math.max(0, layoutHeight - top - visibleHeight);
+    publish('--studio-visible-bottom', `${Math.round(bottom)}px`);
   };
   const schedule = () => {
     if (!disposed && frame === null) frame = win.requestAnimationFrame(update);

@@ -121,7 +121,7 @@
     :is(#sx-workspace-shell, .studio-app) .document-editor-shell.invoice-polished-editor:has(> .document-editor-dock) {
       display: flex;
       flex-direction: column;
-      height: 100dvh;
+      height: var(--studio-visible-height, 100dvh);
       min-height: 0;
       overflow: hidden;
       & > .document-editor-header { flex: none; }

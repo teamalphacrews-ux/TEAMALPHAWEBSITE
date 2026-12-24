@@ -1,7 +1,9 @@
 /* Reserve the expanded height so compacting the dock never shifts the page. */
 html:not([data-studio-keyboard]):has(#sx-workspace-shell.studio-native-phone:not(.studio-focus-mode)) {
   --workspace-dock-lift: 16px;
-  --workspace-dock-height: calc(70px + var(--workspace-dock-lift) + env(safe-area-inset-bottom));
+  --workspace-dock-safe: max(8px, env(safe-area-inset-bottom, 0px));
+  --workspace-dock-clearance: max(var(--workspace-dock-safe), var(--studio-visible-bottom, 0px));
+  --workspace-dock-height: calc(70px + var(--workspace-dock-lift) + var(--workspace-dock-clearance));
   scroll-padding-block-end: var(--workspace-dock-height);
 }
 :where(#sx-workspace-shell.studio-native-phone, .studio-commercial-glass.studio-iphone-more-overlay) {
@@ -14,9 +16,10 @@ html:not([data-studio-keyboard]):has(#sx-workspace-shell.studio-native-phone:not
 .studio-commercial-glass #studio-iphone-more {
   inset-inline-start: max(16px, env(safe-area-inset-left));
   inset-inline-end: max(16px, env(safe-area-inset-right));
-  inset-block-end: calc(var(--workspace-dock-lift, 16px) + env(safe-area-inset-bottom));
+  inset-block-end: calc(var(--workspace-dock-lift, 16px) + var(--workspace-dock-safe, 8px));
 }
 #sx-workspace-shell.studio-native-phone .studio-iphone-navigation {
+  inset-block-end: calc(var(--workspace-dock-lift, 16px) + var(--workspace-dock-clearance, 8px));
   position: fixed;
   z-index: 65;
   display: flex;
@@ -31,7 +34,7 @@ html[data-studio-keyboard] #sx-workspace-shell.studio-native-phone .studio-iphon
   max-width: none;
   gap: 10px;
   animation: none;
-  max-height: calc(100% - max(12px, env(safe-area-inset-top)) - var(--workspace-dock-lift, 16px) - env(safe-area-inset-bottom));
+  max-height: calc(100% - max(12px, env(safe-area-inset-top, 0px)) - var(--workspace-dock-lift, 16px) - var(--workspace-dock-safe, 8px));
 }
 .studio-commercial-glass #studio-iphone-more .studio-more-panel {
   width: min(100%, 540px);
