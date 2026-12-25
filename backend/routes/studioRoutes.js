@@ -287,7 +287,17 @@ router.post(
 router.put(
   "/quotations/:id",
   wrap(async (req, res) => {
-    const values = validate.quotation(req.body);
+    let previous, draftFilter;
+    let input = req.body;
+    if (req.museDraft) {
+      previous = await Quotation.findById(req.params.id);
+      if (!previous) throw notFound();
+      draftFilter = await require('../services/muse/documentReview').editable('quote', previous, req.body);
+      // The assistant accepts a partial edit. Preserve recipient, references,
+      // issuer and settings when passing through the full native validator.
+      input = require('./quoteWorkflowRoutes').valuesFromQuote(previous, req.body);
+    }
+    const values = validate.quotation(input);
     if (["Sent", "Accepted"].includes(values.status))
       throw Object.assign(
         new Error(
@@ -299,7 +309,7 @@ router.put(
     // Atomic revision guard prevents one editor from overwriting another's saved proposal.
     if (!Number.isSafeInteger(req.body.revision))
       throw Object.assign(new Error("A revision is required"), { status: 400 });
-    const previous = await Quotation.findById(req.params.id);
+    previous ||= await Quotation.findById(req.params.id);
     if (!previous) throw notFound();
     protectQuoteReminders(values, previous);
     authorizeQuoteDeliveryTasks(values, req.user, previous.autoCreateDeliveryTasks === true);
@@ -312,6 +322,7 @@ router.put(
         revision: req.body.revision,
         status: { $ne: "Accepted" },
         acceptedAt: {$exists:false},
+        ...draftFilter,
       },
       {
         $set: {

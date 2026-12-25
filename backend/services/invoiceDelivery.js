@@ -9,7 +9,7 @@ const mailer = require("./studioMailer");
 const { frontendOrigin, escapeHtml } = mailer;
 const number = (i) =>
   i.documentNumber || `INV-${String(i._id).slice(-8).toUpperCase()}`;
-async function shareInvoice(invoice, { markSent = true } = {}) {
+async function shareInvoice(invoice, { markSent = true, draftFilter } = {}) {
   const origin = frontendOrigin();
   for (let attempt = 0; attempt < 4; attempt++) {
     const current = await Invoice.findById(invoice._id).select(
@@ -27,6 +27,7 @@ async function shareInvoice(invoice, { markSent = true } = {}) {
     if (current.clientLinkOptions?.showPayments === false) throw Object.assign(new Error('Client payment visibility is disabled for this invoice. Enable it in studio settings and regenerate the client link before sharing.'), { status: 409 });
     if (!require('../utils/documentDefaults').linkIsActive(current)) throw Object.assign(new Error('This invoice link expired or was revoked. Regenerate it before sharing.'), { status: 409 });
     if (current.shareToken && current.shareTokenHash) {
+      if (draftFilter) throw Object.assign(new Error("Invoice was already shared."), { status: 409 });
       if (markSent) {
         const update = await Invoice.updateOne(
           {
@@ -49,6 +50,7 @@ async function shareInvoice(invoice, { markSent = true } = {}) {
         shareTokenHash: { $exists: false },
         status: { $ne: "Cancelled" },
         documentStatus: { $ne: "Cancelled" },
+        ...draftFilter,
       },
       {
         $set: {
@@ -63,14 +65,20 @@ async function shareInvoice(invoice, { markSent = true } = {}) {
       },
     );
     if (update.matchedCount) return `${origin}/invoice/${token}`;
+    if (draftFilter) break;
   }
   throw Object.assign(new Error("Invoice sharing changed. Please retry."), {
     status: 409,
   });
 }
 async function sendInvoiceEmail(invoice, options = {}) {
+  const approved = options.museApproval;
+  if (approved && (options.subject != null || options.message != null || options.sendCopy || options.channel ||
+      !/^[a-f\d]{32}$/.test(options.requestId))) {
+    throw Object.assign(new Error("Invalid approved invoice delivery."), { status: 400 });
+  }
   if (options.channel === 'reminder') assertFeature(currentWorkspace(), 'paymentReminders');
-  if (!mailer.mailerReady())
+  if (!mailer.mailerReady({ muse: !!approved }))
     throw Object.assign(
       new Error(
         "Email is not configured. Connect the studio email service or share the invoice link.",
@@ -103,8 +111,9 @@ async function sendInvoiceEmail(invoice, options = {}) {
   if (key && (typeof key !== "string" || !/^[a-zA-Z0-9:_-]{8,120}$/.test(key)))
     throw Object.assign(new Error("Invalid delivery request"), { status: 400 });
   const studio = await StudioConfig.findOne({ key: "studio" });
+  const draftFilter = approved && await require('./muse/documentReview').verifyDraft('invoice', invoice, studio, approved);
   const defaults = require('../utils/documentDefaults').communicationValues(studio, 'invoice', invoice);
-  const url = await shareInvoice(invoice, { markSent: false });
+  const url = await shareInvoice(invoice, { markSent: false, draftFilter });
   const subject = String(
     options.subject ||
       defaults.subject,
@@ -117,6 +126,7 @@ async function sendInvoiceEmail(invoice, options = {}) {
   ).slice(0, 12000);
   const delivery = {
     to: invoice.clientEmail,
+    ...(approved && { muse: { kind: 'invoice', id: invoice._id, revision: approved.revision, url } }),
     subject,
     text: `${message}\n\nView invoice: ${url}`,
     html: `<p>${escapeHtml(message).replace(/\n/g, "<br>")}</p><p><a href="${escapeHtml(url)}">View invoice</a></p>`,
@@ -129,6 +139,10 @@ async function sendInvoiceEmail(invoice, options = {}) {
         status: { $ne: "Cancelled" },
         documentStatus: { $ne: "Cancelled" },
         deliveryRequests: { $not: { $elemMatch: { key } } },
+        ...(approved && {
+          status: 'Pending', documentStatus: 'Draft', clientEmail: invoice.clientEmail,
+          'deliveryRequests.0': { $exists: false }, shareTokenHash: tokenHash(url.split('/').at(-1)),
+        }),
       },
       {
         $push: { deliveryRequests: { key, state: "sending", at: new Date() } },

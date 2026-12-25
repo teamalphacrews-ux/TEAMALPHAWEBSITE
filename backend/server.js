@@ -50,7 +50,7 @@ const readiness = createRuntimeReadiness({
         'StudioArchive', 'StudioArchiveChunk', 'StudioArchiveState', 'DriveBackupConnection', 'DriveBackupOAuthNonce',
         'AdminSession', 'StudioBackup', 'RecoveryRecord', 'StudioProfileImage', 'DocumentCounter', 'Task', 'Notification', 'StudioOperationLease',
         'WhatsAppConnection', 'WhatsAppConversation', 'WhatsAppMessage', 'WhatsAppReceipt', 'WabbMessageAttempt', 'StudioPushDevice', 'FinanceReceipt'].map(name => require(`./models/${name}`)).concat(Object.values(require('./saas/models')))
-        .concat(commercial ? [registration.RegistrationPolicy, registration.RegistrationRequest,
+        .concat(commercial ? [registration.RegistrationPolicy, registration.RegistrationRequest, require('./models/MuseOperation'),
             help.PlatformTicket, help.PlatformBulletin,
             ...(require('./saas/supportCore').enabled() ? [require('./saas/supportCore').SupportIssue,
                 require('./saas/supportCore').SupportAudit, require('./saas/supportArticles').SupportArticle] : []), require('./saas/platformHistory').PlatformHistory] : [])
@@ -118,8 +118,12 @@ app.use((req, res, next) => {
 // Health remains reachable while the database/indexes initialize; other APIs fail closed.
 app.get('/api/health', readiness.health);
 app.use('/api', readiness.requireReady);
+const muse = commercial && require('./routes/museRoutes').createMuseRoutes({ onWorkspace: workspaceRealtime.ensureWorkspace });
 if (commercial) {
     app.use('/api', require('./saas/platformMetrics').observe);
+    // The connector handles only scoped bearer grants. Browser endpoints below
+    // still require an independent, verified Studio X OS owner session.
+    app.use('/api/muse/v1', muse.api);
     // Platform sessions use a separate credential and never enter a studio context.
     app.use('/api/platform', require('./saas/platform').createPlatformRouter({ authLimit: require('./saas/routes').authLimit }));
 }
@@ -327,6 +331,7 @@ authRouter.post('/google/webhook', async (req, res) => {
 
 
 app.use('/api/auth', authRouter);
+if (commercial) app.use('/api/integrations/muse', muse.management);
 app.use('/api/integrations/assistants', require('./routes/studioAssistantRoutes'));
 app.use('/api/integrations/drive-backups', require('./routes/driveBackupRoutes'));
 app.use('/api/integrations/gmail', gmailRoutes);

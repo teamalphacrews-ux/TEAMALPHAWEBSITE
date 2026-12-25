@@ -7,6 +7,13 @@ const nonErrors = new Set('ANTHROPIC_API_KEY ANTHROPIC_MODEL CLIENT_ID INSERT_RO
 // Known events, payload fields, successful states and provider settings. Keep
 // this list case sensitive. A new spelling must be reviewed on release.
 const ordinaryValues = new Set([
+  // Reviewed private connector action names, not error codes.
+  'check_connection','get_request_status','list_leads','get_lead','create_lead','update_lead',
+  'convert_lead_to_project','list_contacts','get_contact','create_contact','update_contact',
+  'list_projects','get_project','create_project','update_project','add_project_note','assign_project_crew',
+  'list_tasks','create_task','update_task','list_crew','list_calendar_events','get_finance_overview',
+  'list_quotes','get_quote','create_quote_draft','update_quote_draft','send_quote',
+  'list_invoices','get_invoice','create_invoice_draft','update_invoice_draft','send_invoice',
   'a_position','OES_standard_derivatives','all_admins','api_verified','authorization_code','booking_created_at',
   'calendar_update','chat_cleared','chat_deleted','chat_seen','code_verifier','deliveries_only',
   'display_typing','event_id','form_post','google_sheet_id','hide_typing','in_progress',
@@ -60,6 +67,7 @@ const sourceLabels={
   'components/studio/StudioLeadDetails.jsx':['Save follow-up','Create project'],
   'components/calendar/EventForm.jsx':['Save event','Event title'],
   'components/integrations/AssistantConnections.jsx':['Generate draft','Copy draft'],
+  'components/integrations/MuseConnection.jsx':['Set up Muse','Copy setup prompt','Create key','Check connection','Review email','Approve and send','Revoke key'],
   'pages/Calendar.jsx':['Connect Google','Schedule event'],
   'pages/Contacts.jsx':['New contact'],
   'pages/StudioProjects.jsx':['New project'],

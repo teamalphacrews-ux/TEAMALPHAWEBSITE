@@ -200,6 +200,7 @@ async function resetWorkspace(identity, actorId, sessionId, body) {
       await replaceTenantRecords({ database, workspaceId: workspace._id, session, revision: nextRevision, collections });
       await StudioConfig.create([defaultStudioProfile(workspace.name, account.email)], { session, ordered: true });
       await models.CalendarBinding.deleteMany({ workspaceId: workspace._id }, { session });
+      await models.MuseGrant.deleteOne({ _id: workspace._id }, { session });
       await PushDevice.deleteMany({ workspaceKey: String(workspace._id) }, { session });
       if (await models.CalendarBinding.exists({ workspaceId: workspace._id }).session(session) ||
           await PushDevice.exists({ workspaceKey: String(workspace._id) }).session(session)) {

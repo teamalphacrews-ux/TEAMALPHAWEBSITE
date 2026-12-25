@@ -209,11 +209,10 @@ router.post(
   "/quotations/:id/email",
   studioAdmin,
   wrap(async (req, res) => {
-    const job = await workflow.queueEmail(
-      await getQuote(req.params.id),
-      req.body,
-    );
-    const result = await workflow.processDelivery(job._id);
+    const quote = await getQuote(req.params.id);
+    const result = req.museApproval
+      ? await workflow.sendApprovedQuote(quote, req.body.idempotencyKey, req.museApproval)
+      : await workflow.processDelivery((await workflow.queueEmail(quote, req.body))._id);
     res
       .status(
         result.status === "sent"
@@ -557,4 +556,5 @@ router.delete(
 );
 module.exports = router;
 module.exports.references = references;
+module.exports.valuesFromQuote = valuesFromQuote;
 module.exports.templateValues = templateValues;

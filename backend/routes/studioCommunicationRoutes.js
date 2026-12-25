@@ -5,8 +5,7 @@ const mailer = require('../services/studioMailer');
 router.use('/email', require('../middleware/auth'), require('../middleware/requireAdmin'));
 router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 router.get('/email/status', (_req, res) => {
-  const candidate = process.env.SMTP_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || '';
-  const address = /<([^<>]+)>/.exec(candidate)?.[1] || candidate;
+  const address = mailer.senderAddress();
   res.json({ configured: mailer.mailerReady(), sender: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? address : '' });
 });
 router.post('/email/test', async (req, res) => {

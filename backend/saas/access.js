@@ -13,6 +13,11 @@ function readToken(req) {
 async function resolveSession(token, { models = require('./models'), env = process.env } = {}) {
   let decoded;
   try { decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }); } catch { throw failure(401, 'Please sign in again.'); }
+  return resolveWorkspaceIdentity(decoded, { models, env });
+}
+
+// Call only after verifying the browser signature or looking up a server-issued connector grant.
+async function resolveWorkspaceIdentity(decoded, { models = require('./models'), env = process.env } = {}) {
   if (!decoded.workspaceId) return null;
   if (env.SAAS_ENABLED !== 'true' || !validId(decoded.workspaceId) || !validId(decoded.accountId) || !validId(decoded.user?.id)) throw failure(401, 'Workspace session is not valid.');
   const [account, workspace, membership] = await Promise.all([
@@ -28,11 +33,14 @@ async function resolveSession(token, { models = require('./models'), env = proce
 const isRead = method => ['GET', 'HEAD', 'OPTIONS'].includes(method);
 function allowedWhileFrozen(method, path) {
   // The legacy calendar sync endpoint mutates events, including on HEAD via Express.
+  if (method === 'DELETE' && path === '/api/integrations/muse') return true;
   if (isRead(method)) return !/^\/api\/calendar\/sync-now\/?$/i.test(path);
   // Allow only session maintenance and switching between existing memberships.
   return method === 'POST' && /^\/api\/(?:studio\/security\/(?:activity|logout)|saas\/workspaces\/[a-f\d]{24}\/switch)\/?$/i.test(path);
 }
 function workspaceIntegrationAllowed(method, path) {
+  if (path === '/api/integrations/muse') return ['GET', 'POST', 'DELETE'].includes(method);
+  if (method === 'POST' && /^\/api\/integrations\/muse\/requests\/[a-f0-9]{32}\/(approve|reject)$/.test(path)) return true;
   if (method === 'GET') return /^\/api\/integrations\/(?:gmail\/(?:status|messages(?:\/[a-zA-Z0-9_-]+)?)|assistants\/status)\/?$/.test(path);
   if (method === 'POST') return /^\/api\/integrations\/(?:gmail\/(?:connect|disconnect)|assistants\/(?:openai|claude)\/(?:test|draft|connection))\/?$/.test(path);
   return method === 'DELETE' && /^\/api\/integrations\/assistants\/(?:openai|claude)\/connection\/?$/.test(path);
@@ -69,27 +77,31 @@ function createWorkspaceMiddleware({ models, env = process.env, onWorkspace = ()
     try {
       const session = await resolveSession(token, { models, env });
       if (!session) return next();
-      const { account, workspace, membership } = session;
-      const path = req.originalUrl.split('?')[0];
-      if (account.frozen && !allowedWhileFrozen(req.method, path))
-        return res.status(403).json({ code: 'ACCOUNT_FROZEN', msg: 'Your account is frozen. You can view your studios but cannot make changes. Contact support for help.' });
-      if (requiresSetup(workspace) && !allowedDuringSetup(req.method, path, membership.role))
-        return res.status(409).json({ msg: 'Finish studio setup before opening the workspace.', code: 'STUDIO_SETUP_REQUIRED' });
-      // Only explicitly tenant-scoped integration operations are available here.
-      if (/^\/api\/(?:integrations|google-sheets|media|drive-gallery|gallery|chats|auth\/google)(?:\/|$)/i.test(path) && !workspaceIntegrationAllowed(req.method, path))
-        return res.status(409).json({ msg: 'This integration is being prepared for independent studios. Your workspace data remains available.', code: 'SAAS_INTEGRATION_PENDING' });
-      if (/^\/api\/admin-users/i.test(path)) return res.status(409).json({ msg: 'Manage studio members and invitations from Workspace & plan.' });
-      if (!requestAllowed(membership.role, req.method, path)) return res.status(403).json({ msg: 'Your studio role does not allow this action.' });
-      const status = accessStatus(workspace);
-      if (status === 'read_only' && !isRead(req.method) && !/^\/api\/(?:saas|auth|studio\/(?:devices|preferences|security\/(?:activity|logout)))(?:\/|$)/.test(path))
-        return res.status(402).json({ msg: 'Your studio is read-only. Ask the owner to renew the monthly subscription.', code: 'SUBSCRIPTION_REQUIRED' });
-      const feature = requiredFeature(req.method, path);
-      if (feature && !hasFeature(workspace, feature))
-        return res.status(403).json({ code: 'PLAN_UPGRADE_REQUIRED', feature, requiredPlan: requirements[feature], msg: 'This feature requires Studio X Pro.' });
-      req.saas = session;
-      req.workspaceRole = membership.role;
-      return runInWorkspace(workspace, () => { onWorkspace(workspace); return next(); });
+      return enterWorkspace(session, req, res, next, onWorkspace);
     } catch (error) { return res.status(error.status || 503).json({ msg: error.status ? error.message : 'Workspace access is temporarily unavailable.' }); }
   };
 }
-module.exports = { createWorkspaceMiddleware, resolveSession, requestAllowed, readToken, validId, failure };
+// Delegated actions pass through the same plan, setup, freeze and workspace checks.
+function enterWorkspace(session, req, res, next, onWorkspace = () => {}) {
+  const { account, workspace, membership } = session;
+  const path = req.originalUrl.split('?')[0];
+  if (account.frozen && !allowedWhileFrozen(req.method, path))
+    return res.status(403).json({ code: 'ACCOUNT_FROZEN', msg: 'Your account is frozen. You can view your studios but cannot make changes. Contact support for help.' });
+  if (requiresSetup(workspace) && !allowedDuringSetup(req.method, path, membership.role))
+    return res.status(409).json({ msg: 'Finish studio setup before opening the workspace.', code: 'STUDIO_SETUP_REQUIRED' });
+  // Only explicitly tenant-scoped integration operations are available here.
+  if (/^\/api\/(?:integrations|google-sheets|media|drive-gallery|gallery|chats|auth\/google)(?:\/|$)/i.test(path) && !workspaceIntegrationAllowed(req.method, path))
+    return res.status(409).json({ msg: 'This integration is being prepared for independent studios. Your workspace data remains available.', code: 'SAAS_INTEGRATION_PENDING' });
+  if (/^\/api\/admin-users/i.test(path)) return res.status(409).json({ msg: 'Manage studio members and invitations from Workspace & plan.' });
+  if (!requestAllowed(membership.role, req.method, path)) return res.status(403).json({ msg: 'Your studio role does not allow this action.' });
+  const status = accessStatus(workspace);
+  if (status === 'read_only' && !isRead(req.method) && !(req.method === 'DELETE' && path === '/api/integrations/muse') && !/^\/api\/(?:saas|auth|studio\/(?:devices|preferences|security\/(?:activity|logout)))(?:\/|$)/.test(path))
+    return res.status(402).json({ msg: 'Your studio is read-only. Ask the owner to renew the monthly subscription.', code: 'SUBSCRIPTION_REQUIRED' });
+  const feature = requiredFeature(req.method, path);
+  if (feature && !hasFeature(workspace, feature))
+    return res.status(403).json({ code: 'PLAN_UPGRADE_REQUIRED', feature, requiredPlan: requirements[feature], msg: 'This feature requires Studio X Pro.' });
+  req.saas = session;
+  req.workspaceRole = membership.role;
+  return runInWorkspace(workspace, () => { onWorkspace(workspace); return next(); });
+}
+module.exports = { createWorkspaceMiddleware, resolveSession, resolveWorkspaceIdentity, enterWorkspace, requestAllowed, readToken, validId, failure };

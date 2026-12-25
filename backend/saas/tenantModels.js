@@ -8,7 +8,7 @@ const PERSONAL_ONLY = new Set([
   'AdminSettings', 'SheetConfig', 'Message', 'ChatRoom',
   'StudioArchive', 'StudioArchiveChunk', 'DriveBackupConnection', 'DriveBackupOAuthNonce',
 ]);
-const GLOBAL_MODELS = new Set(['SaaSAccount', 'SaaSWorkspace', 'SaaSMembership', 'SaaSInvitation', 'SaaSBillingEvent', 'SaaSOAuthFlow', 'SaaSPlatformSession', 'SaaSPlatformHistory', 'SaaSSupportIssue', 'SaaSSupportAudit', 'SaaSSupportArticle', 'SaaSPlatformTicket', 'SaaSPlatformBulletin', 'SaaSRegistrationPolicy', 'SaaSRegistrationRequest', 'SaaSCalendarBinding', 'SaaSResetAsset', 'StudioPushDevice', 'StudioArchiveState']);
+const GLOBAL_MODELS = new Set(['SaaSMuseGrant', 'SaaSAccount', 'SaaSWorkspace', 'SaaSMembership', 'SaaSInvitation', 'SaaSBillingEvent', 'SaaSOAuthFlow', 'SaaSPlatformSession', 'SaaSPlatformHistory', 'SaaSSupportIssue', 'SaaSSupportAudit', 'SaaSSupportArticle', 'SaaSPlatformTicket', 'SaaSPlatformBulletin', 'SaaSRegistrationPolicy', 'SaaSRegistrationRequest', 'SaaSCalendarBinding', 'SaaSResetAsset', 'StudioPushDevice', 'StudioArchiveState']);
 
 /**
  * Queries and documents use a real Mongoose connection for their workspace.

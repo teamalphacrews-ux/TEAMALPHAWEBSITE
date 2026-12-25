@@ -73,8 +73,8 @@ router.patch('/:id', async (req, res) => {
         const updatedLead = converting ? await Lead.db.transaction(save) : await save();
         await pipeline.syncFromEnquiry(updatedLead, req.body);
 
-        // Update corresponding User if linked or email matches
-        if (updatedLead) {
+        // An integration may update an enquiry, never link a login or change gallery credentials.
+        if (updatedLead && !req.museOperation) {
             await User.findOneAndUpdate(
                 { $or: [{ leadId: updatedLead._id }, { email: updatedLead.email }] },
                 {

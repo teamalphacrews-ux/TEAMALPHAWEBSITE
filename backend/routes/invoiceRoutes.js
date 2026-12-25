@@ -171,6 +171,9 @@ router.put(
   wrap(async (req, res) => {
     const i = await load(req.params.id);
     checkEditVersion(req.body, i);
+    const draftFilter = req.museDraft
+      ? await require('../services/muse/documentReview').editable('invoice', i, req.body)
+      : {};
     const values = invoiceValues(req.body, i.toObject());
     protectPaymentReminders(values, i);
     if (values.discountType !== i.discountType || Number(values.discountValue || 0) !== Number(i.discountValue ?? i.discount ?? 0)) await require('../services/studioSecurity').assertPermission(req.user.id, 'discounts');
@@ -181,7 +184,7 @@ router.put(
       );
     await linked(values);
     const updated = await Invoice.findOneAndUpdate(
-      currentEditFilter(i),
+      { ...currentEditFilter(i), ...draftFilter },
       { $set: values, $inc: { editVersion: 1 } },
       { new: true, runValidators: true },
     );
@@ -347,6 +350,7 @@ router.post(
         message: req.body.message,
         sendCopy: req.body.sendCopy === true,
         requestId: req.body.requestId,
+        museApproval: req.museApproval,
       }),
     );
   }),
