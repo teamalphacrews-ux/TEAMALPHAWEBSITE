@@ -24,7 +24,7 @@ import { leadStatusLabel } from '../components/studio/leadUtils';
 import OverviewWelcome from '../components/overview/OverviewWelcome';
 import OverviewDaySchedule from '../components/overview/OverviewDaySchedule';
 import OverviewNextActions from '../components/overview/OverviewNextActions';
-import CommercialWorkdesk, { WorkdeskHeader } from '../components/overview/CommercialWorkdesk';
+import CommercialWorkdesk, { WorkdeskHeader, WorkdeskIntro } from '../components/overview/CommercialWorkdesk';
 import { studioDayKey } from '../../utils/studioTime';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import { workspaceId } from '../../saas/workspaceValues';
@@ -50,8 +50,13 @@ export default function Dashboard() {
   const links = [...workspacePrimaryItems, ...workspaceNavigationGroups.flatMap(group => group.items), { name: 'Invoices', path: '/admin/invoices', icon: FileText }, { name: 'Settings', path: '/admin/settings', icon: Folder }].filter((item, index, items) => item.path !== '/admin' && canAccessStudioPath(user, item.path) && items.findIndex(other => other.path === item.path) === index);
   const action = IS_COMMERCIAL_DEPLOYMENT ? assignedOverviewAction(links) : null;
   const otherLinks = links.filter(item => item.path !== action?.path);
-  return <div>
-    <div className="studio-page-heading"><div><span className="studio-eyebrow">YOUR WORKSPACE</span><WorkspaceMotionTitle>{loginWelcome || (user?.firstName ? 'Welcome, ' + user.firstName : 'Welcome')}</WorkspaceMotionTitle><p className="studio-muted">Open an area assigned to your account.</p></div></div>
+  const welcome = loginWelcome || (user?.firstName ? 'Welcome, ' + user.firstName : 'Welcome');
+  const hint = 'Open an area assigned to your account.';
+  const label = <span className="studio-eyebrow">YOUR WORKSPACE</span>;
+  return <div className={IS_COMMERCIAL_DEPLOYMENT ? 'sx-studio-desk' : undefined}>
+    {IS_COMMERCIAL_DEPLOYMENT ? <header className="sx-desk-header">
+      <WorkdeskIntro title={welcome} subtitle={hint}>{label}</WorkdeskIntro>
+    </header> : <div className="studio-page-heading"><div>{label}<WorkspaceMotionTitle>{welcome}</WorkspaceMotionTitle><p className="studio-muted">{hint}</p></div></div>}
     {action && <section className="studio-card sx-up-next" aria-labelledby="assigned-start-title">
       <h2 id="assigned-start-title">Where to start</h2>
       <p className="sx-up-next-meta">{action.detail}</p>
@@ -227,7 +232,7 @@ function FullDashboard({ loginWelcome }) {
           </Link>{remove(metric.id, metric.title)}</div>])),
     upcomingSchedule: <OverviewDaySchedule timezone={timezone} preferences={preferences} refreshKey={refreshKey} remove={remove('upcomingSchedule', 'Upcoming schedule')} />,
     actionQueue: (<section ref={element => taskControls.current.set('queue', element)} id="overview-work" tabIndex={-1} className="studio-card studio-action-card overview-workspace-card" aria-labelledby="overview-tasks-title" data-overview-card="actionQueue">
-          <div className="studio-card-heading"><div><h3 id="overview-tasks-title" lang={preferences.language} dir="auto">{IS_COMMERCIAL_DEPLOYMENT && todayMode && !phoneLayout ? 'Up next for you' : t('Action queue')}<span className="studio-inline-count">{summary.pendingTasks ?? '—'}</span></h3><p className="studio-card-subtitle">{work.overdueTasks ? work.overdueTasks + ' overdue. Start with the earliest deadline.' : 'Your next tasks, ordered by deadline.'}</p></div><div className="overview-card-actions"><Link to="/admin/post-production">View all<ArrowUpRight size={14} /></Link>{remove('actionQueue', 'Action queue')}</div></div>
+          <div className="studio-card-heading"><div><h3 id="overview-tasks-title" lang={preferences.language} dir="auto">{t('Action queue')}<span className="studio-inline-count">{summary.pendingTasks ?? '—'}</span></h3><p className="studio-card-subtitle">{work.overdueTasks ? work.overdueTasks + ' overdue. Start with the earliest deadline.' : 'Your next tasks, ordered by deadline.'}</p></div><div className="overview-card-actions"><Link to="/admin/post-production">View all<ArrowUpRight size={14} /></Link>{remove('actionQueue', 'Action queue')}</div></div>
 
           <div className="studio-task-list">
             {recoverableTasks.length > 0 && <div className="ov-task-recovery" aria-label="Recently completed tasks">
@@ -290,7 +295,7 @@ function FullDashboard({ loginWelcome }) {
   return (
     <div className={'studio-overview studio-overview-modern overview-organized studio-overview-reference overview-phone-refined' + (IS_COMMERCIAL_DEPLOYMENT ? ' sx-studio-desk' : '')}>
       {IS_COMMERCIAL_DEPLOYMENT ? <WorkdeskHeader loginWelcome={loginWelcome} greeting={greeting} name={user?.firstName || identity?.name || 'your studio'} today={studioDayKey(today, timezone)} date={dateFormat} todayMode={todayMode}
-        context={overview && todayMode ? `${formatWorkspaceNumber(summary.pendingTasks, preferences)} ${summary.pendingTasks === 1 ? 'task' : 'tasks'} on your list, ${work.todayEvents} ${work.todayEvents === 1 ? 'session' : 'sessions'} remaining today.` : null}
+        context={overview && todayMode ? `${formatWorkspaceNumber(summary.pendingTasks, preferences)} ${summary.pendingTasks === 1 ? 'task' : 'tasks'} · ${work.todayEvents} ${work.todayEvents === 1 ? 'session' : 'sessions'} left today` : null}
         chooseView={chooseView} onCustomize={() => setCustomizing(true)} canCreateTask={canWriteWorkspaceModule(user, 'production')} />
         : <div className="ov-page-toolbar"><div><span className="ov-page-eyebrow">YOUR CREATIVE WORKSPACE</span><WorkspaceMotionTitle>{loginWelcome || 'Studio overview'}</WorkspaceMotionTitle><p className="ov-page-context">{overviewContext}</p></div></div>}
       {IS_COMMERCIAL_DEPLOYMENT && <StudioResetNotice />}
@@ -298,7 +303,7 @@ function FullDashboard({ loginWelcome }) {
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="ov-view-controls"><div role="group" aria-label="Overview view"><button type="button" aria-pressed={todayMode} onClick={()=>chooseView('today')}>Today</button><button type="button" aria-pressed={!todayMode} onClick={()=>chooseView('insights')}>Insights</button></div><div className="ov-view-tools">{!todayMode && visibleOrder.includes('actionQueue') && <a className="ov-phone-work-link" href="#overview-work">Jump to work<ArrowDown size={14} aria-hidden="true" /></a>}<Link className="studio-button ov-shoot-day-link" to="/admin/shoot-day" aria-label="Open Shoot day" title="Shoot day"><CalendarDays size={15}/><span>Shoot day</span></Link><button type="button" className="studio-button ov-customize-button" aria-label="Customize overview" title="Customize overview" onClick={() => setCustomizing(true)}><GripVertical size={17}/><span>Customize</span></button></div></div>}
       {workdesk ? <CommercialWorkdesk
         metrics={metrics.filter(metric => preferences.visibleCards.includes(metric.id)).map(metric => ({ ...metric, title: t(metric.title) }))}
-        overview={overview} overviewError={error} refreshOverview={refreshOverview} preferences={preferences} timezone={timezone} now={today} date={dateFormat} refreshKey={refreshKey} phoneLayout={phoneLayout} cardContent={cardContent} remove={remove} nextActions={nextActions} welcome={welcome}/> : <Suspense fallback={<div className="studio-loading" role="status">Loading overview cards…</div>}>
+        overview={overview} overviewError={error} refreshOverview={refreshOverview} preferences={preferences} timezone={timezone} now={today} date={dateFormat} refreshKey={refreshKey} cardContent={cardContent} remove={remove} nextActions={nextActions} welcome={welcome}/> : <Suspense fallback={<div className="studio-loading" role="status">Loading overview cards…</div>}>
         <OverviewCardGrid items={layoutItems} todayMode={todayMode} reduceMotion={preferences.reduceMotion}
           cardContent={cardContent} welcome={welcome} overview={overview} error={error} remove={remove} />
       </Suspense>}

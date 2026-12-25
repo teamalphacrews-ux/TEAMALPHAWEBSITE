@@ -166,42 +166,26 @@ html[data-studio-appearance="dark"] #sx-workspace-shell .sx-desk-account > butto
 .sx-desk-status dt [data-status="3"] { background: var(--desk-done); }
 .studio-app .sx-studio-desk .studio-quick-action small { color: var(--desk-muted) !important; }
 .sx-desk-flow :focus-visible, .sx-desk-header :focus-visible { outline: 2px solid var(--desk-ink); outline-offset: 3px; }
-/* The reference sequence is card → row → data. Data enters when the API
-   resolves independently of the surrounding cards and their loading state. */
+/* Let the data settle without delaying the page controls. */
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-studio-motion=reduced]) .sx-studio-desk .sx-desk-dashboard > :is(.sx-desk-card,.sx-desk-account,.studio-card,.overview-day-schedule) {
-    animation: sx-desk-enter 800ms var(--desk-expo-out) calc(var(--desk-order,0) * 60ms) backwards;
-  }
-  .sx-desk-account { --desk-order: 1; }
-  .sx-desk-pulse { --desk-order: 2; }
-  .sx-desk-status { --desk-order: 3; }
-  .sx-desk-dashboard .studio-action-card, .sx-desk-dashboard .sx-up-next { --desk-order: 4; }
-  .sx-desk-dashboard .overview-day-schedule { --desk-order: 5; }
   html:not([data-studio-motion=reduced]) .sx-desk-work-row {
-    animation: sx-desk-row-enter 550ms var(--desk-power-out) calc(250ms + var(--desk-row,0) * 70ms) backwards;
+    animation: sx-desk-row-enter 180ms var(--desk-power-out) backwards;
   }
   html:not([data-studio-motion=reduced]) .sx-desk-bars [data-stage] {
     transform-origin: left center;
-    animation: sx-desk-fill 1s var(--desk-expo-out) calc(350ms + var(--desk-step,0) * 50ms) backwards;
+    animation: sx-desk-fill 220ms var(--desk-expo-out) backwards;
     transition: flex-grow 800ms var(--desk-expo-in-out), opacity 300ms ease, min-width 300ms ease, padding 300ms ease, margin-inline-start 300ms ease;
   }
   html:not([data-studio-motion=reduced]) .sx-desk-ring circle[data-status] {
-    animation: sx-desk-arc 900ms var(--desk-power-out) calc(300ms + var(--desk-step,0) * 180ms) backwards;
+    animation: sx-desk-arc 240ms var(--desk-power-out) backwards;
     transition: stroke-dasharray 800ms var(--desk-expo-in-out), stroke-dashoffset 800ms var(--desk-expo-in-out);
   }
-  html:not([data-studio-motion=reduced]) .sx-desk-plot-line path { animation: sx-desk-draw 1s cubic-bezier(.65,0,.35,1) 1.1s backwards; }
+  html:not([data-studio-motion=reduced]) .sx-desk-plot-line path { animation: sx-desk-draw 260ms var(--desk-power-out) backwards; }
   html:not([data-studio-motion=reduced]) .sx-desk-marker b {
-    animation: sx-desk-mark 600ms cubic-bezier(.22,1.7,.36,1) calc(700ms + var(--desk-step,0) * 50ms) backwards,
-               sx-desk-fade 400ms ease-out calc(700ms + var(--desk-step,0) * 50ms) backwards;
+    animation: sx-desk-mark 200ms var(--desk-power-out) backwards,
+               sx-desk-fade 180ms ease-out backwards;
   }
-  html:not([data-studio-motion=reduced]) .sx-desk-dashboard .studio-task-row {
-    animation: sx-desk-row-enter 550ms var(--desk-power-out) calc(450ms + var(--desk-row,0) * 40ms) backwards;
-  }
-  .sx-desk-dashboard .studio-task-row:nth-of-type(2) { --desk-row: 1; }
-  .sx-desk-dashboard .studio-task-row:nth-of-type(3) { --desk-row: 2; }
-  .sx-desk-dashboard .studio-task-row:nth-of-type(4) { --desk-row: 3; }
 }
-@keyframes sx-desk-enter { from { opacity: 0; transform: translateY(26px) scale(.985); } }
 @keyframes sx-desk-row-enter { from { opacity: 0; transform: translateY(10px); } }
 @keyframes sx-desk-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes sx-desk-arc { from { stroke-dasharray: 0 100; } }

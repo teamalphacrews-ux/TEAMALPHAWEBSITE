@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Studio X OS Focus",
+  "version": "1.0.0",
+  "description": "Pause visits to social sites during a Studio X OS focus session.",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyXBFW53iC9yvREra73Jtmqo4SZ6lCUtd9yNjP7AaaH2DulTDjoJViPsogxbpl7nP7G47mSJWD6ByWqfZ8+pjw5c1YrraMOB+xAr8dPGf0IVuzZ/Zik95G0qp7LL1DxKHX9j/Sg2QujRuLlzCNvuzWrUfHONI5k7aW81KYDoCAE0xF0kK/eExrAqA6xlqK0WREKNY7fZgAAO1dFF5cT1V9223whtVykiz4qcNh29WMwQHsnDxQcGxQOaUb3nv+gzg+DVeH3f+s5wtWduD1BU/OYYK8TKKQCV6VPC/vZUS0kFIQi6a/H4BQtd3Obv7vmnzl4ce/vdiplEvU2fqZhpRswIDAQAB",
+  "icons": { "64": "icon.png" },
+  "permissions": ["alarms", "storage", "declarativeNetRequest"],
+  "externally_connectable": { "matches": ["https://studioxos.com/*"] },
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": { "default_title": "Studio X OS Focus", "default_popup": "popup.html" }
+}

@@ -11,6 +11,7 @@ import HelpWithError from './HelpWithError';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
 import { isWorkspaceAccountFrozen, isWorkspaceSubscriptionReadOnly } from '../../../utils/workspaceActions';
 import { PRODUCT_HELP_LINKS } from '../../../saas/productLinks';
+import FocusProvider from '../../focus/FocusProvider';
 import Topbar from './Topbar';
 import { OfflineDraftsProvider } from '../../../offline/OfflineDrafts';
 import { NativeDeviceBridge } from '../../../native/NativeDeviceBridge';
@@ -325,5 +326,6 @@ export default function Layout() {
 
 function StudioHelpLayout() {
   const { preferences } = useStudioPreferences();
-  return <SupportProvider language={preferences.language}><ChatAlertProvider><StudioLayout /></ChatAlertProvider></SupportProvider>;
+  const workspace = <SupportProvider language={preferences.language}><ChatAlertProvider><StudioLayout /></ChatAlertProvider></SupportProvider>;
+  return IS_COMMERCIAL_DEPLOYMENT ? <FocusProvider>{workspace}</FocusProvider> : workspace;
 }

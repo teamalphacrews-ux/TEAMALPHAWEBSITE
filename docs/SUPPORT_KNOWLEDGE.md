@@ -495,6 +495,9 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/admin/components/teamChat/callCamera.js | 06cc3b14a4df, a56e29c716dc
 ../frontend/src/admin/components/teamChat/mediaSupport.js | 24176efab7bc, 3d5a05ed79f7, 5c4ec8f82450, 641694782d75, 929d3eef416c, b59873f62fa3, ff5365753114
 ../frontend/src/admin/components/teamChat/meetingCalendar.js | 5e4b7036b533, 6ebaee92c19f, d479eb843d61, dd0a397ccf13
+../frontend/src/admin/focus/FocusPanel.jsx | 276842702ee6, 2a9c51f5c26a, a2407685b9ba
+../frontend/src/admin/focus/SpotifyConnection.jsx | 02a0d8183df3, 5266f13a2113
+../frontend/src/admin/focus/spotify.js | 07e6b4b310e9, 17cf613625ac, 239f553ec361, 466709720a8c, 6f3a42a9f51c, 8adc9afe9bb8, a4e55d674a04, b718f7957f92, c86d36b8ac7d, dc892be0262c, ef9b80e87b15
 ../frontend/src/admin/pages/ActivityLog.jsx | 3ed78f94c37e, d6da76c6fab0
 ../frontend/src/admin/pages/CRM.jsx | 7f8ceb7028bf
 ../frontend/src/admin/pages/Calendar.jsx | 2d1b9a8f1a6a

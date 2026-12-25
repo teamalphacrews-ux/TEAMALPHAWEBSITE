@@ -22,6 +22,8 @@ import { roleLabel } from '../../../saas/workspaceValues';
 import { useStudioPreferences } from './StudioPreferences';
 import { useStudioIdentity } from '../../../utils/studioIdentity';
 import { studioText } from '../../../utils/studioTranslations';
+import { FocusClock } from '../../focus/FocusTiles';
+import { isFocusActive, useFocusActive } from '../../focus/focusSession';
 import { claimNotificationAlerts, collectNewNotifications, notificationAlertAllowed, notificationIsSelected, playNotificationSound, prepareNotificationAudio } from '../../../utils/studioNotifications';
 
 const API = import.meta.env.VITE_API_URL || '';
@@ -75,6 +77,7 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen, onToggl
   const [showNotifications, setShowNotifications] = useState(false);
   const support = useSupport();
   const { scope, hasUpdates, markRead, hasTicketUpdates } = support.updates;
+  const focusActive = useFocusActive();
   const hasReplies = support.enabled && hasTicketUpdates;
   const [help, setHelp] = useState(null);
   const notificationPresence = useWorkspaceMotionPresence(showNotifications, 150);
@@ -150,8 +153,10 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen, onToggl
     return () => window.removeEventListener('keydown', searchShortcut);
   }, []);
   useEffect(() => {
+    if (focusActive) toast.dismiss('studio-new-activity:' + accountId);
     if (!fullAccess) return;
     const controller = new AbortController();
+    // Start a new baseline after focus, avoiding replay from delayed polls.
     let seen = null, fetching = false;
     const fetchNotifications = async () => {
       if (fetching || !token) return;
@@ -164,11 +169,11 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen, onToggl
         setNotifications(rows);
         setNotificationError(false);
         // Initial snapshots and muted/hidden-tab activity are never replayed later.
-        if (!batch.fresh.length || document.visibilityState !== 'visible') return;
+        if (focusActive || isFocusActive() || !batch.fresh.length || document.visibilityState !== 'visible') return;
         const selected = batch.fresh.filter(item => notificationAlertAllowed(item, notificationPreferences.current, new Date(), studioZone.current));
         if (!selected.length) return;
         const claimed = await claimNotificationAlerts(accountId, selected);
-        if (controller.signal.aborted || document.visibilityState !== 'visible') return;
+        if (controller.signal.aborted || isFocusActive() || document.visibilityState !== 'visible') return;
         const prefs = notificationPreferences.current;
         const alerts = claimed.filter(item => notificationAlertAllowed(item, prefs, new Date(), studioZone.current));
         if (!alerts.length) return;
@@ -183,7 +188,7 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen, onToggl
     fetchNotifications();
     const timer = setInterval(fetchNotifications, 60000);
     return () => { controller.abort(); clearInterval(timer); };
-  }, [token, accountId, fullAccess]);
+  }, [token, accountId, fullAccess, focusActive]);
   useEffect(() => {
     const close = event => { if (!panelRef.current?.contains(event.target)) { setSearchOpen(false); setShowNotifications(false); } };
     const escape = event => { if (event.key === 'Escape') {
@@ -205,8 +210,8 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen, onToggl
     finally { setMarkingRead(false); }
   };
   const closeNotifications = () => { setShowNotifications(false); notificationButtonRef.current?.focus(); };
-  const badgeUnread = fullAccess && preferences.notificationBadges !== false ? notifications.filter(item => !item.isRead && notificationIsSelected(item, preferences)).length : 0;
-  const showUpdateBadge = (hasUpdates || hasReplies) && preferences.notificationBadges !== false;
+  const badgeUnread = !focusActive && fullAccess && preferences.notificationBadges !== false ? notifications.filter(item => !item.isRead && notificationIsSelected(item, preferences)).length : 0;
+  const showUpdateBadge = !focusActive && (hasUpdates || hasReplies) && preferences.notificationBadges !== false;
   const openHelp = section => {
     closeNotifications();
     if (support.enabled && section !== 'bulletins') support.open({ tab: section });
@@ -251,7 +256,7 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen, onToggl
           <Link className="vision-settings" to="/admin/settings?section=workspace" aria-label="Workspace appearance" title="Workspace appearance">
             <Settings size={18} aria-hidden="true" />
           </Link>}
-        {(fullAccess || scope) && <div className="studio-notification-wrap"><button type="button" className="studio-icon-button studio-notification-button" aria-label={'Notifications' + (badgeUnread ? ', ' + badgeUnread + ' unread' : '') + (showUpdateBadge ? ', new Studio X OS updates' : '')} aria-expanded={showNotifications} aria-controls="studio-notifications" ref={notificationButtonRef} onClick={() => { setShowNotifications(value => !value); setSearchOpen(false); }}><StudioIcon icon={Bell} size={18} />{badgeUnread > 0 ? (IS_COMMERCIAL_DEPLOYMENT ? <span className="sx-desk-badge" aria-hidden="true">{badgeUnread > 99 ? "99+" : badgeUnread}</span> : <i />) : showUpdateBadge && <span className="sx-help-dot" aria-hidden="true" />}</button>
+        {focusActive ? <FocusClock/> : (fullAccess || scope) && <div className="studio-notification-wrap"><button type="button" className="studio-icon-button studio-notification-button" aria-label={'Notifications' + (badgeUnread ? ', ' + badgeUnread + ' unread' : '') + (showUpdateBadge ? ', new Studio X OS updates' : '')} aria-expanded={showNotifications} aria-controls="studio-notifications" ref={notificationButtonRef} onClick={() => { setShowNotifications(value => !value); setSearchOpen(false); }}><StudioIcon icon={Bell} size={18} />{badgeUnread > 0 ? (IS_COMMERCIAL_DEPLOYMENT ? <span className="sx-desk-badge" aria-hidden="true">{badgeUnread > 99 ? "99+" : badgeUnread}</span> : <i />) : showUpdateBadge && <span className="sx-help-dot" aria-hidden="true" />}</button>
           {notificationPresence.present && <section inert={notificationPresence.leaving} aria-hidden={notificationPresence.leaving || undefined} data-leaving={notificationPresence.leaving || undefined} className="studio-notification-panel" id="studio-notifications" aria-label="Notifications"><div className="studio-notification-heading"><h2>Notifications</h2><StudioButton type="button" variant="icon" className="studio-icon-button" label="Close notifications" icon={X} onClick={closeNotifications} /></div>
             {scope && <div className="sx-help-links">
               <button type="button" aria-haspopup="dialog" onClick={() => openHelp('bulletins')}>

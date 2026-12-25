@@ -7,6 +7,7 @@ import { claimNotificationAlerts } from '../../../utils/studioNotifications';
 import { canWriteWorkspaceModule } from '../../../utils/workspaceActions';
 import { workspaceId } from '../../../saas/workspaceValues';
 import { useStudioPreferences } from '../common/StudioPreferences';
+import { useFocusActive } from '../../focus/focusSession';
 import { ChatAlertContext } from './chatAlertContext';
 import { chatSoundsEnabled, createChatAlerts } from './chatAlerts';
 import { createChatAlertAudio } from './chatAlertAudio';
@@ -61,7 +62,10 @@ export default function ChatAlertProvider({ children }) {
   const inChat = pathname.replace(/\/$/, '') === '/admin/team-chat';
   const params = new URLSearchParams(search);
   const selected = params.get('project') ? 'project_' + params.get('project') : params.get('room');
-  const scope = user?.workspace && canWriteWorkspaceModule(user, 'teamChat') ?
+  const focusActive = useFocusActive();
+  // Retire the alert service, including active rings and pending claims.
+  // Conversations keep syncing and resume on a fresh alert baseline.
+  const scope = !focusActive && user?.workspace && canWriteWorkspaceModule(user, 'teamChat') ?
     [workspaceId(user.workspace), workspaceId(user), user.workspaceDataVersion].join('/') : '';
   const enabled = Boolean(scope && chatSoundsEnabled(preferences));
   const alerts = useRef(null);
