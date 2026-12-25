@@ -488,7 +488,7 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/admin/components/settings/SettingsEditor.jsx | 12c1a1a32da0, 8bd646a508d0, a29630d34aa6, a6fae405cc12, acb8af391864
 ../frontend/src/admin/components/settings/WorkspaceBackupPanel.jsx | 2a4a1a58f9c4, f43c51dbe859
 ../frontend/src/admin/components/studio/StudioLeadDetails.jsx | 462a3c32aa36, 84bf5d0c80e6, 888825b32531
-../frontend/src/admin/components/studio/StudioLeadForm.jsx | 0befe547f427, 30cf67d75d75, 9dda32dae95d, 9eb207026f0e, d7e3bd94b85d
+../frontend/src/admin/components/studio/StudioLeadForm.jsx | 0befe547f427, 30cf67d75d75, 93b37e01e565, 9dda32dae95d, d7e3bd94b85d
 ../frontend/src/admin/components/teamChat/Composer.jsx | d83db5b12e63, d94d260280e0, ee1000690d92
 ../frontend/src/admin/components/teamChat/Media.jsx | 29a68140536b
 ../frontend/src/admin/components/teamChat/MessageTools.jsx | 4030f19bc9be, b3ce4916ee3b, ba9c16163157

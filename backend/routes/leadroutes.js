@@ -20,9 +20,13 @@ const router = express.Router();
 router.use(auth, requireAdmin);
 
 // Webhook receipts and database operators cannot be set through CRM mass assignment.
+const { ATTRIBUTION_FIELDS, normalizeEmail, normalizePhone } = require('../utils/leadAttribution');
 const editableLeadFields = new Set(['name', 'email', 'phone', 'status', 'remarks', 'eventType',
     'eventDate', 'eventTime', 'eventLocation', 'followUpDate', 'notes', 'tasks', 'people',
-    'paymentStatus', 'totalAmount', 'depositAmount', 'galleryTag', 'cloudLink', 'cloudPassword']);
+    'paymentStatus', 'totalAmount', 'depositAmount', 'galleryTag', 'cloudLink', 'cloudPassword',
+    // Lead source / Meta attribution (Phase 1). Normalised contact keys and
+    // webhook receipts stay server-owned and are never accepted here.
+    ...ATTRIBUTION_FIELDS, 'consent', 'firstContactedAt', 'qualifiedAt']);
 const allowedLeadFields = data => Object.fromEntries(Object.entries(data).filter(([key]) => editableLeadFields.has(key)));
 
 router.get('/', async (req, res) => {
@@ -62,9 +66,26 @@ router.patch('/:id', async (req, res) => {
 
         const converting = status === 'Converted' && oldLead.status !== 'Converted';
         const save = async session => {
+            const values = allowedLeadFields(req.body);
+            const unset = {};
+            for (const field of ['email', 'phone']) {
+                if (field in values && !String(values[field] || '').trim()) {
+                    delete values[field];
+                    unset[field] = '';
+                    unset[field === 'email' ? 'normalizedEmail' : 'normalizedPhone'] = '';
+                }
+            }
+            const nextEmail = 'email' in values ? values.email : unset.email !== undefined ? '' : oldLead.email;
+            const nextPhone = 'phone' in values ? values.phone : unset.phone !== undefined ? '' : oldLead.phone;
+            if (!String(nextEmail || '').trim() && !String(nextPhone || '').trim()) {
+                throw Object.assign(new Error('An email or phone number is required'), { status: 400 });
+            }
+            if ('email' in values) values.normalizedEmail = normalizeEmail(values.email);
+            if ('phone' in values) values.normalizedPhone = normalizePhone(values.phone);
             const lead = await Lead.findOneAndUpdate(
                 { _id: req.params.id, ...(status ? { status: oldLead.status } : {}) },
-                { $set: allowedLeadFields(req.body) }, { new: true, runValidators: true, session },
+                { $set: values, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
+                { new: true, runValidators: true, session },
             );
             if (!lead) throw Object.assign(new Error('Enquiry changed.'), { status: 409 });
             if (converting) await require('../services/productionTemplates').applyDefaultProduction(lead._id, session);
@@ -76,7 +97,7 @@ router.patch('/:id', async (req, res) => {
         // An integration may update an enquiry, never link a login or change gallery credentials.
         if (updatedLead && !req.museOperation) {
             await User.findOneAndUpdate(
-                { $or: [{ leadId: updatedLead._id }, { email: updatedLead.email }] },
+                { $or: [{ leadId: updatedLead._id }, ...(updatedLead.email ? [{ email: updatedLead.email }] : [])] },
                 {
                     galleryTag: updatedLead.galleryTag,
                     cloudLink: updatedLead.cloudLink,

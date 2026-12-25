@@ -7,7 +7,7 @@ import { hasModuleAccess } from '../../utils/moduleAccess';
 import { quotationStatus } from '../../utils/quotationStatus';
 import { enquiryProjectId, enquiryProjectDestination, enquiryQuoteId, enquiryQuoteDestination, enquiryRemovalAction } from '../../utils/enquiryWorkflow';
 import { WorkspaceActionMenu } from '../components/operations/WorkspaceActionMenu';
-import { displayDate, initials, LEAD_STATUSES, leadStatusLabel, money, statusClass } from '../components/studio/leadUtils';
+import { displayDate, initials, LEAD_STATUSES, leadAttributionLabel, leadStatusLabel, money, statusClass } from '../components/studio/leadUtils';
 import './enquiryRecords.css';
 
 const dueDateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -54,6 +54,7 @@ function ProjectCell({ lead }) {
     <strong>{project && hasModuleAccess(user, 'projects')
       ? <Link to={enquiryProjectDestination(project)}><span>{name}</span><ArrowUpRight size={12} aria-hidden="true" /></Link> : name}</strong>
     <small>{lead.projectName && lead.eventType && lead.eventType !== lead.projectName ? lead.eventType + ' · ' : ''}{displayDate(lead.eventDate, 'Date to be confirmed')}</small>
+    {leadAttributionLabel(lead) && <small>{leadAttributionLabel(lead)}</small>}
   </div>;
 }
 

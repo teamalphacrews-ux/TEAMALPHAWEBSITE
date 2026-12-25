@@ -14,7 +14,22 @@ test("website enquiries reach the existing CRM handler once across gateway resta
   const Lead = {
     async init() {},
     collection: { async createIndex() {} },
+    findOne(filter) {
+      const matches = (row, condition) => Object.entries(condition).every(([field, value]) => {
+        if (field === "$or") return value.some((part) => matches(row, part));
+        if (value instanceof RegExp) return value.test(String(row[field] || ""));
+        if (value && typeof value === "object" && "$in" in value) return value.$in.includes(row[field]);
+        return row[field] === value;
+      });
+      const found = [...records.values()].find((row) => matches(row, filter)) || null;
+      return { select: async () => found };
+    },
     async findOneAndUpdate(filter, update) {
+      if (update.$set) {
+        const existing = [...records.values()].find((row) => row._id === filter._id);
+        if (existing) Object.assign(existing, update.$set);
+        return existing || null;
+      }
       const existing = records.get(filter.webhookEventId);
       if (existing)
         return { value: existing, lastErrorObject: { updatedExisting: true } };

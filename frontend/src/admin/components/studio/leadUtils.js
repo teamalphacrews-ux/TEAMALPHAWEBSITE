@@ -22,4 +22,6 @@ export const mergeLead = (previous, next) => {
   const tasks = !Array.isArray(next.tasks) ? previousTasks : next.tasks.map((task) => typeof task === "object" ? task : previousTasks.find((item) => typeof item === "object" && item._id === task) || task);
   return { ...previous, ...next, tasks };
 };
-export const matchesLead = (lead, query) => [lead.name, lead.email, lead.phone, lead.eventLocation, lead.eventType, ...(lead.people || [])].some((value) => String(value || "").toLowerCase().includes(query.toLowerCase()));
+export const matchesLead = (lead, query) => [lead.name, lead.email, lead.phone, lead.eventLocation, lead.eventType, lead.source, lead.campaignName, lead.adName, ...(lead.people || [])].some((value) => String(value || "").toLowerCase().includes(query.toLowerCase()));
+
+export const leadAttributionLabel = (lead) => [lead.source, lead.campaignName].filter(Boolean).join(" · ");
