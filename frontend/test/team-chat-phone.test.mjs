@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { transformSync } from 'esbuild';
-import { createElement } from 'react';
+import { createContext, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { chatLink } from '../src/admin/components/teamChat/chatLink.js';
 
@@ -14,11 +14,19 @@ function component(name, imports = {}) {
   const source = readFileSync(new URL('../src/admin/components/teamChat/' + name + '.jsx', import.meta.url), 'utf8');
   const { code } = transformSync(source, { loader: 'jsx', jsx: 'automatic', format: 'cjs' });
   const module = { exports: {} };
-  runInNewContext(code, { module, require: key => imports[key] || (key.startsWith('.') ? {} : require(key)) });
+  runInNewContext(code, { module, navigator: {}, require: key => imports[key] || (key.startsWith('.') ? {} : require(key)) });
   return module.exports;
 }
 const group = component('GroupCallPanel');
-const calls = component('Calls', { './GroupCallPanel': group });
+function callControls(focused) {
+  return component('Calls', {
+    './GroupCallPanel': group,
+    './chatAlertContext': { ChatAlertContext: createContext(null) },
+    '../../focus/focusSession': { useFocusActive: () => focused },
+    '../operations/OperationsUI': { OperationsModal: ({ title }) => title },
+  });
+}
+const calls = callControls(false);
 const { RoomHeader } = component('ChatControls', { './Calls': calls, './ChatDialogs': { Avatar: () => null } });
 const dm = { key: 'dm_42', kind: 'dm', title: 'Jamie' };
 const channel = { key: 'general', kind: 'channel', title: 'General', memberIds: ['1', '42'] };
@@ -50,6 +58,17 @@ test('read-only conversations cannot place calls and a live group has one join c
   for (const space of [room, dm, channel]) {
     assert.doesNotMatch(header(space, { writable: false }), /tc-call-buttons|Join group call/);
   }
+});
+
+test('focus silences incoming invitations without disabling manual calls or changing the invitation', () => {
+  const call = Object.freeze({ incoming: true, phase: 'ringing', id: 'c1', peer: { id: '42', name: 'Jamie' }, kind: 'voice' });
+  const view = { call, room: dm, me: '1', members: [] };
+  const render = focused => renderToStaticMarkup(createElement(callControls(focused).CallControls, { view, writable: true, phone: true }));
+  assert.match(render(false), /Voice call from Jamie/);
+  const quiet = render(true);
+  assert.doesNotMatch(quiet, /Voice call from Jamie/);
+  assert.match(quiet, /aria-label="Voice call"/);
+  assert.match(render(false), /Voice call from Jamie/);
 });
 
 test('cards only accept standalone HTTPS links and show the actual destination host', () => {

@@ -1,0 +1,84 @@
+.sx-spotify {
+  min-width: 0;
+  color: var(--fc-text);
+  font-size: .9rem;
+}
+.sx-spotify .sx-spotify-summary, .sx-spotify .sx-spotify-actions, .sx-spotify .sx-spotify-library {
+  display: flex;
+  align-items: center;
+  gap: 5px 10px;
+  flex-wrap: wrap;
+}
+.sx-spotify .sx-spotify-summary { justify-content: space-between; }
+.sx-spotify :is(button,a,input,select) {
+  min-width: 0;
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--fc-line);
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--fc-surface);
+  box-sizing: border-box;
+}
+.sx-spotify :is(button,a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.sx-spotify :is(button,a):hover { background: color-mix(in srgb,var(--fc-text) 7%,transparent); }
+.sx-spotify button:disabled { opacity: .55; cursor: default; }
+.sx-spotify .sx-spotify-summary button {
+  flex: 1 1 102px;
+  text-align: start;
+  justify-content: start;
+  padding-inline: 0;
+  border: none;
+  background: transparent;
+}
+.sx-spotify .sx-spotify-summary button > span { min-width: 0; }
+.sx-spotify .sx-spotify-summary svg { flex: none; }
+.sx-spotify .sx-spotify-summary svg:first-child { color: var(--fc-text); }
+.sx-spotify .sx-spotify-summary button[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.sx-spotify .sx-spotify-summary a {
+  padding-inline: 4px;
+  border: none;
+  background: transparent;
+  font-size: .84rem;
+}
+.sx-spotify .sx-spotify-summary :is(a,button):hover { text-decoration: underline; }
+.sx-spotify .sx-spotify-summary small {
+  display: block;
+  font-size: .77rem;
+  color: var(--fc-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sx-spotify .sx-spotify-content:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 9px;
+  padding-block: 6px 14px;
+}
+.sx-spotify .sx-spotify-content :is(label,p) { width: 100%; min-width: 0; margin: 0; }
+.sx-spotify .sx-spotify-content label { font-size: .85rem; font-weight: 600; }
+.sx-spotify .sx-spotify-content :is(input,select) {
+  width: 100%;
+  margin-top: 5px;
+  font-size: max(16px,1rem);
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.sx-spotify .sx-spotify-content p {
+  color: var(--fc-muted);
+  font-size: .82rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.sx-spotify .sx-spotify-content [role=alert] { color: var(--vision-danger, var(--fc-text)); }
+.sx-spotify .sx-spotify-actions button:first-child:enabled { background: var(--fc-accent); color: var(--fc-on-accent); }

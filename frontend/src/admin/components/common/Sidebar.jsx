@@ -17,6 +17,7 @@ import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import { X, LogOut, Settings, ArrowUpRight, ChevronDown, PanelLeftClose, PanelLeftOpen, Search, Headset } from "lucide-react";
 import { commercialNavSections, workspaceNavTarget, workspaceIconTones as iconTones, workspacePrimaryItems as primaryItems, workspaceNavigationGroups as groups } from "./workspaceNavigation";
 
+import { useFocusActive } from '../../focus/focusSession';
 import { useSupport } from './useSupport';
 import { useWorkspaceRailMotion } from './useWorkspaceRailMotion';
 import WorkspaceNavIndicator from './WorkspaceNavIndicator';
@@ -39,7 +40,8 @@ export default function Sidebar({ onClose, compact, onToggleCompact }) {
   const matchingGroups = groups.map(group => ({ ...group, items: group.items.filter(item => canAccessStudioPath(user, item.path) && (matches(item) || matches({ name: group.label }))) })).filter(group => group.items.length);
   const closeNavigation = () => { setQuery(''); onClose?.(); };
   const [unreadCount, setUnreadCount] = useState(0);
-  const hasUnreadMessages = preferences.notificationBadges && preferences.notificationCategories.includes('messages') && unreadCount > 0;
+  const focusActive = useFocusActive();
+  const hasUnreadMessages = !focusActive && preferences.notificationBadges && preferences.notificationCategories.includes('messages') && unreadCount > 0;
   const navRef = useRef(null);
   const { railRef, toggleRail } = useWorkspaceRailMotion(compact, onToggleCompact);
   useEffect(() => {

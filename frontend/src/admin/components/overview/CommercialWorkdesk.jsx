@@ -10,12 +10,24 @@ import { operationAPI } from '../operations/operationsUtils';
 import { WorkspaceActionMenu } from '../operations/WorkspaceActionMenu';
 import OverviewDaySchedule from './OverviewDaySchedule';
 import WorkloadPlot from './WorkloadPlot';
-import VisionSummary from './VisionSummary';
+import VisionSummary, { VisionMetrics } from './VisionSummary';
+import { FocusTiles } from '../../focus/FocusTiles';
 import WorkdeskNumber from './WorkdeskNumber';
 import WorkspaceMotionTitle from '../common/WorkspaceMotionTitle';
 import RestartPreviewLink from '../../../saas/RestartPreviewLink';
 import { taskGroups, taskBreakdown, projectBreakdown, enquiryBreakdown, sessionBreakdown, workBuckets } from './workdeskStats';
 import './commercialWorkdesk.css';
+
+export function WorkdeskIntro({ title, subtitle, children }) {
+  return <div className="sx-desk-heading">
+    <div className="sx-desk-intro">
+      {children}
+      <WorkspaceMotionTitle>{title}</WorkspaceMotionTitle>
+      {subtitle && <p>{subtitle}</p>}
+    </div>
+    <FocusTiles />
+  </div>;
+}
 
 export function WorkdeskHeader({ loginWelcome, greeting, name, today, date, context, todayMode, chooseView, onCustomize, canCreateTask }) {
   const navigate = useNavigate();
@@ -24,18 +36,27 @@ export function WorkdeskHeader({ loginWelcome, greeting, name, today, date, cont
   const title = todayMode ? (loginWelcome || greeting + ', ' + name) : 'Studio insights';
   const subtitle = todayMode ? context : loginWelcome;
   return <header className="sx-desk-header">
-    <div className="sx-desk-intro"><time dateTime={today}>{date(today, { weekday: 'long', day: 'numeric', month: 'long' })}</time>
-      <WorkspaceMotionTitle>{title}</WorkspaceMotionTitle>{subtitle && <p>{subtitle}</p>}</div>
+    <WorkdeskIntro title={title} subtitle={subtitle}>
+      <time dateTime={today}>
+        <CalendarDays size={14} aria-hidden="true" />
+        {date(today, { weekday: 'long', day: 'numeric', month: 'short' })}
+      </time>
+    </WorkdeskIntro>
     <div className="sx-desk-tools">
-      <RestartPreviewLink className="studio-control-button" />
-      <WorkspaceActionMenu label={<><SlidersHorizontal size={15} /> View options</>} ariaLabel="Overview options" hideChevron className="sx-desk-options">
-        <button onClick={() => chooseView(todayMode ? 'insights' : 'today')}>{todayMode ? 'View Insights' : 'View Today'}</button>
-        <button aria-haspopup="dialog" onClick={onCustomize}>Customize overview</button>
-        <button aria-haspopup={shootDay ? undefined : 'dialog'} onClick={() => shootDay ? navigate('/admin/shoot-day') : requestUpgrade('shootDay')}>
-          {!shootDay && <LockKeyhole size={15} aria-hidden="true" />} {shootDay ? 'Open Shoot day' : 'Shoot day · Plus'}
-        </button>
-      </WorkspaceActionMenu>
-      {canCreateTask && <Link className="sx-desk-new" to="/admin/post-production?new=1"><Plus size={16}/>New task</Link>}
+      <div className="sx-desk-views" role="group" aria-label="Overview view">
+        <button type="button" aria-pressed={todayMode} onClick={() => chooseView('today')}>Today</button>
+        <button type="button" aria-pressed={!todayMode} onClick={() => chooseView('insights')}>Insights</button>
+      </div>
+      <div className="sx-desk-actions">
+        <RestartPreviewLink className="studio-control-button" />
+        <WorkspaceActionMenu label={<><SlidersHorizontal size={16} aria-hidden="true" /><span className="sx-desk-options-text">View options</span></>} ariaLabel="Overview options" hideChevron className="sx-desk-options">
+          <button aria-haspopup="dialog" onClick={onCustomize}>Customize overview</button>
+          <button aria-haspopup={shootDay ? undefined : 'dialog'} onClick={() => shootDay ? navigate('/admin/shoot-day') : requestUpgrade('shootDay')}>
+            {!shootDay && <LockKeyhole size={15} aria-hidden="true" />} {shootDay ? 'Open Shoot day' : 'Shoot day · Plus'}
+          </button>
+        </WorkspaceActionMenu>
+        {canCreateTask && <Link className="sx-desk-new" to="/admin/post-production?new=1"><Plus size={16} aria-hidden="true" />New task</Link>}
+      </div>
     </div>
   </header>;
 }
@@ -78,7 +99,9 @@ function WorkBreakdown({ rows, format, numberFormat }) {
     <div>{rows.map((row, rowIndex) => {
       const { id, label, counts, to, failed } = row;
       const total = counts && sum(counts);
-      return <Link key={id} to={to} className="sx-desk-work-row" data-empty={total === 0 || undefined} style={{ '--desk-row': rowIndex }} aria-label={label + (counts ? ': ' + counts.map((n, i) => format(n) + ' ' + stageLabels[i].toLowerCase()).join(', ') : '')}>
+      const status = counts ? format(total) + ' total, ' + counts.map((n, i) => format(n) + ' ' + stageLabels[i].toLowerCase()).join(', ')
+        : failed ? 'Unavailable' : 'Loading';
+      return <Link key={id} to={to} className="sx-desk-work-row" data-empty={total === 0 || undefined} style={{ '--desk-row': rowIndex }} aria-label={label + ': ' + status}>
         <span className="sx-desk-work-name"><i><row.icon size={15}/></i>{label}</span>
         <span className="sx-desk-count"><strong><WorkdeskNumber value={total} numberFormat={numberFormat}/></strong><small>{counts ? total ? format(counts[0]) + ' done' : 'No records' : failed ? 'Unavailable' : 'Loading'}</small></span>
         {total !== 0 && <span className="sx-desk-bars" aria-hidden="true">{counts ? counts.map((n, i) => <span key={i} data-stage={i} data-empty={!n} style={{ flexGrow: n, '--desk-step': rowIndex * 3 + i, marginInlineStart: n && counts.slice(0, i).some(Boolean) ? 3 : 0 }}>{format(n)}</span>) : <span className="sx-desk-bar-empty">—</span>}</span>}
@@ -137,7 +160,7 @@ function TaskStatus({ counts, format, numberFormat, failed, retry }) {
   </section>;
 }
 
-export default function CommercialWorkdesk({ metrics, overview, overviewError, refreshOverview, preferences, timezone, now, date, refreshKey, cardContent, remove, nextActions, welcome, phoneLayout }) {
+export default function CommercialWorkdesk({ metrics, overview, overviewError, refreshOverview, preferences, timezone, now, date, refreshKey, cardContent, remove, nextActions, welcome }) {
   const visible = id => preferences.visibleCards.includes(id);
   const pulse = visible('productionPulse');
   const hasTasks = visible('pendingTasks') || pulse;
@@ -158,20 +181,23 @@ export default function CommercialWorkdesk({ metrics, overview, overviewError, r
     { id: 'openEnquiries', label: 'Enquiries', icon: MessageSquare, to: '/admin/crm', counts: enquiryBreakdown(overview?.pipeline), failed: Boolean(overviewError) },
     { id: 'upcomingEvents', label: 'Sessions', icon: CalendarDays, to: '/admin/calendar', counts: sessionBreakdown(events, now.getTime(), today), failed: events === null },
   ].filter(row => visible(row.id));
-  const schedule = visible('upcomingSchedule') && <OverviewDaySchedule compact={phoneLayout} timezone={timezone} preferences={preferences} refreshKey={refreshKey}
+  const schedule = visible('upcomingSchedule') && <OverviewDaySchedule compact timezone={timezone} preferences={preferences} refreshKey={refreshKey}
     calendarResult={{ events: events || null, error: events === null }} retryCalendar={retry} remove={remove('upcomingSchedule', 'Upcoming schedule')}/>;
   const actionQueue = visible('actionQueue') && cardContent.actionQueue;
   return <div className="sx-desk-flow">
-    <div className="sx-desk-dashboard">
-      {phoneLayout && nextActions}
-      <VisionSummary showGlobe={!phoneLayout} metrics={metrics} rows={rows} format={format} numberFormat={preferences.numberFormat} retry={overviewError ? refreshOverview : retry}>
+    <VisionMetrics metrics={metrics} numberFormat={preferences.numberFormat} />
+    {nextActions}
+    <div className="sx-desk-dashboard sx-desk-day">
+      <VisionSummary rows={rows} format={format} retry={overviewError ? refreshOverview : retry}>
         <WorkBreakdown rows={rows} format={format} numberFormat={preferences.numberFormat}/>
       </VisionSummary>
-      {phoneLayout && <>{schedule}{actionQueue}</>}
+      {schedule}
+    </div>
+    <div className="sx-desk-dashboard">
+      {actionQueue}
       {visible('financePulse') && cardContent.financePulse}
       {pulse && <StudioPulse tasks={tasks} events={events} timezone={timezone} today={today} date={date} numberFormat={preferences.numberFormat} retry={retry}/>}
       {visible('pendingTasks') && <TaskStatus counts={counts} format={format} numberFormat={preferences.numberFormat} failed={tasks === null} retry={retry}/>}
-      {!phoneLayout && <>{nextActions}{actionQueue}{schedule}</>}
     </div>
     {visible('recentEnquiries') && cardContent.recentEnquiries}
     {preferences.showInspiration && welcome}

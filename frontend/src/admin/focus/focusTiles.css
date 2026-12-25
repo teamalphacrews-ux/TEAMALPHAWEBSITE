@@ -1,0 +1,229 @@
+#sx-workspace-shell .studio-topbar .studio-notification-button.sx-focus-clock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  color: var(--vision-link) !important;
+  background: var(--vision-selected) !important;
+}
+#sx-workspace-shell .sx-focus-clock span {
+  /* The full-size timer stays available from this fixed 44px control. */
+  font: 700 clamp(10px, calc(12px * var(--sx-screen-type-scale, 1)), 12px)/1.2 var(--studio-font);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+  color: inherit;
+}
+#sx-workspace-shell .sx-focus-clock svg { height: 15px; width: 15px; }
+.sx-focus-row { container: focus / inline-size; flex: 1; align-self: stretch; display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.sx-focus-tiles {
+  --fc-bed: #020305;
+  --fc-light: #a6c9f4;
+  --fc-ink: #fff;
+  --fc-edge: #c9e1ff37;
+  --fc-inset: inset 0 0 18px #b7ddff20, inset 0 2px 2px #deefff25;
+  --fc-pad: clamp(12px, 2cqi, 20px);
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.42fr);
+  gap: clamp(8px, 1.4cqi, 14px);
+}
+[data-vision-mode=vision] .sx-focus-tiles { --fc-bed: #060b22; --fc-light: #6fa4ff; }
+[data-vision-mode=light] .sx-focus-tiles {
+  --fc-bed: #f3f7ff; --fc-light: #8295b6; --fc-edge: #d3dff3; --fc-ink: #15223e;
+  --fc-inset: inset 0 2px 5px #fff, inset 0 -5px 20px #a0bcf120;
+}
+#sx-workspace-shell .sx-focus-tile {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  text-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: clamp(118px, 15.5cqi, 158px);
+  padding: var(--fc-pad);
+  border: 1px solid var(--fc-edge);
+  border-radius: 16px;
+  background: radial-gradient(ellipse 48% 41% at 44% -4%,color-mix(in srgb,var(--fc-light) 42%,transparent),transparent 80%),
+    radial-gradient(ellipse 46% 80% at 100% 110%,color-mix(in srgb,var(--fc-light) 24%,transparent),transparent 80%),var(--fc-bed);
+  box-shadow: var(--fc-inset);
+  color: var(--fc-ink);
+  font-family: var(--studio-font);
+  font-weight: 400;
+  cursor: pointer;
+}
+#sx-workspace-shell .sx-focus-tile span { color: inherit; }
+#sx-workspace-shell .sx-focus-tile:focus-visible { outline: 3px solid var(--vision-focus); outline-offset: 3px; }
+.fc-caption { font-size: 1rem; letter-spacing: -.02em; line-height: 1.3; font-weight: 600; }
+.fc-spot .fc-caption { padding-inline-end: 34px; }
+.fc-spot::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -2%;
+  top: -11%;
+  width: 50%;
+  height: 108%;
+  transform: rotate(36deg);
+  background: radial-gradient(ellipse, #ffcd68e6 1%, #ffb01faa 17%, #eea11231 42%, transparent 67%);
+  mask-image: linear-gradient(transparent,black 28%,black 50%,transparent);
+}
+.fc-light {
+  position: absolute;
+  top: calc(var(--fc-pad) - 5px);
+  right: calc(var(--fc-pad) - 5px);
+  background: white;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 8px 3px #ffeab0, -9px 13px 30px 10px #ffb6278c;
+}
+#sx-workspace-shell .fc-spot:has(.sx-focus-wave) {
+  background: #030309;
+  color: white;
+}
+.fc-spot:has(.sx-focus-wave)::before { display:none; }
+.fc-spot:has(.sx-focus-wave) .fc-light { box-shadow: 0 0 22px #b687ff80; }
+.fc-spot .sx-focus-wave { position:absolute; width:100%; height:49%; top:10%; left:0; z-index:-1; }
+.fc-spot .sx-focus-wave ~ .fc-readout { text-shadow: 0 1px 5px #000; }
+.fc-light svg { color: #171106; }
+.fc-readout, .fc-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.fc-readout { align-items: baseline; margin-top: 16px; }
+.fc-value { font-size: 2rem; letter-spacing: -.04em; line-height: 1.1; font-weight: 450; font-variant-numeric: tabular-nums; }
+.fc-note, .fc-streak, .fc-line > span { font-size: .8125rem; line-height: 1.35; font-weight: 500; }
+.fc-elapsed { position: absolute; height: 4px; bottom: 0; left: 0; right: 0; background: linear-gradient(90deg,#a766ff,#ff5d99); transform-origin: left; }
+#sx-workspace-shell .sx-focus-tile.fc-attention {
+  color: #fff;
+  text-shadow: 0 1px 5px #42180088;
+  background:
+    linear-gradient(#180500b8, transparent 43%, transparent 53%, #180600ca),
+    repeating-linear-gradient(90deg, #ffdf9717 0, transparent 1px 3px, #42100029 5px, transparent 6px),
+    radial-gradient(ellipse 69% 103% at 101% 8%, #3b0d00 34%, #b33b04 48%, #ffb22c 61%, #ffe191 66%, transparent 70%),
+    radial-gradient(ellipse 94% 112% at 16% 113%, #411000 25%, #9c2e04 59%, #ff9b0b 72%, #ffcd5c 82%, #902700);
+  border-color: #f1a23a85;
+  box-shadow: inset 0 1px 2px #ffda8d52, inset 0 0 16px #ff912421;
+}
+.fc-streak {
+  border: 1px solid #9dadc02b;
+  background: #a7b4c61d;
+  border-radius: 99px;
+  padding: 5px 11px;
+}
+#sx-workspace-shell .sx-focus-tile.fc-stability { padding-bottom: 0; }
+.fc-chart {
+  display: flex;
+  flex: 1;
+  margin-top: 8px;
+  min-height: 58px;
+  position: relative;
+  gap: clamp(3px,.4cqi,7px);
+  padding-inline: 4%;
+}
+.fc-track {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(#95a9bd09, #99b9dc26 60%, transparent);
+}
+.fc-track > span {
+  border-radius: clamp(6px,1cqi,16px) clamp(6px,1cqi,16px) 0 0;
+  background: linear-gradient(90deg,#e0f0ff24,transparent 22%,#dfefff18 70%,transparent), linear-gradient(#829ab5b3,#4d617334 70%,transparent);
+  box-shadow: inset 0 1px 2px #e2f1ff63;
+  mask-image: linear-gradient(black 44%,transparent 100%);
+}
+.fc-track > span[data-gold] {
+  background: linear-gradient(90deg,#ffea9e4f,transparent 30%,#ffd96e3b 66%,transparent),
+    linear-gradient(#ffbf37,#ac65007d 69%,transparent);
+  box-shadow: inset 0 2px 3px #fff0bc99;
+}
+.fc-line {
+  position: absolute; left: 0; right: 0; top: 49%;
+  border-top: 1px dashed color-mix(in srgb,var(--fc-ink) 64%,transparent);
+  text-align: start;
+}
+#sx-workspace-shell .fc-line > span {
+  display: inline-flex;
+  position: relative;
+  transform: translateY(-55%);
+  padding: 5px 10px;
+  color: var(--fc-bed);
+  background: var(--fc-ink);
+  border-radius: 22px;
+  font-weight: 650;
+}
+@media (prefers-reduced-motion:no-preference) {
+  [data-studio-motion=standard] .fc-light, [data-studio-motion=standard] .fc-spot::before { transition: scale .35s ease-out; }
+  [data-studio-motion=standard] .fc-track > span { transition: height .4s ease-out; }
+  [data-studio-motion=standard] .sx-focus-tile:hover :is(.fc-light), [data-studio-motion=standard] .fc-spot:hover::before { scale: 1.1; }
+}
+@container focus (max-width: 870px) {
+  .fc-caption { font-size: .875rem; }
+  .fc-note, .fc-streak, .fc-line > span { font-size: .75rem; }
+  .fc-value { font-size: 1.75rem; }
+  .fc-light { width: 28px; height: 28px; }
+  .fc-light svg { width: 14px; height: 14px; }
+  .fc-streak { padding: 3px 7px; }
+}
+@container focus (max-width: 750px) {
+  .fc-readout { flex-direction: column; gap: 2px; margin-top: 14px; }
+  .fc-chart-head { row-gap: 4px; }
+  .fc-chart { min-height: 50px; }
+  .fc-spot .fc-caption { padding-inline-end: 25px; }
+  .fc-value { font-size: min(calc(1.75rem * var(--sx-screen-type-scale, 1)), 6.5cqi); }
+  .fc-caption { overflow-wrap: anywhere; }
+}
+@container focus (max-width: 575px) {
+  .fc-streak { display: none; }
+  .fc-caption { font-size: .8125rem; }
+  .fc-light { width: 24px; height: 24px; top: 9px; right: 8px; }
+}
+/* On a narrow desk the cards scroll within the same row as the greeting.
+   Use native touch and keyboard scrolling, with each tile as a snap point. */
+@container focus (max-width: 470px) {
+  .sx-focus-tiles {
+    grid-template-columns: repeat(3, calc((100% - 8px) / 2));
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: var(--vision-outline) transparent;
+  }
+  #sx-workspace-shell .sx-focus-tile { scroll-snap-align: start; border-radius: 13px; }
+  #sx-workspace-shell .sx-focus-tile:focus-visible { outline-offset: -3px; }
+}
+@container focus (max-width: 340px) {
+  .sx-focus-tiles { grid-template-columns: repeat(3, 100%); scrollbar-width: none; }
+  .sx-focus-tiles::-webkit-scrollbar { display: none; }
+  #sx-workspace-shell .sx-focus-tile { min-height: 116px; padding-bottom: 19px; }
+  .sx-focus-tile::after {
+    content: '';
+    position: absolute;
+    bottom: 7px;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    --idle: color-mix(in srgb, currentColor 33%, transparent);
+    background: var(--middle, var(--idle));
+    box-shadow: -10px 0 var(--first, var(--idle)), 10px 0 var(--last, var(--idle));
+  }
+  .fc-spot { --first: currentColor; }
+  .fc-attention { --middle: currentColor; }
+  .fc-stability { --last: currentColor; }
+  .fc-chart { min-height: 42px; padding-inline: 0; gap: 2px; }
+  .fc-line { text-align: center; }
+  #sx-workspace-shell .fc-line > span { padding: 3px 6px; }
+  .fc-value { font-size: min(calc(1.625rem * var(--sx-screen-type-scale, 1)), 22cqi); }
+}
+@container focus (max-width: 155px) {
+  .sx-focus-tiles { --fc-pad: 10px; }
+  .fc-spot .fc-caption { padding-inline-end: 22px; }
+}

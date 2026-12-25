@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
+import { useFocusActive } from '../../focus/focusSession';
 import { ChatAlertContext } from './chatAlertContext';
 import { Phone, Video } from 'lucide-react';
 import { OperationsModal } from '../operations/OperationsUI';
@@ -76,9 +77,10 @@ function CallDialog({ details, me, onStart, onClose }) {
 export function CallControls({ view, writable, refresh, phone }) {
   const [active, setActive] = useState(null);
   const [dismissed, setDismissed] = useState(null);
+  const focusActive = useFocusActive();
   const { call, room } = view;
   if (!writable) return null;
-  const incoming = call?.incoming && call.phase === 'ringing' && call.id !== dismissed ?
+  const incoming = !focusActive && call?.incoming && call.phase === 'ringing' && call.id !== dismissed ?
     { invitation: call, name: call.peer.name, id: call.peer.id, kind: call.kind } : null;
   const details = active || incoming;
   const me = details && (view.members.find(person => person.id === view.me) || { name: 'You', id: view.me });

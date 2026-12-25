@@ -98,7 +98,17 @@ export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', prefere
       {result.error ? <div className="overview-day-empty" role="alert"><CalendarDays size={23} /><strong>Calendar unavailable</strong><span>Your schedule couldn’t be loaded.</span><button type="button" onClick={retryCalendar || (() => setRetry(value => value + 1))}><RefreshCw size={13} /> Try again</button></div>
         : result.events === null ? <div className="overview-day-empty" role="status"><CalendarDays size={23} /><span>Loading your schedule…</span></div>
           : !events.length ? <div className="overview-day-empty"><CalendarDays size={23} /><strong>A little breathing room.</strong><span>No events scheduled for {day === today ? 'today' : 'this day'}.</span></div>
-            : <>
+            : compact ? <ul className="overview-day-agenda" aria-label={`Schedule for ${label}`}>
+              {shown.map((event, index) => <li key={event._id || `${event.start}-${index}`}>
+                <Link to={recordDestination('event', String(event._id || ''))}>
+                  <span>
+                    <small>{eventTime(event)}</small>
+                    <strong>{event.title || 'Untitled event'}</strong>
+                  </span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </Link>
+              </li>)}
+            </ul> : <>
               {!clockChanges && <div className="overview-day-axis" aria-hidden="true">{ticks.map((tick, index) => <span key={tick} style={{ left: `${index * 25}%` }}>{tickLabel(tick)}</span>)}</div>}
               <div className="overview-day-timeline" aria-label={`Schedule for ${label}`}>
                 {shown.map((event, index) => {

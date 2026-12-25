@@ -6,6 +6,7 @@ import { createWebsiteRouter } from "./website-server.mjs";
 import react from "@vitejs/plugin-react";
 import { transformDeploymentHtml } from "./src/saas/releaseConfig.js";
 import { commercialHomepage } from './commercial-homepage/build.mjs';
+import { studioFocusDownload } from './extensions/studio-focus/package.mjs';
 
 // https://vite.dev/config/
 function websiteGateway(env) {
@@ -26,6 +27,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     commercialHomepage(),
+    studioFocusDownload(),
     websiteGateway({ ...loadEnv(mode, process.cwd(), ""), ...process.env }),
     {
       name: "studio-deployment-identity",
