@@ -115,7 +115,10 @@ async function deleteTenantIdentity(workspace, member, session) {
         await collection.findOne(owner ? {} : filter, { session, projection: { _id: 1 } })) throw ambiguous(workspace);
   }
   await PushDevice.deleteMany({ workspaceKey: String(workspace._id), ...(!owner && { userId: String(userId) }) }, { session });
-  if (owner) await CalendarBinding.deleteMany({ workspaceId: workspace._id }, { session });
+  if (owner) {
+    await CalendarBinding.deleteMany({ workspaceId: workspace._id }, { session });
+    await require('./models').MuseGrant.deleteOne({ _id: workspace._id }, { session });
+  }
 }
 
 module.exports = { inspectOwnedStudio, deleteTenantIdentity };

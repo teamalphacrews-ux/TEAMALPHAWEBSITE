@@ -5,6 +5,8 @@ API, database, signing keys and provider credentials separate.
 
 ## Hosting
 
+For the private Meta Muse connector and optional workspace email transport, follow [the Muse setup guide](META_MUSE.md#hosting-and-delivery).
+
 Use `render.commercial.yaml` from `feature/studio-x-os-commercial-beta`, or create
 equivalent services in a separate Studio X OS project. The frontend is a static
 site; the backend is a Node service. The free backend is suitable for this gated

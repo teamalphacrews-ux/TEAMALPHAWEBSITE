@@ -153,6 +153,7 @@ gallery-link | production | production | owner, admin, staff | Writable | /docs/
 - components/studio/StudioLeadDetails.jsx — Save follow-up, Create project
 - components/calendar/EventForm.jsx — Save event, Event title
 - components/integrations/AssistantConnections.jsx — Generate draft, Copy draft
+- components/integrations/MuseConnection.jsx — Set up Muse, Copy setup prompt, Create key, Check connection, Review email, Approve and send, Revoke key
 - pages/Calendar.jsx — Connect Google, Schedule event
 - pages/Contacts.jsx — New contact
 - pages/StudioProjects.jsx — New project
@@ -371,7 +372,7 @@ saas/workspaceResetAssets.js | 243b89bf5c0e, 6203ad1fe948, 6351fc45c1fc, 6d6c5c8
 saas/workspaceResetBackupFile.js | b5cfe1dea781
 saas/workspaceSetup.js | 1ba4cf85d1e2, 643df2418e6d, 6857a61eb5d6, 791cabf9c499, 7be282cd27b3, af5b60980127, bc29c530eb8b, bd7403dd21a5, c361ac71e9fe, cb07820652ea, cf0f0e19e2d3, daa3b08972e7, dedaa8ed59a1, fe7d4dec2850
 controllers/photographerController.js | 089912a6acaa
-middleware/auth.js | 400924f9f4df, 6871a8d92cf9, cd8edcd35ed6, e2de00da6906
+middleware/auth.js | 400924f9f4df, 4bd499d08bad, 6871a8d92cf9, cd8edcd35ed6, e2de00da6906, f683b0d8579d
 middleware/requireAdmin.js | 0f91956af6fa, 0fcfb12dfad0
 middleware/requireTeamChat.js | e47a01780c6b
 routes/adminUserRoutes.js | 31c45da8526c, 4a1793e9900c, 5f4f9019b94c, 6425a9242d5e, 6840d0aeaddf, 8c3a952e9a83, 9cea34d0dceb, a459a5b256e0, ae751c7208c0, b4312464c1b7, b6d84f8ffa6e, c2350995d7ae, c7ab5a7db443, d241d536edca, f054b4598730
@@ -388,6 +389,7 @@ routes/invoicePayments.js | 177454454dc1, c844bfda92c4
 routes/invoiceRoutes.js | 15f0b7f50dbc, 18b83e609669, 5579f6a2629e, 7fd9b1238764, 87c35a7938b4, 9072df96b7ea, 9eea56c577d4, b3fd3f65180c, b9d9d096e376, c0e60d5f9929, d0122f093a98, e9743b91e1fa, ef0751d9601c, f8131e8882f6, f8f50964f74a
 routes/leadroutes.js | 1a71d7f1e134, 44408468d3fa, e2058a9d402c, e87b87f0e550, ef588e7d4122, fab76bf54f2f
 routes/media.js | 1f531a58d83c, 287cb4d8756a, 35062b24d0f2, 79cff7c2e936, cc11d415d932, e6f74ea8480e, ff73c92c999e
+routes/museRoutes.js | 0c5e1f3a7199, 35c02c551004, 3a091d174c23, 3a869f6521f6, 69c9441eec5a, b5e53788969f, f119c63c527c
 routes/notificationRoutes.js | 737ba958b5b8, c01306670dd5, ebd6aab95c82
 routes/projectSupportRoutes.js | df9e7f4406a3
 routes/publicInvoiceRoutes.js | 76b9ba344b9e, f58d9969f4fa, f9e9d2811345
@@ -414,12 +416,17 @@ services/googleCalendarService.js | 1ab69201ff64, 43d2c9135310, 50cab17660a8, 74
 services/googleDriveService.js | 17fb52b7eb94, 4e16bd58fbd9, b9eaef4d189a, d9388808d277, e9239114f612, effab8a9ecdc
 services/invoiceDelivery.js | 56b4ee60267f, c7b868be3300
 services/invoicePayments.js | 0d77fe7b20e7, 24f1e0233a74, 29e7e1634ed2, 34246bcd36a1, 5e04ef1dcec0, 7ffbaf6a66c3
+services/muse/bridge.js | 331dbb41bf6f, ef677f59f01b
+services/muse/catalog.js | b4bcea689c08
+services/muse/documents.js | 00b9bf301448, 067e1634aabb, 136781db8b75, 1c72273567ac, 3e0ed8fc0241
+services/muse/fields.js | 9554de40162f
+services/muse/operations.js | 100b912f1bf5, 18a185d160c4, 33f893992cd2, 56ccdfecf8cc, 6c80f0597446, a5471057f598, c185fca1ca63
 services/productionTemplates.js | 4bf0c6e92d53, 715661ce4009, 78dbcf48cef7, e88302016d9d
-services/quoteWorkflow.js | 0e7d97fc3bd6, 0f3139e45124, 119d18955f36, 3358d369a266, 35762d10ed09, 4a15e306080e, 57485b3276ed, 66142d9bbe1f, 98d0025d24fc, 9dfbd84f1604, 9edae5c881ff, a15bf81f8eb2, b2b953e04c39, be662cf2537d, d579ae2350bf, dd0500bf67b9, e5f142aa31aa
+services/quoteWorkflow.js | 0e7d97fc3bd6, 0f3139e45124, 119d18955f36, 3358d369a266, 35762d10ed09, 4a15e306080e, 57485b3276ed, 66142d9bbe1f, 92a13b216c3c, 98d0025d24fc, 9dfbd84f1604, 9edae5c881ff, a15bf81f8eb2, b2b953e04c39, be662cf2537d, c3f8d398905f, d579ae2350bf, dd0500bf67b9, e5f142aa31aa
 services/studioArchive.js | 068e513fa6f4, 07a56b8693ad, 16864c515c30, 16be9980510a, 16f99e9b3c90, 26cc8fc39e68, 2e155c3afa3a, 389d910d7c07, 3eb189dcc2f4, 5b02418f8369, 66bc75149095, 70c40ce9be3d, 740154bb63d0, 85ebafb57e7e, a9f95358265e, c2bc525b4896, c7e98a14ed0d, cd7e5e8b0698, cf87535a6d71, f003e22b7296, f1da174f1067, f59c37a672be, fbe3abc2c897
 services/studioArchiveGate.js | 15e3ce81086f, 17d305464537, 183a0eeefc5a, 3727e18684c3, 3ceb7f720317, 4f17de240ab4, 5de6e7c845c5, 8f83e9086c35, 9f3bdd2eb097, ad9c720c04c8, aeb733c5007e, bbaa54960bcd, e8982847213f, f5d91a9e8fe5, fcd80656a4ed
 services/studioAssistantService.js | 11d656196032, 1200fa34a46e, 1994929e00af, 2cbd3ce86878, 2d3285a6372a, 345c8deb4efa, 378f32c99783, 4bac26e8939e, 56375c8f8b1c, 603370e74024, 886fdc26e63c, 88af4666cabf, 95995df9f8db, 9dfa555c6de9, a5602fa38935, ac262943b03b, cc0da25f0691, da1f10756fcc, e6dea8bff18f, e8a6971923c2, e9572f030832, eb412d739795, eba81cfb6a58
-services/studioMailer.js | 2f0f65ba9031, 35b5c40ec140, c63feafc0777, f77810165ae1
+services/studioMailer.js | 2f0f65ba9031, 35b5c40ec140, 3c2c5be0f88a, c3799c35c6cb, c63feafc0777, f77810165ae1
 services/studioRecovery.js | 00a7b82311f6, 0de17b657827, 11f16a485985, 169ffb747e37, 1f9751243e61, 21d535cf143b, 2439e0bbc3f5, 2cf85e6e7eaa, 30902aa140ed, 32de9137efe2, 3aee667bd1f5, 4c4bb071e0a2, 4fd9a748c0cc, 504b23edc336, 73b2057a5ef7, 891d1b6f8ed2, 8e97a7937d80, a8e121ad66a6, b6458b670cce, d13b8a8d1ec5, d188275dbf7a, d8102d273eda
 services/studioSecurity.js | 4dcfc1450258, 70addd235caf, 76530ede8267, 9b4e50d8c978, b399e87790e1, dc50b7901039, ee8d43f145fd, f8440a2b2212
 services/teamChat.js | 1b88873c0d88, 2e4ca5fc5917, 6fb17fa37566, 801e86401bbe, 9a069b0cc67d, c900a5fbeab2

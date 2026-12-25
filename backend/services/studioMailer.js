@@ -1,4 +1,5 @@
 const nodemailer = require("nodemailer");
+const { currentWorkspace } = require("../saas/tenantContext");
 const failure = (message, status = 503) =>
   Object.assign(new Error(message), { status });
 const escapeHtml = (value) =>
@@ -9,9 +10,31 @@ const escapeHtml = (value) =>
         c
       ],
   );
-function mailerReady() {
-  // Existing Team Alpha mailbox credentials are not a shared SaaS mail transport.
-  if (require('../saas/tenantContext').currentWorkspace()) return false;
+// A commercial deployment can opt one workspace into approved Muse delivery.
+// This transport is never selected for the general UI, scheduled mail or reminders.
+const singleAddress = value => typeof value === "string" && value.length <= 254 &&
+  /^[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);
+function workspaceTransport() {
+  const workspace = currentWorkspace();
+  const env = process.env;
+  if (!workspace || workspace._id !== env.SAAS_DOCUMENT_SMTP_WORKSPACE_ID) return null;
+  const host = env.SAAS_DOCUMENT_SMTP_HOST;
+  const port = Number(env.SAAS_DOCUMENT_SMTP_PORT || 587);
+  const user = env.SAAS_DOCUMENT_SMTP_USER, pass = env.SAAS_DOCUMENT_SMTP_PASS;
+  if (!host || !user || !pass || !singleAddress(env.SAAS_DOCUMENT_SMTP_FROM) ||
+      !Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return { host, port, secure: port === 465, requireTLS: true, auth: { user, pass },
+    connectionTimeout: 15000, socketTimeout: 30000 };
+}
+function senderAddress({ muse = false } = {}) {
+  if (currentWorkspace()) return muse && workspaceTransport() ? process.env.SAAS_DOCUMENT_SMTP_FROM : "";
+  if (muse) return "";
+  const from = process.env.SMTP_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || "";
+  return /<([^<>]+)>/.exec(from)?.[1] || from;
+}
+function mailerReady({ muse = false } = {}) {
+  if (currentWorkspace()) return muse && !!workspaceTransport();
+  if (muse) return false;
   return process.env.SMTP_HOST
     ? !!(
         (process.env.SMTP_USER || process.env.EMAIL_USER) &&
@@ -44,19 +67,26 @@ function frontendOrigin() {
     throw failure("FRONTEND_URL must use HTTPS.");
   return parsed.origin;
 }
-async function sendStudioMailUnlocked({ to, subject, text, html, cc, messageId }) {
-  if (!mailerReady())
+async function sendStudioMailUnlocked({ to, subject, text, html, cc, messageId, muse }) {
+  if (!mailerReady({ muse: !!muse }))
     throw failure(
       "Studio email sending is not set up yet. Share the document link or finish outgoing email setup in Settings → Email & messages.",
     );
-  const user = process.env.SMTP_USER || process.env.EMAIL_USER;
   const studio = await require('../models/StudioConfig').findOne({ key: 'studio' }) || {};
+  if (muse) {
+    if (cc || !singleAddress(to)) throw failure("A single client recipient is required.", 409);
+    await require("./muse/documentReview").checkDelivery(muse, studio, to, subject, text);
+  }
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER;
   const communication = studio.communication || {};
   const senderName = String(communication.senderName || studio.studioName || 'Team Alpha').replace(/[\r\n\x00-\x1f]/g, '').slice(0, 200);
-  const senderAddress = /<([^<>]+)>/.exec(process.env.SMTP_FROM || '')?.[1] || process.env.SMTP_FROM || user;
-  const replyTo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(communication.replyTo || '') ? communication.replyTo : undefined;
+  const address = senderAddress({ muse: !!muse });
+  const validReply = muse ? singleAddress(communication.replyTo) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(communication.replyTo || '');
+  const replyTo = validReply ? communication.replyTo : undefined;
+  const dedicated = workspaceTransport();
+  if (currentWorkspace() && !dedicated) throw failure("Document email is unavailable.");
   const transport = nodemailer.createTransport(
-    process.env.SMTP_HOST
+    dedicated || (process.env.SMTP_HOST
       ? {
           host: process.env.SMTP_HOST,
           port: Number(process.env.SMTP_PORT || 587),
@@ -70,11 +100,11 @@ async function sendStudioMailUnlocked({ to, subject, text, html, cc, messageId }
           auth: { user, pass: process.env.EMAIL_PASS },
           connectionTimeout: 15000,
           socketTimeout: 30000,
-        },
+        }),
   );
   try {
     const result = await transport.sendMail({
-      from: { name: senderName, address: senderAddress },
+      from: { name: senderName, address },
       replyTo,
       to,
       cc,
@@ -97,4 +127,4 @@ async function sendStudioMailUnlocked({ to, subject, text, html, cc, messageId }
 function sendStudioMail(values) {
   return require('./studioArchiveGate').withShared(() => sendStudioMailUnlocked(values), { integrations: true, rejectPaused: true });
 }
-module.exports = { mailerReady, frontendOrigin, sendStudioMail, escapeHtml };
+module.exports = { mailerReady, frontendOrigin, sendStudioMail, escapeHtml, senderAddress, singleAddress };

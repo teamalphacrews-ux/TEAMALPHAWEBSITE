@@ -46,13 +46,14 @@ function emailValues(body = {}, defaults = {}) {
     sendCopy: body.sendCopy === true,
   };
 }
-async function shareQuote(id, expectedRevision) {
+async function shareQuote(id, expectedRevision, draftFilter) {
   let quote = await Quotation.findById(id).select(
     "+shareToken +shareTokenHash",
   );
   if (!quote) throw fail("Quotation not found.", 404);
   if (expectedRevision !== undefined && quote.revision !== expectedRevision)
     throw fail("Quotation changed before delivery.", 409);
+  if (draftFilter && quote.status !== 'Draft') throw fail("Quotation already issued.", 409);
   if (!require('../utils/documentDefaults').linkIsActive(quote)) throw fail('This client link expired or was revoked. Regenerate it before sharing.', 409);
   if (!["Draft", "Sent"].includes(quote.status) || expired(quote))
     throw fail(
@@ -70,6 +71,7 @@ async function shareQuote(id, expectedRevision) {
       revision: quote.revision,
       status: quote.status,
       shareTokenHash: quote.shareTokenHash || { $exists: false },
+      ...draftFilter,
     },
     {
       $set: {
@@ -92,6 +94,7 @@ async function shareQuote(id, expectedRevision) {
     { new: true, runValidators: true },
   );
   if (!updated) {
+    if (draftFilter) throw fail("Quotation changed before delivery.", 409);
     const current = await Quotation.findById(id).select(
       "+shareToken +shareTokenHash",
     );
@@ -197,6 +200,22 @@ async function processDelivery(id) {
     { new: true },
   );
   if (!job) return QuoteDelivery.findById(id);
+  return deliver(job);
+}
+// Start in processing so scheduled workers cannot pick up an approved action.
+// The unique delivery key and normal interrupted-job handling still apply.
+async function sendApprovedQuote(quote, key, approval) {
+  const studio = await StudioConfig.findOne({ key: "studio" }) || {};
+  const draftFilter = await require('./muse/documentReview').verifyDraft('quote', quote, studio, approval);
+  if (!/^[a-f\d]{32}$/.test(key)) throw fail("Invalid delivery request.");
+  const values = emailValues({}, require('../utils/documentDefaults').communicationValues(studio, 'quote', quote));
+  const job = await QuoteDelivery.create({
+    key: `muse:${quote._id}:${quote.revision}:${key}`, quotation: quote._id, revision: quote.revision,
+    kind: 'email', status: 'processing', dueAt: new Date(), startedAt: new Date(), recipient: quote.email, ...values,
+  });
+  return deliver(job, { revision: approval.revision, draftFilter });
+}
+async function deliver(job, approved) {
   try {
     let quote = await Quotation.findById(job.quotation).select(
       "+shareToken +shareTokenHash",
@@ -221,7 +240,7 @@ async function processDelivery(id) {
         { new: true },
       );
     if (job.kind !== "confirmation")
-      quote = (await shareQuote(quote._id, job.revision)).quote;
+      quote = (await shareQuote(quote._id, job.revision, approved?.draftFilter)).quote;
     const token =
       quote.shareToken ||
       (await Quotation.findById(quote._id).select("+shareToken")).shareToken;
@@ -233,6 +252,7 @@ async function processDelivery(id) {
     const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:32px"><h2>${h(brand)}</h2><p style="white-space:pre-wrap">${h(job.message)}</p><p><strong>${h(quote.documentNumber || "Quotation")}</strong></p><p><a href="${h(link)}">${job.kind === "confirmation" ? "View accepted quotation" : "Review quotation"}</a></p></div>`;
     const result = await mailer.sendStudioMail({
       to: quote.email,
+      ...(approved && { muse: { kind: 'quote', id: quote._id, revision: approved.revision, url: link } }),
       subject: job.subject,
       text,
       html,
@@ -429,6 +449,7 @@ module.exports = {
   shareQuote,
   safeQuote,
   queueEmail,
+  sendApprovedQuote,
   queueConfirmation,
   processDelivery,
   runQuoteDeliveryJobs,

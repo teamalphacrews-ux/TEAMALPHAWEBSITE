@@ -130,7 +130,18 @@ const platformSession = new Schema({
   expiresAt: { type: Date, required: true },
 }, { versionKey: false });
 platformSession.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// One revocable grant per owner workspace. Only a digest is retained in the directory.
+// Document summaries and action receipts remain in the studio's own database.
+const museGrant = new Schema({
+  _id: Schema.Types.ObjectId, accountId: Schema.Types.ObjectId, membershipId: Schema.Types.ObjectId,
+  localUserId: Schema.Types.ObjectId, credentialVersion: Number, sessionVersion: Number, resetRevision: Number,
+  grantId: String, digest: { type: String, required: true, unique: true, select: false },
+  mode: { type: String, enum: ['read', 'write', 'send'], required: true }, last4: String,
+  issuedAt: Date, expiresAt: { type: Date, required: true }, lastUsedAt: Date, verifiedAt: Date, minute: Number, calls: Number,
+}, { versionKey: false });
+museGrant.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 module.exports = {
+  MuseGrant: globalModel('SaaSMuseGrant', museGrant),
   PlatformSession: globalModel('SaaSPlatformSession', platformSession),
   Account: globalModel('SaaSAccount', account), Workspace: globalModel('SaaSWorkspace', workspace),
   Membership: globalModel('SaaSMembership', membership), Invitation: globalModel('SaaSInvitation', invitation),

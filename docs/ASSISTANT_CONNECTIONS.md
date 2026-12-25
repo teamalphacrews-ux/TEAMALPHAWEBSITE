@@ -1,5 +1,7 @@
 # Studio OS assistant connections
 
+For owner-controlled access to operational records and individually approved document emails, see [Connect Meta Muse](META_MUSE.md).
+
 Studio OS provides owner-only, manually requested text drafting for OpenAI and Claude. The owner reviews and copies each draft. A draft does not send a client message, issue a quotation, record a payment or change a business record.
 
 Google Drive continues to use the existing encrypted workspace-backup connection. Its consent grants `drive.file` access for archive files created by this integration. The Connections page can open the existing Backups & recovery workflow; this is not a general Drive file browser.

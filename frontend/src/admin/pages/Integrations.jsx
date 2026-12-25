@@ -14,6 +14,7 @@ import IntegrationLogo from '../components/integrations/IntegrationLogo';
 import GmailConnectionCard from '../components/integrations/GmailConnectionCard';
 import WhatsAppConnectionCard from '../components/integrations/WhatsAppConnectionCard';
 import AssistantConnections, { DriveBackupConnection } from '../components/integrations/AssistantConnections';
+import MuseConnection from '../components/integrations/MuseConnection';
 import { WorkspaceHeader } from '../components/operations/WorkspaceUI';
 import { useAuth } from '../../context/AuthContext';
 import './integrations.css';
@@ -32,7 +33,7 @@ export default function Integrations() {
   const [copied, setCopied] = useState('');
   const endpoint = API_BASE_URL + '/api/webhooks/enquiries';
   useEffect(() => {
-    if (hash !== '#drive' && hash !== '#assistants') return;
+    if (!['#drive', '#assistants', '#muse'].includes(hash)) return;
     // Wait for the workspace's route scroll reset before following the fragment.
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(hash.slice(1));
@@ -57,6 +58,7 @@ export default function Integrations() {
     <WorkspaceHeader title={pageName} description="Your writing assistants, studio backups and connected services." />
     <AssistantConnections />
     <div className="studio-integration-services">
+      <MuseConnection />
       <DriveBackupConnection />
       {hasModuleAccess(user, 'email') && <GmailConnectionCard />}
       {hasModuleAccess(user, 'whatsapp') && <WhatsAppConnectionCard />}
