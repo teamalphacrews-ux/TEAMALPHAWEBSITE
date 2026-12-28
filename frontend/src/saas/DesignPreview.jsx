@@ -5,7 +5,7 @@ import { homeImage, openingImageSet, openingScreens } from './homeScreens';
 import { ChapterTitle } from './FutureChapter';
 import './designPreview.css';
 
-const themes = [['light', 'Light'], ['dark', 'Dark'], ['vision', 'Vision']];
+const themes = [['light', 'Day'], ['dark', 'Dark'], ['vision', 'Vision']];
 
 // Keep the artwork vector-based. Only its outer layer moves on scroll.
 function LightTrail() {
@@ -80,9 +80,9 @@ export function FutureDesign({ mode, onModeChange }) {
   return <section className="fx-design" id="experience" aria-labelledby="fx-personal">
     <div className="fx-frame fx-design-layout">
       <div className="fx-design-copy" data-scene="">
-        <ChapterTitle number="02" label="Design without compromise" headingId="fx-personal"
-          title={['Extraordinary outside.', 'Exceptional inside.']}
-          description={['Sophisticated design meets effortless functionality.', 'A workspace that feels as refined as your craft.']}/>
+        <ChapterTitle number="06" label="Appearance" headingId="fx-personal"
+          title={['From daylight', 'to the edit suite.']}
+          description={['Try the same screen in Day, Dark and Vision.', 'Choose the look that feels most comfortable wherever you work.']}/>
         <div className="fx-samples" role="group" aria-label="Preview a theme on the phone">
           {themes.map(([id, label]) => <button type="button" key={id} data-preview={id}
             aria-pressed={mode === id} onClick={() => onModeChange(id)}>
@@ -93,6 +93,6 @@ export function FutureDesign({ mode, onModeChange }) {
       </div>
       <PhonePreview mode={mode} />
     </div>
-    <div className="fx-frame fx-footnote">Intuitive interface / Custom dashboard / Light &amp; dark experience</div>
+    <div className="fx-frame fx-footnote">Switch themes here to compare the same project on your phone.</div>
   </section>;
 }

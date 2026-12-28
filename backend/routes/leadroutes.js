@@ -25,6 +25,33 @@ const editableLeadFields = new Set(['name', 'email', 'phone', 'status', 'remarks
     'paymentStatus', 'totalAmount', 'depositAmount', 'galleryTag', 'cloudLink', 'cloudPassword']);
 const allowedLeadFields = data => Object.fromEntries(Object.entries(data).filter(([key]) => editableLeadFields.has(key)));
 
+router.get('/sales-owners', async (req, res) => {
+    if (!req.saas || !['owner','admin'].includes(req.saas.membership.role) || req.museOperation)
+        return res.status(403).json({ error: 'Studio manager access required.' });
+    try {
+        res.set('Cache-Control', 'no-store');
+        res.json(await require('../services/enquiryAssignment').eligibleMembers());
+    } catch { res.status(503).json({ error: 'Could not load sales owners.' }); }
+});
+
+router.patch('/:id/sales-owner', async (req, res) => {
+    if (!req.saas || !['owner','admin'].includes(req.saas.membership.role) || req.museOperation ||
+        !require('../saas/entitlements').hasFeature(req.saas.workspace,'team'))
+        return res.status(403).json({ error: 'Sales assignment is unavailable.' });
+    const { ownerId, previous } = req.body || {};
+    const valid = id => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id);
+    if (!valid(req.params.id) || ![ownerId, previous].every(v => v === null || valid(v)))
+        return res.status(400).json({ error: 'Choose a current team member.' });
+    try {
+        if (ownerId && !(await require('../services/enquiryAssignment').eligibleMembers()).some(m => m.id === ownerId))
+            return res.status(409).json({ error: 'That person cannot manage enquiries.' });
+        const result = await Lead.updateOne({ _id:req.params.id, salesOwner:previous, status:{ $nin:['Archived','Converted'] } },
+            { $set:{ salesOwner:ownerId } });
+        if (!result.matchedCount) return res.status(409).json({ error: 'The enquiry changed. Refresh to check its owner.' });
+        res.json({ salesOwner:ownerId });
+    } catch { res.status(503).json({ error: 'Could not confirm the assignment. Refresh and check.' }); }
+});
+
 router.get('/', async (req, res) => {
     try {
         const leads = await Lead.find().populate('tasks').sort({ createdAt: -1 });

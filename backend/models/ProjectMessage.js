@@ -10,6 +10,10 @@ const schema = new mongoose.Schema(
     author: { type: String, enum: ["client", "studio"], required: true },
     text: { type: String, required: true, maxlength: 2000 },
     requestId: { type: String, required: true },
+    albumReview: {
+      version: String,
+      decision: { type: String, enum: ['approve', 'changes'] },
+    },
     studioRead: { type: Boolean, default: false },
   },
   { timestamps: true },

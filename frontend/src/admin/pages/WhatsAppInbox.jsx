@@ -11,6 +11,7 @@ import API from '../../utils/apiConfig';
 import { approvedTemplateDraft, confirmedWhatsAppSubmission, internationalWhatsAppPhone, mergeWhatsAppMessages, openWhatsAppUrl, refreshWhatsAppMessages, whatsappConnectionLabel, whatsappMessageStatus, whatsappReplyWindow, whatsappRequestId } from '../../utils/whatsappData';
 import { WorkspaceDialog, WorkspaceError, WorkspaceHeader } from '../components/operations/WorkspaceUI';
 import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSearch';
+import WhatsAppAutomation from '../components/studio/WhatsAppAutomation';
 import WhatsAppWebHandoff from '../components/integrations/WhatsAppWebHandoff';
 import WabbWorkspace from './WabbWorkspace';
 import './whatsappInbox.css';
@@ -30,9 +31,10 @@ const safeWebhook = value => { try { const u = new URL(value); return !u.usernam
 export default function WhatsAppInbox() {
   const { user } = useAuth();
   if (IS_COMMERCIAL_DEPLOYMENT || user?.workspace) return <div className="studio-whatsapp-page">
-    <WorkspaceHeader title="WhatsApp" description="Open your WhatsApp chats in your browser.">
+    <WorkspaceHeader title="WhatsApp" description="Manage client updates and open your chats.">
       <Link className="studio-button" to="/admin/integrations"><ArrowLeft size={15} aria-hidden="true" />Integrations</Link>
     </WorkspaceHeader>
+    {(user?.workspaceRole || user?.workspace?.role) === 'owner' && !user?.isPreview && <WhatsAppAutomation />}
     <WhatsAppWebHandoff webOnly />
   </div>;
   return <ProviderWhatsAppInbox user={user} />;

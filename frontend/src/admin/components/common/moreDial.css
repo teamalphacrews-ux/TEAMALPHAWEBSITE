@@ -1,0 +1,368 @@
+/* Keep the monochrome palette local to the open Day and Dark dial. */
+html:not([data-studio-vision]) #studio-iphone-more:has(.sx-more-dial, .sx-more-directory) {
+  --more-ink: #101010;
+  --more-muted: #555;
+  --more-rim: #dedede;
+  --more-line: #e5e5e5;
+  --more-accent: var(--more-ink);
+  --more-depth: 0 0 0 transparent;
+  --vision-wash: #f2f2f2;
+  --dial-contrast: #fff;
+  & .sx-more-welcome h2 { color: var(--more-ink); }
+  & .studio-more-account .sx-plan-emblem[data-tier] {
+    background: var(--more-ink);
+    color: var(--dial-contrast);
+    box-shadow: none;
+  }
+  & > .studio-mobile-navigation.studio-phone-dock, & .sx-dir-rail {
+    --dock-glass: var(--dial-contrast);
+    --dock-line: var(--more-rim);
+    --dock-shadow: 0 0 0 transparent;
+  }
+  & > .studio-mobile-navigation.studio-phone-dock {
+    --dock-ink: var(--more-ink);
+    --dock-active-ink: var(--dial-contrast);
+    --dock-accent: var(--more-ink);
+    --dock-lens: var(--more-ink);
+    & > button::before { background: var(--dock-lens); box-shadow: none; }
+  }
+}
+html[data-studio-appearance=dark]:not([data-studio-vision]) #studio-iphone-more:has(.sx-more-dial, .sx-more-directory) {
+  --more-ink: #fff;
+  --more-muted: #c6c6c6;
+  --more-rim: #393939;
+  --more-line: #303030;
+  --vision-wash: #292929;
+  --dial-contrast: #111;
+}
+/* Keep the wheel stationary when the shortcut count changes. */
+#studio-iphone-more .sx-more-dial {
+  --dial-selection: #000;
+  --dial-label: #101010;
+  --dial-icon: #111;
+  --dial-marks: #989898;
+  --dial-ticks: #3b3b3b;
+  --hub-face: #fff;
+  --dial-wheel: #f5f5f5;
+  --dial-tile: #f7f7f7;
+  --dial-border: #e7e7e7;
+  --dial-active: #eaeaea;
+  --gap: clamp(6px,1.5cqh,11px);
+  --tile-min: clamp(44px,calc(25px + 3.65cqh),52px);
+  --tile-font: .875rem;
+  --tile-inset: clamp(8px,3.25cqw,14px);
+  --tile-icon: clamp(16px,5.25cqw,20px);
+  --tile-space: clamp(7px,2.35cqw,10px);
+  /* Size every group for two lines at the user's type scale, plus padding
+     and borders. Reserve three rows so the dial stays still on group changes. */
+  --tile-leading: var(--sx-compact-leading,1.35);
+  --tile-height: max(var(--tile-min),calc(2 * var(--tile-leading) * var(--tile-font) * var(--sx-screen-type-scale,1) + 6px));
+  --tray: calc(3 * var(--tile-height) + 2 * var(--gap));
+  display: grid;
+  grid-area: 2 / 1 / auto / -1;
+  flex: 1 0 0;
+  grid-template-rows: minmax(210px,1fr) minmax(var(--tray),auto);
+  gap: var(--gap);
+  min-width: 0;
+  min-height: min-content;
+}
+html[data-studio-appearance=dark] #studio-iphone-more .sx-more-dial {
+  --dial-selection: #fff;
+  --dial-label: #fff;
+  --dial-icon: #f4f4f4;
+  --dial-marks: #858585;
+  --dial-ticks: #dedede;
+  --hub-face: #101010;
+  --dial-wheel: #1b1b1b;
+  --dial-tile: #181818;
+  --dial-border: #303030;
+  --dial-active: #303030;
+}
+html[data-studio-vision] #studio-iphone-more .sx-more-dial {
+  --hue: 219;
+  --spark: hsl(var(--hue) 100% 68%);
+  --dial-selection: #e4eeff;
+  --dial-contrast: #0a1430;
+  --dial-icon: #b0ccff;
+  --dial-label: #fff;
+  --dial-marks: #829dd1;
+  --dial-ticks: #c5daff;
+  --dial-wheel: radial-gradient(circle at center,#090e1e 5%,hsl(var(--hue) 53% 13%) 29%,transparent 54%),
+    linear-gradient(180deg,#12152b 5%,#102044 49%,hsl(var(--hue) 86% 37%) 103%);
+  --hub-face: linear-gradient(150deg,#172442,#080e1d 85%);
+  --dial-tile: radial-gradient(ellipse 76% 120% at 10% 0%,hsl(var(--hue) 88% 66% / .11),transparent),
+    color-mix(in srgb,var(--spark) 5%,var(--studio-surface));
+  --dial-border: color-mix(in srgb,var(--spark) 13%,var(--studio-border));
+  --dial-active: color-mix(in srgb,var(--spark) 16%,var(--studio-surface));
+}
+.sx-dial-face {
+  container-type: size;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+
+.sx-dial-wheel {
+  /* The buttons and the moving disc share exactly the same centre line.
+     On small displays the hit area stays larger than the visible disc. */
+  --orbit: 40.75cqw;
+  --disc: clamp(28px,14.4cqw,54px);
+  container-type: inline-size;
+  position: relative;
+  width: min(96cqw,95cqh,380px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  isolation: isolate;
+  background: var(--dial-wheel);
+}
+.sx-dial-indicator, .sx-dial-scale {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sx-dial-scale {
+  color: var(--dial-marks);
+  stroke-width: clamp(1px,.38cqw,1.45px);
+}
+.sx-dial-scale line:nth-child(5n + 1) {
+  stroke: var(--dial-ticks);
+  stroke-width: clamp(1.45px,.53cqw,2px);
+}
+.sx-dial-indicator::before, .sx-dial-indicator::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--dial-selection);
+}
+.sx-dial-indicator::before {
+  top: calc(50% + var(--orbit));
+  width: var(--disc);
+  outline: 1px solid color-mix(in srgb,var(--dial-selection) 36%,transparent);
+  outline-offset: 2px;
+}
+.sx-dial-indicator::after {
+  top: 76.5%;
+  width: clamp(4px,1.9cqw,7px);
+}
+@container (width < 235px) {
+  .sx-dial-indicator::before { outline: none; }
+}
+#studio-iphone-more .sx-dial-stop {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(44px,var(--disc));
+  height: max(44px,var(--disc));
+  transform: translate(-50%,-50%) rotate(var(--stop)) translateY(var(--orbit)) rotate(calc(-1 * var(--stop)));
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: var(--dial-icon);
+  box-shadow: none;
+  background: none;
+  cursor: pointer;
+}
+#studio-iphone-more .sx-dial-stop svg {
+  width: clamp(17px,6.55cqw,25px);
+  height: auto;
+  pointer-events: none;
+}
+#studio-iphone-more .sx-dial-stop[aria-pressed=true] {
+  color: var(--dial-contrast);
+}
+/* Invert only the parts of each icon actually covered by the selector.
+   The isolated wheel supplies a known background in every appearance. */
+@supports (mix-blend-mode: difference) {
+  #studio-iphone-more .sx-dial-wheel .sx-dial-stop[aria-pressed] {
+    color: #fff;
+    mix-blend-mode: difference;
+  }
+  /* Vision's blue light would otherwise invert to amber under the icons. */
+  html[data-studio-vision] .sx-dial-wheel > [role=group]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--dial-icon);
+    mix-blend-mode: hue;
+    pointer-events: none;
+  }
+}
+@media (forced-colors: active) {
+  html[data-studio-vision] .sx-dial-wheel > [role=group]::after { content: none; }
+  #studio-iphone-more .sx-dial-wheel .sx-dial-stop[aria-pressed] {
+    mix-blend-mode: normal;
+    color: ButtonText;
+  }
+  #studio-iphone-more .sx-dial-stop[aria-pressed=true] { outline: 2px solid Highlight; }
+}
+#studio-iphone-more .sx-dial-hub {
+  position: absolute;
+  inset: 26%;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0,1fr);
+  border-radius: 50%;
+  margin: 0;
+  background: var(--hub-face);
+  border: 1px solid var(--dial-border);
+  color: var(--dial-label);
+  text-align: center;
+  font: 600 1em/1.17 var(--studio-font);
+  font-size: min(7.2cqw,calc(clamp(.875rem,6.65cqw,1.6rem) * var(--sx-screen-type-scale,1)));
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#studio-iphone-more .sx-dial-hub bdi {
+  max-width: 92%;
+  font-weight: 600;
+  letter-spacing: -.04em;
+  font-kerning: normal;
+}
+#studio-iphone-more .sx-dial-hub > a {
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  place-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+#studio-iphone-more .sx-dial-hub > a > svg {
+  position: absolute;
+  bottom: 13%;
+  width: clamp(12px,5cqw,18px);
+  height: auto;
+}
+#studio-iphone-more .sx-dial-wheel .sx-dial-stop:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+#studio-iphone-more .sx-dial-hub a:focus-visible { outline: 2px solid var(--dial-label); outline-offset: -3px; }
+.sx-dial-links {
+  /* Each tile spans two tracks. A lone final tile can centre without stretching. */
+  display: grid;
+  align-self: center;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: var(--gap);
+  grid-auto-rows: 1fr;
+}
+.sx-dial-links > a { grid-column: span 2; }
+.sx-dial-links > a:last-child:nth-child(odd) { grid-column: 2 / span 2; }
+#studio-iphone-more .sx-dial-links .studio-more-shortcut {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--tile-space);
+  min-height: var(--tile-height);
+  min-width: 0;
+  padding: 2px var(--tile-inset);
+  color: var(--dial-label);
+  background: var(--dial-tile);
+  box-shadow: none;
+  border: 1px solid var(--dial-border);
+  border-radius: clamp(14px,4.6cqw,20px);
+  font-family: var(--studio-font);
+  font-size: var(--tile-font);
+  font-weight: 500;
+  line-height: var(--tile-leading);
+  letter-spacing: -.018em;
+  text-wrap: balance;
+  text-decoration: none;
+  text-align: start;
+  overflow-wrap: anywhere;
+  -webkit-tap-highlight-color: transparent;
+}
+#studio-iphone-more .sx-dial-links .studio-icon {
+  width: var(--tile-icon);
+  height: var(--tile-icon);
+  flex: none;
+  color: var(--dial-icon);
+}
+#studio-iphone-more .sx-dial-links .sx-plan-emblem {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+#studio-iphone-more .sx-more-dial .sx-dial-links .studio-more-shortcut:is(.is-active,:active,:focus-visible) {
+  color: var(--dial-label);
+  background: var(--dial-active);
+  border-color: var(--dial-selection);
+  outline-color: var(--dial-label);
+}
+#studio-iphone-more:has(.sx-more-dial, .sx-more-directory) .sx-more-date { font-size: clamp(12px,3.2vw,13px); }
+#studio-iphone-more:has(.sx-more-dial[data-large-type], .sx-more-directory[data-large-type]) .sx-more-welcome .studio-more-avatar { display: none; }
+#studio-iphone-more .sx-more-dial + .sx-more-tools .studio-more-settings {
+  font: 500 .8125rem/1.2 var(--studio-font);
+  letter-spacing: -.008em;
+}
+@container more-space (width < 352px) {
+  #studio-iphone-more .sx-more-dial {
+    --tile-inset: 8px;
+    --tile-space: 6px;
+    --tile-font: .84375rem;
+    --tile-icon: 17px;
+  }
+  #studio-iphone-more .sx-more-dial[data-large-type] + .sx-more-tools .studio-more-settings {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+@container more-space (width < 310px) {
+  #studio-iphone-more .sx-more-dial {
+    --tile-inset: 7px;
+    --tile-icon: 16px;
+    --tile-space: 5px;
+    --tile-font: .8125rem;
+  }
+}
+@container more-space (height < 490px) {
+  #studio-iphone-more .sx-more-dial {
+    --gap: 5px;
+    grid-template-rows: minmax(185px,1fr) minmax(var(--tray),auto);
+  }
+}
+@media (max-height:470px) and (min-width:530px) {
+  #studio-iphone-more .sx-more-dial {
+    grid-template: minmax(204px,1fr) / .95fr 1.05fr;
+    --tile-inset: 7px;
+    --tile-space: 6px;
+    --tile-icon: 16px;
+    --tile-font: .8125rem;
+  }
+}
+@media (hover:hover) {
+  #studio-iphone-more .sx-dial-wheel:not([data-dragging]) .sx-dial-stop[aria-pressed=false]:hover svg { stroke-width: 2; }
+  #studio-iphone-more .sx-dial-links .studio-more-shortcut:hover { border-color: var(--dial-selection); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-studio-motion=reduced]) {
+    & .sx-dial-wheel:not([data-dragging]) .sx-dial-indicator { transition: transform 250ms cubic-bezier(.22,.75,.22,1); }
+    & .sx-dial-hub bdi, & .sx-dial-links { animation: sx-dial-in 175ms ease-out both; }
+    & .sx-more-dial:has([data-dragging]) :is(.sx-dial-hub bdi,.sx-dial-links) { animation: none; }
+    & .sx-dial-links a:active { transform: scale(.973); }
+  }
+}
+@keyframes sx-dial-in {
+  from { opacity: .65; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}

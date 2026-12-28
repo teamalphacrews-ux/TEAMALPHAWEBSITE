@@ -28,7 +28,7 @@ function requestShareToken(req) {
   const paths = [req.originalUrl, req.path].filter(value => typeof value === 'string');
   for (const value of paths) {
     const path = value.split('?')[0];
-    const match = /^\/(?:api\/)?(?:quotes|public-invoices)\/([^/]+)(?:\/|$)/.exec(path);
+    const match = /^\/(?:api\/)?(?:quotes|public-invoices|enquiry-forms)\/([^/]+)(?:\/|$)/.exec(path);
     if (match) return { matched: true, token: match[1] };
   }
   return { matched: false };

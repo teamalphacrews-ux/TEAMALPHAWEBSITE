@@ -53,7 +53,14 @@ async function runStudioAutomation() {
   const studio = currentWorkspace()?.databaseName || 'legacy';
   if (runningStudios.has(studio)) return;
   runningStudios.add(studio);
-  try { const model = name => require('../models/' + name); await createAutomationRunner({ Config: model('StudioConfig'), Notification: model('Notification'), Quotation: model('Quotation'), Invoice: model('Invoice'), Task: model('Task'), Event: model('Event'), Lead: model('Lead') })(); }
+  try {
+    if (currentWorkspace()) {
+      const dispatch = require('./clientDispatch');
+      await dispatch.runReplies();
+      try { await dispatch.runClientUpdates(); }
+      catch { console.error('Client update scan interrupted. Unclaimed events will be checked again.'); }
+    }
+    const model = name => require('../models/' + name); await createAutomationRunner({ Config: model('StudioConfig'), Notification: model('Notification'), Quotation: model('Quotation'), Invoice: model('Invoice'), Task: model('Task'), Event: model('Event'), Lead: model('Lead') })(); }
   finally { runningStudios.delete(studio); }
 }
 module.exports = { indiaClock, createAutomationRunner, runStudioAutomation };

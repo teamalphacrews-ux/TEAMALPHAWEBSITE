@@ -1,0 +1,21 @@
+.shoot-kit { margin-block-start: 20px; border-block-start: 1px solid var(--studio-border); color: var(--studio-text); font-size: .875rem; }
+.shoot-kit > summary { display: flex; align-items: center; gap: 9px; min-height: 52px; cursor: pointer; list-style: none; padding-block: 8px; }
+.shoot-kit > summary::-webkit-details-marker { display: none; }
+.shoot-kit > summary svg { flex-shrink: 0; }
+.shoot-kit > summary svg:first-child { color: var(--studio-accent); }
+.shoot-kit[open] > summary svg:last-child { transform: rotate(180deg); }
+.shoot-kit > summary span { margin-inline-start: auto; text-align: right; font-size: .8125rem; color: var(--studio-muted); font-variant-numeric: tabular-nums; }
+.shoot-kit progress { width: 100%; height: 7px; display: block; accent-color: var(--studio-accent); border: 0; border-radius: 100px; overflow: hidden; }
+.shoot-kit progress::-webkit-progress-bar { background: var(--studio-border); }
+.shoot-kit progress::-webkit-progress-value { background: var(--studio-accent); }
+.shoot-kit p { flex: 1 1 100%; margin: 8px 0; line-height: 1.55; font-size: .8125rem; }
+.shoot-kit ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); column-gap: 24px; }
+.shoot-kit li { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--studio-border); padding-block: 3px; min-width: 0; }
+.shoot-kit li label { flex: 1; display: flex; min-height: 44px; gap: 10px; align-items: center; cursor: pointer; overflow-wrap: anywhere; }
+.shoot-kit li input[type=checkbox] { appearance: auto; width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--studio-accent); }
+.shoot-kit li input:checked + span { text-decoration: line-through; color: var(--studio-muted); }
+.shoot-kit li > button { height: 44px; width: 44px; color: var(--studio-muted); }
+.shoot-kit .packing-toolbar, .shoot-kit .packing-editor { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 10px; }
+.shoot-kit .packing-editor, .shoot-kit li > .packing-toolbar { justify-content: flex-end; }
+.shoot-kit .packing-editor input, .shoot-kit .packing-editor span[role=alert] { flex: 1 1 100%; min-width: 0; }
+.shoot-kit :is(summary, input):focus-visible { outline: 2px solid var(--studio-focus, var(--studio-accent)); outline-offset: 2px; }

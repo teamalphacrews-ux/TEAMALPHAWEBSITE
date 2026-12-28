@@ -11,9 +11,9 @@ const chapters = [
 ];
 
 const tourChapters = commercial ? [
-  ['sos-main', 'Overview'], ['product-demo', 'Workspace'], ['experience', 'Experience'],
-  ['on-the-go', 'Mobile'], ['control', 'Personalisation'], ['intelligence', 'AI vision'],
-  ['smart-link', 'Client link'], ['team-chat', 'Team chat'], ['financial-intelligence', 'Finance'],
+  ['sos-main', 'Overview'], ['product-demo', 'Product tour'], ['smart-link', 'Client demo'],
+  ['showreel', 'Watch the film'], ['on-the-go', 'Mobile'], ['team-chat', 'Team chat'],
+  ['financial-intelligence', 'Finance'], ['experience', 'Appearance'], ['control', 'Personalisation'], ['intelligence', 'AI drafting'],
   ['integrations', 'Integrations'], ['plans', 'Plans'], ['docs', 'Guides'], ['questions', 'FAQs'],
 ] : chapters;
 
@@ -69,9 +69,9 @@ export function HomeNav({ onPublicMode }) {
       <div className={commercial ? 'fx-frame' : 'xh-head-inner'}>
       <HomeBrand />
       {commercial && <nav aria-label="Homepage" className="fx-links">
-        <a href="#product-demo">Product</a>
-        <a href="#experience">Experience</a>
-        <a href="#plans">Plans</a>
+        <a href="#product-demo">Product tour</a>
+        <a href="#smart-link">Client demo</a>
+        <a href="#plans">Pricing</a>
       </nav>}
       <button className="xh-menu" ref={toggle} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}
         aria-controls="xh-links" onClick={() => setOpen(!open)}>
@@ -88,7 +88,7 @@ export function HomeNav({ onPublicMode }) {
       </nav>
       {commercial && <VisionAppearance onPublicMode={onPublicMode}/>}
       <a className="xh-login" href="/studio-os/login">Sign in</a>
-      <a className="xh-btn" href="/signup">Get started <ArrowUpRight size={15} /></a>
+      <a className="xh-btn" href="/signup">{commercial ? 'Start free' : 'Get started'} <ArrowUpRight size={15} /></a>
       </div>
       {commercial && <span aria-hidden="true" className="fx-progress" />}
     </header>

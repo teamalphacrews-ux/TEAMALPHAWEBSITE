@@ -22,11 +22,23 @@ test('older caches add safe defaults without losing existing theme, visibility o
   for (const [key, value] of Object.entries(defaultPersonalPreferences())) assert.deepEqual(updated[key], value);
 });
 
-test('workspace palettes round-trip independently of light, dark and device appearance', () => {
+test('workspace palettes survive light, dark, Vision and device appearance changes', t => {
+  const previous = process.env.SAAS_ENABLED;
+  t.after(() => {
+    if (previous === undefined) delete process.env.SAAS_ENABLED;
+    else process.env.SAAS_ENABLED = previous;
+  });
+  process.env.SAAS_ENABLED = 'true';
   assert.equal(STUDIO_COLOR_THEMES.length, 6);
   assert.equal(new Set(STUDIO_COLOR_THEMES.map(({ value }) => value)).size, 6);
   for (const { value: colorTheme } of STUDIO_COLOR_THEMES) {
-    for (const theme of ['light', 'dark', 'system']) {
+    let current = normalizeOverviewPreferences({ colorTheme, theme: 'light' });
+    for (const theme of ['light', 'dark', 'vision', 'system', 'light']) {
+      const modeOnly = backend.parsePreferences({ theme });
+      assert.deepEqual(modeOnly, { theme });
+      current = normalizeOverviewPreferences({ ...current, ...modeOnly });
+      assert.equal(current.colorTheme, colorTheme);
+      assert.equal(current.theme, theme);
       const patch = backend.parsePreferences({ colorTheme, theme });
       assert.deepEqual(patch, { colorTheme, theme });
       assert.equal(normalizeOverviewPreferences(patch).colorTheme, colorTheme);

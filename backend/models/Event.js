@@ -25,5 +25,8 @@ const eventSchema = new mongoose.Schema({
 }, { timestamps: true });
 eventSchema.index({ start: 1 });
 eventSchema.index({ end: 1 });
+// Keep both sides of the production schedule's linked-session lookup indexed.
+eventSchema.index({ lead: 1 }, { sparse: true });
+eventSchema.index({ studioProjectId: 1 }, { sparse: true });
 
 module.exports = mongoose.models.Event || mongoose.model('Event', eventSchema);

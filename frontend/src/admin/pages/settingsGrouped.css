@@ -523,6 +523,6 @@
 }
 #sx-workspace-shell .studio-settings-page .studio-switch-control > input:checked + .studio-switch-track::after {
   left: 3px;
-  background: #fff;
+  background: var(--studio-on-accent, #fff);
   transform: translateX(18px);
 }

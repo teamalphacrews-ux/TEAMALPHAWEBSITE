@@ -224,7 +224,7 @@
 
     .shared-quotation.sq-document .sq-item-paper .sq-table table :is(thead, tbody) > tr {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 37%);
+      grid-template-columns: minmax(0, 1fr) minmax(0, clamp(37%, 108px, 49%));
       align-items: start;
       gap: 10px;
       padding: 10px 0;

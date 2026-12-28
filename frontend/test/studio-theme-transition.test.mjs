@@ -271,6 +271,26 @@ test('commercial appearance reveals the incoming theme from the control to the f
   assert.equal(env.classes.size, 0);
 });
 
+test('display changes keep the accent picker live and stationary during a rapid second selection', async () => {
+  const env = nativeThemeBrowser();
+  const picker = env.target();
+  env.doc.querySelector = selector => selector === '[data-studio-palette-preview]' ? picker : null;
+  const choices = [];
+  const change = mode => transitionCommercialTheme({ commit: () => choices.push(mode), doc: env.doc, win: env.win });
+  const first = change('dark');
+  assert.deepEqual(choices, ['dark']);
+  assert.ok(env.classes.has('studio-theme-fade'));
+  const second = change('vision');
+  assert.deepEqual(choices, ['dark', 'vision']);
+  assert.equal(env.transitions.length, 0);
+  assert.equal(env.animations.length, 0);
+  assert.equal(env.bodyChildren.length, 1);
+  await env.runTimers();
+  await Promise.all([first, second]);
+  assert.equal(env.bodyChildren.length, 0);
+  assert.equal(env.classes.size, 0);
+});
+
 test('a superseded commercial snapshot cannot apply stale preferences or interrupt the next reveal', async () => {
   const env = nativeThemeBrowser(), commits = [];
   const start = value => transitionCommercialTheme({ commit: () => commits.push(value), doc: env.doc, win: env.win });

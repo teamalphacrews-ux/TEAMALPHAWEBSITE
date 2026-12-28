@@ -17,8 +17,8 @@ router.post('/email/test', async (req, res) => {
     const now = new Date();
     try { await require('../models/StudioOperationLease').findOneAndUpdate({ _id: 'mail-test:' + req.user.id, until: { $lte: now } }, { $set: { until: new Date(now.getTime() + 60000), expiresAt: new Date(now.getTime() + 300000) } }, { upsert: true, new: true }); }
     catch (error) { if (error.code === 11000) return res.status(429).json({ error: 'Wait one minute before sending another test.' }); throw error; }
-    await mailer.sendStudioMail({ to: user.email, subject: 'Team Alpha · Studio email test', text: 'Your Studio OS email delivery connection is working. This test was requested from your studio settings.', html: '<p>Your Studio OS email delivery connection is working.</p><p>This test was requested from your studio settings.</p>' });
-    res.json({ message: 'Test email sent to your account.' });
+    await mailer.sendStudioMail({ to: user.email, subject: 'Studio X OS · Studio email test', text: 'Your Studio OS email delivery connection is working. This test was requested from your studio settings.', html: '<p>Your Studio OS email delivery connection is working.</p><p>This test was requested from your studio settings.</p>' });
+    res.json({ message: 'Mail server accepted the test. Check your account inbox.' });
   } catch { res.status(503).json({ error: 'The test email could not be delivered. Check your studio mail configuration.' }); }
 });
 module.exports = router;

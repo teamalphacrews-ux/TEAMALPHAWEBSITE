@@ -1,0 +1,54 @@
+/* One surface behind the whole section, stationary while the pages move.
+   The mask lets the lower part of the menu blend into the workspace. */
+.sx-dir-pages {
+  position: relative;
+  isolation: isolate;
+  --sheet-light: #fff;
+  --sheet-rim: #6676814d;
+  --sheet-shade: #33465626;
+  --sheet-tint: #c5d1db66;
+  --sheet-depth: clamp(110px, 23dvh, 206px);
+}
+html:is([data-studio-appearance=dark],[data-studio-vision]) .sx-dir-pages {
+  --sheet-light: #ffffff91;
+  --sheet-rim: #eaf2ff55;
+  --sheet-shade: #0007;
+  --sheet-tint: #ffffff1a;
+}
+.sx-dir-pages::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 0 auto;
+  height: min(100%, var(--sheet-depth));
+  box-sizing: border-box;
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  border: 1px solid var(--sheet-rim);
+  border-bottom: 0;
+  background:
+    radial-gradient(ellipse 60% 24px at 27% -6px, var(--sheet-light), transparent),
+    radial-gradient(ellipse 40% 80px at 100% 0%, var(--sheet-tint), transparent),
+    linear-gradient(128deg, var(--sheet-tint), transparent 29%),
+    linear-gradient(180deg, var(--sheet-tint), transparent var(--sheet-depth));
+  box-shadow:
+    inset 1px 1px 1px var(--sheet-light),
+    inset -1px -1px 2px var(--sheet-light),
+    inset 0 8px 15px -9px var(--sheet-shade),
+    inset 2px 0 7px -5px var(--sheet-rim),
+    inset -3px 0 8px -5px var(--sheet-rim);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-mask-image: linear-gradient(#000 28px, transparent var(--sheet-depth));
+  mask-image: linear-gradient(#000 28px, transparent var(--sheet-depth));
+}
+@media (prefers-reduced-transparency:reduce), (forced-colors:active) {
+  .sx-dir-pages::before {
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--directory-edge);
+  }
+}

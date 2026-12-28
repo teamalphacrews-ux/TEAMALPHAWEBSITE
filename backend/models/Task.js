@@ -7,6 +7,7 @@ const taskSchema = new mongoose.Schema({
     dueDate: Date,
     lead: { type: mongoose.Schema.Types.ObjectId, ref: 'Lead' },
     clientVisible: { type: Boolean, default: false },
+    deliveryPublishedAt: Date,
     clientTitle: { type: String, default: '' },
     deliveryType: { type: String, enum: ['Photos', 'Album', 'Traditional video', 'Cinematic video', 'Other'], default: 'Other' },
     productionStage: { type: String, enum: ['Not started', 'In progress', 'Editing', 'In review', 'Awaiting your selection', 'Ready', 'Uploaded to Drive', 'Delivered'], default: 'Not started' },
@@ -24,6 +25,10 @@ const taskSchema = new mongoose.Schema({
     }
 }, { timestamps: true });
 
+taskSchema.pre('save', require('../services/whatsappDeliverables').markPublication);
+taskSchema.index({ deliveryPublishedAt: 1, _id: 1 }, {
+    partialFilterExpression: { clientVisible: true, deliveryPublishedAt: { $type: 'date' } },
+});
 taskSchema.index({ lead: 1, templateKey: 1 }, { unique: true, partialFilterExpression: { lead: { $type: 'objectId' }, templateKey: { $type: 'string' } } });
 taskSchema.index({ status: 1, dueDate: 1, createdAt: -1 });
 taskSchema.index({ createdAt: -1 });

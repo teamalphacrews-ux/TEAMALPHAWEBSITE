@@ -59,12 +59,32 @@ router.get(
     res.json(await Task.find().populate(lead).populate('assignee', 'name specialty').sort({ createdAt: -1 }));
   }),
 );
+function templateSelection(input) {
+  if (typeof input?.leadId !== 'string' || !/^[a-f\d]{24}$/i.test(input.leadId) ||
+      typeof input.templateId !== 'string' || input.templateId.length > 200)
+    throw Object.assign(new Error('Choose a project and a production template.'), { status: 400 });
+  return input;
+}
+router.get(
+  '/template-preview',
+  wrap(async (req, res) => {
+    if (!hasModule(req.user, 'enquiries')) return res.status(403).json({ error: 'Enquiries access required.' });
+    const { leadId, templateId } = templateSelection(req.query);
+    const plan = await require('../services/productionTemplates').previewProductionTemplate(leadId, templateId);
+    if (!hasModule(req.user, 'calendar') || !hasModule(req.user, 'projects')) {
+      delete plan.day;
+      delete plan.source;
+    }
+    res.set('Cache-Control', 'no-store').json(plan);
+  }),
+);
 router.post(
   '/apply-template',
   wrap(async (req, res) => {
-    if (!/^[a-f\d]{24}$/i.test(req.body?.leadId || '') || typeof req.body?.templateId !== 'string')
-      throw Object.assign(new Error('Choose a project and a production template.'), { status: 400 });
-    res.json(await require('../services/productionTemplates').applyProductionTemplate(req.body.leadId, req.body.templateId));
+    const { leadId, templateId, previewKey } = templateSelection(req.body);
+    if (previewKey !== undefined && (typeof previewKey !== 'string' || !/^[0-9a-f]{64}$/.test(previewKey)))
+      return res.status(400).json({ error: 'Review the production template again.' });
+    res.json(await require('../services/productionTemplates').applyProductionTemplate(leadId, templateId, { previewKey }));
   }),
 );
 router.post(

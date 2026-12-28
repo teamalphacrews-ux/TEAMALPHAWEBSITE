@@ -450,9 +450,6 @@ html[data-studio-motion=reduced] #sx-workspace-shell .studio-loader { animation:
     }
   }
 }
-@keyframes sx-desk-fade-in { from { opacity:0; } to { opacity:1; } }
-@keyframes sx-desk-fade-out { to { opacity:0; } }
-@keyframes sx-desk-drawer-item { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion:no-preference) {
   html:not([data-studio-motion=reduced]) #sx-workspace-shell .studio-notification-panel {
     transform-origin:top right; animation:sx-workspace-pop-in 400ms cubic-bezier(.34,1.68,.64,1) both;
@@ -460,17 +457,4 @@ html[data-studio-motion=reduced] #sx-workspace-shell .studio-loader { animation:
   html:not([data-studio-motion=reduced]) #sx-workspace-shell .studio-notification-panel[data-leaving] {
     animation:sx-workspace-pop-out 150ms cubic-bezier(.55,.055,.675,.19) forwards;
   }
-  html:not([data-studio-motion=reduced]) .studio-commercial-glass.studio-iphone-more-overlay .studio-more-dialog {
-    animation:sx-workspace-sheet-in 600ms cubic-bezier(.16,1,.3,1) both;
-  }
-  html:not([data-studio-motion=reduced]) .studio-commercial-glass.studio-iphone-more-overlay[data-leaving] .studio-more-dialog {
-    animation:sx-workspace-sheet-out 320ms cubic-bezier(.64,0,.78,0) forwards;
-  }
-  html:not([data-studio-motion=reduced]) .studio-commercial-glass.studio-iphone-more-overlay .studio-more-scrim { animation:sx-desk-fade-in 300ms ease-out both; }
-  html:not([data-studio-motion=reduced]) .studio-commercial-glass.studio-iphone-more-overlay[data-leaving] .studio-more-scrim { animation:sx-desk-fade-out 250ms ease-in forwards; }
-  html:not([data-studio-motion=reduced]) .studio-commercial-glass.studio-iphone-more-overlay .studio-more-content > :is(nav,div) {
-    animation:sx-desk-drawer-item 500ms cubic-bezier(.22,1,.36,1) 120ms backwards;
-  }
-  html:not([data-studio-motion=reduced]) .studio-commercial-glass.studio-iphone-more-overlay .studio-more-content > :nth-child(2) { animation-delay:160ms; }
-  html:not([data-studio-motion=reduced]) .studio-commercial-glass.studio-iphone-more-overlay .studio-more-content > :nth-child(n+3) { animation-delay:200ms; }
 }

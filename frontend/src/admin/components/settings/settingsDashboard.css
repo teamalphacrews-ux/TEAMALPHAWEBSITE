@@ -107,6 +107,11 @@
     &::before, &::after { content: ""; position: absolute; inset: 0; z-index: -1; }
     &::before { background: url('./studioSilk.svg') center / cover; inset: -5%; }
     &::after { background: linear-gradient(155deg, #060a63c9, #060a6378 41%, transparent 67%), linear-gradient(0deg, #030c79c9, transparent 38%); }
+    html[data-studio-color-theme]:not([data-studio-color-theme=default]) & {
+      background: var(--vision-art-glow);
+      &::before { mix-blend-mode: luminosity; opacity: .72; }
+      &::after { background: linear-gradient(145deg, var(--vision-art-base), transparent 76%), linear-gradient(0deg, var(--vision-art-base), transparent 44%); }
+    }
     & .sx-studio-badge {
       display: grid;
       place-items: center;
@@ -117,9 +122,9 @@
       margin-bottom: 14px;
       overflow: hidden;
       border-radius: 50%;
-      background: linear-gradient(145deg, #fff 15%, #dbe3ff);
+      background: linear-gradient(145deg, #fff 15%, color-mix(in srgb, var(--vision-glint, #91abff) 35%, white));
       box-shadow: 0 0 0 3px #ffffff35, 0 4px 14px #08095240;
-      color: #2533a8;
+      color: var(--vision-art-base, #2533a8);
       font-size: clamp(20px, 2vw, 27px);
       font-weight: 750;
       letter-spacing: -.04em;
@@ -187,7 +192,7 @@
     & label:has(:checked) {
       color: var(--vision-link);
       font-weight: 700;
-      & .sx-display-preview { outline: 2px solid var(--vision-blue); outline-offset: 2px; }
+      & .sx-display-preview { outline: 2px solid var(--vision-focus); outline-offset: 2px; }
     }
   }
   & .sx-display-preview {
@@ -223,7 +228,7 @@
       height: 18px;
       border-radius: 50%;
       color: var(--vision-on-blue);
-      background: var(--vision-blue);
+      background: var(--vision-gradient);
       box-shadow: 0 0 0 2px var(--vision-surface);
     }
   }
@@ -248,7 +253,7 @@
     & > span { color: var(--vision-muted); font-size: 13px; }
     & > span:last-child { font-size: 22px; }
     & input {
-      --track: linear-gradient(to right, var(--vision-blue) var(--sx-fill), var(--vision-line) var(--sx-fill));
+      --track: var(--vision-gradient) left center / var(--sx-fill) 100% no-repeat, var(--vision-line);
       flex: 1;
       appearance: none;
       margin: 0 4px;
@@ -293,11 +298,11 @@
         place-items: center;
         width: 28px;
         height: 28px;
-        background: var(--palette-accent);
+        background: var(--palette-gradient);
         color: var(--palette-on-accent);
         border-radius: 50%;
       }
-      &:has(:checked) span { outline: 2px solid var(--palette-accent); outline-offset: 3px; }
+      &:has(:checked) span { outline: 2px solid var(--vision-focus); outline-offset: 3px; }
     }
   }
   @container sx-appearance (max-width: 450px) {
@@ -356,13 +361,11 @@
     }
   }
   & .sx-play-tone {
-    /* Keep the sample blue bright on icons, deeper under small white text. */
-    html[data-studio-color-theme=default] & { background: #0061cc; }
     display: flex;
     gap: 8px;
     align-items: center;
     justify-content: center;
-    background: var(--vision-blue);
+    background: var(--vision-gradient);
     color: var(--vision-on-blue);
     font-size: 14px;
     font-weight: 700;
@@ -403,7 +406,7 @@
       &:last-child { border-top: 1px solid var(--vision-line); margin-bottom: -8px; }
     }
   }
-  & .studio-switch-control > input:checked + .studio-switch-track { background: var(--vision-blue); }
+  & .studio-switch-control > input:checked + .studio-switch-track { background: var(--vision-gradient); }
   & .studio-switch-control > input:not(:checked) + .studio-switch-track { background: var(--vision-outline); }
   & .studio-switch-control:has(input:focus-visible) .studio-switch-track { outline: 2px solid var(--vision-focus); outline-offset: 3px; }
 }
@@ -470,7 +473,7 @@
       gap: 6px;
       &:focus-visible { outline-offset: -3px !important; }
       &[aria-pressed=true], &:hover { color: var(--vision-text); }
-      &::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px; background: var(--vision-blue); transform: scaleX(0); }
+      &::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px; background: var(--vision-gradient); transform: scaleX(0); }
       &[aria-pressed=true]::after { transform: scaleX(1); }
     }
   }
@@ -508,7 +511,7 @@
       background: var(--vision-selected);
       border-radius: 50%;
     }
-    &[aria-expanded=true] .settings-disclosure-chevron { background: var(--vision-blue); color: var(--vision-on-blue) !important; }
+    &[aria-expanded=true] .settings-disclosure-chevron { background: var(--vision-gradient); color: var(--vision-on-blue) !important; }
   }
   & .settings-group-content { border-color: var(--vision-line); }
   & .settings-group-content .settings-toggle strong { color: var(--vision-text) !important; }

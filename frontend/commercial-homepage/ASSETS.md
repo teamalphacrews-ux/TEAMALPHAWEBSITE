@@ -22,6 +22,10 @@ The [screen catalogue](../src/saas/homeScreens.js) lists 37 views including Team
 - The six client views cover the project overview, the proposal, the accepted quote, the client invoice, the payment schedule and delivery updates. The overview and proposal use a still frame of the Smart Link animation with reduced motion enabled.
 - The standalone invoice preserves the studio's document design in all modes.
 
+The December 29 refresh adds nine WhatsApp automation captures across phone, tablet and desktop in all three themes. The sample studio used a simulated provider. No client messages were sent.
+
+The December 28 refresh replaces 99 full-size screenshots and 54 responsive variants across Overview, Projects, Project details, Enquiries, Quotations, Invoices, Calendar, Finance, Team chat, Production and Shoot day. All three Overview clips were recorded again. Captures used the local sample studio with a fixed December 14 calendar, a fictional wedding, sample crew conversations and a simulated ₹2,80,000 booking with ₹84,000 paid. Network requests outside the preview were blocked.
+
 The commercial tour uses 327 full-size WebP captures, 69 responsive-size images and three phone recordings. When replacing a referenced capture, regenerate its phone variants at 256 and 480 pixels, tablet variants at 320 and 560 pixels, or hero desktop variants at 480, 960 and 1440 pixels for each appearance. Zoom opens the original file. Each recording uses the matching Overview screenshot as its poster and error fallback.
 
-Update the image revision only for the views being replaced. If the Overview desktop capture changes, update the homepage social card too. A new clip set should use a fresh filename or directory. Run the media inventory and prerender tests before reviewing the tour in a browser.
+Update the image revision only for the views being replaced. If the Overview desktop capture changes, update the homepage social card too. Update the recording revision at the same time as the Overview posters. Run the media inventory and prerender tests before reviewing the tour in a browser.

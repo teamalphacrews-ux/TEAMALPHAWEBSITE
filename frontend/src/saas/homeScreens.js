@@ -4,7 +4,14 @@ export const homeMedia = '/assets/studio-x-os/screens/home-20261215/';
 const openingMedia = '/assets/studio-x-os/screens/home-opening-20261215/';
 export const visionMedia = '/assets/studio-x-os/screens/home-vision-20261223/';
 const clientScreens = new Set(['smartLink', 'sharedQuote', 'clientQuote', 'clientInvoice', 'clientPayments', 'clientDelivery']);
+const refreshedScreens = new Set([
+  'overview', 'projects', 'project', 'enquiries', 'quotes', 'invoices', 'calendar', 'finance', 'team-chat', 'tasks', 'shoot',
+]);
+const captureRevision = '?v=20261228';
+
 function revision(key) {
+  if (key === 'whatsapp') return '?v=20261229';
+  if (refreshedScreens.has(key)) return captureRevision;
   if (key === 'smartLink' || key === 'sharedQuote') return '?v=4';
   return clientScreens.has(key) ? '?v=3' : '?v=2';
 }
@@ -26,12 +33,12 @@ export function homeImage(key, device, mode = false) {
 
 export function overviewVideo(mode) {
   const suffix = mode === 'light' || mode === 'dark' ? '-' + mode : '';
-  return (mode ? visionMedia : homeMedia) + 'overview-demo' + suffix + '.mp4';
+  return (mode ? visionMedia : homeMedia) + 'overview-demo' + suffix + '.mp4' + (mode ? captureRevision : '');
 }
 
 const heroCaptures = {
   desktop: new Set(['overview', 'calendar', 'smartLink']),
-  phone: new Set(['project', 'shoot', 'clientDelivery']),
+  phone: new Set(['overview', 'project', 'shoot', 'clientDelivery']),
 };
 
 // The hero displays a scaled pair of devices. The full captures stay available
@@ -109,7 +116,7 @@ export const screenGroups = [
     ['set-notifications', 'Reminders', 'Choose how to hear about upcoming work and updates.'],
     ['integrations', 'Integrations', 'Review the services available to connect to your studio.'],
     ['email', 'Email', 'See the setup steps for your studio inbox.'],
-    ['whatsapp', 'WhatsApp', 'Open WhatsApp to share links from your own number.'],
+    ['whatsapp', 'WhatsApp', 'Automate updates for couples who opt in. Requires a WhatsApp Business sender and approved templates.'],
     ['drafts', 'Offline drafts', 'Find device copies of work you have saved locally.'],
     ['set-backups', 'Data management', 'Review backup and recovery options for your studio.'],
     ['activity', 'Activity', 'Look back at the latest changes in the workspace.'],

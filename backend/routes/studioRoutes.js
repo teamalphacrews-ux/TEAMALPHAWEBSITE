@@ -64,33 +64,84 @@ function authorizeQuoteDeliveryTasks(values, user, current = false) {
     throw Object.assign(new Error("Production access is required to change automatic delivery tasks."), { status: 403 });
   delete values.autoCreateDeliveryTasks;
 }
+const payments = require('../services/paymentReconciliation');
+const canMatch = user => ['finance', 'enquiries', 'invoices'].every(id => modules.hasModule(user, id));
+router.post(
+  "/booking-payments/:id/reconcile",
+  wrap(async (req, res) => {
+    if (!canMatch(req.user) || (req.saas && !['owner', 'admin'].includes(req.workspaceRole)))
+      return res.status(403).json({ error: 'Finance, Enquiries and Invoices write access is required.' });
+    const result = await payments.reconcilePayment(req.params.id, req.body, req.user.id);
+    res.json(result);
+  }),
+);
 router.patch(
   "/booking-payments/:id",
   wrap(async (req, res) => {
     const values = validate.bookingPayment(req.body);
+    const filter = { _id: req.params.id, status: "Converted" };
+    if (req.body.updatedAt) filter.updatedAt = new Date(req.body.updatedAt);
     const record = await Lead.findOneAndUpdate(
-      { _id: req.params.id, status: "Converted" },
+      filter,
       { $set: values },
       { new: true, runValidators: true },
     ).select("name totalAmount depositAmount paymentStatus status");
+    if (!record && filter.updatedAt)
+      return res.status(409).json({ error: 'This booking changed. Reload Finance before recording a payment.' });
     if (!record) throw notFound();
     res.json(record);
   }),
 );
+const crewPayments = require('../services/crewPayments');
+router.get('/finance/crew', wrap(async (req, res) => res.json(await crewPayments.choices(req))));
+router.post('/finance/crew', wrap(async (req, res) => res.status(201).json(await crewPayments.addFee(req))));
+router.put('/finance/crew/:id', wrap(async (req, res) => res.json(await crewPayments.reviseFee(req))));
+router.post('/finance/crew/:id/payments', wrap(async (req, res) => res.json(await crewPayments.recordPayout(req))));
 router.get(
   "/finance",
   wrap(async (req, res) => {
+    const matching = canMatch(req.user);
+    const showProjects = modules.hasModule(req.user, 'projects');
+    const crewAccess = crewPayments.canView(req.user);
+    const entriesQuery = Finance.find().sort({ date: -1 });
+    if (crewAccess) entriesQuery.select('+crewFeeId +crewFee');
     const [leads, invoices, entries] = await Promise.all([
       modules.hasModule(req.user,'enquiries') ? Lead.find()
-        .select("name status totalAmount depositAmount paymentStatus eventDate")
+        .select("name status totalAmount depositAmount paymentStatus eventDate updatedAt" + (matching ? " studioProjectId contactId" : ""))
         .lean() : [],
       modules.hasModule(req.user,'invoices') ? Invoice.find()
-        .select("clientName invoiceDate total advancePaid status documentStatus dueDate paymentScheduleEnabled paymentSchedule currency")
+        .select("clientName invoiceDate total advancePaid status documentStatus dueDate paymentScheduleEnabled paymentSchedule currency documentNumber title editVersion" +
+          (matching ? " taxAmount leadId studioProjectId contactId updatedAt" : ""))
         .sort({ invoiceDate: -1 })
         .lean() : [],
-      Finance.find().sort({ date: -1 }).lean(),
+      (matching ? entriesQuery.select('+paymentInvoiceId +paymentBookingId') : entriesQuery).lean(),
     ]);
-    res.json({ leads, invoices, entries });
+    const matches = matching && payments.matchPayments(leads, invoices, entries,
+      showProjects && hasFeature(currentWorkspace(), 'financeReports'));
+    if (matching) {
+      if (showProjects) {
+        const byBooking = new Map(leads.map(lead => [String(lead._id), lead.studioProjectId]));
+        for (const row of matches) row.projectId = byBooking.get(row.bookingId);
+      }
+      for (const record of [...leads, ...invoices]) {
+        delete record.contactId;
+        delete record.leadId;
+        if (!showProjects) delete record.studioProjectId;
+      }
+      for (const entry of entries) {
+        if (entry.paymentInvoiceId || entry.paymentBookingId) entry.matchedReceipt = true;
+        delete entry.paymentInvoiceId;
+        delete entry.paymentBookingId;
+      }
+    }
+    for (const entry of entries) {
+      if (!showProjects) delete entry.studioProjectId;
+      if (!crewAccess) {
+        delete entry.crewFeeId;
+        delete entry.crewFee;
+      }
+    }
+    res.json({ leads, invoices, entries, ...(matching && { matches }) });
   }),
 );
 router.post(
@@ -112,7 +163,7 @@ router.put(
         { status: 400 },
       );
     const result = await Finance.findOneAndUpdate(
-      { _id: req.params.id, type: "expense" },
+      { _id: req.params.id, type: "expense", crewFeeId: null },
       { $set: values },
       { new: true, runValidators: true },
     );
@@ -123,7 +174,7 @@ router.put(
 router.delete(
   "/ledger/:id",
   wrap(async (req, res) => {
-    const result = await require('../services/studioRecovery').recoverableDelete({ Model: Finance, filter: { _id: req.params.id, type: 'expense' }, actorId: req.user.id });
+    const result = await require('../services/studioRecovery').recoverableDelete({ Model: Finance, filter: { _id: req.params.id, type: 'expense', crewFeeId: null }, actorId: req.user.id });
     if (!result) throw notFound();
     res.json({ removed: true });
   }),

@@ -14,7 +14,7 @@
   --fc-muted: var(--vision-muted);
   --fc-surface: var(--vision-field);
   --fc-line: var(--vision-line);
-  --fc-accent: var(--vision-blue);
+  --fc-accent: var(--vision-gradient);
   --fc-on-accent: var(--vision-on-blue);
   display:flex;
   flex-direction:column;
@@ -99,10 +99,10 @@
 .fc-counting { text-align:center; }
 .fc-counting p { font-size:.875rem; color:#e0dfed; }
 .fc-counting [role=progressbar] { width:66%; height:3px; margin:10px auto; border-radius:3px; background:#ffffff42; }
-.fc-counting i { display:block; height:100%; transform-origin:left; background:linear-gradient(90deg,#9f67ff,#ff4eb5); }
+.fc-counting i { display:block; height:100%; transform-origin:left; background:var(--fc-accent); }
 .fc-presets { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:15px; }
 .sx-fc-dialog .fc-presets button { padding:4px; }
-.sx-fc-dialog .fc-presets button[aria-pressed=true] { color:var(--vision-link); border-color:currentColor; background:var(--vision-selected); }
+.sx-fc-dialog .fc-presets button[aria-pressed=true] { color:var(--vision-link); border-color:currentColor; background:var(--vision-wash); }
 .sx-fc-dialog .fc-hint { font-size:.8125rem; margin:10px 0 0; text-align:center; color:var(--fc-muted); }
 .fc-settings { margin-top:14px; }
 .fc-settings > * { border-top:1px solid var(--fc-line); padding-block:4px; }

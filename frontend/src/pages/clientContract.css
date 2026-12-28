@@ -1,0 +1,63 @@
+.client-project .client-contract {
+  --contract-line: var(--client-line, var(--cp-line));
+  color: var(--client-ink, var(--cp-ink));
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+  padding: 8px clamp(4px, 1vw, 16px) 16px;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.client-project .client-contract :is(h3,p) { margin: 0; }
+.client-project .client-contract :is(form,.client-contract-receipt) {
+  display: grid;
+  gap: 14px;
+  border-block: 1px solid var(--contract-line);
+  padding: 20px 0;
+}
+.client-project .client-contract-terms { white-space: pre-wrap; }
+.client-project .client-contract :is(label,p) { font-size: .92rem; }
+.client-project .client-contract label { display: grid; gap: 8px; }
+.client-project .client-contract :is(button,strong,.client-contract-consent) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.client-project .client-contract :is(input:not([type=checkbox],[type=radio]),textarea) {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: max(16px,1rem);
+  color: inherit;
+  background: var(--client-paper, var(--cp-paper));
+  border: 1px solid var(--contract-line);
+  border-radius: 12px;
+  padding: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.client-project .client-contract-code { letter-spacing: .35em; font-variant-numeric: tabular-nums; }
+.client-project .client-contract .client-contract-consent { align-items: flex-start; cursor: pointer; }
+.client-project .client-contract :is(input[type=checkbox],input[type=radio]) { margin-top: 3px; width: 20px; height: 20px; flex: none; }
+.client-project .client-contract [role=alert] { font-weight: 650; border-left: 3px solid #dd7654; padding-left: 12px; }
+.client-project .client-contract :is(input,button):focus-visible { outline: 2px solid var(--client-focus, currentColor); outline-offset: 2px; }
+@media screen and (min-width: 680px) {
+  .client-project .client-contract :is(form,.client-contract-receipt) { max-width: 34rem; }
+  .client-project .client-contract button { justify-self: start; }
+}
+.client-project #project-contract .client-contract h3 {
+  color: inherit;
+  font-size: 1.18rem;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -.02em;
+}
+.client-project .client-contract label { min-width: 0; }
+.client-project .client-shoot-brief textarea { resize: vertical; }
+.client-project .client-shoot-brief :is(textarea, input)::placeholder {
+  color: var(--client-muted,var(--cp-muted));
+}
+@media screen and (min-width: 760px) {
+  .client-project .client-shoot-brief form { max-width: none; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .client-project .client-shoot-brief :is(label:last-of-type,p,button) { grid-column: 1 / -1; }
+}

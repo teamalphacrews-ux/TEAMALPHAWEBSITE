@@ -9,8 +9,8 @@ const commercial = import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial';
 const buildViews = pageMode => [
   ['overview', 'Overview', 'Check today’s sessions and deadlines before heading out.'],
   ['finance', 'Finance', 'See what’s paid and what’s still due while you’re on location.'],
-  ['project', 'Projects', 'Find the shoot schedule, crew and client details on the way.'],
-  ['tasks', 'Production', 'Check which edits are waiting for review.'],
+  ['project', 'Projects', 'Find the couple’s brief and the crew assigned to their wedding.'],
+  ['tasks', 'Production', 'Check which films and albums are waiting for review.'],
   ['smartLink', 'Client link', 'See the latest progress from your client’s perspective.'],
 ].map(([id, label, description]) => ({
   id, label, description, capture: {
@@ -39,16 +39,16 @@ export default function HomeMobile({ pageMode }) {
     <div ref={pin} className="xh-wrap xh-mobile-stage">
       <div>
         {commercial ? <div data-scene="">
-          <ChapterTitle headingId="xh-phone-title" number="03" label="Power without boundaries"
-            title={['Built to move', 'with you.']}
-            description={['From wedding venues to client meetings.', 'Your studio is always within reach.']}/>
+          <ChapterTitle headingId="xh-phone-title" number="03" label="Mobile workspace"
+            title={['Your wedding day', 'schedule.']}
+            description={['Check the venue, call time and crew', 'between the ceremony and reception.']}/>
         </div> : <h2 id="xh-phone-title">On location. <br/>Still in sync.</h2>}
         <p aria-live="polite">{views[selected].description}</p>
         <div className="xh-steps" role="group" aria-label="Mobile tour">
           {views.map(({ id, label }, i) => <button type="button" key={id} aria-pressed={i === selected}
             onClick={() => jump.current ? jump.current(i) : setSelected(i)}>{label}</button>)}
         </div>
-        {commercial && <div className="fx-footnote">One OS. Every screen. Zero boundaries.</div>}
+        {commercial && <div className="fx-footnote">Works in your browser on phone, tablet and desktop.</div>}
       </div>
       {commercial ? <div className="fx-devices" data-scene="">
         <div className="fx-other-devices" aria-hidden="true">

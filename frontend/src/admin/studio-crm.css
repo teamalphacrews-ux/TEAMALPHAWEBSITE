@@ -331,7 +331,7 @@
   color: var(--studio-muted);
 }
 .studio-commercial-glass .studio-enquiries-page .studio-crm-stage-filters button[aria-pressed="true"] > span {
-  background: var(--studio-accent);
+  background: var(--studio-signature-gradient, var(--studio-accent));
   color: var(--studio-on-accent);
 }
 .studio-app.studio-app .studio-enquiries-page .studio-crm-table { min-width:860px; }
@@ -526,7 +526,7 @@ html body.studio-commercial-workspace > .studio-crm-overlay.studio-crm-enquiry-o
 .studio-crm-enquiry-detail .studio-crm-payment dl > div { margin-top: 8px; }
 .studio-crm-enquiry-detail .studio-crm-full-button { margin-block: 12px 0; }
 .studio-crm-enquiry-detail .studio-crm-payment-progress { margin-bottom: 8px; }
-.studio-crm-enquiry-detail .studio-crm-payment-progress > span { background: var(--studio-accent); }
+.studio-crm-enquiry-detail .studio-crm-payment-progress > span { background: var(--studio-signature-gradient, var(--studio-accent)); }
 .studio-crm-enquiry-detail .studio-crm-text-link { min-height: 44px; }
 .studio-crm-enquiry-detail .studio-crm-task-form { gap: 8px; margin-bottom: 12px; }
 .studio-crm-enquiry-detail .studio-crm-task { padding-block: 8px; gap: 8px; }

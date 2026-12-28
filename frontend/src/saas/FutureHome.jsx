@@ -3,6 +3,8 @@ import { useId } from 'react';
 import { WorkspaceSpotlight } from './HomeGallery';
 import FutureChapter from './FutureChapter';
 import HeroStudioPreview from './HeroStudioPreview';
+import { STUDIO_PLANS } from './signupIntent';
+import { planPrice } from './workspaceValues';
 import './futureHome.css';
 import './futureStudio.css';
 
@@ -32,28 +34,29 @@ export function FutureHero({ pageMode = 'vision' }) {
     <Aurora />
     <div className="fx-frame">
       <div className="fx-hero-copy">
-        <div className="fx-kicker">The next generation of studio technology</div>
-        <h1 id="xh-title" className="fx-title"><span>Beyond Studio</span> <span>Management.</span></h1>
-        <p className="fx-description">Pro-grade technology for professional wedding photography studios. <span>Intelligent by design. Powerful by nature.</span></p>
+        <div className="fx-kicker">From enquiry to final album.</div>
+        <h1 id="xh-title" className="fx-title"><span>Studio software</span> <span>for pro wedding</span> <span>photographers.</span></h1>
+        <p className="fx-description">Quote multi-day weddings, assign second shooters and track instalments. Give each couple one link to review invoices and approve album layouts.</p>
         <div className="fx-hero-actions">
-          <a href="#product-demo" className="fx-cta">Explore Studio X OS <ArrowDown size={18} aria-hidden="true"/></a>
-          <a href="#showreel" className="xh-showreel-link"><Play size={17} fill="currentColor" aria-hidden="true"/> Watch the film</a>
+          <a href="/signup" className="fx-cta">Start free trial <ArrowUpRight size={18} aria-hidden="true"/></a>
+          <a href="#product-demo" className="xh-showreel-link">Take the tour <ArrowDown size={17} aria-hidden="true"/></a>
         </div>
+        <p className="fx-trial">14 days free · No card needed · <a href="#plans">From {planPrice(STUDIO_PLANS[0])}/month</a></p>
       </div>
       <div className="fx-stage"><HeroStudioPreview pageMode={pageMode} /></div>
     </div>
     <div className="fx-frame fx-signature">
-      <span>One intelligent operating system. <b>/</b> Create without limits.</span>
-      <a href="#product-demo" aria-label="Scroll to workspace"><ArrowDown size={18} /></a>
+      <a href="#showreel"><Play size={13} fill="currentColor" aria-hidden="true" /> Watch the film <span>60 sec</span></a>
+      <a href="#smart-link">See the client view <ArrowDown size={15} aria-hidden="true"/></a>
     </div>
   </section>;
 }
 
 export function FutureFinance({ pageMode }) {
-  return <FutureChapter id="financial-intelligence" number="08" label="Financial intelligence" flipped
-    title={['Know your numbers.', 'Own your growth.']}
-    description={['Payments, invoices, revenue insights and studio analytics.', 'See the bigger picture. Make smarter decisions.']}
-    footer="Finance / Payments / Studio analytics"
+  return <FutureChapter id="financial-intelligence" number="05" label="Finance" flipped
+    title={['See what’s paid.', 'Chase what’s due.']}
+    description={['Match verified deposits to your bookings and invoices before you follow up.', 'Use the cash ledger to track expenses, from camera rentals to album printing.']}
+    footer="On Pro, review six months of cash flow and expenses by category."
     action={<a className="fx-text-link" href="#tour-finance">Explore finance <ArrowUpRight size={17}/></a>}>
     <WorkspaceSpotlight screen="finance" pageMode={pageMode}/>
   </FutureChapter>;
@@ -63,13 +66,11 @@ export function FutureClose() {
   return <section id="start" className="fx-ending" aria-labelledby="fx-ending-title" data-scene="">
     <Aurora />
     <div className="fx-frame fx-centered">
-      <div className="fx-kicker">Built for the ambitious</div>
-      <h2 className="fx-title" id="fx-ending-title"><span>You create extraordinary stories.</span> <span>We power everything behind them.</span></h2>
-      <p className="fx-description">More than software. More than studio management.</p>
-      <img alt="" src="/assets/studio-x-os/symbol-color-144-20261108.webp" width="80" height="80" loading="lazy" />
-      <strong>Studio X OS</strong><small>Create without limits.</small>
-      <a className="fx-cta" href="/signup">Discover Studio X OS <ArrowUpRight size={18} aria-hidden="true"/></a>
-      <p className="fx-disclosure">Concept previews use sample data. Features vary by plan and availability.</p>
+      <div className="fx-kicker">Start your 14-day trial</div>
+      <h2 className="fx-title" id="fx-ending-title"><span>Start with your</span> <span>next wedding.</span></h2>
+      <p className="fx-description">Build a branded quote for the ceremony, reception and album. Share it with the couple when you’re ready.</p>
+      <a className="fx-cta" href="/signup">Start free trial <ArrowUpRight size={18} aria-hidden="true"/></a>
+      <p className="fx-disclosure">No card needed. The Starter trial includes one user on one device.</p>
     </div>
   </section>;
 }

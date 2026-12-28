@@ -1,4 +1,7 @@
 const express = require('express');
+const StudioContact = require('../models/StudioContact');
+const StudioProject = require('../models/StudioProject');
+const Quotation = require('../models/Quotation');
 const Lead = require('../models/Lead');
 const Gallery = require('../models/Gallery');
 const DriveGallery = require('../models/DriveGallery');
@@ -60,12 +63,27 @@ router.get('/studio-overview', async (req, res) => {
             ownerActions ? Invoice.find({ documentStatus: 'Draft', status: { $nin: ['Paid', 'Cancelled'] } })
                 .sort({ createdAt: 1, _id: 1 }).limit(3).select('clientName documentNumber createdAt').lean() : undefined,
         ]);
-        res.json(buildStudioOverview({
+        const overview = buildStudioOverview({
             leadCounts, upcomingEventCount, pendingTaskCount, overdueTaskCount,
             activeCrew, clientCollections, events, datedTasks, undatedTasks, recentLeads, scheduledFollowUps, draftInvoices,
             insights: buildOverviewInsights({ leadCounts, leadActivity, eventActivity, taskActivity,
                 taskDueActivity, completedTaskCount, pendingTaskCount }, now, timezone, insightWindow),
-        }, now));
+        }, now);
+        // The everyday pipeline may be empty even in an established studio.
+        // Only check standalone and historical records for otherwise empty
+        // owner dashboards. This optional guidance cannot block normal use.
+        if (ownerActions && req.query.firstBooking === '1' && !leadCounts.length && !recentLeads.length &&
+            !pendingTaskCount && !completedTaskCount && !upcomingEventCount && !activeCrew &&
+            !clientCollections && !draftInvoices.length) {
+            const sources = [StudioContact, StudioProject, Quotation, Invoice, Finance, Event, Gallery, Photographer];
+            try {
+                const existing = await Promise.all(sources.map(model => model.exists({}).maxTimeMS(750)));
+                if (existing.every(record => record === null)) overview.emptyBookingWorkspace = true;
+            } catch {
+                // Unavailable records are never treated as an empty workspace.
+            }
+        }
+        res.json(overview);
     } catch (err) {
         console.error('Studio overview error:', err.message);
         res.status(err.status === 400 ? 400 : 500).json({ error: err.status === 400 ? err.message : 'Unable to load the studio overview' });

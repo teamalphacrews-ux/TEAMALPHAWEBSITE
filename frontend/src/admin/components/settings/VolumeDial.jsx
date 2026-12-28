@@ -76,9 +76,9 @@ export default function VolumeDial({ value, onChange, label = 'Notification volu
       <svg viewBox="0 0 138 138" aria-hidden="true" focusable="false" textAnchor="middle">
         <defs>
           <linearGradient id={gradient}>
-            <stop stopColor="#1676ff" />
-            <stop offset="0.54" stopColor="#079fe5" />
-            <stop offset="1" stopColor="#02b5a4" />
+            <stop stopColor="var(--palette-sheen, #1676ff)" />
+            <stop offset="0.48" stopColor="var(--palette-accent, #079fe5)" />
+            <stop offset="1" stopColor="var(--palette-tail, #02b5a4)" />
           </linearGradient>
         </defs>
         <g fill="none" strokeWidth="9" strokeLinecap="round">

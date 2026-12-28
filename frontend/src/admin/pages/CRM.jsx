@@ -13,9 +13,14 @@ import useReducedStudioMotion from '../components/operations/useReducedStudioMot
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
-import { Plus, Search, ArrowUpRight, RefreshCw, Columns3, List, X } from "lucide-react";
+import { Plus, Search, ArrowUpRight, RefreshCw, Columns3, List, ListOrdered, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { invoiceForLead, invoiceDestination } from "../components/operations/invoiceNavigation";
+import { EnquirySources } from '../components/studio/EnquirySales';
+import { salesQueue, sourceOf } from '../components/studio/enquirySources';
+import { hasFeature } from '../../saas/planAccess';
+import EnquiryPriorities from './EnquiryPriorities';
+import EnquiryFormSettings from '../components/studio/EnquiryFormSettings';
 import StudioLeadForm from "../components/studio/StudioLeadForm";
 import StudioLeadDetails from "../components/studio/StudioLeadDetails";
 import { studioApi, studioAuth, money, leadStatusLabel, mergeLead } from "../components/studio/leadUtils";
@@ -44,15 +49,25 @@ export function EnquiriesView({ leads = [], loading = false, error = "", query =
   const [view, setView] = useState(IS_COMMERCIAL_DEPLOYMENT ? 'pipeline' : 'list');
   const finance = hasModuleAccess(user, 'finance');
   const today = studioDayKey(new Date(), timezone);
-  const { filtered, stageCounts, openValue, followUpFor } = buildEnquiryRegister(leads, { query, status, sort, today, timezone });
+  const [ownerView, setOwnerView] = useState('all');
+  const [source, setSource] = useState('');
+  const canAssign = IS_COMMERCIAL_DEPLOYMENT && hasFeature(user?.workspace,'team') && !user?.isPreview;
+  const assigned = salesQueue(leads, canAssign ? ownerView : 'all', user?._id || user?.id);
+  const scoped = source ? assigned.filter(lead=>sourceOf(lead) === source) : assigned;
+  const { filtered, stageCounts, openValue, followUpFor } = buildEnquiryRegister(scoped, { query, status, sort, today, timezone });
   const summaryFilters = ['Active', 'Attention', ...(hasModuleAccess(user, 'projects') ? ['Converted'] : [])];
   const search = query.trim();
-  const hasFilters = Boolean(search) || status !== 'All';
-  const clearFilters = onClearFilters || (() => { onQuery(''); onStatus('All'); });
+  const hasFilters = Boolean(search || source) || status !== 'All' || ownerView !== 'all';
+  const clearFilters = () => {
+    setOwnerView('all'); setSource('');
+    if (onClearFilters) onClearFilters();
+    else { onQuery(''); onStatus('All'); }
+  };
   return <div className={'studio-enquiries-page' + (IS_COMMERCIAL_DEPLOYMENT ? ' record-enquiries' : '')}>
     <div className="studio-page-heading workspace-register-heading">
       <WorkspaceMotionTitle>Enquiries</WorkspaceMotionTitle>
       <div className="studio-heading-actions workspace-register-actions">
+        {IS_COMMERCIAL_DEPLOYMENT && (user?.workspaceRole || user?.workspace?.role) === 'owner' && !user?.isPreview && <EnquiryFormSettings />}
         {hasModuleAccess(user, 'projects') && <Link className="studio-button" to="/admin/studio-projects">View projects <ArrowUpRight size={15} /></Link>}
         {newEnquiry && <button type="button" className="studio-button primary" onClick={newEnquiry}><Plus size={17} />New enquiry</button>}
       </div>
@@ -72,10 +87,13 @@ export function EnquiriesView({ leads = [], loading = false, error = "", query =
         <strong>{loading || error ? '—' : money(openValue)}</strong>
       </div>}
     </div>
+    {IS_COMMERCIAL_DEPLOYMENT && !!leads.length && !loading && !error &&
+      <EnquirySources leads={assigned} canAssign={canAssign} view={ownerView}
+        onView={value=>{setOwnerView(value);setSource('');}} source={source} onSource={setSource} />}
     <div className="enquiry-register-toolbar studio-crm-toolbar" role="group" aria-label="Enquiry views and filters">
       {IS_COMMERCIAL_DEPLOYMENT && <RecordViewSwitch value={view} onChange={setView} label="Enquiry view"
-        views={[{ id: 'pipeline', label: 'Pipeline', icon: Columns3 }, { id: 'list', label: 'List', icon: List }]}
-        surfaceSelector=".record-pipeline,.studio-crm-table-scroll" />}
+        views={[{ id: 'pipeline', label: 'Pipeline', icon: Columns3 }, { id: 'list', label: 'List', icon: List }, { id: 'priorities', label: 'Priorities', icon: ListOrdered }]}
+        surfaceSelector=".record-pipeline,.studio-crm-table-scroll,.sx-enquiry-queue" />}
       {!useTopbarSearch && <div className="studio-search studio-crm-search">
         <Search size={18} aria-hidden="true" />
         <input aria-label="Search enquiries" value={query} onChange={event => onQuery(event.target.value)} placeholder="Search enquiries" autoComplete="off" />
@@ -85,11 +103,11 @@ export function EnquiriesView({ leads = [], loading = false, error = "", query =
         <StudioSelect aria-label="Filter by enquiry stage" value={status} onChange={event => onStatus(event.target.value)}>
           {registerStages.map(stage => <option key={stage} value={stage}>{stageLabel(stage)} · {stageCounts[stage]}</option>)}
         </StudioSelect>
-        <StudioSelect aria-label="Sort enquiries" value={sort} onChange={event => onSort(event.target.value)}>
+        {view !== 'priorities' && <StudioSelect aria-label="Sort enquiries" value={sort} onChange={event => onSort(event.target.value)}>
           <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
           <option value="followup">Next follow-up</option><option value="event">Event date</option>
           <option value="name">Client name</option>{finance && <option value="value">Project value</option>}
-        </StudioSelect>
+        </StudioSelect>}
         <button type="button" className="studio-icon-button" aria-label="Refresh enquiries" title="Refresh enquiries" disabled={loading} onClick={onRefresh}>
           <RefreshCw size={17} aria-hidden="true" className={loading ? 'studio-crm-spin' : undefined} />
         </button>
@@ -98,6 +116,8 @@ export function EnquiriesView({ leads = [], loading = false, error = "", query =
     <section className="studio-card studio-crm-table-card enquiry-register-results" aria-label="Enquiry results" aria-busy={loading}>
       {error ? <div className="studio-error studio-crm-load-error" role="alert"><p>{error}</p><HelpWithError /><button className="studio-button small" onClick={onRefresh}>Try again</button></div> : loading || !filtered.length ? (
         <EnquiryResultsState loading={loading} hasLeads={leads.length > 0} onClear={clearFilters} onCreate={newEnquiry} />
+      ) : view === 'priorities' ? (
+        <EnquiryPriorities leads={filtered} all={leads} today={today} timezone={timezone} onSelect={onSelect} />
       ) : view === 'pipeline' ? (
         <EnquiryPipeline leads={filtered} finance={finance} followUpFor={followUpFor} onSelect={onSelect} onDelete={onDelete} />
       ) : (

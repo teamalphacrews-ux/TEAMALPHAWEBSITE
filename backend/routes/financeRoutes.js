@@ -262,7 +262,7 @@ router.put('/expense/:id', async (req, res) => {
         if (status) updateFields.status = status;
 
         const updated = await Finance.findOneAndUpdate(
-            { _id: req.params.id, type: 'expense' },
+            { _id: req.params.id, type: 'expense', crewFeeId: null },
             { $set: updateFields },
             { new: true, runValidators: true }
         );
@@ -283,7 +283,7 @@ router.put('/expense/:id', async (req, res) => {
 // Delete Expense
 router.delete('/expense/:id', async (req, res) => {
     try {
-        const deleted = await require('../services/studioRecovery').recoverableDelete({ Model: Finance, filter: { _id: req.params.id, type: 'expense' }, actorId: req.user.id });
+        const deleted = await require('../services/studioRecovery').recoverableDelete({ Model: Finance, filter: { _id: req.params.id, type: 'expense', crewFeeId: null }, actorId: req.user.id });
         if (!deleted) return res.status(404).json({ error: 'Expense not found' });
         res.json({ message: "Expense deleted" });
     } catch (err) {

@@ -236,8 +236,12 @@ router.get(
       .populate("contactId", modules.hasModule(req.user, "contacts") ? undefined : "_id")
       .populate("additionalClients", modules.hasModule(req.user, "contacts") ? "firstName lastName email" : "_id");
     if (!project) throw error("Project not found", 404);
-    const [related,production]=await Promise.all([documentsFor(project.contactId,project._id,req.user),require('../services/projectWorkspace').productionFor(project)]);
-    res.json({project,...related,production});
+    const [related,production,alerts]=await Promise.all([
+      documentsFor(project.contactId,project._id,req.user),
+      require('../services/projectWorkspace').productionFor(project),
+      planner.reviewAlerts(req,project),
+    ]);
+    res.json({project,...related,production,...alerts});
   }),
 );
 router.patch('/studio-projects/:id/crew',wrap(async(req,res)=>{
@@ -383,4 +387,35 @@ router.patch(
     res.json(record);
   }),
 );
+// Contract publication is independent of saving a private document draft.
+const planner = require('../services/weddingPlanner');
+const plannerPath = '/studio-projects/:id/planner/:quoteId';
+const managePlan = fn => wrap(async (req, res) => {
+  planner.authorize(req);
+  res.set('Cache-Control','no-store');
+  res.json(await fn(id(req), validate.identifier(req.params.quoteId,'Quotation'), req.body));
+});
+router.get(plannerPath, managePlan(planner.review));
+router.post(plannerPath, managePlan(planner.decide));
+const agreements = require('../services/projectAgreement');
+const manageAgreement = fn => wrap(async (req, res) => {
+  agreements.member(req);
+  res.set('Cache-Control', 'no-store');
+  res.json(await fn(req));
+});
+router.get('/contact-documents/contracts/templates', manageAgreement(() => agreements.templates()));
+router.post('/contact-documents/contracts/templates', manageAgreement(req => agreements.saveTemplate(req.body)));
+router.delete('/contact-documents/contracts/templates/:id', manageAgreement(req => agreements.removeTemplate(req.params.id)));
+router.post('/contact-documents/contracts/publish', manageAgreement(req => agreements.publish(req.body, req.user.id)));
+router.post('/contact-documents/contracts/:id/withdraw', manageAgreement(req => agreements.withdraw(req.params.id, req.body)));
+
+const crewBrief = require('../services/crewBrief');
+const manageBrief = fn => wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  crewBrief.authorize(req);
+  res.json(await fn(id(req), req.body));
+});
+router.get('/studio-projects/:id/crew-brief', manageBrief(crewBrief.status));
+router.post('/studio-projects/:id/crew-brief', manageBrief(crewBrief.publish));
+router.delete('/studio-projects/:id/crew-brief', manageBrief((id, body) => crewBrief.revoke(id, body?.version)));
 module.exports = router;

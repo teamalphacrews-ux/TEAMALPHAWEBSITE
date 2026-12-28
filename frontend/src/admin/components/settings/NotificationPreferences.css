@@ -63,7 +63,7 @@
       background: var(--vision-line);
       border-radius: 8px;
       overflow: hidden;
-      & span { position: absolute; height: 100%; background: var(--vision-blue); }
+      & span { position: absolute; height: 100%; background: var(--vision-gradient); }
       &[data-enabled=false] span { background: var(--vision-muted); }
     }
     & .sx-quiet-labels {

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import StudioButton from '../common/StudioButton';
 import { OperationsError, OperationsModal } from '../operations/OperationsUI';
 import { WorkspaceError, WorkspaceField } from '../operations/WorkspaceUI';
+import { rupees } from '../operations/workspaceData';
 import ReceiptCapture from './ReceiptCapture';
 import './financeDialogs.css';
 
@@ -11,7 +12,7 @@ const transactionTypes = [
   { value: 'income', label: 'Income' },
 ];
 
-function FinanceDialog({ title, description, onClose, onSubmit, busy, error, submitLabel, loadingLabel = 'Saving…', cancelLabel = 'Cancel', destructive = false, children }) {
+export function FinanceDialog({ title, description, onClose, onSubmit, busy, error, submitLabel, loadingLabel = 'Saving…', cancelLabel = 'Cancel', destructive = false, disabled = false, children }) {
   const formId = useId();
   const feedback = useRef(null);
 
@@ -22,7 +23,7 @@ function FinanceDialog({ title, description, onClose, onSubmit, busy, error, sub
   return <OperationsModal title={title} description={description} className="finance-editor-dialog" onClose={onClose} busy={busy}
     footer={<>
       <StudioButton type="button" onClick={onClose} disabled={busy}>{cancelLabel}</StudioButton>
-      <StudioButton type="submit" form={formId} variant={destructive ? 'destructive' : 'primary'} loading={busy} loadingLabel={loadingLabel}>{submitLabel}</StudioButton>
+      <StudioButton type="submit" form={formId} disabled={disabled} variant={destructive ? 'destructive' : 'primary'} loading={busy} loadingLabel={loadingLabel}>{submitLabel}</StudioButton>
     </>}>
     {error && <div className="finance-dialog-feedback" ref={feedback} tabIndex={-1}><WorkspaceError error={error} /></div>}
     <form id={formId} className="finance-dialog-form" onSubmit={event => {
@@ -94,7 +95,7 @@ export function FinanceEntryDialog({ entry, form, onChange, onTypeChange, projec
 export function BookingPaymentDialog({ payment, form, onChange, busy, error, onClose, onSubmit }) {
   const depositErrorId = useId();
   const invalidDeposit = Number(form.depositAmount) > Number(form.totalAmount);
-  const depositError = 'Deposit received must be at most the project value.';
+  const depositError = 'Total received cannot exceed the project value.';
 
   return <FinanceDialog title="Record booking payment" description={payment.name} onClose={onClose}
     busy={busy} error={error} submitLabel="Save payment"
@@ -107,16 +108,17 @@ export function BookingPaymentDialog({ payment, form, onChange, busy, error, onC
       <WorkspaceField label="Project value (₹)" name="totalAmount" type="number" value={form.totalAmount}
         onChange={onChange} required min="0" max={maxAmount} step="0.01" />
       <label className="studio-field">
-        <span>Deposit received (₹) *</span>
+        <span>Total received to date (₹) *</span>
         <input className="studio-input" name="depositAmount" type="number" min="0" max={maxAmount} step="0.01" required value={form.depositAmount ?? ''}
           aria-invalid={invalidDeposit || undefined} aria-describedby={invalidDeposit ? depositErrorId : undefined}
           onChange={event => onChange('depositAmount', event.target.value)} />
       </label>
       {invalidDeposit && <p className="workspace-wide finance-dialog-field-error" id={depositErrorId} role="alert">{depositError}</p>}
-      <WorkspaceField wide label="Payment status" name="paymentStatus" value={form.paymentStatus}
-        onChange={onChange} options={['Unpaid', 'Deposit Paid', 'Paid']} />
+      {!invalidDeposit && <p className="workspace-wide" role="status">
+        {rupees((Math.round(Number(form.totalAmount) * 100) - Math.round(Number(form.depositAmount) * 100)) / 100)} remaining
+      </p>}
     </fieldset>
-    <p className="studio-muted">This updates the booking record in Finance.</p>
+    <p className="studio-muted">Only the booking will change. Include previous payments and exclude any requested advance you have yet to receive.</p>
   </FinanceDialog>;
 }
 
@@ -124,5 +126,69 @@ export function RemoveExpenseDialog({ entry, busy, error, onClose, onSubmit }) {
   return <FinanceDialog title="Remove this expense?" onClose={onClose} onSubmit={onSubmit}
     busy={busy} error={error} destructive submitLabel="Remove expense" cancelLabel="Keep expense" loadingLabel="Removing expense">
     <p><strong>{entry.description}</strong> will move from the cash ledger to the Recovery bin.</p>
+  </FinanceDialog>;
+}
+
+export function MatchPaymentDialog({ row, entries, today, busy, error, onClose, onSave }) {
+  const floor = Math.max(row.bookingPaid, row.invoicePaid);
+  const [received, setReceived] = useState(floor ? String(floor / 100) : '');
+  const [ledger, setLedger] = useState('skip');
+  const [entryId, setEntryId] = useState('');
+  const [date, setDate] = useState(today);
+  const paidPaise = Math.round(Number(received) * 100);
+  const valid = Number.isSafeInteger(paidPaise) && paidPaise > 0 && paidPaise / 100 === Number(received)
+    && paidPaise >= floor && paidPaise <= row.total;
+  const difference = valid ? paidPaise - row.ledgerPaid : 0;
+  const options = entries.filter(entry => entry.type === 'income' && entry.status === 'Received' && !entry.matchedReceipt &&
+    (!entry.studioProjectId || entry.studioProjectId === row.projectId) && Math.round(entry.amount * 100) <= difference);
+  const existing = options.find(entry => entry._id === entryId);
+  const canSkip = paidPaise !== row.bookingPaid || paidPaise !== row.invoicePaid;
+  const action = difference > 0 && (ledger !== 'link' || options.length) ? ledger : 'skip';
+  const money = value => rupees(value / 100);
+  const selected = action === 'link' && !existing ? '' : entryId;
+  return <FinanceDialog title="Match payment" description={[row.name, row.number, row.draft && 'Draft invoice'].filter(Boolean).join(' · ')}
+    busy={busy} error={error} onClose={onClose} submitLabel="Confirm payment"
+    disabled={!valid || (action === 'link' && !existing) || (action === 'skip' && !canSkip)} onSubmit={event => {
+      if (!valid || (action === 'link' && !existing) || (action === 'skip' && !canSkip)) return;
+      const fields = new FormData(event.currentTarget);
+      return onSave({ invoiceId: row.invoiceId, paidPaise, version: row.version, ledger: action,
+        verified: fields.has('verified'),
+        ...(action === 'link' && { entryId, entryUpdatedAt: existing.updatedAt }),
+        ...(action === 'post' && { date, newReceipt: fields.has('newReceipt') }) });
+    }}>
+    <dl className="payment-check-amounts">
+      <div><dt>Booking paid</dt><dd>{money(row.bookingPaid)}</dd></div>
+      <div><dt>Invoice paid</dt><dd>{money(row.invoicePaid)}</dd></div>
+      <div><dt>Linked income</dt><dd>{money(row.ledgerPaid)}</dd></div>
+    </dl>
+    <p className="studio-muted">Enter all payments received to date. Count each transfer once and exclude requested advances.</p>
+    <label className="studio-field">
+      <span>Total received to date (₹)</span>
+      <input className="studio-input" type="number" min={Math.max(floor, 1) / 100} max={row.total / 100}
+        step="0.01" inputMode="decimal" required value={received} onChange={event => setReceived(event.target.value)} />
+    </label>
+    {valid && <p role="status">{money(row.total - paidPaise)} left on {money(row.total)} after this update</p>}
+    {difference > 0 && <>
+      <WorkspaceField name="ledger" label="Cash ledger" value={action} required
+        options={[{ value: 'skip', label: 'Leave the ledger unchanged' },
+          ...(options.length ? [{ value: 'link', label: 'Match existing income' }] : []),
+          { value: 'post', label: 'Add income of ' + money(difference) }]}
+        onChange={(_, value) => setLedger(value)} />
+      {action === 'skip' && !canSkip && <p className="studio-muted" role="status">The booking and invoice already agree. Match existing income or add a missing receipt.</p>}
+      {action === 'link' && <WorkspaceField label="Existing ledger income" name="entry" required value={selected} onChange={(_, value) => setEntryId(value)}
+        options={[{ value: '', label: 'Choose a receipt' }, ...options.map(entry => ({ value: entry._id,
+          label: [rupees(entry.amount), String(entry.date || '').slice(0, 10), entry.description].filter(Boolean).join(' · ') }))]} />}
+      {action === 'post' && <>
+        <WorkspaceField name="date" label="Date received" type="date" value={date} onChange={(_, value) => setDate(value)} max={today} required />
+        <label className="payment-check-confirm" key={difference}>
+          <input name="newReceipt" type="checkbox" required />
+          <span>I checked the ledger. This {money(difference)} has no previous income entry.</span>
+        </label>
+      </>}
+    </>}
+    {valid && (action !== 'skip' || canSkip) && <label className="payment-check-confirm" key={[paidPaise, action, selected, date].join('-')}>
+      <input type="checkbox" name="verified" required />
+      <span>I verified {money(paidPaise)} received in total. Apply it to the booking and {row.draft ? 'draft invoice' : 'invoice'}.</span>
+    </label>}
   </FinanceDialog>;
 }

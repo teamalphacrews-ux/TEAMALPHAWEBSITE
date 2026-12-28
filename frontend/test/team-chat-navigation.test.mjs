@@ -4,7 +4,9 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { buildSync } from 'esbuild';
+import { menuCards } from '../src/admin/components/common/moreMenuModel.js';
 import { moreMenuSections } from '../src/utils/sidebarOrder.js';
+import { resolveStudioIconKind } from '../src/admin/components/common/studioIconRegistry.js';
 
 function navigation(deployment) {
   const { outputFiles } = buildSync({
@@ -39,6 +41,31 @@ test('Team chat is first under Communication and appears in the dock only for el
   }
 });
 
+test('More, search and Organize share the phone icons and distinguish related pages', () => {
+  const { commercialNavSections, workspaceMobileTabs } = navigation('commercial');
+  const owner = { role: 'admin', accountId: 'account', studioOwner: true, workspace: { id: 'studio' } };
+  const sections = commercialNavSections(owner, label => label, { phoneMenu: true });
+  const [menu, ...groups] = moreMenuSections(sections, workspaceMobileTabs(owner));
+  const pages = new Map(sections.flatMap(section => section.items).map(item => [item.path, item.icon]));
+  const icon = path => {
+    const component = pages.get('/admin/' + path);
+    assert.ok(component, path);
+    const kind = resolveStudioIconKind(component);
+    return kind === 'generic' ? component : kind;
+  };
+  for (const card of menu.items) {
+    const source = card.path ? pages.get(card.path) : sections.find(group => group.id === card.id).icon;
+    assert.equal(card.icon, source);
+  }
+  for (const group of groups) {
+    for (const page of group.items) assert.equal(page.icon, pages.get(page.path));
+  }
+  assert.notEqual(icon('quotations'), icon('invoices'));
+  assert.notEqual(icon('shoot-day'), icon('calendar'));
+  assert.notEqual(icon('crm'), icon('chats'));
+  assert.notEqual(icon('finance'), resolveStudioIconKind(menu.items.find(item => item.id === 'billing').icon));
+});
+
 test('legacy navigation keeps Client support without a Team chat entry', () => {
   const { workspaceNavigationGroups, workspacePageNames, workspaceMobileTabs } = navigation('personal');
   const items = workspaceNavigationGroups.find(section => section.id === 'communication').items;
@@ -70,8 +97,12 @@ test('commercial sidebar and both phone dock layouts keep every permitted module
     for (const mobileTab of ['projects', 'finance']) {
       const tabs = workspaceMobileTabs(user, mobileTab);
       const dock = Array.from(tabs, item => item.path);
-      const [moreMenu] = moreMenuSections(phoneSections(user), tabs);
-      const more = moreMenu?.items.flatMap(item => item.path ?? Array.from(item.items, child => child.path)) ?? [];
+      const menu = moreMenuSections(phoneSections(user), tabs);
+      const [moreMenu] = menu;
+      const cards = menuCards(menu, {}, '/admin');
+      assert.equal(new Set(cards.map(card => card.key)).size, cards.length);
+      for (const card of cards) assert.ok(card.icon, card.key);
+      const more = cards.flatMap(card => card.path ?? Array.from(card.links, child => child.path));
       assert.equal(dock.includes('/admin/team-chat'), user !== scheduler);
       assert.equal(dock.includes('/admin/calendar'), false);
       assert.equal(more.includes('/admin/calendar'), user !== staff);

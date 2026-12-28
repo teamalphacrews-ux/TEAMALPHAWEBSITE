@@ -21,6 +21,14 @@ const schema = new mongoose.Schema(
     additionalClients: [
       { type: mongoose.Schema.Types.ObjectId, ref: "StudioContact" },
     ],
+    // Issued guest sheets stay out of ordinary project responses and backups.
+    crewBriefSecret: {
+      type: new mongoose.Schema({
+        hash: String, version: String, expiresAt: Date, projectVersion: Date,
+        title: String, timing: String, place: String, duties: String,
+      }, { _id: false }),
+      select: false, default: undefined,
+    },
     notes: [
       {
         body: { type: String, required: true },
@@ -31,5 +39,6 @@ const schema = new mongoose.Schema(
   { timestamps: true },
 );
 schema.index({ contactId: 1 });
+schema.index({ "crewBriefSecret.hash": 1 }, { sparse: true });
 module.exports =
   mongoose.models.StudioProject || mongoose.model("StudioProject", schema);

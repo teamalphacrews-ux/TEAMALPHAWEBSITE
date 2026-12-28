@@ -17,6 +17,11 @@ export function cancelStudioThemeTransition(doc = document) {
 
 /** Reveal the new commercial appearance as a single snapshot, without moving controls. */
 export async function transitionCommercialTheme({ commit, origin, reduceMotion = false, doc = document, win = window }) {
+  // A full-page snapshot can swallow the next tap on an accent. Use the
+  // live ripple on both appearance editors and keep their controls stationary.
+  if (doc.querySelector?.('[data-studio-palette-preview]')) {
+    return transitionStudioTheme({ commit, origin, reduceMotion, doc, win, liftControls: false });
+  }
   cancelStudioThemeTransition(doc);
   const root = doc.documentElement;
   const media = win.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -98,7 +103,7 @@ function visibleElements(doc, width, height) {
     return rect.width > 0 && rect.height > 0 && rect.top < height && rect.bottom > 0 && rect.left < width && rect.right > 0;
   }).slice(0, 90);
 }
-export function transitionStudioTheme({ commit, origin, reduceMotion = false, doc = document, win = window }) {
+export function transitionStudioTheme({ commit, origin, reduceMotion = false, doc = document, win = window, liftControls = true }) {
   cancelStudioThemeTransition(doc);
   const root = doc.documentElement;
   let resolveFinished;
@@ -132,7 +137,7 @@ export function transitionStudioTheme({ commit, origin, reduceMotion = false, do
   const width = win.innerWidth, height = win.innerHeight;
   const { x, y, radius } = themeRevealGeometry(origin, { width, height });
   const duration = width < 700 ? 500 : 620;
-  const wave = visibleElements(doc, width, height).map(element => {
+  const wave = (liftControls ? visibleElements(doc, width, height) : []).map(element => {
     const rect = element.getBoundingClientRect();
     const distance = Math.hypot(rect.left + rect.width / 2 - x, rect.top + rect.height / 2 - y);
     const delay = Math.round(Math.min(1, distance / radius) * 180);

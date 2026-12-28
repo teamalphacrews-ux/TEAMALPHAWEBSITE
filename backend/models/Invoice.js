@@ -75,6 +75,12 @@ const invoiceSchema = new mongoose.Schema(
     taxAmount: { type: Number, default: 0 },
     extraCharges: { type: Number, default: 0 },
     advancePaid: { type: Number, default: 0 },
+    paymentMatches: {
+      type: [new mongoose.Schema({
+        actor: mongoose.Schema.Types.ObjectId, at: Date, editVersion: Number, previousBookingPaise: Number,
+        previousInvoicePaise: Number, confirmedPaise: Number, ledgerAction: String, ledgerId: mongoose.Schema.Types.ObjectId,
+      }, { _id: false })], select: false, default: undefined,
+    },
     testCheckout: { type: testCheckout, select: false, default: undefined },
     notes: String,
     terms: String,
@@ -115,6 +121,7 @@ const invoiceSchema = new mongoose.Schema(
     deliveries: [
       {
         sentAt: Date,
+        editVersion: Number,
         channel: String,
         subject: String,
         state: String,
@@ -140,7 +147,11 @@ invoiceSchema.index(
   },
 );
 invoiceSchema.index({ shareTokenHash: 1 }, { unique: true, sparse: true });
+invoiceSchema.index({ sharedAt: 1, _id: 1 }, { partialFilterExpression: { sharedAt: { $type: 'date' } } });
+invoiceSchema.index({ 'paymentMatches.at': 1, _id: 1 }, { partialFilterExpression: { 'paymentMatches.at': { $type: 'date' } } });
 invoiceSchema.index({ documentNumber: 1 });
+invoiceSchema.index({ leadId: 1 }, { sparse: true });
+invoiceSchema.index({ studioProjectId: 1 }, { sparse: true });
 invoiceSchema.index({ createdAt: -1, _id: -1 });
 invoiceSchema.index({ invoiceDate: -1, _id: 1 });
 module.exports =

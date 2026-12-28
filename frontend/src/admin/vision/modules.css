@@ -10,7 +10,7 @@
     & .settings-symbol, & .ops-metric-icon {
       --ribbon-start: var(--vision-on-blue) !important;
       --ribbon-end: var(--vision-on-blue) !important;
-      background: var(--vision-blue) !important;
+      background: var(--vision-gradient) !important;
       color: var(--vision-on-blue) !important;
       box-shadow: none !important; border: 0 !important; border-radius: 12px !important;
     }
@@ -22,12 +22,8 @@
     }
     & .settings-display-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); }
     & .settings-display-option { border-radius: 15px; color: var(--vision-text); background: var(--vision-field); }
-    & .settings-display-option:has(input:checked) { box-shadow: inset 0 0 0 1px var(--vision-blue); background: var(--vision-selected); }
-    & [data-studio-palette-preview=default] {
-      --palette-accent: #0075ff !important; --palette-on-accent: #fff !important;
-      --palette-gradient: linear-gradient(#0075ff,#0075ff) !important;
-    }
-    & [data-section-selector=pill] > .sx-section-selection { border-radius: 12px; background: var(--vision-blue) !important; box-shadow: none; }
+    & .settings-display-option:has(input:checked) { box-shadow: inset 0 0 0 1px var(--vision-blue); background: var(--vision-wash); }
+    & [data-section-selector=pill] > .sx-section-selection { border-radius: 12px; background: var(--vision-gradient) !important; box-shadow: none; }
     & [data-section-selector=pill]:has(.sx-section-selection:not([hidden])) > button[aria-pressed=true] { color: var(--vision-on-blue) !important; }
     & :is(.settings-display-check,.settings-disclosure-chevron) { color: var(--vision-link); }
     & .calendar-month-grid { border: 0; border-radius: 0; }
@@ -35,10 +31,10 @@
     & .calendar-month-cell[data-selected] { background: color-mix(in srgb,var(--vision-blue) 14%,transparent); }
     & .calendar-month-grid > :nth-child(7n) { border-inline-end: none; }
     & .calendar-date-control { justify-content: center; font-weight: 500; }
-    & .calendar-date-control[aria-pressed=true] > span { background: var(--vision-blue); color: var(--vision-on-blue); }
+    & .calendar-date-control[aria-pressed=true] > span { background: var(--vision-gradient); color: var(--vision-on-blue); }
     & .calendar-weekday { color: var(--vision-text); }
     & :is(.calendar-cell-event,.sx-week-booking) {
-      --event-bg: var(--vision-blue);
+      --event-bg: var(--vision-gradient);
       --event-ink: var(--vision-on-blue);
       background: var(--event-bg); border: none; border-radius: 9px;
       color: var(--event-ink); font-weight: 700;
@@ -64,15 +60,15 @@
       background: none; border: 0; color: inherit; text-align: start; width: 100%; padding: 10px 0;
       display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 14px; align-items: center; cursor: pointer; border-radius: 12px;
     }
-    & .vision-next-events button:hover { background: var(--vision-selected); }
+    & .vision-next-events button:hover { background: var(--vision-wash); }
     & .vision-next-events button > span:first-child {
       width: 44px; height: 44px; display: grid; place-items: center;
-      background: var(--vision-blue); color: var(--vision-on-blue); border-radius: 12px;
+      background: var(--vision-gradient); color: var(--vision-on-blue); border-radius: 12px;
     }
     & .vision-next-events :is(strong,small) { display: block; overflow-wrap: anywhere; }
     & .vision-next-events small { color: var(--vision-muted); margin-top: 4px; font-size: 13px; line-height: 1.5; }
     & .vision-event-chart { display: flex; gap: 1.4%; align-items: end; height: 78px; margin: 8px 0; }
-    & .vision-event-chart span { flex: 1; min-height: 3px; border-radius: 8px 8px 0 0; background: var(--vision-blue); }
+    & .vision-event-chart span { flex: 1; min-height: 3px; border-radius: 8px 8px 0 0; background: var(--vision-gradient); }
   }
 }
 @media screen and (min-width: 1300px) {

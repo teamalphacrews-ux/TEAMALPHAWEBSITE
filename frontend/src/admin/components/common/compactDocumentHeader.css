@@ -261,7 +261,7 @@
         --document-dock-surface: transparent;
       }
       & .document-editor-actions > [data-document-action="share"]:enabled {
-        background: var(--studio-accent);
+        background: var(--studio-signature-gradient, var(--studio-accent));
         color: var(--studio-on-accent);
       }
       & .document-editor-actions :is([data-document-action], .document-actions-menu > button):enabled:is(:active, [aria-expanded="true"]) {

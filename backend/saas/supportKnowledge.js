@@ -120,7 +120,10 @@ function score(entry,terms,context) {
   if(entry.id==='settings' && has('settings') && terms.length<=2)points+=4;
   if(entry.id==='appearance' && has('color') && !has('document','quote','invoice','accent'))points+=5;
   if(entry.id==='client-view' && has('smart') && !has('expired','broken','invalid','denied','cannot'))points+=8;
-  if(entry.id==='whatsapp' && has('whatsapp') && !has('quote'))points+=7;
+  if(entry.id==='whatsapp' && has('whatsapp')) {
+    if (has('automatic','automate','automation','reminder','reminders','receipt','template','stop','delivery')) points+=20;
+    else if (!has('quote')) points+=7;
+  }
   if(entry.id==='team-chat' && has('meeting','conversation','direct') && !has('task','call','client'))points+=8;
   if(entry.id==='new-task' && has('task') && !has('chat','message','teammate','group','team','member') && has('assign','add','create','new'))points+=6;
   if(entry.id==='permissions' && has('missing','hidden','restricted') && has('button','option','page'))points+=7;

@@ -20,6 +20,7 @@ const LuxuryHome = lazy(() => import("./public/LuxuryHome"));
 const Portfolio = lazy(() => import("./public/Portfolio"));
 const StoryPage = lazy(() => import("./public/StoryPage"));
 const Films = lazy(() => import("./public/Films"));
+const StudioEnquiry = lazy(() => import("./public/StudioEnquiry"));
 const Enquiry = lazy(() => import("./public/Enquiry"));
 const StudioPage = lazy(() =>
   import("./public/StudioPages").then((module) => ({
@@ -46,6 +47,7 @@ const PublicNotFound = lazy(() =>
     default: module.PublicNotFound,
   })),
 );
+const CrewBrief = IS_COMMERCIAL_DEPLOYMENT ? lazy(() => import("./pages/CrewBrief")) : null;
 const SharedQuotation = lazy(() => import("./pages/SharedQuotation"));
 const AuthPage = lazy(() => import("./components/AuthPage"));
 const SignupPage = SAAS_RELEASE_ENABLED ? lazy(() => import('./saas/AuthPages').then(module => ({ default: module.SignupPage }))) : null;
@@ -152,6 +154,8 @@ function App() {
       >
         <RoutePresence>
           <StudioRoutes location={location} owner={workspaceOwner}>
+            {IS_COMMERCIAL_DEPLOYMENT && <Route path="/enquiry/:token" element={<StudioEnquiry />} />}
+            {IS_COMMERCIAL_DEPLOYMENT && <Route path="/crew-brief" element={<CrewBrief />} />}
             <Route path="/quote/:token" element={<SharedQuotation />} />
             <Route path="/invoice/:token" element={<PublicInvoice />} />
             <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>

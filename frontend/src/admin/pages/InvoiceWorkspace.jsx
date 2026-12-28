@@ -1090,7 +1090,9 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             checked={draft.paymentReminders}
             onChange={(v) => change("paymentReminders", v)}
             description={
-              context.emailConfigured
+              IS_COMMERCIAL_DEPLOYMENT
+                ? "For unpaid instalments. Email needs a configured sender. WhatsApp also needs an approved template, a linked enquiry and client opt-in."
+                : context.emailConfigured
                 ? "Automatically email reminders for each unpaid scheduled payment."
                 : "Configure studio email to send automatic reminders."
             }

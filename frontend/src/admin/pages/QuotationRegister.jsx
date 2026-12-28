@@ -65,7 +65,8 @@ export default function QuotationRegister({
                   aria-label={'Open quote ' + reference + ' for ' + (quote.clientName || 'client to be confirmed')}>
                   <span>
                     <strong>{quote.clientName || 'Client to be confirmed'}</strong>
-                    {quote.title && <small>{quote.title}</small>}
+                    {status === 'Sent' && quote.changeRequestedRevision && quote.changeRequestedRevision === quote.revision
+                      ? <small>Changes requested · {quote.title}</small> : quote.title && <small>{quote.title}</small>}
                   </span>
                   <ArrowUpRight size={16} aria-hidden="true" />
                 </Link>

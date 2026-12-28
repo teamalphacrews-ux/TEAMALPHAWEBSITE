@@ -9,9 +9,18 @@ const schema = new mongoose.Schema(
     clientLinkOptions: { type: require('./documentLinkOptions'), default: undefined },
     issuer: { type: new mongoose.Schema({ name: String, address: String, email: String, phone: String, website: String, taxId: String, logoUrl: String, paymentInstructions: String, bankDetails: String, upiId: String }, { _id: false }), default: undefined },
     acceptedAt: Date,
+    agreementVersion: Number,
+    plannerSecret: { type: require('./weddingPlanner'), select: false, default: undefined },
     invoiceGeneratedAt: Date,
     acceptedBy: String,
     acceptedNotifiedAt: Date,
+    changeRequestedRevision: Number,
+    changeRequests: {
+      type: [new mongoose.Schema({
+        revision: Number, at: Date, message: { type: String, maxlength: 1200 },
+      }, { _id: false })],
+      default: undefined, select: false,
+    },
     pendingProductionTemplate: { type: require('./productionTemplateSchema'), default: undefined },
     emailConfirmationStatus: {
       type: String,
@@ -103,6 +112,8 @@ schema.index(
     partialFilterExpression: { documentNumber: { $type: "string" } },
   },
 );
+schema.index({ 'pendingProductionTemplate.id': 1 }, { sparse: true });
+schema.index({ sharedAt: 1, _id: 1 }, { partialFilterExpression: { sharedAt: { $type: 'date' } } });
 schema.index(
   { deliveryTasksCreatedAt: 1, _id: 1 },
   { partialFilterExpression: { status: "Accepted", autoCreateDeliveryTasks: true } },

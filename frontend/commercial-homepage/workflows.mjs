@@ -118,14 +118,19 @@ export const workflows = [
   },
 ];
 
+export function workflowFrame(main) {
+  const brand = '<a class="wf-brand" href="/"><img width="36" height="36" alt="" src="/assets/studio-x-os/symbol-color-144-20261108.webp">Studio X OS</a>';
+  return `<header>${brand}<!--appearance--><a class="wf-button" href="/signup">Get started</a></header>
+  ${main}
+  <footer>${brand}<a href="/studio-os/docs">Guides</a><a href="/studio-os/support">Support</a><a href="/studio-os/privacy">Privacy</a><a href="/studio-os/terms">Terms</a></footer>`;
+}
+
 // These public product pages work without a session, the app bundle or JavaScript.
 export function workflowContent(page, escape) {
   const next = workflows.find(item => item.path === page.more);
   const { example } = page;
   const capture = homeImage(page.screen, page.phoneFirst ? 'phone' : 'desktop', 'vision');
-  const brand = '<a class="wf-brand" href="/"><img width="36" height="36" alt="" src="/assets/studio-x-os/symbol-color-144-20261108.webp">Studio X OS</a>';
-  return `<header>${brand}<!--appearance--><a class="wf-button" href="/signup">Get started</a></header>
-  <main>
+  return workflowFrame(`<main>
     <div class="wf-opening">
       <div>
         <nav aria-label="Breadcrumb"><a href="/">Studio X OS</a> / ${escape(page.label)}</nav>
@@ -159,6 +164,5 @@ export function workflowContent(page, escape) {
       </div>
     </section>
     <aside><h2>${escape(page.next)}</h2><a href="${next.path}">${escape(next.label)} →</a></aside>
-  </main>
-  <footer>${brand}<a href="/studio-os/docs">Guides</a><a href="/studio-os/support">Support</a><a href="/studio-os/privacy">Privacy</a><a href="/studio-os/terms">Terms</a></footer>`;
+  </main>`);
 }

@@ -1,0 +1,287 @@
+/* Shared artwork and phone layout. */
+#sx-workspace-shell .sx-phone-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 9px;
+  min-width: 0;
+}
+#sx-workspace-shell :is(.sx-phone-totals, .sx-vision-metrics) > a {
+  min-width: 0;
+  color: var(--desk-ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+#sx-workspace-shell .sx-phone-totals > .sx-glass-metric:not(:has(+ .sx-glass-metric)):first-child,
+#sx-workspace-shell .sx-metric-link:last-child:not(.sx-metric-link + .sx-metric-link) {
+  grid-column: 1 / -1;
+}
+#sx-workspace-shell .sx-glass-metric {
+  --glint: var(--vision-glint, #78acff);
+  --pocket: url('./art/pocket.svg') center / 100% 100% no-repeat;
+  --print: url('./art/portrait.svg');
+  --reflection: radial-gradient(ellipse at 28% 5%, #d163865c, transparent 23%);
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--vision-line);
+  background: linear-gradient(140deg, var(--vision-surface) 20%, var(--vision-field));
+  box-shadow: inset 0 1px 1px #fbfdff24, 0 5px 15px #102f670c;
+  overflow: hidden;
+}
+.sx-glass-metric::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 48% 54% at 21% 86%, color-mix(in srgb, var(--glint) 20%, white) 4%,
+      color-mix(in srgb, var(--glint) 80%, transparent) 24%,
+      color-mix(in srgb, var(--vision-blue) 40%, transparent) 47%, transparent 72%),
+    radial-gradient(ellipse 82% 27% at 53% 95%, color-mix(in srgb, var(--glint) 70%, transparent), transparent 86%);
+}
+#sx-workspace-shell .sx-glass-metric[data-metric=bookedProjects] {
+  --print: url('./art/couple.svg');
+  --reflection: radial-gradient(ellipse at 11% 50%, #badcf797, transparent 29%),
+    radial-gradient(ellipse at 89% 21%, #e080a485, transparent 27%);
+}
+.sx-glass-metric[data-metric=bookedProjects]::before {
+  background:
+    radial-gradient(ellipse 28% 53% at 84% 24%, color-mix(in srgb, var(--glint) 64%, transparent),
+      color-mix(in srgb, var(--vision-blue) 31%, transparent) 30%, transparent 68%),
+    radial-gradient(ellipse 64% 32% at 89% 93%, color-mix(in srgb, var(--vision-blue) 20%, transparent), transparent);
+}
+#sx-workspace-shell .sx-phone-totals .sx-glass-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: clamp(20px, 6.6vw, 30px) clamp(15px, 5.4vw, 24px) clamp(22px, 7.6vw, 36px);
+  border-radius: clamp(40px, 13.3vw, 60px);
+}
+#sx-workspace-shell .sx-phone-totals .sx-glass-metric .sx-metric-label {
+  font-size: clamp(1rem, 4.75vw, 1.375rem);
+  line-height: 1.22;
+  font-weight: 400;
+  letter-spacing: -.02em;
+}
+#sx-workspace-shell .sx-phone-totals .sx-glass-metric .sx-metric-count {
+  color: color-mix(in srgb, var(--desk-ink) 20%, var(--desk-muted));
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.25;
+}
+.sx-folder-art, .sx-metric-art {
+  display: block;
+  position: relative;
+  aspect-ratio: 124 / 100;
+  align-self: center;
+  pointer-events: none;
+}
+.sx-phone-totals .sx-folder-art {
+  width: min(91%, 154px);
+  margin-top: auto;
+  /* Leave room for the print to rise without covering the count. */
+  border-top: clamp(14px, 4vw, 24px) solid transparent;
+  box-sizing: content-box;
+}
+.sx-folder-art > span { position: absolute; display: block; }
+.sx-folder-art > [class^=sx-print] {
+  width: 46%;
+  height: 69%;
+  border-radius: 17% / 14%;
+  box-shadow: inset 0 1px 1px #fff5, 0 3px 8px #06173544;
+  transform-origin: 50% 90%;
+}
+.sx-print-left {
+  left: 11%;
+  top: 12%;
+  background:
+    radial-gradient(ellipse at 58% 21%, #211831 6%, transparent 7%),
+    radial-gradient(ellipse at 57% 45%, #ee6699 0 23%, transparent 25%),
+    linear-gradient(31deg, #003d4e, #519098 53%, #fbffda 90%);
+  transform: rotate(-18deg);
+}
+.sx-print-right {
+  right: 11%;
+  top: 13%;
+  background: linear-gradient(25deg, #003e67 20%, #5b849f 40%, #0b1829 61%, #f8fafb 72%);
+  transform: rotate(20deg);
+}
+[data-metric=bookedProjects] .sx-print-left {
+  background: linear-gradient(164deg, #1b2129 10%, #04060b 12% 23%, #b7d6f3 29%, #122033 38%, #040913);
+}
+[data-metric=bookedProjects] .sx-print-right {
+  background: linear-gradient(142deg, white 20%, #dadbe5 34%, #962354 48%, #ff7cbb 56%, #713050);
+}
+.sx-folder-art .sx-print-centre {
+  left: 32%;
+  top: 0;
+  background: var(--print) center / cover;
+}
+.sx-folder-pocket {
+  inset: 36% 8% 1%;
+  -webkit-mask: var(--pocket);
+  mask: var(--pocket);
+  background: linear-gradient(130deg, #ffffff91, #d5e7ff29 43%, #dceaff87);
+  -webkit-backdrop-filter: blur(7px) saturate(1.26);
+  backdrop-filter: blur(7px) saturate(1.26);
+}
+.sx-folder-pocket::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  -webkit-mask: var(--pocket);
+  mask: var(--pocket);
+  background:
+    var(--reflection),
+    radial-gradient(ellipse 65% 65% at 16% 94%, #d4eaff5c, transparent),
+    linear-gradient(147deg, #0b172979, #050812d4 53%, #304056af);
+}
+:is(.sx-folder-art, .sx-metric-art) .sx-folder-arrow {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: #101828;
+  width: 17%;
+  aspect-ratio: 1;
+  bottom: 8%;
+  right: 14%;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px #0d153333;
+}
+.sx-folder-arrow svg { width: 66%; height: 66%; }
+#sx-workspace-shell .sx-metric-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(42%);
+  align-items: center;
+  gap: 4px 7px;
+  min-height: 44px;
+  padding-inline: 5px;
+  font-size: .8125rem;
+  font-weight: 550;
+  line-height: 1.25;
+}
+.sx-metric-link svg { color: var(--vision-link); }
+.sx-metric-link .sx-metric-count { font-size: 1.125rem; font-weight: 700; }
+.sx-metric-link small { grid-column: 2 / -1; color: var(--vision-danger); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-studio-motion=standard] .sx-glass-metric {
+    transition: transform 200ms ease;
+    &:active { transform: scale(.97); }
+    &::before, & .sx-folder-art > span, & .sx-metric-art > span, & .sx-metric-art::before {
+      transition: transform 380ms cubic-bezier(.18,.78,.21,1);
+    }
+    &:is(:hover, :focus-visible, :active) {
+      &::before { transform: scale(1.15) translateX(4%); }
+      .sx-print-centre { transform: translateY(-14%); }
+      .sx-print-left { transform: translate(-4%, -7%) rotate(-24deg); }
+      .sx-print-right { transform: translate(4%, -7%) rotate(26deg); }
+      .sx-metric-art::before { transform: translate(8%, -9%) rotate(21deg); }
+      .sx-metric-sheet { transform: translate(-3%, -4%) rotate(-5deg); }
+      .sx-folder-arrow { transform: translate(4%, -5%); }
+    }
+  }
+}
+
+/* Desktop keeps totals at the left, with room for the layered art on the right. */
+.sx-vision-metrics {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: clamp(12px, 1.5cqi, var(--desk-card-gap));
+}
+#sx-workspace-shell .sx-vision-metrics > a {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, min(52%, 122px));
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: 0 6px;
+  padding: clamp(18px, 1.8cqi, 26px);
+  border-radius: clamp(30px, 3.2cqi, 46px);
+  background: linear-gradient(130deg, var(--vision-surface), color-mix(in srgb, var(--vision-field) 84%, transparent));
+  box-shadow: inset 0 1px 1px #ffffff35, inset 0 -1px 1px #96b3ec26, 0 6px 20px #0510340a;
+}
+.sx-vision-metrics .sx-metric-label {
+  grid-column: 1 / -1;
+  align-self: start;
+  font-size: clamp(.9375rem, 1.5cqi, 1.1875rem);
+  font-weight: 500;
+  letter-spacing: -.02em;
+  line-height: 1.3;
+  margin-bottom: 8px;
+}
+.sx-vision-metrics .sx-metric-count {
+  grid-column: 1;
+  /* Preserve the illustration space for normal counts and yield it to longer totals. */
+  min-width: min-content;
+  overflow-wrap: normal;
+  font-size: clamp(2rem, 3.4cqi, 2.75rem);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+  font-weight: 600;
+}
+.sx-vision-metrics .sx-metric-count[data-large] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.25rem, 2.1cqi, 1.75rem);
+}
+#sx-workspace-shell .sx-vision-metrics > a:has([data-large]) {
+  grid-template-columns: minmax(0, 1fr) min(38%, 104px);
+}
+.sx-vision-metrics small {
+  grid-column: 1;
+  color: var(--vision-danger);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.sx-vision-metrics :is(.sx-folder-art, .sx-metric-art) {
+  width: 100%;
+  grid-area: 2 / 2 / 4;
+}
+.sx-vision-metrics .sx-glass-metric::before {
+  left: auto;
+  width: min(100%, 340px);
+  background:
+    radial-gradient(ellipse 34% 67% at 78% 87%, color-mix(in srgb, var(--glint) 52%, white), transparent 68%),
+    radial-gradient(ellipse 66% 57% at 88% 93%, color-mix(in srgb, var(--glint) 77%, transparent), transparent 78%);
+}
+.sx-vision-metrics .sx-glass-metric:nth-child(even)::before {
+  background:
+    radial-gradient(ellipse 20% 84% at 90% 38%, color-mix(in srgb, var(--glint) 70%, transparent), transparent 75%),
+    radial-gradient(ellipse 54% 68% at 83% 62%, color-mix(in srgb, var(--glint) 42%, transparent), transparent);
+}
+#sx-workspace-shell .sx-vision-metrics [data-metric=upcomingEvents] { --glint: #42c7d3; }
+#sx-workspace-shell .sx-vision-metrics [data-metric=pendingTasks] { --glint: #a58aff; }
+.sx-metric-art::before, .sx-metric-sheet {
+  content: '';
+  position: absolute;
+  inset: 5% 18% 7%;
+  border-radius: 26%;
+  border: 1px solid #ecf6ff88;
+}
+.sx-metric-art::before {
+  transform: translate(9%, -3%) rotate(14deg);
+  background: linear-gradient(125deg, white, var(--glint) 48%, #4768e5);
+  box-shadow: 0 3px 9px #03082c33;
+}
+.sx-metric-sheet {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 19% 4%, color-mix(in srgb, var(--glint) 86%, white), transparent 65%),
+    linear-gradient(140deg, #06163ac7 35%, #061234ed 75%, #222d55d4);
+  box-shadow: inset 0 1px 2px #fff7, inset 0 -3px 9px #b0d5ff36, 0 3px 8px #071b392b;
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+.sx-metric-sheet svg { width: 52%; height: 52%; color: #fff; }
+@container workdesk (max-width: 870px) {
+  .sx-vision-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
+  .sx-vision-metrics > a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .sx-vision-metrics .sx-metric-label { font-size: 1.0625rem; }
+  .sx-vision-metrics .sx-metric-count:not([data-large]) { font-size: 2.375rem; }
+}
+@container workdesk (max-width: 400px) {
+  .sx-vision-metrics { grid-template-columns: minmax(0, 1fr); }
+}

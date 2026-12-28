@@ -20,6 +20,7 @@ import "./clientDocumentLayout.css";
 import "./ownerQuotePreview.css";
 import "./clientPhoneDocuments.css";
 import "./quotationDocument.css";
+import "./quoteChangeRequest.css";
 import usePhoneDocumentTheme from "./usePhoneDocumentTheme";
 const money = (v) =>
   new Intl.NumberFormat("en-IN", {
@@ -36,6 +37,54 @@ const date = (v) =>
         timeZone: "Asia/Kolkata",
       })
     : "—";
+function QuoteDecision({ quote, token, preview, busy, accept, onRequested }) {
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async event => {
+    event.preventDefault();
+    if (sending || !message.trim()) return;
+    setSending(true);
+    setError('');
+    try {
+      await axios.post(API_BASE_URL + '/api/quotes/' + token + '/request-changes',
+        { revision: quote.revision, message: message.trim() });
+      setEditing(false);
+      setMessage('');
+      onRequested();
+    } catch (err) {
+      setError(err.response?.data?.error || 'We could not confirm your request. Try sending the same note again.');
+    } finally {
+      setSending(false);
+    }
+  };
+  if (editing) return <form className="sq-change-form" onSubmit={submit}>
+    <label htmlFor="quote-request-note">What would you like to change?</label>
+    <p id="quote-request-hint">Include all changes in one note for this version. Sending it leaves the price and terms unchanged.</p>
+    <textarea autoFocus id="quote-request-note" aria-describedby="quote-request-hint" required
+      placeholder="For example, could you add one more hour of coverage?" rows={4} maxLength={1200}
+      disabled={sending} value={message} onChange={event => setMessage(event.target.value)} />
+    <small>{message.length} / 1,200</small>
+    {error && <p role="alert">{error}</p>}
+    <div>
+      <button type="button" disabled={sending} onClick={() => { setEditing(false); setError(''); }}>Cancel</button>
+      <button type="submit" disabled={sending || !message.trim()}>{sending ? 'Sending…' : 'Send request'}</button>
+    </div>
+  </form>;
+  return <div className="sq-accept">
+    {quote.changeRequested && !preview ? <p role="status" className="sq-change-received">
+      <strong>Change request sent</strong>
+      Your studio has your note. Accepting now confirms the current quote without the requested changes.
+    </p> : <p>By selecting Accept Quote, you agree to the services, total and terms above.</p>}
+    <button type="button" disabled={preview || busy} onClick={accept}>
+      {busy ? 'RECORDING ACCEPTANCE…' : 'ACCEPT QUOTE'}
+    </button>
+    {!preview && quote.canRequestChanges && !quote.changeRequested &&
+      <button type="button" className="sq-change-open" disabled={busy} onClick={() => setEditing(true)}>Request changes</button>}
+  </div>;
+}
+
 export default function SharedQuotation() {
   const { state } = useLocation();
   const { token, id } = useParams(),
@@ -321,15 +370,8 @@ export default function SharedQuotation() {
                   updated quote.
                 </p>
               ) : (
-                <div className="sq-accept">
-                  <p>
-                    By selecting Accept Quote, you agree to the services, total
-                    and terms above.
-                  </p>
-                  <button disabled={preview || busy} onClick={accept}>
-                    {busy ? "RECORDING ACCEPTANCE…" : "ACCEPT QUOTE"}
-                  </button>
-                </div>
+                <QuoteDecision key={key} quote={quote} token={token} preview={preview} busy={busy} accept={accept}
+                  onRequested={() => setData(current => current?.requestKey === key ? { ...current, changeRequested: true } : current)} />
               )}
             </section>
           </DocumentBody>

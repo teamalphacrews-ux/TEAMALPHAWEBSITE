@@ -5,6 +5,7 @@ import { studioText } from '../../../utils/studioTranslations';
 import { OperationsModal } from '../operations/OperationsUI';
 import StudioButton from './StudioButton';
 import StudioAppIcon from './StudioAppIcon';
+import StudioIcon from './StudioIcon';
 import { useStudioPreferences } from './StudioPreferences';
 import { workspaceIconTones } from './workspaceNavigation';
 import { useOrderDrag } from './useOrderDrag';
@@ -69,7 +70,10 @@ function SidebarOrderDialog({ sections, sidebarSections, mobile, onClose }) {
     <div className="sx-sidebar-order-editor">
       <label className="sx-order-section">
         <span>Section</span>
-        <span className="sx-order-value" aria-hidden="true"><SectionIcon size={17} /><b>{section.label}</b><ChevronDown size={16} /></span>
+        <span className="sx-order-value" aria-hidden="true">
+          {mobile ? <StudioIcon icon={SectionIcon} size={17} decorative /> : <SectionIcon size={17} />}
+          <b>{section.label}</b><ChevronDown size={16} />
+        </span>
         <select aria-label="Section" value={section.id} onChange={event => choose(event.target.value, mode)}>
           {sections.map(group => <option key={group.id} value={group.id}>{group.label}</option>)}
         </select>
@@ -98,7 +102,8 @@ function SidebarOrderDialog({ sections, sidebarSections, mobile, onClose }) {
                 event.preventDefault();
                 move(item, index + (event.key === 'ArrowUp' ? -1 : 1), event.currentTarget);
               }}>
-              <StudioAppIcon icon={item.icon} tone={workspaceIconTones[item.path] || groupTones[item.id]} size={32} />
+              {mobile ? <StudioIcon icon={item.icon} size={20} decorative /> :
+                <StudioAppIcon icon={item.icon} tone={workspaceIconTones[item.path] || groupTones[item.id]} size={32} />}
               <span dir="auto" className="sx-order-name">{name}</span>
               {movable && <span className="sx-order-grip" aria-hidden="true"
                 onPointerDown={event => drag.start(event, index, (to, button) => move(item, to, button))}>

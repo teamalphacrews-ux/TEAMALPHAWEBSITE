@@ -433,7 +433,7 @@ html[data-studio-design=vision] .tc-call {
 }
 html[data-studio-design=vision] .tc-call-type button[aria-pressed=true] {
   color: var(--vision-on-blue);
-  background: var(--vision-blue);
+  background: var(--vision-gradient);
   box-shadow: none;
 }
 html[data-studio-design=vision] .tc-call-type button[aria-pressed=true] svg { color: inherit; }

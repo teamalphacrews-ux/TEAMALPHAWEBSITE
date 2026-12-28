@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
@@ -18,7 +18,26 @@ const minuteOnDay = (value, day, timezone, end = false) => {
   return Number.isFinite(clock[0]) ? clock[0] * 60 + clock[1] : end ? 1440 : 0;
 };
 
-export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', preferences = {}, refreshKey = 0, remove, calendarResult, retryCalendar, compact = false }) {
+function ScheduleWeek({ day, today, date, timezone, events, select }) {
+  // Use calendar keys in the studio's zone, even across midnight or a DST change.
+  const monday = shiftDayKey(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  const week = useMemo(() => Array.from({ length: 7 }, (_, index) => {
+    const key = shiftDayKey(monday, index);
+    return { key, busy: events?.some(event => eventOnStudioDay(event, key, timezone)) };
+  }), [monday, events, timezone]);
+
+  return <div className="sx-schedule-week" role="group" aria-label="Schedule dates">
+    {week.map(({ key, busy }) => <button key={key} type="button"
+      aria-pressed={day === key} aria-current={key === today ? 'date' : undefined}
+      aria-label={date(key, { weekday: 'long', day: 'numeric', month: 'long' }) + (busy ? ', events scheduled' : '')}
+      data-has-events={busy || undefined} onClick={() => select(key === today ? null : key)}>
+      <span>{date(key, { weekday: 'short' })}</span>
+      <time dateTime={key}>{date(key, { day: 'numeric' })}</time>
+    </button>)}
+  </div>;
+}
+
+export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', preferences = {}, refreshKey = 0, remove, calendarResult, retryCalendar, phone = false, compact = false }) {
   const { token } = useAuth();
   const headingId = useId();
   const [localResult, setResult] = useState({ events: null, error: false });
@@ -82,9 +101,9 @@ export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', prefere
   return <section className="overview-day-schedule" aria-labelledby={headingId} data-overview-card="upcomingSchedule">
     {remove}
     <div className="overview-day-top">
-      {compact ? <div className="overview-day-heading">
+      {compact || phone ? <div className="overview-day-heading">
         <h2 id={headingId}>Schedule</h2>
-        <p className="overview-day-date"><time dateTime={day}>{label}</time> · {timezone}</p>
+        <p className="overview-day-date" aria-live="polite"><time dateTime={day}>{label}</time> · {timezone}</p>
       </div> : <h2 id={headingId}>{label}</h2>}
       <div className="overview-day-navigation" aria-label="Choose schedule day">
         <button type="button" className="overview-day-today" onClick={() => setSelectedDay(null)} disabled={day === today}>Today</button>
@@ -92,13 +111,15 @@ export default function OverviewDaySchedule({ timezone = 'Asia/Kolkata', prefere
         <button type="button" onClick={() => setSelectedDay(shiftDayKey(day, 1))} aria-label="Next schedule day"><ChevronRight size={14} /></button>
       </div>
     </div>
-    {!compact && <p className="overview-day-zone">Your day, in focus <span>· {timezone}</span></p>}
-    <div className="overview-day-scene">
+    {phone && <ScheduleWeek day={day} today={today} date={date} timezone={timezone}
+      events={result.error ? null : result.events} select={setSelectedDay} />}
+    {!compact && !phone && <p className="overview-day-zone">Your day, in focus <span>· {timezone}</span></p>}
+    <div key={day} className="overview-day-scene">
       <div className="overview-day-landscape" aria-hidden="true"><i /><i /><i /></div>
       {result.error ? <div className="overview-day-empty" role="alert"><CalendarDays size={23} /><strong>Calendar unavailable</strong><span>Your schedule couldn’t be loaded.</span><button type="button" onClick={retryCalendar || (() => setRetry(value => value + 1))}><RefreshCw size={13} /> Try again</button></div>
         : result.events === null ? <div className="overview-day-empty" role="status"><CalendarDays size={23} /><span>Loading your schedule…</span></div>
           : !events.length ? <div className="overview-day-empty"><CalendarDays size={23} /><strong>A little breathing room.</strong><span>No events scheduled for {day === today ? 'today' : 'this day'}.</span></div>
-            : compact ? <ul className="overview-day-agenda" aria-label={`Schedule for ${label}`}>
+            : compact || phone ? <ul className="overview-day-agenda" aria-label={`Schedule for ${label}`}>
               {shown.map((event, index) => <li key={event._id || `${event.start}-${index}`}>
                 <Link to={recordDestination('event', String(event._id || ''))}>
                   <span>

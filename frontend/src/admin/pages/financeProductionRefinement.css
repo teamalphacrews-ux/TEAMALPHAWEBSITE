@@ -56,7 +56,7 @@
 .studio-app.studio-app.studio-app .production-workspace-refined .ops-focus-card h2 { margin:0 0 6px; font-size:20px; letter-spacing:-.02em; }
 .studio-app.studio-app.studio-app .production-workspace-refined .ops-next-task { min-height:70px; padding:14px 0; gap:12px; }
 .studio-app.studio-app.studio-app .production-workspace-refined .ops-next-task strong { font-size:13px; line-height:1.45; }
-.studio-app.studio-app.studio-app .production-workspace-refined .ops-progress-track > span { transition:width 220ms ease; background:var(--studio-control-accent); }
+.studio-app.studio-app.studio-app .production-workspace-refined .ops-progress-track > span { transition:width 220ms ease; background:var(--palette-gradient, var(--studio-control-accent)); }
 .studio-app.studio-app.studio-app .production-task-editor :is(.studio-input,.studio-select-native,.studio-select-trigger) { box-sizing:border-box; min-height:44px; width:100%; min-width:0; border-radius:12px; font-size:14px; }
 .studio-app.studio-app.studio-app .production-task-editor .studio-form-grid { gap:16px; align-items:start; }
 .studio-app.studio-app.studio-app .production-task-editor .studio-field { min-width:0; gap:8px; }

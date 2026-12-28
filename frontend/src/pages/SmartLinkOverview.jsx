@@ -38,11 +38,12 @@ function PaymentProgress({ invoice }) {
   );
 }
 
-function NextAction({ quote, summary, openSection, money, paymentAction, onPay, error }) {
+function NextAction({ agreement, quote, summary, openSection, money, paymentAction, onPay, error }) {
   const { quotation, payments, invoice, production } = summary;
   const expired = quotation.status === 'Expired';
   const accepted = quotation.status === 'Accepted';
-  const payable = payments.available && payments.balance > 0;
+  const signing = agreement?.status === 'Pending';
+  const payable = !signing && payments.available && payments.balance > 0;
   const next = payments.next;
   const showDelivery = production.published > 0;
   const underway = production.progressVisible && production.state === 'in_progress';
@@ -56,6 +57,12 @@ function NextAction({ quote, summary, openSection, money, paymentAction, onPay, 
       title: hasTotal ? money(quotation.total, quotation.currency) : 'Your proposal',
       detail: expired ? 'Ask your studio for a new quotation.' : validity ? 'Valid until ' + date(validity) : 'Review the services and pricing from your studio.',
       button: expired ? 'View quotation' : 'Review quotation', section: 'quotation',
+    };
+  } else if (signing) {
+    action = {
+      Icon: FileText, label: 'Your contract', title: 'Ready to sign',
+      detail: 'Review the terms and confirm with a code sent to your email.',
+      button: 'Review contract', section: 'contract',
     };
   } else if (payable) {
     action = {
@@ -92,7 +99,7 @@ function NextAction({ quote, summary, openSection, money, paymentAction, onPay, 
       <div className="sl-amount">
         <div>
           <h2 id="sl-action-title">{action.title}</h2>
-          <p className={next?.state === 'Overdue' ? 'sl-overdue' : undefined}>
+          <p className={payable && next?.state === 'Overdue' ? 'sl-overdue' : undefined}>
             {((payable && next?.dueDate) || (!accepted && validity && !expired)) && <CalendarDays size={15} aria-hidden="true" />}
             {action.detail}
           </p>

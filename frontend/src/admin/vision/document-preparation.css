@@ -35,9 +35,6 @@
       & .document-editor-actions .studio-button[data-variant=primary] {
         text-transform: none;
         font-size: var(--document-copy-size) !important;
-        &:enabled {
-          background: color-mix(in srgb, var(--vision-blue) 91%, black) !important;
-        }
       }
 
       /* Keep the editor and the summary on the same baseline. The quote scrolls
@@ -198,7 +195,7 @@
           cursor: inherit;
         }
         & .quote-deliverables-options input[type=checkbox]:checked {
-          background: var(--vision-blue);
+          background: var(--vision-gradient);
           border-color: var(--vision-blue);
         }
         & .quote-deliverables-options input[type=checkbox]:checked::after {

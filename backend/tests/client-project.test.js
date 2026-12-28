@@ -489,3 +489,49 @@ test("support inbox includes older active clients and summarizes messages withou
   assert.ok(pipeline.some((step) => step.$group));
   assert.ok(!pipeline.some((step) => step.$limit));
 });
+
+test('album feedback stays in the accepted project and cannot apply to an outdated or hidden layout', async t => {
+  const album = {
+    _id: pid, lead: lid, clientVisible: true, deliveryType: 'Album', clientTitle: 'Wedding album',
+    productionStage: 'Ready', deliveryUrl: 'https://photos.example.test/proof-one',
+    updatedAt: new Date('2026-12-28T14:12:00Z'),
+  };
+  t.mock.method(Invoice, 'findOne', async () => ({ ...invoice, documentStatus: 'Sent' }));
+  t.mock.method(StudioConfig, 'findOne', async () => ({}));
+  t.mock.method(Lead, 'findById', async () => ({ _id: lid, studioProjectId: pid }));
+  t.mock.method(Task, 'find', () => ({ populate() { return this; }, sort: async () => [album] }));
+  const sent = [];
+  t.mock.method(ProjectMessage, 'find', filter => {
+    assert.equal(filter.quotation, qid);
+    return { select() { return this; }, sort() { return this; }, lean: async () => [...sent].reverse() };
+  });
+  t.mock.method(ProjectMessage, 'findOne', async key => sent.find(row => row.requestId === key.requestId));
+  t.mock.method(ProjectMessage, 'countDocuments', async () => 0);
+  t.mock.method(ProjectMessage, 'create', async row => { sent.push(row); return row; });
+  t.mock.method(Notification, 'create', async () => ({}));
+  const getTask = async () => (await projectView(quote)).production.deliveries[0];
+  const version = (await getTask()).reviewVersion;
+  assert.match(version, /^[a-f0-9]{64}$/);
+  const request = { requestId: 'fictional-id', albumReview: { version, decision: 'changes', notes: 'Swap pages 8 and 9.' } };
+  const respond = () => saveMessage(quote, 'client', request);
+  await assert.rejects(saveMessage({ ...quote, clientLinkOptions: { allowChat: false } }, 'client', request), { status: 403 });
+  await assert.rejects(saveMessage({ ...quote, clientLinkOptions: { showDeliverables: false } }, 'client', request), { status: 409 });
+  const reply = await respond();
+  assert.match(reply.text, /Swap pages 8 and 9/);
+  assert.doesNotMatch(reply.text, /https:/);
+  await respond();
+  assert.equal(sent.length, 1);
+  assert.equal((await getTask()).feedback.decision, 'changes');
+  request.albumReview.decision = 'approve';
+  request.albumReview.notes = '';
+  await assert.rejects(respond(), { status: 409 });
+  request.requestId = 'fictional-approve';
+  await respond();
+  assert.equal((await getTask()).feedback.decision, 'approve');
+  album.deliveryUrl = 'https://photos.example.test/proof-two';
+  assert.equal((await getTask()).feedback, undefined);
+  await assert.rejects(respond(), { status: 409 });
+  album.clientVisible = false;
+  await assert.rejects(respond(), { status: 409 });
+  assert.equal(sent.length, 2);
+});

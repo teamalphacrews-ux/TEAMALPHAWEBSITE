@@ -8,7 +8,6 @@ import { useEffect, useState, useRef } from "react";
 import {
   Plus,
   FileText,
-  ArrowUpRight,
   Wallet,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -31,7 +30,9 @@ import FinanceAnalysis from "../components/finance/FinanceAnalysis";
 import ExpenseBreakdown from "../components/finance/ExpenseBreakdown";
 import { bookingCollections } from "../components/operations/insightData";
 import API from '../../utils/apiConfig';
-import { BookingPaymentDialog, FinanceEntryDialog, RemoveExpenseDialog } from '../components/finance/FinanceDialogs';
+import CrewPayments from '../components/finance/CrewPayments';
+import PaymentChecks from '../components/finance/PaymentChecks';
+import { BookingPaymentDialog, FinanceEntryDialog, RemoveExpenseDialog, MatchPaymentDialog } from '../components/finance/FinanceDialogs';
 import {useAuth} from '../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import { hasFeature } from '../../saas/planAccess';
@@ -57,6 +58,8 @@ function FinanceWorkspace({ user, token }) {
   const canViewBookings = hasModuleAccess(user, 'enquiries');
   const canViewInvoices = hasModuleAccess(user, 'invoices');
   const canReadProjects = hasModuleAccess(user, 'projects');
+  const canViewCrew = canReadProjects && hasModuleAccess(user, 'crew') && hasModuleAccess(user, 'calendar') &&
+    hasFeature(user?.workspace, 'crew');
   const canEditFinance = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'finance');
   const canRecordBookings = canViewBookings && canEditFinance;
   const canEditInvoices = canViewInvoices && (!IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'invoices'));
@@ -94,13 +97,25 @@ function FinanceWorkspace({ user, token }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, []);
   const financeSource = useWorkspaceData(['/api/studio/finance']);
-  const invoicesSource = useWorkspaceData([canViewInvoices ? '/api/invoices' : null]);
+
   const projectSource = useWorkspaceData([canEditFinance && canReadProjects ? '/api/studio-projects' : null]);
-  const { leads = emptyFinanceRows, entries = emptyFinanceRows } = financeSource.data[0] || {};
-  const [invoices = emptyFinanceRows] = invoicesSource.data;
+  const { leads = emptyFinanceRows, entries = emptyFinanceRows, invoices = emptyFinanceRows,
+    matches = emptyFinanceRows } = financeSource.data[0] || {};
   const [projects = emptyFinanceRows] = projectSource.data;
-  const registerSource = tab === 'due' || tab === 'invoices' ? invoicesSource : financeSource;
-  const { loading, error, reload } = registerSource;
+  const { loading, error, reload } = financeSource;
+  const canMatch = canRecordBookings && canEditInvoices;
+  const byBooking = new Map(), byInvoice = new Map();
+  for (const row of matches) {
+    if (row.issue) continue;
+    byBooking.set(row.bookingId, row);
+    byInvoice.set(row.invoiceId, row);
+  }
+  const [match, setMatch] = useState(null);
+  const review = row => {
+    if (!canMatch) return;
+    setMatch(row);
+    setSaveError('');
+  };
   const collections = bookingCollections(leads);
   const [entry, setEntry] = useState(undefined),
     [form, setForm] = useState({}),
@@ -115,9 +130,9 @@ function FinanceWorkspace({ user, token }) {
     (row) => row.type === "expense" && row.status === "Paid",
   );
   const sum = (rows, key) =>
-    rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
+    rows.reduce((total, row) => total + Math.round((Number(row[key]) || 0) * 100), 0) / 100;
   const invoiceBalance = invoiceOutstandingBalance;
-  const openEntry = (row) => {
+  const openEntry = (row, projectId = "") => {
     if (!canEditFinance) return;
     setReceiptFile(null);
     setEntry(row || null);
@@ -134,7 +149,7 @@ function FinanceWorkspace({ user, token }) {
           }
         : {
             title: "",
-            studioProjectId:"",
+            studioProjectId:projectId,
             amount: "",
             category: "Operational",
             date: studioDayKey(now, timezone),
@@ -189,10 +204,32 @@ function FinanceWorkspace({ user, token }) {
       else{const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
     }catch(err){toast.error(err.message);}finally{setOpeningReceipt('');}
   };
+  const matchPayment = async payload => {
+    if (!canMatch || !match || saveLock.current) return;
+    saveLock.current = true;
+    setBusy(true);
+    setSaveError('');
+    try {
+      const result = await workspaceRequest('post', '/api/studio/booking-payments/' + match.bookingId + '/reconcile', payload);
+      if (result?.paidPaise !== payload.paidPaise) throw new Error('Unconfirmed payment');
+      setMatch(null);
+      toast.success(payload.ledger === 'skip' ? 'Booking and invoice matched' : 'Booking, invoice and ledger updated');
+      await reload();
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setMatch(null);
+        toast.error(recordError(err));
+        await reload();
+      } else setSaveError(recordError(err));
+    } finally {
+      saveLock.current = false;
+      setBusy(false);
+    }
+  };
   const openPayment = row => {
     if (!canRecordBookings) return;
     setPayment(row);
-    setForm({ paymentStatus: row.paymentStatus, totalAmount: row.totalAmount, depositAmount: row.depositAmount });
+    setForm({ totalAmount: row.totalAmount, depositAmount: row.paymentStatus === "Paid" ? row.totalAmount : row.depositAmount });
     setSaveError('');
   };
   const savePayment = async (event) => {
@@ -210,7 +247,8 @@ function FinanceWorkspace({ user, token }) {
         "patch",
         "/api/studio/booking-payments/" + payment._id,
         {
-          paymentStatus: form.paymentStatus,
+          paymentStatus: !depositAmount ? 'Unpaid' : depositAmount === totalAmount ? 'Paid' : 'Deposit Paid',
+          updatedAt: payment.updatedAt,
           totalAmount,
           depositAmount,
         },
@@ -251,8 +289,8 @@ function FinanceWorkspace({ user, token }) {
     invoiceStatusLock.current = true;
     setUpdatingInvoice(row._id);
     try {
-      await workspaceRequest("put", "/api/invoices/" + row._id, { status });
-      invoicesSource.reload();
+      await workspaceRequest("put", "/api/invoices/" + row._id, { status, editVersion: row.editVersion });
+      reload();
       toast.success("Invoice status updated");
     } catch (err) {
       toast.error(recordError(err));
@@ -295,17 +333,17 @@ function FinanceWorkspace({ user, token }) {
       <div className="finance-account-summary">
         <FinanceAccountSummary collections={collections} expenseTotal={expenseTotal} dueTotal={dueTotal}
           canViewBookings={canViewBookings} canViewInvoices={canViewInvoices} loading={financeLoading} unavailable={financeUnavailable}
-          invoicesLoading={invoicesSource.loading && !invoicesSource.data.length}
-          invoicesUnavailable={Boolean(invoicesSource.error && !invoicesSource.data.length)} />
+          invoicesLoading={financeLoading} invoicesUnavailable={financeUnavailable} />
         {IS_COMMERCIAL_DEPLOYMENT && monthlyEnabled && <AccountCashFlow entries={entries} timezone={timezone} now={now}
           loading={financeLoading} unavailable={financeUnavailable} />}
       </div>
-      {registerSource !== invoicesSource && canViewInvoices && invoicesSource.error && (
-        <WorkspaceError error="Invoice balances could not be loaded." retry={invoicesSource.reload} />
-      )}
-      {registerSource !== financeSource && financeSource.error && (
-        <WorkspaceError error="Booking and ledger figures could not be loaded." retry={financeSource.reload} />
-      )}
+      {canViewBookings && canViewInvoices && !error && matches.length > 0 && <PaymentChecks
+        matches={matches} onOpen={canMatch ? review : null} invoiceState={invoiceFinanceState}
+        onExpense={canEditFinance && canReadProjects ? projectId => openEntry(null, projectId) : null}
+        query={tab === 'bookings' || tab === 'invoices' ? query : ''} />}
+      {canViewCrew && !error && !financeLoading && <CrewPayments entries={entries} projects={projects}
+        projectSource={projectSource} canEdit={canEditFinance} recordDate={recordDate}
+        today={studioDayKey(now, timezone)} reload={reload} />}
       <nav className="finance-view-navigation" aria-label="View finance records">
         {financeViews.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => { if (key !== tab) changeView(key); }}>
           {label}
@@ -329,7 +367,7 @@ function FinanceWorkspace({ user, token }) {
             {query.trim() && <StudioButton type="button" variant="ghost" onClick={() => setQuery('')}>Clear search</StudioButton>}
           </div>}
           <WorkspaceError error={error} retry={reload} />
-          {loading && !registerSource.data.length ? <WorkspaceEmpty loading /> : error && !registerSource.data.length ? null
+          {loading && !financeSource.data.length ? <WorkspaceEmpty loading /> : error && !financeSource.data.length ? null
             : tab === 'due' ? <DuePayments rows={dueRows} query={query} timezone={timezone} invoiceLinkState={invoiceFinanceState} onClearSearch={() => setQuery('')} />
             : !visible.length ? (
               <WorkspaceEmpty title={term ? 'No matching financial records' : ledgerType !== 'all' ? 'No ' + (ledgerType === 'income' ? 'income entries' : 'expenses') : viewContent.empty}
@@ -338,7 +376,8 @@ function FinanceWorkspace({ user, token }) {
             <FinanceRecords tab={tab} rows={visible} recordDate={recordDate} invoiceBalance={invoiceBalance}
               invoiceFinanceState={invoiceFinanceState} canWriteBookings={canRecordBookings} canWriteInvoices={canEditInvoices}
               canWriteLedger={canEditFinance} canDeleteLedger={canDeleteExpenses} openingReceipt={openingReceipt} updatingInvoice={updatingInvoice}
-              onRecordPayment={openPayment} onInvoiceStatus={invoiceStatus} onEditLedger={openEntry} onViewReceipt={viewReceipt}
+              onRecordPayment={openPayment} onInvoiceStatus={invoiceStatus}
+              paymentMatches={tab === 'bookings' ? byBooking : byInvoice} onMatch={canMatch ? review : null} onEditLedger={openEntry} onViewReceipt={viewReceipt}
               onRemoveLedger={row => { setDeleting(row); setSaveError(''); }} />
           )}
         </section>
@@ -358,7 +397,7 @@ function FinanceWorkspace({ user, token }) {
       )}
       <details className="finance-balance-explainer">
         <summary><Wallet size={16} aria-hidden="true" />How balances work</summary>
-        <p>Booking payments, invoice balances, and cash ledger entries are recorded separately. Recording a booking payment updates the enquiry. Add a ledger entry to include it in cash flow.</p>
+        <p>Booking payments and invoice receipts can refer to the same transfer. Use Payment checks for a linked booking and invoice to confirm one cumulative amount. Only received ledger income counts towards cash flow. Match an existing receipt before adding new income.</p>
       </details>
       {entry !== undefined && (
         <FinanceEntryDialog entry={entry} form={form} onChange={change} projects={projects} canReadProjects={canReadProjects} projectLookup={projectSource}
@@ -366,6 +405,8 @@ function FinanceWorkspace({ user, token }) {
           file={receiptFile} onFileChange={setReceiptFile} busy={busy} error={saveError} onClose={closeEntry} onSubmit={saveEntry}
         />
       )}
+      {match && <MatchPaymentDialog row={match} entries={entries} today={studioDayKey(now, timezone)}
+        busy={busy} error={saveError} onClose={() => setMatch(null)} onSave={matchPayment} />}
       {payment && <BookingPaymentDialog payment={payment} form={form} onChange={change}
         busy={busy} error={saveError} onClose={() => setPayment(null)} onSubmit={savePayment} />}
       {deleting && <RemoveExpenseDialog entry={deleting} busy={busy} error={saveError}

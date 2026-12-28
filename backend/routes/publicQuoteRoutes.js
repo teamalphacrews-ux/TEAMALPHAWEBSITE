@@ -31,6 +31,13 @@ const wrap = (fn) => async (req, res) => {
   }
 };
 const validToken = (t) => require("../saas/publicTokens").isShareToken(t);
+router.post('/:token/request-changes', wrap(async (req, res) => {
+  if (!req.is('application/json') || Number(req.get('content-length')) > 16384)
+    return res.status(400).json({ error: 'Send a short description of the requested changes.' });
+  const { status, error } = await require('../services/quoteChangeRequests').requestChanges(req.params.token, req.body);
+  if (status === 429) res.set('Retry-After', '60');
+  res.status(status).json(error ? { error } : { changeRequested: true });
+}));
 async function find(token) {
   const quote = validToken(token)
     ? Quotation.findOne({
@@ -44,6 +51,8 @@ async function find(token) {
 async function ensureInvoice(q) {
   const studio = await StudioConfig.findOne({ key: 'studio' }) || {};
   const values = invoiceFromQuote(q, studio);
+  if (!values.clientPhone && q.lead && require('../saas/tenantContext').currentWorkspace())
+    values.clientPhone = await require('../services/clientDispatch').invoicePhone(q);
   return require('../services/documentNumbering').persistNumberedInvoice({
     invoiceId: q.invoiceId,
     studio,
@@ -159,6 +168,7 @@ router.post(
             );
             await Invoice.create([{
               ...invoiceFromQuote(accepted, studio), _id: accepted.invoiceId, documentNumber,
+              clientPhone: accepted.clientPhone || await require('../services/clientDispatch').invoicePhone(accepted, session),
             }], { session });
             return Quotation.findOneAndUpdate(
               { _id: accepted._id }, { $set: { invoiceGeneratedAt: new Date() } }, { new: true, session },

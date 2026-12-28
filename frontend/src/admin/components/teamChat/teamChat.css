@@ -67,7 +67,7 @@ html[data-studio-appearance=dark] .tc-shell {
 .tc-shell .tc-call-shortcuts #tc-call-buttons .tc-icon { background: transparent; }
 .tc-shell .tc-call-shortcuts #tc-call-buttons .tc-icon:is(:hover, :focus-visible) {
   color: var(--studio-on-accent);
-  background: var(--studio-accent);
+  background: var(--studio-signature-gradient, var(--studio-accent));
 }
 .tc-heading .tc-icon[aria-expanded=true] { background: var(--tc-well); color: var(--desk-ink); }
 .tc-history { display: flex; justify-content: space-between; background: var(--tc-tint); padding-inline: 6px; }
@@ -130,7 +130,7 @@ html[data-studio-appearance=dark] .tc-shell {
   min-width: 18px;
   padding-inline: 3px;
   color: var(--studio-on-accent);
-  background: var(--studio-accent);
+  background: var(--studio-signature-gradient, var(--studio-accent));
   border-radius: 12px;
 }
 .tc-tabs button {
@@ -219,7 +219,7 @@ html[data-studio-appearance=dark] .tc-shell {
   color: var(--desk-ink);
   font-weight: 600;
 }
-.tc-unread { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--studio-accent); margin-left: auto; }
+.tc-unread { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--studio-signature-gradient, var(--studio-accent)); margin-left: auto; }
 .tc-room:has(.tc-unread) { font-weight: 650; }
 /* Keep names, reply references and initials in sync, including in portalled menus. */
 :is(.tc-face, .tc-entry, .tc-body blockquote, .tc-reply) {
@@ -646,7 +646,7 @@ html[data-studio-appearance=dark] :where(.tc-entry[data-group=true][data-own=fal
   }
   html[data-studio-design=vision] .tc-shell .tc-tabs button[aria-pressed=true],
   html[data-studio-design=vision] .tc-shell .tc-room[aria-current] .tc-symbol {
-    background: var(--vision-blue);
+    background: var(--vision-gradient);
     color: var(--vision-on-blue);
     box-shadow: none;
   }

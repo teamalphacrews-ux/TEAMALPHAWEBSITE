@@ -26,16 +26,17 @@ const workflowStyles = async () => (await Promise.all([
   load('./workflows.css'), load('../src/saas/visionWebsite.css'), load('../src/saas/visionAppearance.css'),
 ])).join('\n');
 
-const workflowDocument = (shell, route, css, markup, src) => applyStudioSearchHead(staticShell(shell, src), route)
+const workflowDocument = (shell, route, css, markup, src, calculatorScript) => applyStudioSearchHead(staticShell(shell, src), route)
   .replace('<body>', '<body data-vision-public="workflow">')
   .replace('</head>', () => '<style>' + css + '</style></head>')
+  .replace('</body>', () => calculatorScript ? `<script type="module" src="${calculatorScript}"></script></body>` : '</body>')
   .replace('<div id="root"></div>', () => markup);
 
 // Commercial pages have public HTML. The private fallback loads the existing app.
 export function commercialHomepage() {
   let commercial = false;
   let building = false;
-  let showroomEntry, guideEntry, helpEntry;
+  let showroomEntry, guideEntry, helpEntry, calculatorEntry;
   const showroomSource = '/src/saas/productHomepageIslands.jsx';
   return {
     name: 'commercial-homepage',
@@ -55,7 +56,9 @@ export function commercialHomepage() {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         try {
           const markup = route.content.replace('<!--appearance-->', await workflowAppearance(server));
-          res.end(workflowDocument(shell, route, css, markup, '/commercial-homepage/appearance.js'));
+          const styles = route.calculator ? css + await load('./pricing.css') : css;
+          res.end(workflowDocument(shell, route, styles, markup, '/commercial-homepage/appearance.js',
+            route.calculator ? '/commercial-homepage/pricing.js' : undefined));
         } catch (error) { next(error); }
       });
     },
@@ -66,6 +69,11 @@ export function commercialHomepage() {
     },
     buildStart() {
       if (commercial && building) {
+        calculatorEntry = this.emitFile({
+          type: 'chunk',
+          id: fileURLToPath(new URL('./pricing.js', import.meta.url)),
+          name: 'photography-pricing',
+        });
         showroomEntry = this.emitFile({
           type: 'chunk',
           id: fileURLToPath(new URL('..' + showroomSource, import.meta.url)),
@@ -161,7 +169,9 @@ export function commercialHomepage() {
         for (const route of routes) {
           const file = (route.servedAt ?? route.path).slice(1) + '/index.html';
           if (route.template === 'workflow') {
-            emit(file, workflowDocument(shell, route, css, markup.get(route.path), '/' + appearancePath));
+            const styles = route.calculator ? css + await load('./pricing.css') : css;
+            emit(file, workflowDocument(shell, route, styles, markup.get(route.path), '/' + appearancePath,
+              route.calculator ? '/' + this.getFileName(calculatorEntry) : undefined));
             continue;
           }
           const template = route.template === 'guide' ? guideShell : route.template === 'help' ? helpShell : String(index.source);

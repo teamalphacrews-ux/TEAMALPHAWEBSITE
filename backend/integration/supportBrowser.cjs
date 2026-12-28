@@ -118,9 +118,15 @@ async function scenario(browser, f, owner, other, width, height) {
         assert.ok(w >= 44 && h >= 44 && Math.abs(top - targets[0][2]) < 1, 'aligned More touch targets');
       }
       const order = member.getByRole('dialog', { name: 'Organize menu' });
-      const tiles = member.locator('#studio-iphone-more .sx-more-tile');
-      const tileOrder = () => tiles.evaluateAll(items => items.map(el => el.dataset.tile));
-      const original = await tileOrder();
+      // The dial follows the organizer's order. The default letter rail starts at Studio.
+      const more = member.getByRole('dialog', { name: 'More', exact: true });
+      await button(more, 'Show menu dial').tap();
+      const stops = more.getByRole('group', { name: 'More menu', exact: true }).getByRole('button');
+      const dialOrder = () => stops.evaluateAll(items => items.map(el => el.getAttribute('aria-label')));
+      const original = await dialOrder();
+      assert.equal(original[0], 'Enquiries');
+      await button(more, 'Show right-side menu').tap();
+      assert.equal(await button(more, 'Billing').getAttribute('aria-pressed'), 'true');
       await button(tools, 'Organize').tap();
       const handles = order.locator('.sx-order-grip');
       const names = () => order.locator('.sx-order-name').allTextContents();
@@ -138,12 +144,13 @@ async function scenario(browser, f, owner, other, width, height) {
       await button(order, 'Save order').tap();
       assert.equal((await saved).status(), 200);
       const expected = [original[1], original[0], ...original.slice(2)];
-      assert.deepEqual(await tileOrder(), expected);
+      await button(more, 'Show menu dial').tap();
+      assert.deepEqual(await dialOrder(), expected);
       await member.evaluate(() => localStorage.clear());
       await member.reload();
       await button(member, 'More workspace pages').tap();
-      await eventually(async () => (await tileOrder())[0] === expected[0], 'Saved More menu order');
-      assert.deepEqual(await tileOrder(), expected);
+      await eventually(async () => (await dialOrder())[0] === expected[0], 'Saved More menu order');
+      assert.deepEqual(await dialOrder(), expected);
     } else if (width <= 1100) await button(member, 'Open navigation').click();
     if (width > 1100) {
       await button(member, 'Help & Support').waitFor();

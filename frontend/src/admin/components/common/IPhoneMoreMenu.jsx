@@ -1,11 +1,10 @@
-import useRevealNavGroup from './useRevealNavGroup';
 import { PlanEmblem } from '../../../saas/PlanEmblem';
 import { PlanBadge } from '../../../saas/PlanLock';
 import { hasFeature, pathFeature, requestUpgrade } from '../../../saas/planAccess';
-import { Fragment, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Headset, ChevronDown, ChevronRight, LogOut, Settings, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Gauge, Headset, LockKeyhole, LogOut, PanelRight, Search, Settings, X } from 'lucide-react';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
 import { useAuth } from '../../../context/AuthContext';
 import { useStudioIdentity } from '../../../utils/studioIdentity';
@@ -18,86 +17,125 @@ import { useStudioPreferences } from './StudioPreferences';
 import StudioAppIcon from './StudioAppIcon';
 import StudioIcon from './StudioIcon';
 import SidebarOrganizer from './SidebarOrganizer';
-import { moreMenuSections, sortSidebarItems } from '../../../utils/sidebarOrder';
+import { moreMenuSections } from '../../../utils/sidebarOrder';
 import MobileNavigation from './MobileNavigation';
-import MoreTileFace from './MoreTileFace';
+import './moreMenu.css';
+import MoreDial from './MoreDial';
+import MoreDirectory from './MoreDirectory';
+import { currentMenuCard, matchesMenuView, menuCards, menuLayout } from './moreMenuModel';
+import MorePageResults from './MorePageResults';
 import { formatWorkspaceDate } from '../../../utils/workspaceLocale';
 import { useSupport } from './useSupport';
 import { commercialNavSections, workspaceMobileTabs, workspaceNavTarget, workspacePrimaryItems as allPrimaryItems, workspaceNavigationGroups as allNavigationGroups, workspaceIconTones } from './workspaceNavigation';
 
-function MoreGrid({ sections, preferences, pathname, renderShortcut }) {
-  const { language, sidebarSort, sidebarOrder } = preferences;
-  const sorted = items => sortSidebarItems(items, sidebarSort, sidebarOrder, language);
-  const tiles = sorted(sections[0]?.items ?? []).map(section => {
-    if (section.path) return section;
-    const items = sorted(section.items);
-    const active = items.some(item => pathname === item.path || pathname.startsWith(item.path + '/'));
-    return { ...section, items, active };
-  });
-  const [openId, setOpenId] = useState(() => tiles.find(tile => tile.active)?.id ?? null);
-  const revealGroup = useRevealNavGroup(openId);
-
-  // Keep each pair together. Its expanded links span the row while remaining
-  // next to their trigger in keyboard and screen-reader order.
-  const rows = [];
-  for (let i = 0; i < tiles.length; i += 2) {
-    rows.push(<section className="sx-more-row" key={i}>
-      {tiles.slice(i, i + 2).map(tile => {
-        if (tile.path) return renderShortcut(tile, true);
-        const expanded = openId === tile.id;
-        const panelId = 'sx-mobile-pages-' + tile.id;
-        return <Fragment key={tile.id}>
-          <button type="button" data-tile={tile.id} className={'sx-more-tile' + (tile.active ? ' is-active' : '')}
-            aria-expanded={expanded} aria-controls={panelId} onClick={event => {
-              revealGroup(event.currentTarget);
-              setOpenId(expanded ? null : tile.id);
-            }}>
-            <MoreTileFace tile={tile} label={tile.label} language={language} />
-          </button>
-          <nav id={panelId} className="sx-more-links" aria-label={tile.label} hidden={!expanded}>
-            {tile.items.map(item => renderShortcut(item))}
-          </nav>
-        </Fragment>;
-      })}
-    </section>);
-  }
-  return rows;
-}
-
 export default function IPhoneMoreMenu({ onClose, leaving = false }) {
   const support = useSupport();
   const { user, logout } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const workspacePrimaryItems = allPrimaryItems.filter(item => canAccessStudioPath(user, item.path));
   const workspaceNavigationGroups = allNavigationGroups.map(group => ({ ...group, items: group.items.filter(item => canAccessStudioPath(user, item.path)) })).filter(group => group.items.length);
   const { identity, name: studioName } = useStudioIdentity();
   const { preferences } = useStudioPreferences();
   const [groupId, setGroupId] = useState(null);
+  const [query, setQuery] = useState(null);
+  const [selection, setSelection] = useState(null);
+  const layoutKey = 'studio-more-layout:' + (user?.id || user?._id || 'guest');
+  const [layout, setLayout] = useState(() => {
+    try {
+      const saved = IS_COMMERCIAL_DEPLOYMENT && sessionStorage.getItem(layoutKey);
+      return menuLayout(saved);
+    } catch { return 'directory'; }
+  });
+  const directory = layout === 'directory';
+  const MenuLayout = directory ? MoreDirectory : MoreDial;
+  const LayoutIcon = directory ? Gauge : PanelRight;
+  const layoutLabel = directory ? 'Show menu dial' : 'Show right-side menu';
+  const dateStyle = IS_COMMERCIAL_DEPLOYMENT && preferences.fontSizePercent >= 120 ? 'short' : 'long';
+  const content = useRef(null);
+  function switchLayout() {
+    const next = directory ? 'dial' : 'directory';
+    setLayout(next);
+    if (content.current) content.current.scrollTop = 0;
+    try { sessionStorage.setItem(layoutKey, next); }
+    catch { /* The switch also works when session storage is unavailable. */ }
+  }
+  const searchTrigger = useRef(null);
+  const searching = query !== null;
+  const closeSearch = () => {
+    setQuery(null);
+    requestAnimationFrame(() => searchTrigger.current?.focus({ preventScroll: true }));
+  };
   const dialogRef = useStudioDialog(onClose, { enabled: !leaving });
+  // Short screens and a compact workspace can give the two docks different
+  // sizes. Match their centres during the fade, using untransformed geometry
+  // so reversing an in-flight close doesn't accumulate another offset.
+  useLayoutEffect(() => {
+    if (!IS_COMMERCIAL_DEPLOYMENT) return;
+    const dialog = dialogRef.current;
+    const dock = dialog?.querySelector(':scope > .studio-phone-dock');
+    const workspace = document.querySelector('#sx-workspace-shell .studio-iphone-navigation > .studio-phone-dock');
+    if (!dock || !workspace) return;
+    const alignDocks = () => {
+      const base = workspace.getBoundingClientRect();
+      const box = dialog.getBoundingClientRect();
+      const width = dock.offsetWidth, height = dock.offsetHeight;
+      if (!width || !height || !base.width) return;
+      const x = base.x + base.width / 2 - box.x - dock.offsetLeft - width / 2;
+      const y = base.y + base.height / 2 - box.y - dock.offsetTop - height / 2;
+      const rest = Math.max(Math.abs(x), Math.abs(y), Math.abs(base.width - width), Math.abs(base.height - height)) < 1
+        ? 'none' : `translate3d(${x}px,${y}px,0) scale(${base.width / width},${base.height / height})`;
+      dock.style.setProperty('--more-dock-rest', rest);
+    };
+    alignDocks();
+    const observer = new ResizeObserver(alignDocks);
+    for (const node of [dialog, dock, workspace]) observer.observe(node);
+    return () => observer.disconnect();
+  }, [dialogRef]);
+  function onSearchKey(event) {
+    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key !== 'ArrowDown' && event.key !== 'Enter') return;
+    const results = dialogRef.current.querySelectorAll('.sx-more-results a[href]');
+    if (!results.length) return;
+    event.preventDefault();
+    if (event.key === 'Enter' && query.trim() && results.length === 1) results[0].click();
+    else results[0].focus();
+  }
   const t = label => studioText(preferences.language, label);
   const sections = IS_COMMERCIAL_DEPLOYMENT ? commercialNavSections(user, t) : [
     { id: 'shortcuts', label: 'Workspace shortcuts', items: workspacePrimaryItems },
     ...workspaceNavigationGroups.map(group => ({ ...group, label: group.id === 'communication' ? 'Connections' : t(group.label) })),
   ].filter(section => section.items.length);
+  const phoneSections = IS_COMMERCIAL_DEPLOYMENT ? commercialNavSections(user, t, { phoneMenu: true }) : [];
   const menuSections = IS_COMMERCIAL_DEPLOYMENT
-    ? moreMenuSections(commercialNavSections(user, t, { phoneMenu: true }), workspaceMobileTabs(user, preferences.mobileTab))
+    ? moreMenuSections(phoneSections, workspaceMobileTabs(user, preferences.mobileTab))
     : [];
+  const cards = menuCards(menuSections, preferences, pathname);
+  const active = currentMenuCard(cards, selection);
+  const canOpenSettings = canAccessStudioPath(user, '/admin/settings');
+  const searchSections = searching && canOpenSettings ? [...phoneSections, {
+    id: 'preferences', name: 'Personal', label: t('Personal'),
+    items: [{ name: 'Settings', icon: Settings, path: '/admin/settings' }],
+  }] : phoneSections;
   const selectedGroup = workspaceNavigationGroups.find(group => group.id === groupId);
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.name || 'Your profile';
   const initials = [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join('') || 'ST';
-  const profileTarget = canAccessStudioPath(user, '/admin/settings') ? '/admin/settings?section=workspace' : '/admin';
-  const renderShortcut = (item, tile = false) => {
+  const profileTarget = canOpenSettings ? '/admin/settings?section=workspace' : '/admin';
+  const params = new URLSearchParams(search);
+  const renderShortcut = (item, { heading, compact } = {}) => {
+    const target = workspaceNavTarget(item.path, pathname) + (item.query || '');
+    const filterMatches = matchesMenuView(item, params);
+    const baseClass = heading ? 'sx-more-heading' : 'studio-more-shortcut';
     const feature = pathFeature(item.path);
     const locked = feature && !hasFeature(user?.workspace, feature);
     return (
-      <NavLink key={item.path} to={workspaceNavTarget(item.path, pathname)} end={item.exact} data-tile={tile ? item.path : undefined} data-plan-locked={locked || undefined}
+      <NavLink key={target} to={target} aria-current={filterMatches ? 'page' : false} end={item.exact} data-plan-locked={locked || undefined}
         onClick={event => {
           if (locked) { event.preventDefault(); requestUpgrade(feature); }
           onClose();
         }}
-        className={({ isActive }) => (tile ? 'sx-more-tile' : 'studio-more-shortcut') + (isActive ? ' is-active' : '')}>
-        {tile ? <MoreTileFace tile={item} label={t(item.name)} language={preferences.language} /> : <>
-          {IS_COMMERCIAL_DEPLOYMENT ? <StudioIcon icon={item.icon} size={18} decorative /> : <StudioAppIcon icon={item.icon} tone={workspaceIconTones[item.path]} size={34} />}
+        className={({ isActive }) => baseClass + (isActive && filterMatches ? ' is-active' : '')}>
+        {heading ?? <>
+          {IS_COMMERCIAL_DEPLOYMENT ? <StudioIcon icon={compact && locked ? LockKeyhole : item.icon} size={20} decorative /> : <StudioAppIcon icon={item.icon} tone={workspaceIconTones[item.path]} size={34} />}
           <span lang={preferences.language} dir="auto">{t(item.name)}</span>
         </>}
         {locked && <PlanBadge feature={feature} />}
@@ -110,22 +148,64 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
     <ChevronDown size={15} aria-hidden="true" />
   </button>;
   const workspaceSwitcher = user?.workspace && <div className="studio-more-workspace-switch"><WorkspaceSwitcher onNavigate={onClose} inline={IS_COMMERCIAL_DEPLOYMENT} /></div>;
-  const settingsLink = canAccessStudioPath(user, '/admin/settings') && <NavLink to="/admin/settings" onClick={onClose} className="studio-more-settings">{IS_COMMERCIAL_DEPLOYMENT ? <Settings size={20} aria-hidden="true" /> : <StudioAppIcon icon={Settings} tone="slate" size={28} />}<span>{t('Settings')}</span><ChevronRight size={17} aria-hidden="true" /></NavLink>;
+  const directoryHome = IS_COMMERCIAL_DEPLOYMENT && directory && cards.length > 0;
+  const accountRow = <div className="sx-more-identity">
+    {IS_COMMERCIAL_DEPLOYMENT && workspaceSwitcher}
+    <div className="studio-more-account">
+      {!IS_COMMERCIAL_DEPLOYMENT && <NavLink to={profileTarget} onClick={onClose} className="studio-more-profile" aria-label="Your workspace preferences">
+        <span className="studio-more-avatar">{initials}</span>
+        <span><strong>{fullName}</strong><small>My workspace</small></span>
+      </NavLink>}
+      {IS_COMMERCIAL_DEPLOYMENT && <PlanEmblem planId={user?.workspace?.planId} />}
+      <button type="button" className="studio-more-signout" title={t('Sign out')} onClick={() => { onClose(); logout(); }}><LogOut size={19} aria-hidden="true" /><span>{t('Sign out')}</span></button>
+    </div>
+  </div>;
+  const settingsLink = canOpenSettings && <NavLink to="/admin/settings" onClick={onClose} className="studio-more-settings">{IS_COMMERCIAL_DEPLOYMENT ? <Settings size={20} aria-hidden="true" /> : <StudioAppIcon icon={Settings} tone="slate" size={28} />}<span>{t('Settings')}</span><ChevronRight size={17} aria-hidden="true" /></NavLink>;
+  const supportLabel = t('Support');
+  const supportLink = support.enabled
+    ? <button type="button" className="studio-more-settings" aria-haspopup="dialog" aria-label={t('Help & Support')}
+      onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        support.open();
+      }}><Headset size={20} aria-hidden="true" /><span>{supportLabel}</span></button>
+    : <NavLink to="/studio-os/docs" className="studio-more-settings" onClick={onClose}>
+      <Headset size={20} aria-hidden="true" /><span>{supportLabel}</span>
+    </NavLink>;
+
+  const tools = IS_COMMERCIAL_DEPLOYMENT && (
+    <nav className={directoryHome ? 'sx-dir-actions' : 'sx-more-utilities'} aria-label={t('More options')}>
+      {settingsLink}
+      <SidebarOrganizer sections={menuSections} sidebarSections={sections} mobile label={t('Organize')} />
+      {supportLink}
+    </nav>
+  );
 
   return createPortal(<div data-leaving={leaving || undefined} inert={leaving} aria-hidden={leaving || undefined} className={'studio-app studio-personal-workspace studio-native-phone studio-iphone-more-overlay' + (IS_COMMERCIAL_DEPLOYMENT ? ' studio-commercial-glass' : '')} data-studio-text-size={preferences.textSize} data-studio-theme={preferences.theme}>
     <button type="button" className="studio-more-scrim" aria-label="Close More menu" data-studio-dismiss-for="studio-iphone-more" onClick={onClose} tabIndex={-1} />
-    <section id="studio-iphone-more" className="studio-more-dialog" role="dialog" aria-modal={leaving ? undefined : true} aria-labelledby="studio-more-title" ref={dialogRef} tabIndex={-1}>
-      <div className="studio-more-panel">
+    <section id="studio-iphone-more" className="studio-more-dialog" role="dialog" aria-modal={leaving ? undefined : true}
+      aria-label={searching ? t('Find a page') : undefined} aria-labelledby={searching ? undefined : 'studio-more-title'} ref={dialogRef} tabIndex={-1}>
+      <div className="studio-more-panel" onKeyDown={event => {
+        if (searching && event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          closeSearch();
+        }
+      }}>
         {!IS_COMMERCIAL_DEPLOYMENT && <span className="studio-more-handle" aria-hidden="true" />}
         <header className="studio-more-header">
-          {IS_COMMERCIAL_DEPLOYMENT ? <div className="sx-more-welcome">
+          {searching ? <label className="sx-more-find">
+            <Search size={18} aria-hidden="true" />
+            <input type="search" autoFocus enterKeyHint="search" autoComplete="off" onKeyDown={onSearchKey}
+              aria-label={t('Find a page')} placeholder={t('Find a page') + '…'} value={query}
+              onChange={event => setQuery(event.target.value)} />
+          </label> : IS_COMMERCIAL_DEPLOYMENT ? <div className="sx-more-welcome">
             <h2 id="studio-more-title" aria-label="More">
               <NavLink className="studio-more-profile" to={profileTarget} onClick={onClose} aria-label={fullName + ' · ' + t('My workspace')}>
                 <span className="studio-more-avatar" aria-hidden="true">{initials}</span>
                 <span className="sx-more-profile-copy">
                   <bdi>{preferences.language === 'en' && 'Hello, '}{user?.firstName || fullName}</bdi>
                   <span className="sx-more-date">
-                    {formatWorkspaceDate(new Date(), preferences, identity?.timezone, { weekday: 'long', day: 'numeric', month: 'long' })}
+                    {formatWorkspaceDate(new Date(), preferences, identity?.timezone, { weekday: dateStyle, day: 'numeric', month: dateStyle })}
                   </span>
                 </span>
               </NavLink>
@@ -135,42 +215,34 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
             <h2 id="studio-more-title">More</h2>
             <p>{user?.workspace?.name || studioName}</p>
           </div>}
-          <button type="button" className="studio-more-close" aria-label="Close More menu" onClick={onClose}>
+          {IS_COMMERCIAL_DEPLOYMENT && !searching && menuSections.length > 0 &&
+            <button type="button" className="studio-more-close sx-more-layout" aria-label={t(layoutLabel)}
+              title={t(layoutLabel)} onClick={switchLayout}>
+              <LayoutIcon size={18} aria-hidden="true" />
+            </button>}
+          {IS_COMMERCIAL_DEPLOYMENT && !searching && <button type="button" ref={searchTrigger}
+            className="studio-more-close sx-more-search" aria-label={t('Find a page')} onClick={() => setQuery('')}>
+            <Search size={18} aria-hidden="true" />
+          </button>}
+          <button type="button" className="studio-more-close" aria-label={searching ? 'Close search' : 'Close More menu'} onClick={searching ? closeSearch : onClose}>
             <X size={19} aria-hidden="true" />
           </button>
         </header>
-        <div className="studio-more-content">
-          {IS_COMMERCIAL_DEPLOYMENT ? <MoreGrid sections={menuSections} preferences={preferences} pathname={pathname} renderShortcut={renderShortcut} /> : <>
+        {searching && <MorePageResults sections={searchSections} preferences={preferences} query={query} renderShortcut={renderShortcut} />}
+        <div className="studio-more-content" ref={content} hidden={searching}>
+          {directoryHome && accountRow}
+          {IS_COMMERCIAL_DEPLOYMENT ? <MenuLayout cards={cards} active={active} onSelect={setSelection} preferences={preferences}
+            renderShortcut={renderShortcut} utilities={tools} /> : <>
           <nav className="studio-more-shortcuts" aria-label="Workspace shortcuts">{workspacePrimaryItems.map(item => renderShortcut(item))}</nav>
           <div className="studio-more-categories">{workspaceNavigationGroups.filter(group => group.id !== 'studio').map(groupButton)}</div>
           {selectedGroup && groupId !== 'studio' && <nav id="studio-more-group-pages" className="studio-more-group-pages" aria-label={selectedGroup.label}>{selectedGroup.items.map(item => renderShortcut(item))}</nav>}
           <div className="studio-more-studio-tools">{groupButton(workspaceNavigationGroups.find(group => group.id === 'studio'))}</div>
           {selectedGroup && groupId === 'studio' && <nav id="studio-more-group-pages" className="studio-more-group-pages" aria-label="Studio tools">{selectedGroup.items.map(item => renderShortcut(item))}</nav>}
           </>}
-          <div className="sx-more-tools">
-            {IS_COMMERCIAL_DEPLOYMENT ?
-              <nav className="sx-more-utilities" aria-label="More options">
-                {settingsLink}
-                <SidebarOrganizer sections={menuSections} sidebarSections={sections} mobile label={t('Organize')} />
-                {support.enabled
-                  ? <button type="button" className="studio-more-settings" aria-haspopup="dialog" aria-label="Help &amp; Support" onClick={event => {
-                    event.currentTarget.focus({ preventScroll: true }); support.open();
-                  }}><Headset size={20} aria-hidden="true" /><span>{t('Help')}</span></button>
-                  : <NavLink to="/studio-os/docs" className="studio-more-settings" onClick={onClose}><Headset size={20} aria-hidden="true" /><span>{t('Help')}</span></NavLink>}
-              </nav>
-             : <>{workspaceSwitcher}{settingsLink}</>}
-            <div className="sx-more-identity">
-              {IS_COMMERCIAL_DEPLOYMENT && workspaceSwitcher}
-              <div className="studio-more-account">
-                {!IS_COMMERCIAL_DEPLOYMENT && <NavLink to={profileTarget} onClick={onClose} className="studio-more-profile" aria-label="Your workspace preferences">
-                  <span className="studio-more-avatar">{initials}</span>
-                  <span><strong>{fullName}</strong><small>My workspace</small></span>
-                </NavLink>}
-                {IS_COMMERCIAL_DEPLOYMENT && <PlanEmblem planId={user?.workspace?.planId} />}
-                <button type="button" className="studio-more-signout" title={t('Sign out')} onClick={() => { onClose(); logout(); }}><LogOut size={19} aria-hidden="true" /><span>{t('Sign out')}</span></button>
-              </div>
-            </div>
-          </div>
+          {!directoryHome && <div className="sx-more-tools">
+            {IS_COMMERCIAL_DEPLOYMENT ? tools : <>{workspaceSwitcher}{settingsLink}</>}
+            {accountRow}
+          </div>}
         </div>
       </div>
       <MobileNavigation appMenu menuOpen onMenuClick={onClose} onNavigate={onClose} controlsId="studio-iphone-more" />

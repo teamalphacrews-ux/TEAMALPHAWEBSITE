@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { TEAM_ALPHA_LOGO } from "../utils/branding";
 import axios from "axios";
 import {
+  CalendarDays,
   ArrowUpRight,
   Check,
   CheckCircle2,
@@ -13,6 +14,8 @@ import {
   Clapperboard,
   FolderOpen,
   MessageSquare,
+  MapPin,
+  FileSignature,
   LockKeyhole,
   RefreshCw,
   Send,
@@ -34,6 +37,10 @@ import SmartLinkGift from './SmartLinkGift';
 import { hasOpenedWelcome, welcomeKey } from '../utils/smartLinkWelcome';
 import { SmartLinkHeader, SmartLinkOverview } from './SmartLinkOverview';
 import ClientFeatureCard from './ClientFeatureCard';
+import ClientAlbumReview from './ClientAlbumReview';
+import ClientWeddingPlanner from './ClientWeddingPlanner';
+import ClientShootBrief from './ClientShootBrief';
+import ClientContract from './ClientContract';
 import ClientPaymentDialog from './ClientPaymentDialog';
 import useClientPayment from './useClientPayment';
 import { paymentOptions } from '../utils/clientPayment';
@@ -48,7 +55,7 @@ import './clientSmartLinkSections.css';
 import './clientSmartLinkOverlays.css';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../saas/release';
 
-const projectSections = ["quotation", "invoice", "payments", "delivery", "crew"];
+const projectSections = ["quotation", "invoice", "payments", "delivery", "crew", "contract", "brief", "planner"];
 const sectionFromHash = () => {
   const id = typeof window === 'undefined' ? '' : window.location.hash.replace("#project-", "");
   return projectSections.includes(id) ? id : null;
@@ -401,7 +408,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
   const approved = summary.invoice.available,
     invoiceIssued = approved,
     started = ['in_progress', 'delivered'].includes(production?.state) || (production?.state === 'deliveries_only' && deliveries.length > 0);
-  const completed = summary.production.ready;
+  const completed = summary.production.completed;
   const waiting = !accepted ? 'After acceptance' : error ? 'Temporarily unavailable' : !project ? 'Loading' : 'Studio review';
   const invoiceStatus = approved ? 'Issued' : summary.invoice.state === 'cancelled' ? 'Cancelled' : summary.invoice.state === 'hidden' ? 'Studio-managed' : waiting;
   const paymentStatus = summary.payments.available ? summary.payments.balance === 0 ? 'Paid in full' : !summary.payments.scheduleKnown ? 'Schedule pending' : summary.payments.next?.state === 'Awaiting date' ? 'Date to confirm' : summary.payments.dueNow > 0 ? 'Payment due' : 'Scheduled' : invoiceStatus;
@@ -574,7 +581,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
       value={summary.production.completionPercent !== null ? summary.production.completionPercent + '%' : null}
       subtitle={
         started
-          ? visibility.showProgress === false ? 'Files published by your studio.' : completed === null ? 'Your studio is preparing the next update.' : `${completed} of ${deliveries.length} deliverables ready`
+          ? visibility.showProgress === false ? 'Files published by your studio.' : completed === null ? 'Your studio is preparing the next update.' : `${completed} of ${deliveries.length} deliverables complete`
           : "Photos, album and films, all in one place."
       }
       icon={FolderOpen}
@@ -627,6 +634,9 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
                   <ArrowUpRight size={15} />
                 </a>
               )}
+              {chatEnabled && task.url && task.reviewVersion && visibility.showDeliverables !== false &&
+                <ClientAlbumReview key={task.reviewVersion} task={task} endpoint={endpoint} onSent={refreshProject}/>}
+
             </ProjectSection>
           ))}
         </div>
@@ -728,7 +738,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
       )}
       <main className="cp-main">
         {IS_COMMERCIAL_DEPLOYMENT ? (
-          <SmartLinkOverview appearance={appearance} quote={quote} summary={summary} money={money}
+          <SmartLinkOverview agreement={project?.agreement} appearance={appearance} quote={quote} summary={summary} money={money}
             loading={accepted && !project && !error} error={error}
             paymentAction={paymentAction} onPay={() => payment.open(nextSelection)}
             openSection={openSection} />
@@ -837,8 +847,53 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
             {children}
           </div>
         </ProjectSection>
+        {project?.agreement && <ProjectSection
+          id="project-contract"
+          title="Your contract"
+          subtitle={'Version ' + project.agreement.version + ' · Email verification'}
+          icon={FileSignature}
+          badge={project.agreement.status === 'Signed' ? 'Signed' : 'Review & sign'}
+          good={project.agreement.status === 'Signed'}
+          open={activeSection === 'contract'}
+          onToggle={() => toggleSection('contract')}
+        >
+          <ClientContract key={project.agreement.digest} agreement={project.agreement} endpoint={endpoint}
+            onSigned={receipt => {
+              setProject(current => current?.agreement?.digest === project.agreement.digest
+                ? { ...current, agreement: { ...current.agreement, ...receipt } }
+                : current);
+              refreshProject();
+            }} />
+        </ProjectSection>}
         {showBilling && invoiceSummary}
         {showBilling && paymentsSummary}
+        {chatEnabled && project?.planner && <ProjectSection
+          id="project-planner"
+          title="Wedding planner"
+          subtitle="Events, venues and photo priorities."
+          icon={CalendarDays}
+          badge={project.planner.state}
+          good={project.planner.state === 'Approved'}
+          open={activeSection === 'planner'}
+          onToggle={() => toggleSection('planner')}
+        >
+          <ClientWeddingPlanner key={token} endpoint={endpoint} plan={project.planner} refresh={refreshProject}
+            onSaved={planner => {
+              setProject(current => current?.planner && current.planner.revision < planner.revision
+                ? { ...current,planner } : current);
+              refreshProject();
+            }}/>
+        </ProjectSection>}
+        {chatEnabled && <ProjectSection
+          id="project-brief"
+          title="Shoot details"
+          subtitle="Share venue, contacts and creative references."
+          icon={MapPin}
+          open={activeSection === 'brief'}
+          onToggle={() => toggleSection('brief')}
+        >
+          <ClientShootBrief endpoint={endpoint} onSent={refreshProject} />
+        </ProjectSection>}
         {showProduction && deliveryCards}
         {showCrew && <ProjectSection
           id="project-crew"

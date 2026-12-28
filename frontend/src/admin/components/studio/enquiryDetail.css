@@ -106,3 +106,8 @@
   }
   #studio-enquiry-detail .studio-crm-facts > div:has(a[href^="mailto:"]) { grid-column: 1 / -1; }
 }
+
+.sx-wa-permission { margin-top:10px; overflow-wrap:anywhere; }
+.sx-wa-permission summary { font-size:14px; font-weight:600; min-height:36px; padding:8px 0; cursor:pointer; }
+.sx-wa-permission label { display:grid; gap:6px; margin:10px 0; font-size:14px; }
+.sx-wa-permission .studio-input { width:100%; min-width:0; font-size:16px; }

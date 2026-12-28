@@ -27,7 +27,7 @@ router.use((req, res, next) => {
 router.get(
   "/:token/project",
   wrap(async (req, res) =>
-    res.json(await projectView(await acceptedQuote(req.params.token))),
+    res.json(await projectView(await acceptedQuote(req.params.token, true))),
   ),
 );
 router.get(
@@ -52,4 +52,21 @@ router.post(
       ),
   ),
 );
+const agreements = require('../services/projectAgreement');
+router.post('/:token/contract/code', wrap(async (req, res) => {
+  const { token } = req.params;
+  res.json(await agreements.issueCode(await acceptedQuote(token), token, req.body));
+}));
+router.post('/:token/contract/sign', wrap(async (req, res) => {
+  const { token } = req.params;
+  res.json(await agreements.sign(await acceptedQuote(token), token, req.body));
+}));
+router.post('/:token/planner', wrap(async (req, res) => {
+  const quote = await acceptedQuote(req.params.token, true);
+  await assertClientChat(quote);
+  res.json(await require('../services/weddingPlanner').submit(quote, req.body));
+}));
+router.post('/:token/crew-brief', wrap(async (req, res) => {
+  res.json(await require('../services/crewBrief').read(req.params.token, req.body?.proof));
+}));
 module.exports = router;
