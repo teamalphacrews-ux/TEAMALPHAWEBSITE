@@ -102,8 +102,18 @@ export function WorkspaceSpotlight({ screen, pageMode }) {
   </div>;
 }
 
+// Keep the complete screen catalogue available alongside the six stops.
+const journey = [
+  ['enquiries', 'Enquiry', 'Review the couple’s request'],
+  ['quotes', 'Quote', 'Review a wedding package'],
+  ['invoices', 'Invoice', 'Check the balance and due date'],
+  ['shoot', 'Shoot day', 'Find the venue and call sheet'],
+  ['tasks', 'Editing', 'Check the next edit deadline'],
+  ['clientDelivery', 'Delivery', 'See what the couple receives'],
+];
+
 export function WorkspaceGallery({ mode, onModeChange }) {
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => commercial ? screens.findIndex(([id]) => id === journey[0][0]) : 0);
   const [device, setDevice] = useDevice();
   // Old shared links opened the standalone preferences and reminders chapters.
   useEffect(() => {
@@ -142,49 +152,49 @@ export function WorkspaceGallery({ mode, onModeChange }) {
   return <section className="xh-gallery xh-section" id="product-demo" aria-labelledby="xh-workspace">
     <div className="xh-wrap" id="for-photographers">
       {commercial ? <div className="fx-centered" data-scene="">
-        <ChapterTitle headingId="xh-workspace" number="01" label="Uncompromising power"
-          title={['Not just a CRM.', 'A command centre.']}
-          description={['From your first enquiry to final delivery.', 'Every project, every client, every detail.']} />
+        <ChapterTitle headingId="xh-workspace" number="01" label="Workspace tour"
+          title={['One wedding.', 'Six steps to delivery.']}
+          description={['Follow Anika and Rohan’s booking from their first enquiry to album delivery.', 'Choose a step to see the studio or client view.']} />
       </div> : <>
       <h2 id="xh-workspace">Inside the workspace.</h2>
       <p className="xh-lead">See how a photography studio in India tracks enquiries, schedules shoots and delivers albums.</p></>}
       {commercial && <div className="fx-targets" aria-hidden="true">
         {screens.map(([id]) => <span key={id} id={'tour-' + id}/>)}
       </div>}
-      <div className="xh-tools" id="workflow">
-        <div className="xh-chooser">
-          <select aria-label="Choose a workspace screen" value={key} onChange={e => setIndex(screens.findIndex(([k]) => k === e.target.value))}>
-            {screenGroups.map(([group, items]) => <optgroup label={group} key={group}>
-              {items.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-            </optgroup>)}
-          </select><ChevronDown aria-hidden="true" size={17}/>
+      <div id="workflow" className={commercial ? 'fx-workflow' : undefined}>
+        {commercial && <div className="fx-journey" role="group" aria-label="Wedding workflow">
+          {journey.map(([id, label, detail], i) => <button key={id} type="button" aria-pressed={id === key}
+            onClick={() => setIndex(screens.findIndex(([screen]) => screen === id))}>
+            <span aria-hidden="true">0{i + 1}</span>
+            <strong>{label}</strong>
+            <small>{detail}</small>
+          </button>)}
+        </div>}
+        <div className="xh-tools">
+          <div className="xh-chooser">
+            <select aria-label="Choose a workspace screen" value={key} onChange={e => setIndex(screens.findIndex(([k]) => k === e.target.value))}>
+              {screenGroups.map(([group, items]) => <optgroup label={group} key={group}>
+                {items.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+              </optgroup>)}
+            </select><ChevronDown aria-hidden="true" size={17}/>
+          </div>
+          <div className="xh-devices" role="group" aria-label="Device preview">
+            {Object.entries(devices).map(([name, Icon]) => <button key={name} type="button" title={name} aria-label={'Show ' + name + ' view'}
+              aria-pressed={device === name} onClick={() => setDevice(name)}>{createElement(Icon, {size: 19})}</button>)}
+          </div>
+          <button className="xh-tone" disabled={!canSwitch} aria-label={modeLabel} title={modeLabel}
+            onClick={() => onModeChange(nextMode)}><ModeIcon size={19}/></button>
         </div>
-        <div className="xh-devices" role="group" aria-label="Device preview">
-          {Object.entries(devices).map(([name, Icon]) => <button key={name} type="button" title={name} aria-label={'Show ' + name + ' view'}
-            aria-pressed={device === name} onClick={() => setDevice(name)}>{createElement(Icon, {size: 19})}</button>)}
+        <Screen current={current} step={step} device={device} mode={appearance}/>
+        <div className="xh-caption">
+          <p aria-live="polite" aria-atomic="true"><strong>{title}. </strong>{caption}</p>
+          <div className="xh-advance">
+            <span>{index + 1} / {screens.length}</span>
+            <button aria-label="Previous screenshot" onClick={() => step(-1)}><ChevronLeft /></button>
+            <button aria-label="Next screenshot" onClick={() => step(1)}><ChevronRight /></button>
+          </div>
         </div>
-        <button className="xh-tone" disabled={!canSwitch} aria-label={modeLabel} title={modeLabel}
-          onClick={() => onModeChange(nextMode)}><ModeIcon size={19}/></button>
       </div>
-      <Screen current={current} step={step} device={device} mode={appearance}/>
-      <div className="xh-caption">
-        <p aria-live="polite" aria-atomic="true"><strong>{title}. </strong>{caption}</p>
-        <div className="xh-advance">
-          <span>{index + 1} / {screens.length}</span>
-          <button aria-label="Previous screenshot" onClick={() => step(-1)}><ChevronLeft /></button>
-          <button aria-label="Next screenshot" onClick={() => step(1)}><ChevronRight /></button>
-        </div>
-      </div>
-      {commercial && <div className="fx-highlights" role="group" aria-label="Featured screens">
-        {['overview','projects','quotes','calendar','team-chat','finance'].map(id => {
-          const dest = screens.findIndex(([screen]) => screen === id);
-          return <button key={id} type="button" aria-pressed={id === key}
-            onClick={() => {
-              setIndex(dest);
-              document.getElementById('workflow')?.scrollIntoView();
-            }}>{screens[dest][1]}</button>;
-        })}
-      </div>}
     </div>
   </section>;
 }
@@ -238,10 +248,10 @@ function ClientPhoneDemo({ pageMode, onModeChange }) {
   return <section className="xh-client xh-wrap xh-section fx-client-demo" id="smart-link" aria-labelledby="xh-client-title">
     <div>
       <div data-scene="">
-        <ChapterTitle headingId="xh-client-title" number="06" label="Client Smart Link"
-          title={['One smart link.', 'An extraordinary', 'experience.']}
+        <ChapterTitle headingId="xh-client-title" number="02" label="Client Smart Link"
+          title={['One link for', 'the couple.']}
           description={[Demo && section === 'gift' ? 'Tap the gift to see what Anika and Rohan receive.' : 'See the Smart Link Anika and Rohan receive.',
-            'Explore their wedding quote, invoice, payment schedule and delivery updates.']}/>
+            'They can review a quote, find their next payment and check the progress of their photos, film and album.']}/>
       </div>
       <div className="xh-steps" role="group" aria-label="Client Smart Link views">
         {clientSteps.map(([key, name, id]) =>

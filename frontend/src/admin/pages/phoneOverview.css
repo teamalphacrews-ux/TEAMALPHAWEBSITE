@@ -1,0 +1,392 @@
+/* Up next is a single, swipeable surface on phones. */
+#sx-workspace-shell .sx-next-reel {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: clamp(30px, 10vw, 46px);
+  color: white;
+  background:
+    linear-gradient(103deg, #060d2144 55%, #060d214f 75%, transparent 85%),
+    radial-gradient(ellipse 43% 60% at 86% 104%, #dbf4ff, #6e9dff 25%, #4d53ee88 60%, transparent),
+    radial-gradient(ellipse 30% 80% at 71% 84%, #ac83eb 0%, transparent 62%),
+    radial-gradient(ellipse 50% 120% at 100% 65%, #1373c8 0%, #1b3687 50%, transparent),
+    linear-gradient(120deg, #090e23, #142d6c 68%, #121e59);
+  box-shadow: inset 0 1px 1px #b4d4ff70, inset 0 -1px 1px #a5beff55;
+}
+html[data-studio-color-theme]:not([data-studio-color-theme=default]) #sx-workspace-shell .sx-next-reel {
+  background:
+    linear-gradient(105deg, var(--vision-art-base) 10%, transparent 95%),
+    radial-gradient(ellipse 38% 60% at 87% 106%, white, var(--vision-glint) 28%, transparent 75%),
+    var(--vision-art-glow);
+  & .sx-next-rail i { color: var(--vision-art-edge); }
+}
+#sx-workspace-shell .sx-next-light {
+  position: absolute;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  stroke: #dcf6ff42;
+  stroke-width: .7;
+  mask-image: linear-gradient(105deg, transparent 48%, #000 92%);
+}
+#sx-workspace-shell .sx-next-reel header,
+#sx-workspace-shell .sx-next-reel header div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+#sx-workspace-shell .sx-next-reel header {
+  padding: 6px 10px 0 24px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+#sx-workspace-shell .sx-next-reel header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+}
+#sx-workspace-shell .sx-next-reel :is(h2, h3, span, svg) { margin: 0; color: inherit; }
+#sx-workspace-shell .sx-next-reel h2 { font-size: .875rem; font-weight: 600; }
+.sx-next-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+}
+.sx-next-rail::-webkit-scrollbar { display: none; }
+#sx-workspace-shell .sx-next-rail a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 66px 24px clamp(19px, 6.2vw, 28px);
+  scroll-snap-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  color: white;
+}
+#sx-workspace-shell .sx-next-rail h3 {
+  font-size: clamp(1.25rem, 5.6vw, 1.5rem);
+  letter-spacing: -.03em;
+  font-weight: 550;
+  line-height: 1.22;
+  text-wrap: balance;
+  margin-bottom: 7px;
+}
+#sx-workspace-shell .sx-next-rail a > span:not(.sr-only) {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: .8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.sx-next-rail a > span svg { flex: none; transform: translateY(3px); }
+.sx-next-rail i {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 20px;
+  bottom: 19px;
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  color: #1239a6;
+  background: white;
+}
+#sx-workspace-shell .sx-next-reel :is(a,button):focus-visible {
+  outline: 2px solid white;
+  outline-offset: -4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-studio-motion=standard] .sx-next-rail { scroll-behavior: smooth; }
+  [data-studio-motion=standard] .sx-next-rail i { transition: transform 190ms cubic-bezier(.2,.7,.2,1); }
+  [data-studio-motion=standard] .sx-next-rail a:is(:active, :focus-visible) i { transform: translateX(4px); }
+}
+
+@media screen and (max-width: 768px) {
+  html[data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk {
+    --ov-gap: 18px;
+    --phone-inset: clamp(5px, 2vw, 12px);
+    --phone-rule: color-mix(in srgb, var(--desk-muted) 24%, transparent);
+
+    /* The greeting and the timer share one open, unframed header. */
+    .sx-desk-header { gap: 4px; margin-block-end: 16px; }
+    .sx-desk-heading {
+      gap: 8px;
+      padding: 4px 1px 10px var(--phone-inset);
+      background: none;
+      border: 0;
+    }
+    .sx-desk-intro { flex: 1 1 0; min-width: 0; padding: 0; }
+    .sx-desk-intro time { font-size: .8125rem; gap: 6px; font-weight: 500; }
+    .sx-desk-intro h1 {
+      margin: 8px 0 6px;
+      font-size: clamp(1.4rem, 6.3vw, 1.875rem);
+      line-height: 1.14;
+      letter-spacing: -.035em;
+      text-wrap: balance;
+    }
+    .sx-desk-intro p { font-size: .8125rem; }
+
+    /* One glass surface stays put as the timer and insights slide through it. */
+    .sx-focus-row {
+      flex: 0 0 clamp(120px, 31vw, 158px);
+      align-self: center;
+      border-radius: 26px;
+      border: 1px solid var(--vision-line);
+      background:
+        radial-gradient(ellipse 68% 52% at 100% 100%, color-mix(in srgb, var(--vision-link) 19%, transparent), transparent),
+        linear-gradient(145deg, color-mix(in srgb, var(--vision-field) 90%, transparent), color-mix(in srgb, var(--vision-surface) 65%, transparent));
+      box-shadow: inset 0 1px 1px #ffffff18, 0 4px 12px #14255408;
+    }
+    .sx-focus-tiles { --fc-pad: 7px; border-radius: inherit; }
+    .sx-focus-tile {
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 108px;
+      padding: 11px var(--fc-pad) 22px;
+      border-radius: 25px;
+      color: var(--desk-ink);
+      text-align: center;
+    }
+    .sx-focus-tile:active { background: color-mix(in srgb, var(--vision-link) 8%, transparent); }
+    .sx-focus-tile::after {
+      --idle: color-mix(in srgb, var(--desk-muted) 34%, transparent);
+      width: 10px;
+      height: 3px;
+      bottom: 10px;
+      transform: translateX(-50%);
+      color: var(--vision-link);
+      box-shadow: -14px 0 var(--first, var(--idle)), 14px 0 var(--last, var(--idle));
+    }
+    .fc-backdrop { background: none; box-shadow: none; }
+    .fc-backdrop .sx-focus-wave { mask-image: linear-gradient(90deg, transparent 5%, #000 75%); }
+    .fc-backdrop .fc-elapsed { height: 2px; inset-inline: var(--phone-inset); }
+
+    .sx-focus-tile.fc-spot {
+      display: grid;
+      grid-template-columns: auto auto;
+      align-content: center;
+    }
+    .fc-caption { font-size: .8125rem; font-weight: 600; line-height: 1.22; text-wrap: balance; }
+    .fc-spot .fc-caption { padding: 0; grid-area: 1 / 2; justify-self: start; }
+    .fc-spot .fc-light {
+      position: static;
+      grid-area: 1 / 1;
+      justify-self: end;
+      width: 16px;
+      height: 16px;
+      background: none;
+      box-shadow: none;
+    }
+    .fc-light svg { width: 16px; height: 16px; color: var(--vision-link); }
+    .fc-light .lucide-play { width: 13px; height: 13px; }
+    .fc-readout {
+      grid-column: 1 / -1;
+      align-items: center;
+      margin: 0;
+      gap: 2px;
+    }
+    .fc-value {
+      font-size: min(1.5625rem, 21cqi);
+      font-weight: 650;
+      letter-spacing: -.035em;
+      line-height: 1.12;
+      white-space: nowrap;
+    }
+    .fc-value[role=timer] { font-size: min(1.75rem, 23cqi); }
+    .fc-note, .fc-streak { color: var(--desk-muted); font-size: .71875rem; line-height: 1.25; }
+    .fc-chart-head { flex-direction: column; align-items: center; gap: 2px; }
+    .fc-chart { width: 100%; margin-top: 0; min-height: 36px; }
+
+    .sx-desk-tools { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 0 var(--phone-inset) 8px; border-bottom: 1px solid var(--phone-rule); }
+    .sx-desk-views {
+      position: relative;
+      flex: none;
+      display: flex;
+      gap: clamp(12px, 4.6vw, 24px);
+      padding: 0;
+      border: none;
+      background: none;
+    }
+    .sx-desk-views button {
+      position: relative;
+      padding: 0;
+      font-size: .9375rem;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+    }
+    .sx-desk-views button[aria-pressed=true] { color: var(--desk-ink); }
+    .sx-desk-views button::after {
+      content: '';
+      position: absolute;
+      bottom: -9px;
+      width: 100%;
+      height: 3px;
+      border-radius: 3px;
+      background: var(--vision-gradient);
+      transform: scaleX(0);
+    }
+    .sx-desk-views button[aria-pressed=true]::after { transform: scaleX(1); }
+    .sx-desk-actions { gap: 3px; flex: 0 1 auto; margin-inline-start: auto; justify-content: flex-end; }
+    .sx-desk-tools .sx-desk-options > button {
+      background: transparent !important;
+      border: none !important;
+      color: var(--desk-muted);
+    }
+    .sx-desk-options button svg { width: 19px; height: 19px; }
+    .sx-desk-tools .sx-desk-new {
+      padding-inline: 14px;
+      border-radius: 24px;
+      gap: 5px;
+      font-size: .8125rem;
+      min-height: 44px;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 768px) {
+  [data-studio-motion=standard] #sx-workspace-shell .sx-desk-views button::after { transition: transform 220ms cubic-bezier(.2,.7,.2,1); }
+}
+
+@media screen and (max-width: 768px) {
+  /* Unboxed labels need a quieter part of the Vision sky behind them. */
+  html[data-studio-design=vision][data-studio-vision] #sx-workspace-shell.studio-overview-shell.studio-native-phone {
+    background-image: linear-gradient(#080c2466, #080c24b8), var(--vision-sky) !important;
+  }
+  html[data-studio-design=vision] #sx-workspace-shell.studio-native-phone .sx-studio-desk {
+    .sx-desk-flow, .sx-desk-dashboard { grid-template-columns: minmax(0, 1fr); }
+
+    /* Days with events are marked in the studio's own time zone. */
+    .overview-day-schedule {
+      min-height: 0;
+      height: auto;
+      border: 0;
+      border-radius: 0;
+      padding: 12px 0 0;
+      border-top: 1px solid var(--phone-rule);
+      background: none;
+      box-shadow: none;
+      color: var(--desk-ink);
+    }
+    .overview-day-top {
+      padding: 0 var(--phone-inset);
+      gap: 4px;
+      margin: 0 0 7px;
+    }
+    .overview-day-heading { flex: 1 1 110px; }
+    .overview-day-heading h2 { color: var(--desk-ink); font: 700 1.1875rem/1.2 var(--studio-font); letter-spacing: -.025em; }
+    .overview-day-date { font-size: .75rem; color: var(--desk-muted); }
+    .overview-day-navigation { flex-wrap: nowrap; gap: 0; margin-right: -8px; }
+    .overview-day-navigation button {
+      color: var(--desk-ink);
+      background: none;
+      border: 0;
+      border-radius: 22px;
+      box-shadow: none;
+    }
+    .overview-day-navigation svg { width: 18px; height: 18px; }
+    .overview-day-navigation button:active { background: var(--vision-selected); }
+    .overview-day-navigation .overview-day-today { padding-inline: 6px; font-weight: 650; color: var(--vision-link); }
+    .overview-day-navigation button:disabled { color: var(--desk-muted); opacity: 1; }
+    .sx-schedule-week {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      margin-block: 3px 7px;
+    }
+    .sx-schedule-week button {
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      min-width: 0;
+      color: var(--desk-muted);
+      background: transparent;
+      border: none;
+      padding: 5px 0;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: .75rem;
+      font-weight: 500;
+      line-height: 1.35;
+    }
+    .sx-schedule-week time {
+      display: grid;
+      place-items: center;
+      width: min(2.125rem, 95%);
+      aspect-ratio: 1;
+      color: var(--desk-ink);
+      font-size: .9375rem;
+      font-weight: 650;
+      border-radius: 50%;
+      font-variant-numeric: tabular-nums;
+    }
+    .sx-schedule-week button[aria-current=date] time { color: var(--vision-link); background: var(--vision-selected); }
+    .sx-schedule-week button[aria-pressed=true] time {
+      background: var(--vision-gradient);
+      color: var(--vision-on-blue);
+    }
+    .sx-schedule-week button::after { content: ''; width: 5px; height: 5px; border-radius: 50%; }
+    .sx-schedule-week button[data-has-events]::after { background: var(--vision-link); }
+    .sx-schedule-week button:focus-visible { outline-offset: -2px; }
+    .sx-schedule-week button:active time { transform: scale(.9); }
+    .overview-day-landscape { display: none; }
+    .overview-day-scene { min-height: 0; margin: 0; }
+    .overview-day-agenda { margin: 0; padding: 0; list-style: none; }
+    .overview-day-agenda li + li { border-top: 1px solid var(--phone-rule); }
+    .overview-day-agenda a {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 60px;
+      padding: 9px var(--phone-inset);
+      color: var(--desk-ink);
+      text-decoration: none;
+    }
+    .overview-day-agenda a > span { flex: 1; display: grid; gap: 4px; min-width: 0; }
+    .overview-day-agenda small { font-size: .75rem; color: var(--vision-link); font-weight: 650; }
+    .overview-day-agenda strong { color: var(--desk-ink); font-size: .9375rem; font-weight: 650; overflow-wrap: anywhere; }
+    .overview-day-agenda svg { flex: none; color: var(--desk-muted); }
+    .overview-day-empty {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 3px 12px;
+      min-height: 72px;
+      padding: 10px var(--phone-inset);
+      align-content: center;
+    }
+    .overview-day-empty > svg { color: var(--vision-link); grid-row: 1 / span 2; align-self: center; }
+    .overview-day-empty :is(strong,button) { color: var(--desk-ink); }
+    .overview-day-empty span { color: var(--desk-muted); }
+    .overview-day-empty button { grid-column: 2; justify-self: start; }
+    .overview-day-footer {
+      padding: 0 var(--phone-inset);
+      margin-top: 7px;
+      color: var(--desk-muted);
+      border-color: var(--phone-rule);
+    }
+    .overview-day-footer a { color: var(--vision-link); font-size: .8125rem; font-weight: 600; }
+    .overview-day-schedule a:focus-visible { outline-offset: -2px; }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 768px) {
+  [data-studio-motion=standard] .sx-schedule-week time {
+    transition: color 160ms ease, background-color 160ms ease, transform 190ms cubic-bezier(.2,.7,.2,1);
+  }
+  [data-studio-motion=standard] .sx-studio-desk .overview-day-scene { animation: sx-phone-day 240ms cubic-bezier(.2,.7,.2,1); }
+}
+@keyframes sx-phone-day { from { opacity: .55; transform: translateY(5px); } }

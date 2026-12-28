@@ -6,7 +6,7 @@
     --smart-inset: clamp(16px, 2vw, 26px);
     --smart-row-radius: var(--client-radius);
 
-    & :is(#project-quotation, #project-invoice, #project-payments, #project-delivery, #project-crew) {
+    & :is(#project-quotation, #project-contract, #project-brief, #project-planner, #project-invoice, #project-payments, #project-delivery, #project-crew) {
       margin: 0;
       border: 1px solid var(--smart-rule);
       border-radius: var(--smart-row-radius);
@@ -161,7 +161,7 @@
 @media screen and (max-width: 680px) {
   .client-project.cp-dashboard.studio-client-glass.studio-client-radiance[data-theme] {
 
-    & :is(#project-quotation, #project-invoice, #project-payments, #project-delivery, #project-crew) {
+    & :is(#project-quotation, #project-contract, #project-brief, #project-planner, #project-invoice, #project-payments, #project-delivery, #project-crew) {
       & > .cp-accordion-heading > button { grid-template-columns: 34px minmax(0, 1fr) 28px; grid-template-rows: auto; gap: 6px 11px; }
       & > .cp-accordion-heading .cp-icon { width: 34px; height: 34px; border-radius: 10px; }
       & > .cp-accordion-heading .cp-icon svg { width: 17px; height: 17px; }

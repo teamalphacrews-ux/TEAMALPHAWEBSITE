@@ -157,7 +157,11 @@ async function createBackup({ actorId, kind = 'manual', slot } = {}) {
   const row = await inTransaction(async session => {
     const collections = {}; let count = 0;
     for (const [name, Model] of Object.entries(registry)) {
-      const rows = await Model.find().limit(MAX_RECORDS + 1).session(session).lean();
+      const query = Model.find().limit(MAX_RECORDS + 1).session(session);
+      // Preserve payment relationships in the private backup, never in public documents.
+      if (name === 'Finance') query.select('+paymentInvoiceId +paymentBookingId +crewAssignment +crewFeeId +crewActor +crewFee');
+      if (name === 'Invoice') query.select('+paymentMatches');
+      const rows = await query.lean();
       count += rows.length;
       if (count > MAX_RECORDS) throw fail('Studio backups currently support up to 5,000 business records.', 413);
       collections[name] = rows.map(row => safeValue(row));

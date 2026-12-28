@@ -90,7 +90,7 @@
 .tc-poll-count { font-variant-numeric: tabular-nums; }
 .tc-poll-track { grid-column: 2 / -1; height: 5px; border-radius: 4px; background: var(--desk-line); }
 .tc-poll-track > span { display: block; height: 100%; border-radius: inherit; background: var(--desk-muted); }
-.tc-poll-choice[aria-pressed=true] .tc-poll-track > span { background: var(--studio-accent); }
+.tc-poll-choice[aria-pressed=true] .tc-poll-track > span { background: var(--studio-signature-gradient, var(--studio-accent)); }
 .tc-poll-end { justify-content: end; }
 .tc-poll-end > span { margin-right: auto; }
 .tc-poll-end button { min-height: 40px; padding-inline: 10px; font-weight: 600; }

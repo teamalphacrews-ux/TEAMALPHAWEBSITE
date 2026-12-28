@@ -6,6 +6,7 @@ import { PRODUCT_METADATA } from '../src/saas/releaseConfig.js';
 import { PRODUCT_SCREENSHOTS } from '../src/saas/productScreenshotCatalog.js';
 import { guideMetadata } from '../src/saas/guideSearch.js';
 import { homeImage } from '../src/saas/homeScreens.js';
+import { pricingContent } from './pricingPage.mjs';
 import { workflowContent, workflows } from './workflows.mjs';
 
 const origin = 'https://studioxos.com';
@@ -25,6 +26,15 @@ const features = workflows.map(page => ({
   path: page.path, title: withTitle(page.title), description: page.description, label: page.label,
   template: 'workflow', image: sample(page.screen, page.alt), content: workflowContent(page, escape),
 }));
+
+const pricingCalculator = {
+  path: '/photography-pricing-calculator',
+  label: 'Photography pricing calculator',
+  title: withTitle('Free Photography Pricing & Profit Calculator in INR'),
+  description: 'Calculate your photography package price, total costs and profit margin in rupees. Try a wedding example with crew, editing, album and travel costs. No login.',
+  template: 'workflow', calculator: true, content: pricingContent(),
+  image: sample('finance', 'Sample studio booking payments in Studio X OS.'),
+};
 
 const guideIndex = {
   path: guideRoot, label: 'Guides', template: 'guide',
@@ -66,7 +76,7 @@ const privatePages = [
   ['/studio-os/auth/callback', 'Opening your studio'],
 ].map(([path, title]) => ({ path, title: withTitle(title) }));
 
-const indexed = [home, ...features, guideIndex, ...guidePages, ...helpPages];
+const indexed = [home, ...features, pricingCalculator, guideIndex, ...guidePages, ...helpPages];
 const aliases = [guideIndex, ...guidePages, ...helpPages].map(page => ({ ...page, servedAt: page.path.slice('/studio-os'.length) }));
 
 export const studioSearchPages = {

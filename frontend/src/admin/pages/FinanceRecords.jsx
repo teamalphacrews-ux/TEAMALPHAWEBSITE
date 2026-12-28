@@ -30,7 +30,7 @@ function displayStatus(tab, row) {
 
 function ExpenseActions({ row, canWrite, canDelete, openingReceipt, onEdit, onView, onRemove }) {
   const hasReceipt = row.receipt?.bytes > 0;
-  if (!canWrite && !canDelete) {
+  if (row.managedExpense || (!canWrite && !canDelete)) {
     return hasReceipt && <StudioButton type="button" icon={ReceiptText} onClick={() => onView(row)}
       loading={openingReceipt === row._id} loadingLabel="Opening receipt" disabled={Boolean(openingReceipt)}>View receipt</StudioButton>;
   }
@@ -44,13 +44,13 @@ function ExpenseActions({ row, canWrite, canDelete, openingReceipt, onEdit, onVi
 export default function FinanceRecords({
   tab, rows, recordDate, invoiceBalance, invoiceFinanceState,
   canWriteBookings, canWriteInvoices, canWriteLedger, canDeleteLedger, openingReceipt, updatingInvoice,
-  onRecordPayment, onInvoiceStatus, onEditLedger, onViewReceipt, onRemoveLedger,
+  onRecordPayment, onInvoiceStatus, onEditLedger, paymentMatches, onMatch, onViewReceipt, onRemoveLedger,
 }) {
   const ledger = tab === 'ledger';
   const invoices = tab === 'invoices';
   const bookings = tab === 'bookings';
   const showActions = bookings ? canWriteBookings : invoices
-    ? canWriteInvoices && rows.some(row => !standaloneDocumentStatus.includes(row.documentStatus))
+    ? canWriteInvoices && rows.some(row => !standaloneDocumentStatus.includes(row.documentStatus) || (onMatch && paymentMatches?.has(row._id)))
     : rows.some(row => row.type === 'expense' && (canWriteLedger || canDeleteLedger || row.receipt?.bytes > 0));
   const totalLabel = ledger ? 'Amount' : 'Total';
   const balanceLabel = ledger ? 'Date' : 'Balance';
@@ -63,17 +63,19 @@ export default function FinanceRecords({
     </div>
     <ul className="finance-record-list" role="list" aria-label={ledger ? 'Ledger transactions' : invoices ? 'Client invoices' : 'Booking payments'}>
       {rows.map(row => {
-        const name = ledger ? row.description || 'Transaction' : invoices ? row.clientName || 'Client to be confirmed' : row.name || 'Client to be confirmed';
+        const name = ledger ? row.crewFee?.name || row.description || 'Transaction' : invoices ? row.clientName || 'Client to be confirmed' : row.name || 'Client to be confirmed';
         const number = invoices ? row.invoiceNumber || row.documentNumber : '';
         const day = invoices ? row.invoiceDate : row.eventDate;
         const description = ledger
-          ? [row.type === 'expense' ? 'Expense' : 'Income', row.category].filter(Boolean).join(' · ')
+          ? [row.type === 'expense' ? 'Expense' : 'Income', row.category, row.crewFee?.project, row.crewFee?.event, row.matchedReceipt && 'Matched'].filter(Boolean).join(' · ')
           : [number, day && recordDate(day), invoices && row.title].filter(Boolean).join(' · ');
         const status = displayStatus(tab, row);
         const total = ledger ? rupees(row.amount) : invoices ? invoiceAmount(row.total, row.currency) : rupees(row.totalAmount);
         const balance = ledger ? recordDate(row.date) : invoices
           ? standaloneDocumentStatus.includes(row.documentStatus) || row.status === 'Cancelled' ? '—' : invoiceAmount(invoiceBalance(row), row.currency)
           : rupees(remainingAmount(row));
+        const match = !ledger && onMatch && paymentMatches?.get(row._id);
+        const canRecord = match && (match.mismatch || match.ledgerPaid !== match.total);
         const invoiceActions = invoices && canWriteInvoices && !standaloneDocumentStatus.includes(row.documentStatus);
         const bookingActions = bookings && canWriteBookings;
         const expenseActions = ledger && row.type === 'expense' && (canWriteLedger || canDeleteLedger || row.receipt?.bytes > 0);
@@ -92,8 +94,10 @@ export default function FinanceRecords({
             <div><dt>Status</dt><dd><RecordStatus label={status} /></dd></div>
           </dl>
           {showActions && <div className="finance-record-actions">
-            {bookingActions && <StudioButton type="button" aria-label={'Record payment for ' + name} aria-haspopup="dialog" onClick={() => onRecordPayment(row)}>Record payment</StudioButton>}
-            {invoiceActions && <WorkspaceActionMenu label="Payment status" ariaLabel={'Change payment status for ' + name}
+            {canRecord && <StudioButton type="button" aria-label={'Match payment for ' + name} aria-haspopup="dialog"
+              onClick={() => onMatch(match)}>{match.mismatch ? 'Review payment' : 'Record payment'}</StudioButton>}
+            {!match && bookingActions && <StudioButton type="button" aria-label={'Record payment for ' + name} aria-haspopup="dialog" onClick={() => onRecordPayment(row)}>Record payment</StudioButton>}
+            {!match && invoiceActions && <WorkspaceActionMenu label="Payment status" ariaLabel={'Change payment status for ' + name}
               disabled={Boolean(updatingInvoice)}>
               {Object.entries(statuses).filter(([value]) => value !== row.status).map(([value, label]) =>
                 <button type="button" key={value} onClick={() => onInvoiceStatus(row, value)}>{label}</button>

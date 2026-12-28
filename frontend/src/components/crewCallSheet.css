@@ -1,0 +1,43 @@
+.sx-call-page {
+  --sx-screen-type-scale: 1;
+  font-family: Urbanist, system-ui, sans-serif;
+  font-size: 1rem;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-height: 100dvh;
+  background: #edf1f7;
+  color: #13213e;
+  padding: max(28px,8vh,env(safe-area-inset-top)) clamp(14px,4vw,32px) max(32px,env(safe-area-inset-bottom));
+}
+.sx-call-page > * { width: min(100%,38rem); min-width: 0; }
+.sx-call-sheet {
+  text-align: left;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 12px 38px #12244a0c, 0 0 0 1px #12244a14;
+}
+.sx-call-sheet > header {
+  padding: clamp(20px,5vw,32px);
+  background: radial-gradient(ellipse at 100% 0%,#3866e6,transparent 65%),#0c1f55;
+  color: white;
+}
+.sx-call-sheet > header > span { font-size: .74rem; font-weight: 650; letter-spacing: .12em; color: #cfdeff; }
+.sx-call-sheet > header > h1 { font-family: Urbanist,system-ui,sans-serif; font-size: clamp(1.6rem,6vw,2.2rem); line-height: 1.16; font-weight: 650; letter-spacing: -.04em; margin: 12px 0 0; color: white; }
+.sx-call-sheet > dl { display: grid; padding: 0 clamp(20px,5vw,32px); margin: 0; color: #13213e; }
+.sx-call-sheet > dl > div { padding: 22px 0; }
+.sx-call-sheet > dl > div + div { border-top: 1px solid #e6ebf2; }
+.sx-call-sheet > dl dt { display: flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 550; color: #3e5582; }
+.sx-call-sheet > dl dd { font-size: 1.06rem; color: #13213e; font-weight: 500; margin: 9px 0 0; line-height: 1.6; white-space: pre-wrap; }
+.sx-call-sheet > footer { color: #47628c; font-size: .88rem; line-height: 1.5; background: #f7f9fc; padding: 14px clamp(20px,5vw,32px); }
+.sx-call-page > p { margin-block: 16px; font-size: .9rem; color: #3e5582; text-align: center; }
+.sx-call-page button { justify-self: center; background: white; border: 1px solid #d9e1ec; width: auto; padding: 12px 24px; border-radius: 24px; cursor: pointer; }
+@media print {
+  .sx-call-page { padding: 0; background: white; display: block; }
+  .sx-call-sheet > header { background: white; }
+  .sx-call-sheet > header > :is(span,h1) { color: black; }
+  .sx-call-page > :is(button,p) { display: none; }
+}

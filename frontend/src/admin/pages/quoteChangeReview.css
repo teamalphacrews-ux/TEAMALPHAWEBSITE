@@ -1,0 +1,19 @@
+.qw-page .quote-change-review {
+  display: grid;
+  gap: .5rem;
+  min-width: 0;
+  margin-bottom: 14px;
+  background: var(--studio-hover);
+  color: var(--studio-text);
+  border-inline-start: 3px solid var(--studio-accent);
+  border-radius: 0 12px 12px 0;
+  padding: 14px 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.qw-page .quote-change-review p { font-size: .9375rem; margin: .25rem 0; white-space: pre-wrap; color: var(--studio-text); }
+.qw-page .quote-change-review small { font-size: .8125rem; color: var(--studio-muted); }
+.qw-page .quote-change-review summary { padding-block: 10px; cursor: pointer; }
+@media print {
+  .qw-page .quote-change-review { display: none !important; }
+}

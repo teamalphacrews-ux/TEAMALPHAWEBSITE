@@ -4,5 +4,6 @@ export const STUDIO_COLOR_THEMES = [
   { value: 'riviera-teal', label: 'Riviera Teal', description: 'Ocean teal' },
   { value: 'alpine-jade', label: 'Alpine Jade', description: 'Forest green' },
   { value: 'midnight-orchid', label: 'Midnight Orchid', description: 'Orchid purple' },
-  { value: 'sahara-gold', label: 'Sahara Gold', description: 'Burnished gold' },
+  // Keep the stored key so existing account and offline preferences inherit the new finish.
+  { value: 'sahara-gold', label: 'McLaren Orange', description: 'Papaya to flame orange' },
 ];

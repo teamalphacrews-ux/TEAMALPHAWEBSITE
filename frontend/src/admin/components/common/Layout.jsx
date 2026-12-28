@@ -112,7 +112,7 @@ function IPhoneNavigation({ routeKey }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [menu, routeKey]);
-  const { present, leaving } = useWorkspaceMotionPresence(open, 320, menu !== null);
+  const { present, leaving } = useWorkspaceMotionPresence(open, 210, menu !== null);
   const showMenu = present && menu !== null;
   useEffect(() => {
     const viewport = document.scrollingElement;
@@ -147,8 +147,11 @@ function IPhoneNavigation({ routeKey }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, [routeKey, showMenu]);
 
-  return <div className={'studio-iphone-navigation' + (open ? ' is-more-open' : '')} data-compact={compact || undefined}>
-    <MobileNavigation appMenu menuOpen={open} onMenuClick={event => {
+  // Leave the real dock under the commercial menu for the entire transition.
+  // The modal isolates it while open, and its More button can reverse an exit.
+  return <div className={'studio-iphone-navigation' + (open && !IS_COMMERCIAL_DEPLOYMENT ? ' is-more-open' : '')}
+    data-compact={compact || undefined} data-menu-closing={showMenu && leaving || undefined}>
+    <MobileNavigation appMenu menuOpen={open} keepTabActive={IS_COMMERCIAL_DEPLOYMENT} onMenuClick={event => {
       opener.current = event.currentTarget;
       setNavigation({ routeKey, menu: 'open', compact: false });
     }} controlsId="studio-iphone-more" />

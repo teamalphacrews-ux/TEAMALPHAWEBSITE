@@ -2,7 +2,9 @@ import { hasFeature } from "../../saas/planAccess.js";
 import RecordArchiveDialog from '../components/operations/RecordArchiveDialog';
 import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { useAuth } from '../../context/AuthContext';
-import { hasModuleAccess } from '../../utils/moduleAccess';
+import { hasModuleAccess, hasFullModuleAccess } from '../../utils/moduleAccess';
+import WeddingPlannerReview from '../components/projects/WeddingPlannerReview';
+import CrewBriefControl from '../components/projects/CrewBriefControl';
 import { canWriteWorkspaceModule, canDeleteWorkspaceModule } from '../../utils/workspaceActions';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import StudioSelect from '../components/common/StudioSelect';
@@ -149,6 +151,8 @@ function StudioProjectWorkspace({id}){
   const contact = projectContact(project.contactId);
   const clientName = canViewContacts && contact._id ? contactDisplayName(contact) : '';
   const hasClient = Boolean(contact._id);
+  const plannerQuotes = IS_COMMERCIAL_DEPLOYMENT && canEditProject && hasFullModuleAccess(user) && hasClient
+    ? quotations.filter(q => q.status === 'Accepted' && q.contactId === contact._id) : [];
   const additionalClients = canViewContacts && Array.isArray(project.additionalClients)
     ? project.additionalClients.map(projectContact).filter(client => client._id) : [];
   const query = new URLSearchParams({ project: id, ...(hasClient ? { contact: contact._id } : {}) }).toString();
@@ -268,6 +272,9 @@ function StudioProjectWorkspace({id}){
                 })}
               </div>}
             </ReferenceSection>
+            {status === 'Booked' && plannerQuotes.length > 0 && <ReferenceSection title="Wedding planner">
+              <WeddingPlannerReview project={project} quotes={plannerQuotes} pending={detail.plannerReviewIds} onDecision={reload}/>
+            </ReferenceSection>}
             {hasModuleAccess(user,'calendar') && (canSchedule || sessions.length > 0) && <ReferenceSection title="Sessions"
               headingAction={canSchedule && <button className="studio-button" onClick={() => navigate('/admin/calendar?' + query)}><CalendarDays size={16} aria-hidden="true" />Schedule session</button>}>
               <ContactSessions sessions={sessions} />
@@ -280,6 +287,9 @@ function StudioProjectWorkspace({id}){
           {tab==='payments'&&<ReferenceSection title="Payments">
             <ContactPaymentSummary invoices={invoices}/><ContactPayments invoices={invoices}/>
           </ReferenceSection>}
+          {IS_COMMERCIAL_DEPLOYMENT && tab === 'crew' && status === 'Booked' && canEditProject &&
+            hasFullModuleAccess(user) && hasFeature(user?.workspace,'crew') &&
+            <CrewBriefControl project={project} sessions={sessions}/>}
           {['crew','delivery'].includes(tab)&&<ProjectOperations key={id+tab} projectId={id} projectStatus={status} production={detail.production} mode={tab} onSaved={reload}/>}
 
           </>}</div>)}
@@ -304,6 +314,11 @@ function StudioProjectWorkspace({id}){
           {IS_COMMERCIAL_DEPLOYMENT && hasModuleAccess(user, 'crew') && hasFeature(user?.workspace, 'crew') && <ReferenceSection title="Assigned team">
             {(detail.production?.crew || []).length ? <ul className="sx-project-team-list">{detail.production.crew.map(person => <li key={person._id || person.name}><span className="sx-project-team-avatar" aria-hidden="true">{(person.name || 'Crew').split(/\s+/).map(part => part[0]).slice(0,2).join('').toUpperCase()}</span><span><strong>{person.name}</strong><small>{person.specialty || 'Assigned crew'}{person.unresolved ? ' · Details need review' : ''}</small></span></li>)}</ul> : <p className="studio-muted">No crew members assigned yet.</p>}
             <button type="button" className="studio-button sx-project-team-action" onClick={() => openSection('crew')}><Users size={16} aria-hidden="true" />{canEditProject && status !== 'Archived' ? 'Manage assigned team' : 'View assigned team'}</button>
+          </ReferenceSection>}
+          {status === 'Booked' && plannerQuotes.length > 0 && <ReferenceSection title="Wedding planner">
+            <p className="studio-muted">{detail.plannerReviewIds?.length ? 'A client schedule is ready for your review.' : 'Plan events and photo priorities together on a Smart Link.'}</p>
+            <button type="button" className="studio-button sx-project-team-action" onClick={() => openSection('documents')}>
+              <CalendarDays size={16} aria-hidden="true"/>{detail.plannerReviewIds?.length ? 'Review schedule' : 'Manage planner'}</button>
           </ReferenceSection>}
           <ReferenceSection title="Notes">
             {canEditProject && <form onSubmit={addNote}><OfflineDraftStatus draft={noteDraft}/>
@@ -366,6 +381,7 @@ function StudioProjectWorkspace({id}){
       {document && (
         <ContactDocumentForm
           {...document}
+          quotations={quotations}
           readOnly={!canEditDocument || !hasClient}
           contact={contact}
           projectId={id}

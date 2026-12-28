@@ -1,13 +1,17 @@
-import { ChevronDown, Plus } from 'lucide-react';
+import { Cable, ChevronDown, Plus } from 'lucide-react';
 import { productConnectionDetails } from './productConnectionDetails';
 import './homeConnections.css';
 
 const sharing = ['whatsapp', 'smart-link', 'delivery'];
 const writing = ['email', 'chatgpt', 'claude'];
+const muse = {
+  id: 'muse', name: 'Meta Muse', status: 'Private connector', icon: Cable,
+  copy: 'Where enabled, studio owners can create a private key for Muse. Editing needs explicit access. Each email request needs a configured studio mailbox and owner approval.',
+};
 const groups = [
   ['Studio operations', productConnectionDetails.filter(({ id }) => !sharing.includes(id) && !writing.includes(id))],
   ['Client sharing', productConnectionDetails.filter(({ id }) => sharing.includes(id))],
-  ['Email & writing', productConnectionDetails.filter(({ id }) => writing.includes(id))],
+  ['Email & writing', [...productConnectionDetails.filter(({ id }) => writing.includes(id)), muse]],
 ];
 
 function Connection({ service, compact }) {
@@ -43,7 +47,7 @@ export default function HomeConnections() {
     <div className="fx-frame" data-scene="">
       <header>
         <h2 className="fx-title" id="fx-connections-title"><span>The tools you</span> <span>already use.</span></h2>
-        <p className="fx-description">Sync your calendar, share a client link or draft a reply. Choose a tool to see how it works in Studio X OS.</p>
+        <p className="fx-description">Choose a tool to see what it does, which plan you need and where setup requires a separate account or help from your administrator.</p>
       </header>
       <div className="fx-branches" aria-hidden="true">
         <img src="/assets/studio-x-os/symbol-color-144-20261108.webp" width="48" height="48" loading="lazy" alt=""/>

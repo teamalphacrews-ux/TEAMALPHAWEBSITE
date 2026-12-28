@@ -174,7 +174,7 @@ export const DOC_GUIDES = [
         "steps": [
           {
             "title": "Choose what to move",
-            "body": "On a phone, tap More in the dock, then Organize. Select More menu to move tiles, or choose a group to move pages inside it. On desktop, select Organize at the bottom of the sidebar and choose a section."
+            "body": "On a phone, tap the + beside the dock to open More, then tap Organize. Select More menu to move tiles, or choose a group to move pages inside it. On desktop, select Organize at the bottom of the sidebar and choose a section."
           },
           {
             "title": "Move a tile or page",
@@ -340,6 +340,22 @@ export const DOC_GUIDES = [
           "caption": "Review enquiry stages, follow-up context and linked next steps from the register.",
           "alt": "Enquiries workspace with client requests and follow-up information."
         },
+        "tips": []
+      },
+      {
+        "id": "online-enquiries",
+        "deployment": "commercial",
+        "title": "Share an enquiry form and prioritize replies",
+        "paragraphs": [
+          "The owner can open Enquiries → Enquiry form, switch on Accept online enquiries, choose the first follow-up day and create a link. Try View form before copying the link to your website. Each new submission uses one enquiry from your plan.",
+          "Open Enquiry sources to see bookings by source, including enquiries that were later archived in the total. On Plus and Pro, turn on assignment in Enquiry form to distribute new submissions among active owners and admins with enquiry access. Use My enquiries to see your queue. Change the sales owner in the enquiry’s event details.",
+          "Open Priorities for overdue follow-ups, today’s calls, imminent shoots and new requests. A date shared with a booking is a reminder to check crew availability. Only Calendar shows scheduled sessions."
+        ],
+        "steps": [
+          { "title": "Choose which messages to send", "body": "Your administrator must first configure a dedicated studio sender. Email acknowledgments and owner alerts are optional. WhatsApp requires approved templates and a client who opts in on the form. Provider charges may apply." },
+          { "title": "Check a message", "body": "In Message activity, Provider accepted means the provider accepted the request. Verify an uncertain result with your provider before contacting the client again." },
+          { "title": "Stop messages or replace a link", "body": "Use Stop WhatsApp reminders in the enquiry when the client withdraws permission. Turn off invoice reminders separately on the invoice. Replacing the form link retires the previous URL. Closing the form stops new submissions." }
+        ],
         "tips": []
       },
       {
@@ -760,6 +776,18 @@ export const DOC_GUIDES = [
         ]
       },
       {
+        "id": "project-feedback",
+        "deployment": "commercial",
+        "title": "Share shoot details, sign terms and review an album",
+        "paragraphs": [
+          "If the studio has published a contract, read the current terms on the accepted quotation’s Smart Link. Request the code at the client email shown on the page, confirm consent and keep a copy of the signed version. Ask the studio to fix incorrect details before signing.",
+          "When support is enabled, you can send the event plan, venue and creative references to the studio for review. Everyone with this link can see the conversation. Share personal details only with permission.",
+          "Open the shared album in Post-production & delivery, check the layout and choose Approve this layout or Request changes. Include the page numbers in your notes. The studio receives the feedback with the version reference. Confirm printing arrangements separately."
+        ],
+        "steps": [],
+        "tips": []
+      },
+      {
         "id": "payments-progress",
         "title": "Handle payments, updates and questions",
         "paragraphs": [
@@ -805,7 +833,7 @@ export const DOC_GUIDES = [
         "steps": [
           { "title": "Choose the type of work", "body": "In Settings, open Production templates and select or add the checklist your team needs." },
           { "title": "Define the deliverables", "body": "Set the task names, categories, timing and client visibility. Save your settings." },
-          { "title": "Apply it to a project", "body": "Open Tasks, choose Apply template and review the selected project and template before adding the tasks." }
+          { "title": "Apply it to a project", "body": "In Tasks, choose Apply template and review the new deadlines. The later of the last non-meeting session and project end date sets the schedule. Without a schedule, the requested shoot date or the day you apply the template sets it. Existing tasks keep their dates, even if the schedule changes." }
         ]
       },
       {
@@ -992,6 +1020,17 @@ export const DOC_GUIDES = [
             "body": "Set Payment status to Unpaid, Deposit Paid or Paid as appropriate. Choose Save payment and check the balance and status in Bookings."
           }
         ]
+      },
+      {
+        "id": "check-receipts",
+        "deployment": "commercial",
+        "title": "Reconcile a receipt before sending a reminder",
+        "paragraphs": [
+          "Open Payment checks in Finance to compare a linked booking, its invoice and recorded income. Check the actual transfer before reconciling. An advance request is unpaid until you receive the money.",
+          "For a ₹1,50,000 booking with a single ₹45,000 deposit received, the remaining amount is ₹1,05,000. Recording that deposit on both the booking and its invoice documents the same payment. It should appear only once as income."
+        ],
+        "steps": [],
+        "tips": []
       },
       {
         "id": "transactions",
@@ -1380,10 +1419,24 @@ export const DOC_GUIDES = [
   },
   {
     "slug": "whatsapp",
-    "title": "Use the WhatsApp connection actually available",
-    "summary": "Read the provider and readiness state before composing; sending and inbox capabilities differ between supported connection routes.",
+    "title": "Automate WhatsApp updates for your clients",
+    "summary": "Send wedding quotes, invoices, payment and delivery updates through a configured studio sender. Check opt-ins, reminders and delivery status.",
     "category": "communication",
     "sections": [
+      {
+        "id": "automatic-updates",
+        "title": "Set up automatic client messages",
+        "paragraphs": [
+          "Open Communication → WhatsApp as the studio owner. Your administrator must configure a dedicated WhatsApp Business Cloud API sender, secure callbacks and approved templates. WhatsApp Web is separate. Provider fees may apply."
+        ],
+        "steps": [
+          { "title": "Choose your updates", "body": "Under Client automation, select the messages you want and save. Quotes and invoices go out on first share. A draft stays private. Payment receipts cover new money posted during reconciliation. Publish a client-visible delivery link to notify the couple." },
+          { "title": "Record permission", "body": "Clients can opt in on the enquiry form. For an existing enquiry, only record permission if the client requested these messages at the saved international phone number. The quote, invoice and booking must be linked and agree on the recipient." },
+          { "title": "Set reminders", "body": "On Plus or Pro, enable reminders on each applicable quote and invoice. The 48-hour follow-up is separate from scheduled instalment reminders. An unanswered album review can receive one follow-up after 48 hours. Review payment differences in Finance first." },
+          { "title": "Check delivery or stop", "body": "Open Activity and refresh. Provider accepted is the first step. Delivered and Read need provider callbacks. Check uncertain sends before trying manually. Replying STOP disables studio messages for that phone number. Stop WhatsApp reminders on an enquiry disables that booking." }
+        ],
+        "tips": ["A signed webhook processes status changes and STOP. Open your WhatsApp chats separately to read or answer other messages."]
+      },
       {
         "id": "identify-route",
         "title": "Identify your provider workflow",

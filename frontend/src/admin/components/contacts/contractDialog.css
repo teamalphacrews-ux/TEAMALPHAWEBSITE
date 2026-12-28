@@ -1,0 +1,20 @@
+.studio-ops .sx-contract,
+.studio-ops .sx-contract-target {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.studio-ops .sx-contract p { margin: 0; font-size: .9rem; line-height: 1.6; }
+.studio-ops .sx-contract small { line-height: 1.55; }
+.studio-ops .sx-contract .studio-button { justify-self: start; }
+.studio-ops .sx-contract-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.studio-ops .sx-contract-target, .studio-ops .sx-contract-terms {
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 18px;
+  padding: 16px;
+  line-height: 1.65;
+}
+.studio-ops .sx-contract-terms { white-space: pre-wrap; font-size: .96rem; }
+.studio-ops .sx-contract textarea.studio-input { min-height: 9rem; resize: vertical; }

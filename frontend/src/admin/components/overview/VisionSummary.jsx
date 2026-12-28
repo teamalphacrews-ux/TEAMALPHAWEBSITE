@@ -1,21 +1,55 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChartBar, Table2 } from 'lucide-react';
+import { ArrowUpRight, ChartBar, Table2 } from 'lucide-react';
 import WorkdeskNumber from './WorkdeskNumber';
+import './overviewMetrics.css';
 
-export function VisionMetrics({ metrics, numberFormat }) {
+// Three decorative prints, independent of private client images or storage access.
+function FolderArt() {
+  return <span className="sx-folder-art" aria-hidden="true">
+    <span className="sx-print-left" />
+    <span className="sx-print-right" />
+    <span className="sx-print-centre" />
+    <span className="sx-folder-pocket" />
+    <span className="sx-folder-arrow"><ArrowUpRight strokeWidth={2.5}/></span>
+  </span>;
+}
+
+const folderLabels = {
+  'Open enquiries': { name: 'Enquiries', status: 'open' },
+  'Booked projects': { name: 'Projects', status: 'booked' },
+};
+
+function MetricArt({ children }) {
+  return <span className="sx-metric-art" aria-hidden="true">
+    <span className="sx-metric-sheet">{children}</span>
+    <span className="sx-folder-arrow"><ArrowUpRight strokeWidth={2.5}/></span>
+  </span>;
+}
+
+function OverviewMetric({ metric, phone, numberFormat }) {
+  const { id, title, path, value, alert, note, icon: Icon } = metric;
+  const folder = id === 'openEnquiries' || id === 'bookedProjects';
+  const compact = phone && !folder;
+  // Desktop and translated labels keep the full status in the title.
+  const label = phone && folderLabels[title];
+  return <Link to={path} className={compact ? 'sx-metric-link' : 'sx-glass-metric'} data-metric={id}>
+    {compact && <Icon size={18} aria-hidden="true" />}
+    <span className="sx-metric-label" dir="auto">{label?.name || title}</span>
+    <span className="sx-metric-count" data-large={value >= 1000 || undefined}>
+      <WorkdeskNumber value={value} numberFormat={numberFormat}/>
+      {label && ' ' + label.status}
+    </span>
+    {alert && <small>{note}</small>}
+    {folder && <FolderArt/>}
+    {!phone && !folder && <MetricArt><Icon strokeWidth={1.6}/></MetricArt>}
+  </Link>;
+}
+
+export function VisionMetrics({ metrics, numberFormat, phone = false }) {
   if (!metrics.length) return null;
-  return <nav className="sx-vision-metrics" aria-label="Studio totals">
-    {metrics.map(metric =>
-      <Link to={metric.path} key={metric.id}>
-        <div>
-          <span dir="auto">{metric.title}</span>
-          <strong><WorkdeskNumber value={metric.value} numberFormat={numberFormat}/></strong>
-          {metric.alert && <small>{metric.note}</small>}
-        </div>
-        <i aria-hidden="true"><metric.icon size={20} strokeWidth={2}/></i>
-      </Link>
-    )}
+  return <nav className={phone ? 'sx-phone-totals' : 'sx-vision-metrics'} aria-label="Studio totals">
+    {metrics.map(metric => <OverviewMetric key={metric.id} metric={metric} phone={phone} numberFormat={numberFormat}/>)}
   </nav>;
 }
 

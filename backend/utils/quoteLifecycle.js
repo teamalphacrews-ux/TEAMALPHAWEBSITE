@@ -110,6 +110,9 @@ function publicQuote(q, studio) {
     totalPaise: q.totalPaise,
     terms: q.terms,
     revision: q.revision,
+    changeRequested: q.status === 'Sent' && !!q.changeRequestedRevision && q.changeRequestedRevision === q.revision,
+    canRequestChanges: q.status === 'Sent' && Number.isSafeInteger(q.revision) && q.revision > 0 &&
+      q.changeRequestedRevision !== q.revision && q.clientLinkOptions?.allowChat !== false && !expired(q),
     createdAt: q.createdAt,
     sharedAt: q.sharedAt,
     acceptedAt: q.acceptedAt,

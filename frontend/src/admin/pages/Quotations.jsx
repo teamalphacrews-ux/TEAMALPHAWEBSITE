@@ -6,6 +6,7 @@ import { PlanBadge, PlanLock } from '../../saas/PlanLock';
 import { hasModuleAccess, hasFullModuleAccess } from '../../utils/moduleAccess';
 import StudioButton from '../components/common/StudioButton';
 import StudioSelect from '../components/common/StudioSelect';
+import QuoteSuggestion from '../components/quotations/QuoteSuggestion';
 import QuoteAlbumOptionsEditor from '../components/quotations/QuoteAlbumOptionsEditor';
 import QuoteDeliverablesEditor from '../components/quotations/QuoteDeliverablesEditor';
 import QuoteItemsEditor from '../components/quotations/QuoteItemsEditor';
@@ -73,6 +74,7 @@ import { WorkspaceActionMenu } from "../components/operations/WorkspaceActionMen
 import QuotationRegister from "./QuotationRegister";
 import "./documentRegister.css";
 import "./quotationEditorHeader.css";
+import './quoteChangeReview.css';
 const itemDescriptionLimit = 4000;
 const blankItem = () => ({
   title: "Photography coverage",
@@ -217,6 +219,24 @@ function QuoteCoverPicker({ value, onChange, onAddPhoto }) {
     </div>
   );
 }
+function QuoteChangeReview({ quote, canEdit }) {
+  const { data, loading, error, reload } = useWorkspaceData(['/api/studio/quotations/' + quote._id + '/change-requests']);
+  const [latest, ...previous] = [...(data[0] || [])].reverse();
+  const current = quote.status === 'Sent' && latest?.revision === quote.revision;
+  const note = row => <div key={row.revision}>
+    <small>Version {row.revision} · {recordDate(row.at)}</small>
+    <p dir="auto">{row.message}</p>
+  </div>;
+  return <section className="quote-change-review" aria-label="Client change requests">
+    <strong>{current ? 'Client requested changes' : 'Client change requests'}</strong>
+    {loading ? <p role="status">Loading client feedback…</p> : error ? <WorkspaceError error={error} retry={reload} /> : latest && <>
+      {note(latest)}
+      {current && <small>Reminders are paused for this version.{canEdit && ' Edit the quote and share a new version for review.'}</small>}
+      {!!previous.length && <details><summary>Earlier requests</summary>{previous.map(note)}</details>}
+    </>}
+  </section>;
+}
+
 export default function Quotations() {
   const phone = useDocumentPhone();
   const { user } = useAuth();
@@ -931,6 +951,9 @@ export default function Quotations() {
         onClick={() => { setActionMenu(false); setModal("delete"); }}>Delete quote</button>}
     </WorkspaceActionMenu>
   );
+  const changesPending = current?.status === 'Sent' && !!current.changeRequestedRevision && current.changeRequestedRevision === current.revision;
+  const changeReview = !!current?.changeRequestedRevision && <QuoteChangeReview
+    key={current._id + ':' + current.changeRequestedRevision} quote={current} canEdit={canWriteQuotes} />;
   const editorActions = (mode === 'editor' || mode === 'detail') && (
     <div className="qw-header-actions qw-quotation-toolbar document-editor-actions" data-layout={mode === "detail" && invoiceId && nextStep?.action !== "invoice" ? "with-invoice" : mode}>
       {mode === "editor" ? (
@@ -1029,7 +1052,7 @@ export default function Quotations() {
               onClick={() => setRemindersOpen(open => !open)}>{remindersOpen ? 'Done' : 'Edit'}</StudioButton>
           </div>
           <div id="quote-reminder-options" className="qw-reminder-options" hidden={!remindersOpen}><Toggle
-            label="Enable email reminders"
+            label={IS_COMMERCIAL_DEPLOYMENT ? "Enable quote reminders" : "Enable email reminders"}
             checked={form.remindersEnabled}
             onChange={(v) => change("remindersEnabled", v)}
           />
@@ -1055,7 +1078,7 @@ export default function Quotations() {
               ))}
             </fieldset>
           )}
-          {form.remindersEnabled && <p>Days after the client link is prepared. Reminders require studio email and stop after acceptance or expiry.</p>}
+          {form.remindersEnabled && <p>These days apply to email reminders after sharing. {IS_COMMERCIAL_DEPLOYMENT && 'WhatsApp can also follow up once after 48 hours when enabled for a client who opted in. '}Reminders stop after acceptance or expiry.</p>}
           </div>
           </>}
         </DocumentSettingsGroup>
@@ -1192,6 +1215,15 @@ export default function Quotations() {
                 {leadLookup.error && <WorkspaceError error={leadLookup.error} retry={leadLookup.reload} />}
                 {(contactLookup.loading || leadLookup.loading) && <p className="studio-muted" role="status">Loading client records…</p>}
               </div>}
+              {canUseTemplates && !current && form.lead && !templateLookup.error &&
+                form.items?.length === 1 && JSON.stringify(form.items[0]) === JSON.stringify(blankItem()) &&
+                <QuoteSuggestion lead={leads.find(lead => lead._id === form.lead)} templates={templates}
+                  onUse={template => {
+                    applyTemplate(template);
+                    setMode('wizard');
+                    setStep(1);
+                    toast.success('Template applied. Review the quote before sharing.');
+                  }} />}
               <Field label="Client name">
                 <input autoComplete="name" value={form.clientName || ''} onChange={event => change('clientName', event.target.value)} required />
               </Field>
@@ -1253,7 +1285,8 @@ export default function Quotations() {
               <section className="qw-editor-scroll" aria-label="Quote content">
                 {needsDraftRecovery && <OfflineDraftStatus draft={offline} compact/>}
                 <div className="qw-paper">
-                  {IS_COMMERCIAL_DEPLOYMENT && !needsDraftRecovery && guidance}
+                  {changeReview}
+                  {IS_COMMERCIAL_DEPLOYMENT && !needsDraftRecovery && !changesPending && guidance}
                   <section className="document-editor-panel document-title-panel" aria-label="Quote details">
                     <Field label="Quote title">
                       <DocumentTextarea
@@ -1351,7 +1384,8 @@ export default function Quotations() {
             </div>
           ) : (
             <section className="qw-detail quote-saved-workspace" aria-label="Saved quotation">
-              {IS_COMMERCIAL_DEPLOYMENT && guidance}
+              {changeReview}
+              {IS_COMMERCIAL_DEPLOYMENT && !changesPending && guidance}
               <div className="quote-saved-grid">
                 <section className="quote-saved-summary" aria-label="Quote details">
                   <div className="quote-saved-total">
@@ -1362,7 +1396,7 @@ export default function Quotations() {
                     <div><dt>Quote number</dt><dd>{quoteNumber(current)}</dd></div>
                     <div><dt>Issued</dt><dd>{formatQuoteDay(form.issueDate)}</dd></div>
                     <div><dt>Accept by</dt><dd>{form.expiryEnabled && form.validUntil ? formatQuoteDay(form.validUntil) : 'No deadline'}</dd></div>
-                    <div><dt>Reminders</dt><dd>{!form.remindersEnabled ? 'Off' : canRemind ? 'On' : 'Paused'}</dd></div>
+                    <div><dt>Reminders</dt><dd>{!form.remindersEnabled ? 'Off' : current.status === 'Accepted' ? 'Stopped' : canRemind ? 'On' : 'Paused'}</dd></div>
                     {form.studioProjectId && hasModuleAccess(user, 'projects') && (
                       <div><dt>Project</dt><dd><Link to={'/admin/studio-projects/' + form.studioProjectId}>{linkedProjectName}</Link></dd></div>
                     )}

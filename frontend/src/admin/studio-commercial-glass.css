@@ -276,7 +276,7 @@ html :is(
       }
       @media (hover: hover) {
         &:not(:disabled, [aria-disabled=true]):hover {
-          background: var(--studio-accent-hover) !important;
+          background: var(--palette-gradient-hover, var(--studio-accent-hover)) !important;
         }
       }
     }
@@ -429,7 +429,7 @@ html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.
 html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-select-overlay, body.studio-commercial-workspace > .studio-crm-overlay) ::-webkit-scrollbar-thumb { background: var(--studio-control-border); border: 2px solid transparent; background-clip: padding-box; border-radius: 10px; }
 html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-select-overlay, body.studio-commercial-workspace > .studio-crm-overlay) :is(table, .studio-metric-value) { font-variant-numeric: tabular-nums; }
 html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-select-overlay, body.studio-commercial-workspace > .studio-crm-overlay) a { text-underline-offset: 3px; }
-html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-select-overlay, body.studio-commercial-workspace > .studio-crm-overlay) .studio-skip-link { left: max(16px, var(--studio-nav-width)); min-height: 44px; background: var(--studio-accent); color: var(--studio-on-accent); border-radius: 12px; }
+html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-select-overlay, body.studio-commercial-workspace > .studio-crm-overlay) .studio-skip-link { left: max(16px, var(--studio-nav-width)); min-height: 44px; background: var(--studio-signature-gradient, var(--studio-accent)); color: var(--studio-on-accent); border-radius: 12px; }
 html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-select-overlay, body.studio-commercial-workspace > .studio-crm-overlay) :is(.studio-select-sheet-header > button, .studio-more-close, .studio-more-group-button, .studio-more-signout) { min-width: 44px; min-height: 44px; border-color: var(--studio-control-border); background: var(--studio-glass-bg); color: var(--studio-text); }
 html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-select-overlay, body.studio-commercial-workspace > .studio-crm-overlay) :is(.studio-select-options > button[aria-selected=true], .studio-more-group-button.is-selected, .studio-more-shortcut.is-active) { background: var(--studio-selected); color: var(--studio-text); }
 html :is(.studio-app.studio-app.studio-commercial-glass.studio-commercial-glass.studio-commercial-glass, body.studio-commercial-workspace > .studio-select-overlay, body.studio-commercial-workspace > .studio-crm-overlay) .studio-select-options > button > svg { color: var(--studio-focus); }

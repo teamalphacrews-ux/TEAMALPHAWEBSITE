@@ -48,7 +48,7 @@ test('client views have their own Vision, Day and Dark captures while the public
         assert.equal(homeImage(id, device, mode), visionMedia + id + suffix + '-' + device + '.webp?v=' + version);
       }
       assert.equal(homeImage('publicInvoice', device, mode), visionMedia + 'publicInvoice-' + device + '.webp?v=2');
-      assert.equal(homeImage('overview', device, mode), visionMedia + 'overview' + suffix + '-' + device + '.webp?v=2');
+      assert.equal(homeImage('overview', device, mode), visionMedia + 'overview' + suffix + '-' + device + '.webp?v=20261228');
     }
   }
 });
@@ -84,7 +84,7 @@ test('commercial tour serves current device, client, poster and walkthrough asse
     }
     for (const [device, ids] of [
       ['desktop', ['overview', 'calendar', 'smartLink']],
-      ['phone', ['project', 'shoot', 'clientDelivery']],
+      ['phone', ['overview', 'project', 'shoot', 'clientDelivery']],
     ]) {
       for (const id of ids) {
         const candidates = heroImageSet(id, device, mode).split(', ').map(candidate => candidate.split(' '));
@@ -98,6 +98,7 @@ test('commercial tour serves current device, client, poster and walkthrough asse
         assert.ok(sizes.slice(1).every((size, i) => size > sizes[i]), [id, device, mode].join(' '));
       }
     }
+    assert.ok(overviewVideo(mode).endsWith('.mp4?v=20261228'));
     check(overviewVideo(mode));
   }
   assert.equal(files.size, 399);

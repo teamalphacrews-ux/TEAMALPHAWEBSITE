@@ -192,7 +192,7 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
     <SettingsGroup title="Social & business channels" description="Direct links clients can use to reach your studio.">
       {fields([['WhatsApp Business number', 'whatsappNumber', { type: 'tel', help: 'Include country code, for example +919876543210.' }], ['WhatsApp greeting', 'whatsappMessage', { help: 'Prefilled message for your WhatsApp contact link.' }], ['Instagram profile', 'instagramUrl', { type: 'url', help: 'Full https://www.instagram.com/… link.' }], ['Facebook page', 'facebookUrl', { type: 'url', help: 'Full https://www.facebook.com/… link.' }]])}
       <div className="settings-channel-links">{whatsappContactUrl(values.whatsappNumber, values.whatsappMessage) && <a href={whatsappContactUrl(values.whatsappNumber, values.whatsappMessage)} target="_blank" rel="noreferrer"><MessageCircle size={16} />Open WhatsApp<ExternalLink size={12} /></a>}{values.instagramUrl?.startsWith('https://') && <a href={values.instagramUrl} target="_blank" rel="noreferrer"><Instagram size={16} />Instagram<ExternalLink size={12} /></a>}{values.facebookUrl?.startsWith('https://') && <a href={values.facebookUrl} target="_blank" rel="noreferrer"><Facebook size={16} />Facebook<ExternalLink size={12} /></a>}</div>
-      <Help>These contact links open the relevant app or website. WhatsApp sharing stays manual; adding a number here does not connect or sync an inbox.</Help>
+      <Help>These contact links open the relevant app or website. The WhatsApp profile link opens a manual chat. Manage available automation separately in WhatsApp.</Help>
     </SettingsGroup>
   </>;
   if (tab === 'branding') return <div className="settings-brand-layout"><SettingsGroup defaultOpen title="Document identity" description="Set a consistent starting point for every new client document.">{fields([['Document logo URL', 'logoUrl', { help: 'Upload your studio photo in Studio profile or use a secure image URL.' }], ['Default cover image URL', 'coverImage', { help: 'A studio /assets/ image or an HTTPS URL.' }], ['Document accent colour', 'colorTheme', { type: 'color' }], ['Document typography', 'fontTheme', { options: [{ value: 'modern', label: 'Modern' }, { value: 'classic', label: 'Classic' }, { value: 'editorial', label: 'Editorial' }] }]])}<Help>Changes apply to new documents. You can still customise each quotation and invoice individually.</Help></SettingsGroup><BrandPreview values={values} /></div>;
@@ -238,7 +238,7 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
       {Number.isFinite(limit) && (templates.length > limit
         ? `Your plan includes ${limit} production templates. You can still use and edit all ${templates.length} saved templates. `
         : `${templates.length} of ${limit} production templates used. `)}
-      Your default template is applied when a new enquiry is booked. Task deadlines count from the event date, or from booking if no event date is set.
+      Booking applies the default template. Deadlines count from the later of the last shoot and the project end date. Meetings are excluded. With no schedule, we use the requested shoot date or the day the template is applied.
     </Help>
     <div className="settings-production-controls">
       {field('Default production template', 'defaultTemplateId', { options: [{ value: '', label: 'No automatic template' }, ...templates.map(template => ({ value: template.id, label: template.name || 'Untitled template' }))] }, 'productionDefaults')}
@@ -283,7 +283,7 @@ export default function SettingsEditor({ tab, values, change, changeNested, begi
           {template.stages.map((stage, index) => (
             <details className="settings-production-task" key={index} data-settings-stage={index} open={index === 0}>
               <summary>
-                <span><strong>{stage.title || 'Untitled task'}</strong><small>{stage.category} · {stage.dueDays === 0 ? 'Event day' : stage.dueDays + (stage.dueDays === 1 ? ' day' : ' days') + ' after the event'}</small></span>
+                <span><strong>{stage.title || 'Untitled task'}</strong><small>{stage.category} · {stage.dueDays === 0 ? 'Final shoot day' : stage.dueDays + (stage.dueDays === 1 ? ' day' : ' days') + ' after the final shoot'}</small></span>
                 <ChevronDown size={16} className="settings-production-task-chevron" aria-hidden="true" />
               </summary>
               <div className="settings-production-stage">

@@ -145,6 +145,9 @@ services:
         source: /photography-quotations-invoices
         destination: /photography-quotations-invoices/index.html
       - type: rewrite
+        source: /photography-pricing-calculator
+        destination: /photography-pricing-calculator/index.html
+      - type: rewrite
         source: /photography-workflow
         destination: /photography-workflow/index.html
       - type: rewrite

@@ -30,13 +30,16 @@ const guides = [
 
 const questions = [
   ...(import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial' ? [
+    ['Can couples send an enquiry from my website?', 'Share your published enquiry form as a link. Confirmations need a configured sender. WhatsApp messages also require the client to opt in.'],
+    ['Can I automate WhatsApp updates for couples?', <>Yes. With <a href="/studio-os/docs/whatsapp">WhatsApp Business setup and client opt-in</a>, share quotes and invoices, confirm recorded payments and follow up on album approvals. Quote and payment reminders need Plus or Pro. Approved templates are required and provider fees may apply.</>],
+    ['Can a client sign the contract online?', 'After a client accepts a linked quote, publish your terms on the Smart Link. Anyone with the link can read them. Signing requires a code sent to the linked client email through your configured studio mailbox.'],
     ['How do I manage a wedding booking?', <>Start with the <a href="/photography-crm">photography CRM</a> to save the enquiry and brief. Prepare a <a href="/photography-quotations-invoices">quotation and invoice</a>, then <a href="/photography-workflow">schedule the shoot and track delivery</a>.</>],
   ] : []),
   ['Can I start using Studio X OS today?', 'Use your Google account to create a studio and start a 14-day Starter trial. Existing members can still sign in with their password.'],
   ['Does my client need an account?', <>No. Clients can <a href="/studio-os/docs/client-guide">open their project with a Smart Link</a> without signing in. Share the link only with the intended client.</>],
   ['What happens when a client accepts a quote?', <>An accepted quote can generate a draft invoice. Your team <a href="/studio-os/docs/invoices">reviews and issues the invoice</a> before it appears on the same Smart Link.</>],
   ['Can I use Studio X OS on my phone?', 'Yes. Open it in your phone’s browser. Dedicated iOS and Android apps are planned.'],
-  ['Can my team work together?', 'Each studio has a separate workspace with owner, administrator and staff roles. The owner can choose which parts of the workspace each person can access.'],
+  ['Can my team work together?', 'Plus and Pro support team members. On Pro, the owner can choose which parts of the workspace each member can access.'],
   ['How do user and device limits work?', 'The owner and each active team member count as users. A pending invitation reserves a seat. The whole studio shares the device limit. Each signed-in browser profile counts as one device, even on the same computer. Sign out to free a device slot.'],
   ['Can I keep my WhatsApp Business number?', 'Yes. Manual sharing opens your existing WhatsApp app. Your number stays with you, and conversations do not sync automatically.'],
   ['How do client payments work?', <>Your studio sets the <a href="/studio-os/docs/payment-schedules">payment schedule</a> and provides UPI or bank details. Your team verifies transfers before confirming receipts. Client payments are separate from your Studio X OS subscription.</>],
@@ -46,7 +49,7 @@ const questions = [
 function Plans() {
   return <section className="xh-wrap xh-section" id="plans">
     <div className="xh-plan-heading" id="availability">
-      <h2>Plans for your studio.</h2>
+      <h2>Choose a monthly plan.</h2>
       <p className="xh-lead">Enquiries, clients, projects, quotations and invoices each have their own monthly allowance. Counts reset on the first of each month. Your records stay available.</p>
     </div>
     <div className="xh-plans">
@@ -71,10 +74,11 @@ function Plans() {
 function Examples() {
   return <section className="xh-wrap xh-split xh-examples">
     <div>
-      <h2>One booking, step by step.</h2>
-      <p className="xh-lead">See how our photography studio management software helps you follow up with a couple, price their wedding and get the team ready for the shoot.</p>
+      <h2>Price your next wedding.</h2>
+      <p className="xh-lead">Estimate your margin after second shooters, travel, editing and album printing. Explore our photography studio management software with a sample wedding booking.</p>
     </div>
     <nav aria-label="Photography studio examples">
+      <a href="/photography-pricing-calculator">Calculate your package price and profit margin<ArrowUpRight size={19} aria-hidden="true" /></a>
       {Object.values(workflowLinks).map(({ path, title }) =>
         <a key={path} href={path}>{title}<ArrowUpRight size={19} aria-hidden="true" /></a>)}
     </nav>
@@ -136,13 +140,16 @@ export default function ProductHome() {
     <HomeNav onPublicMode={applyAppearance}/>
     <main id="sos-main" tabIndex={-1}>
       {commercial ? <FutureHero pageMode={pageMode}/> : <HomeHero/>}
-      {commercial && <HomeShowreel/>}
       <WorkspaceGallery mode={previewMode} onModeChange={setPreviewMode}/>
-      {commercial && <FutureDesign mode={designMode} onModeChange={setDesignMode}/>}
+      {commercial && <><ClientGallery pageMode={clientMode} onModeChange={setClientMode}/><HomeShowreel/></>}
       <HomeMobile pageMode={pageMode}/>
-      {commercial && <><FutureControl/><FutureIntelligence/></>}
-      <ClientGallery pageMode={clientMode} onModeChange={setClientMode}/>
-      {commercial && <><FutureTeam pageMode={pageMode}/><FutureFinance pageMode={pageMode}/></>}
+      {commercial ? <>
+        <FutureTeam pageMode={pageMode}/>
+        <FutureFinance pageMode={pageMode}/>
+        <FutureDesign mode={designMode} onModeChange={setDesignMode}/>
+        <FutureControl/>
+        <FutureIntelligence/>
+      </> : <ClientGallery pageMode={clientMode} onModeChange={setClientMode}/>}
       <Connections/>
       <Plans/>
       {commercial && <Examples/>}

@@ -12,8 +12,7 @@ const escapeHtml = (value) =>
   );
 // A commercial deployment can opt one workspace into approved Muse delivery.
 // This transport is never selected for the general UI, scheduled mail or reminders.
-const singleAddress = value => typeof value === "string" && value.length <= 254 &&
-  /^[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);
+const { singleAddress, studioSmtp } = require('./workspaceChannels');
 function workspaceTransport() {
   const workspace = currentWorkspace();
   const env = process.env;
@@ -27,13 +26,13 @@ function workspaceTransport() {
     connectionTimeout: 15000, socketTimeout: 30000 };
 }
 function senderAddress({ muse = false } = {}) {
-  if (currentWorkspace()) return muse && workspaceTransport() ? process.env.SAAS_DOCUMENT_SMTP_FROM : "";
+  if (currentWorkspace()) return muse ? (workspaceTransport() ? process.env.SAAS_DOCUMENT_SMTP_FROM : "") : studioSmtp()?.address || "";
   if (muse) return "";
   const from = process.env.SMTP_FROM || process.env.SMTP_USER || process.env.EMAIL_USER || "";
   return /<([^<>]+)>/.exec(from)?.[1] || from;
 }
 function mailerReady({ muse = false } = {}) {
-  if (currentWorkspace()) return muse && !!workspaceTransport();
+  if (currentWorkspace()) return muse ? !!workspaceTransport() : !!studioSmtp();
   if (muse) return false;
   return process.env.SMTP_HOST
     ? !!(
@@ -79,11 +78,14 @@ async function sendStudioMailUnlocked({ to, subject, text, html, cc, messageId, 
   }
   const user = process.env.SMTP_USER || process.env.EMAIL_USER;
   const communication = studio.communication || {};
-  const senderName = String(communication.senderName || studio.studioName || 'Team Alpha').replace(/[\r\n\x00-\x1f]/g, '').slice(0, 200);
+  const senderName = String(communication.senderName || studio.studioName || (currentWorkspace() ? 'Studio X OS' : 'Team Alpha')).replace(/[\r\n\x00-\x1f]/g, '').slice(0, 200);
   const address = senderAddress({ muse: !!muse });
-  const validReply = muse ? singleAddress(communication.replyTo) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(communication.replyTo || '');
+  const validReply = currentWorkspace() ? singleAddress(communication.replyTo) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(communication.replyTo || '');
   const replyTo = validReply ? communication.replyTo : undefined;
-  const dedicated = workspaceTransport();
+  const dedicated = muse ? workspaceTransport() : studioSmtp()?.transport;
+  if (currentWorkspace() && (!singleAddress(to) || (cc && !singleAddress(cc)) || /[\r\n]/.test(subject))) {
+    throw failure("Check the email address and subject.", 400);
+  }
   if (currentWorkspace() && !dedicated) throw failure("Document email is unavailable.");
   const transport = nodemailer.createTransport(
     dedicated || (process.env.SMTP_HOST

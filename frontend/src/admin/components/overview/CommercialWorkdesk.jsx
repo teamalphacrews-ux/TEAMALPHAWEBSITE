@@ -160,7 +160,7 @@ function TaskStatus({ counts, format, numberFormat, failed, retry }) {
   </section>;
 }
 
-export default function CommercialWorkdesk({ metrics, overview, overviewError, refreshOverview, preferences, timezone, now, date, refreshKey, cardContent, remove, nextActions, welcome }) {
+export default function CommercialWorkdesk({ phone, metrics, overview, overviewError, refreshOverview, preferences, timezone, now, date, refreshKey, cardContent, remove, nextActions, welcome }) {
   const visible = id => preferences.visibleCards.includes(id);
   const pulse = visible('productionPulse');
   const hasTasks = visible('pendingTasks') || pulse;
@@ -181,18 +181,18 @@ export default function CommercialWorkdesk({ metrics, overview, overviewError, r
     { id: 'openEnquiries', label: 'Enquiries', icon: MessageSquare, to: '/admin/crm', counts: enquiryBreakdown(overview?.pipeline), failed: Boolean(overviewError) },
     { id: 'upcomingEvents', label: 'Sessions', icon: CalendarDays, to: '/admin/calendar', counts: sessionBreakdown(events, now.getTime(), today), failed: events === null },
   ].filter(row => visible(row.id));
-  const schedule = visible('upcomingSchedule') && <OverviewDaySchedule compact timezone={timezone} preferences={preferences} refreshKey={refreshKey}
+  const schedule = visible('upcomingSchedule') && <OverviewDaySchedule key="schedule" compact phone={phone} timezone={timezone} preferences={preferences} refreshKey={refreshKey}
     calendarResult={{ events: events || null, error: events === null }} retryCalendar={retry} remove={remove('upcomingSchedule', 'Upcoming schedule')}/>;
   const actionQueue = visible('actionQueue') && cardContent.actionQueue;
+  const totals = <VisionMetrics phone={phone} metrics={metrics} numberFormat={preferences.numberFormat} />;
+  const progress = <VisionSummary key="progress" rows={rows} format={format} retry={overviewError ? refreshOverview : retry}>
+    <WorkBreakdown rows={rows} format={format} numberFormat={preferences.numberFormat}/>
+  </VisionSummary>;
   return <div className="sx-desk-flow">
-    <VisionMetrics metrics={metrics} numberFormat={preferences.numberFormat} />
-    {nextActions}
-    <div className="sx-desk-dashboard sx-desk-day">
-      <VisionSummary rows={rows} format={format} retry={overviewError ? refreshOverview : retry}>
-        <WorkBreakdown rows={rows} format={format} numberFormat={preferences.numberFormat}/>
-      </VisionSummary>
-      {schedule}
-    </div>
+    {phone ? <>{nextActions}{totals}</> : <>{totals}{nextActions}</>}
+    {(schedule || rows.length > 0) && <div className="sx-desk-dashboard sx-desk-day">
+      {phone ? <>{schedule}{progress}</> : <>{progress}{schedule}</>}
+    </div>}
     <div className="sx-desk-dashboard">
       {actionQueue}
       {visible('financePulse') && cardContent.financePulse}

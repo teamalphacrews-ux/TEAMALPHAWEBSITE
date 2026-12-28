@@ -1,0 +1,16 @@
+.sx-sales-owner { margin:12px 0; }
+.sx-sales-owner label { font-weight:600; display:grid; gap:6px; }
+.sx-sales-owner .studio-input, .sx-sales-tools .studio-input { min-width:0; font-size:16px; max-width:100%; }
+.sx-sales-tools { display:flex; align-items:flex-start; flex-wrap:wrap; gap:10px; margin:10px 0; }
+.sx-sales-tools details { flex:1; min-width:min(100%,175px); }
+.sx-sales-tools .studio-input { width:auto; min-height:44px; }
+.sx-sales-tools summary { cursor:pointer; color:var(--studio-text); padding:11px 4px; font-size:14px; font-weight:600; }
+.sx-sales-tools p { font-size:13px; color:var(--studio-muted); line-height:1.6; margin:0 0 8px; }
+.sx-source-report { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:8px; }
+.sx-source-report button { display:grid; text-align:left; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:4px 10px; padding:12px; color:var(--studio-text); border:1px solid var(--studio-border);
+  background:var(--appearance-subtle); border-radius:16px; cursor:pointer; overflow-wrap:anywhere; }
+.sx-source-report button[aria-pressed=true] { border-color:var(--studio-control-accent); }
+.sx-source-report small { color:var(--studio-muted); grid-column:1/-1; }
+.sx-source-report button span { grid-row:1; grid-column:2; font-variant-numeric:tabular-nums; }
+@media(max-width:560px){.sx-sales-tools details[open] { flex-basis:100%; }}

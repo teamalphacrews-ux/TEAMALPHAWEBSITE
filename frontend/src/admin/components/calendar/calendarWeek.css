@@ -54,7 +54,7 @@
   inset: auto 14% 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--studio-accent);
+  background: var(--studio-signature-gradient, var(--studio-accent));
 }
 
 .sx-week-weekday,
@@ -80,7 +80,7 @@
 
 .sx-week-date.is-today strong {
   color: var(--studio-on-accent);
-  background: var(--studio-accent);
+  background: var(--studio-signature-gradient, var(--studio-accent));
 }
 
 .sx-week-all > * {

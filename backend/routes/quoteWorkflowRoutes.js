@@ -129,6 +129,13 @@ async function editMetadata(q, values, message) {
   await require("../services/enquiryPipeline").syncQuote(updated);
   return updated;
 }
+router.get('/quotations/:id/change-requests', studioAdmin, wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!mongoose.isValidObjectId(req.params.id)) throw fail('Quotation not found.', 404);
+  const quote = await Quotation.findById(req.params.id).select('revision +changeRequests').lean();
+  if (!quote) throw fail('Quotation not found.', 404);
+  res.json(quote.changeRequests || []);
+}));
 router.get(
   "/quotations/:id/client-link",
   studioAdmin,

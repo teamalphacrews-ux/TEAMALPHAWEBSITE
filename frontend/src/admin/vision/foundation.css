@@ -3,6 +3,11 @@
   html[data-studio-design=vision] {
     --vision-blue: #0075ff;
     --vision-on-blue: white;
+    /* The setup screen can render before the workspace palette loads. */
+    --vision-gradient: var(--palette-gradient, var(--vision-blue));
+    --vision-wash: linear-gradient(115deg,
+      color-mix(in srgb, var(--palette-sheen, var(--vision-blue)) 11%, var(--vision-surface)),
+      color-mix(in srgb, var(--palette-tail, var(--vision-blue)) 6%, var(--vision-surface)));
     --vision-focus: #0061cc;
     --vision-link: #005fc9;
     --vision-text: #17223e;
@@ -59,7 +64,7 @@
   /* Accent choices are independent of appearance. */
   html[data-studio-design=vision][data-studio-color-theme=default] {
     --studio-palette-accent: var(--vision-blue);
-    --studio-palette-sheen: #35b4ff;
+    --studio-palette-sheen: var(--palette-sheen);
     --studio-palette-on-accent: var(--vision-on-blue);
     --studio-palette-ink: var(--vision-link);
     --studio-palette-surface: var(--vision-selected);
@@ -70,6 +75,12 @@
     --vision-on-blue: var(--palette-on-accent);
     --vision-focus: var(--palette-focus);
     --vision-link: var(--palette-on-tint);
+    /* Tint the glass reflections while keeping a deep base behind white labels. */
+    --vision-glint: color-mix(in srgb, var(--palette-sheen) 68%, white);
+    --vision-art-edge: color-mix(in srgb, var(--palette-tail) 46%, #10122c);
+    --vision-art-base: color-mix(in srgb, var(--palette-accent) 20%, #070c1d);
+    --vision-art-glow: radial-gradient(ellipse at 98% 108%, var(--vision-glint), transparent 44%),
+      linear-gradient(127deg, var(--vision-art-base) 8%, var(--vision-art-edge) 67%, var(--palette-sheen));
   }
   html[data-studio-design=vision], html[data-studio-design=vision] body {
     background: var(--vision-canvas) !important;
@@ -86,7 +97,7 @@
     --studio-surface: var(--vision-surface) !important;
     --studio-surface-2: var(--vision-field) !important;
     --studio-accent: var(--vision-blue) !important;
-    --studio-signature-gradient: linear-gradient(var(--vision-blue),var(--vision-blue)) !important;
+    --studio-signature-gradient: var(--vision-gradient) !important;
     --studio-on-accent: var(--vision-on-blue) !important;
     --studio-accent-hover: color-mix(in srgb,var(--vision-blue) 88%,black) !important;
     --studio-accent-ink-text: var(--vision-link) !important;
@@ -162,17 +173,20 @@
     :is(#sx-workspace-shell,[role=dialog]) .studio-button:is([data-variant=secondary],[data-variant=outline]):not(.danger,.primary,[aria-pressed=true],[aria-expanded=true]) {
       background: var(--vision-field) !important; color: var(--vision-text) !important; border: 1px solid var(--vision-outline) !important;
     }
-    :is(#sx-workspace-shell,[role=dialog]) :is(.studio-button.primary,.studio-button[data-variant=primary],.studio-quick-create > button):not(.danger,[disabled]) {
-      background: var(--vision-blue) !important; color: var(--vision-on-blue) !important;
+    :is(#sx-workspace-shell,[role=dialog]) :is(.studio-button.primary,.studio-button[data-variant=primary],.studio-quick-create > button):not(.danger,.ops-danger-button,.is-success,[data-variant=destructive],[data-document-intent=destructive],:disabled,[aria-disabled=true]) {
+      background: var(--vision-gradient) !important; color: var(--vision-on-blue) !important;
       border-color: transparent !important; box-shadow: 0 3px 7px #0001 !important;
       text-transform: uppercase; font-size: 11px !important;
       font-weight: 700 !important;
+      @media (hover:hover) {
+        &:hover { background: var(--palette-gradient-hover, var(--vision-gradient)) !important; }
+      }
     }
     #sx-workspace-shell :is(.studio-table,.studio-data-table) :is(td,th) { border-color: var(--vision-line) !important; }
     #sx-workspace-shell :is(.studio-table,.studio-data-table) th { background: transparent !important; color: var(--vision-muted); font-size: 11px; text-transform: uppercase; }
     #sx-workspace-shell :is(button,a,input,textarea,select):focus-visible { outline: 2px solid var(--vision-focus) !important; outline-offset: 2px; }
     @media (hover:hover) {
-      #sx-workspace-shell :is(.studio-button,.vision-rail-button):not(:disabled):hover { filter: brightness(1.12); }
+      #sx-workspace-shell :is(.studio-button,.vision-rail-button):not(:disabled,.primary,[data-variant=primary]):hover { filter: brightness(1.12); }
       #sx-workspace-shell .studio-nav-item:not(.is-active):hover { background: var(--vision-selected) !important; }
     }
     @media (prefers-reduced-motion:no-preference) {

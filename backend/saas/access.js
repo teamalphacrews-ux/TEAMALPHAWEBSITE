@@ -71,7 +71,7 @@ function requiredFeature(method, path) {
 
 function createWorkspaceMiddleware({ models, env = process.env, onWorkspace = () => {} } = {}) {
   return async (req, res, next) => {
-    if (/^\/api\/(?:quotes|public-invoices)\//.test(req.originalUrl || '')) return next();
+    if (/^\/api\/(?:quotes|public-invoices|enquiry-forms)\//.test(req.originalUrl || '')) return next();
     const token = readToken(req);
     if (!token) return next();
     try {

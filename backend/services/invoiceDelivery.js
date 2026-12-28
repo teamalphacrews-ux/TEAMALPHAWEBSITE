@@ -139,6 +139,10 @@ async function sendInvoiceEmail(invoice, options = {}) {
         status: { $ne: "Cancelled" },
         documentStatus: { $ne: "Cancelled" },
         deliveryRequests: { $not: { $elemMatch: { key } } },
+        ...(options.channel === 'reminder' && { status: 'Pending', documentStatus: 'Sent',
+          total: invoice.total, advancePaid: invoice.advancePaid, editVersion: invoice.editVersion,
+          clientEmail: invoice.clientEmail, paymentReminders: true, linkRevokedAt: null,
+          'clientLinkOptions.showPayments': { $ne: false } }),
         ...(approved && {
           status: 'Pending', documentStatus: 'Draft', clientEmail: invoice.clientEmail,
           'deliveryRequests.0': { $exists: false }, shareTokenHash: tokenHash(url.split('/').at(-1)),
@@ -216,6 +220,7 @@ async function sendInvoiceEmail(invoice, options = {}) {
           $each: [
             {
               sentAt: new Date(),
+              editVersion: invoice.editVersion,
               channel: options.channel || "email",
               subject,
               state: "sent",
@@ -246,8 +251,12 @@ async function runInvoiceDeliveryJobs() {
       },
     },
   );
-  if (!mailer.mailerReady()) return;
-  const scheduled = await Invoice.find({
+  const dispatch = require('./clientDispatch');
+  const emailEnabled = mailer.mailerReady();
+  const whatsAppEnabled = await dispatch.paymentChannel();
+  if (!emailEnabled && !whatsAppEnabled) return;
+  if (emailEnabled && currentWorkspace() && require('./workspaceChannels').studioSmtp() && !await dispatch.activeOwner()) return;
+  const scheduled = !emailEnabled ? [] : await Invoice.find({
     "scheduledDelivery.state": "scheduled",
     "scheduledDelivery.at": { $lte: now },
     status: { $ne: "Cancelled" },
@@ -326,7 +335,7 @@ async function runInvoiceDeliveryJobs() {
     paymentReminders: true,
     documentStatus: "Sent",
     status: "Pending",
-    clientEmail: { $ne: "" },
+    ...(!whatsAppEnabled && { clientEmail: { $ne: "" } }),
   });
   let attempts = 0;
   for await (const invoice of invoices) {
@@ -352,9 +361,17 @@ async function runInvoiceDeliveryJobs() {
       );
       if (!(invoice.reminderOffsets || []).includes(diff)) continue;
       const key = `${index}:${today}`;
-      if (invoice.reminderLog?.includes(key)) continue;
+      if ((!emailEnabled || invoice.reminderLog?.includes(key)) && !whatsAppEnabled) continue;
+      if (!await require('./paymentReconciliation').canRemindInvoice(invoice)) continue;
+      if (whatsAppEnabled) {
+        const claimed = await dispatch.remindOnWhatsApp(invoice, key, owed, new Date(payment.dueDate).toISOString().slice(0, 10));
+        if (claimed && ++attempts >= 200) return;
+      }
+      if (!emailEnabled || invoice.reminderLog?.includes(key) || (whatsAppEnabled && !invoice.clientEmail)) continue;
       const claim = await Invoice.updateOne(
-        { _id: invoice._id, reminderLog: { $ne: key }, status: "Pending" },
+        { _id: invoice._id, reminderLog: { $ne: key }, status: "Pending", documentStatus: 'Sent',
+          paymentReminders: true, advancePaid: invoice.advancePaid, total: invoice.total, editVersion: invoice.editVersion,
+          clientEmail: invoice.clientEmail, linkRevokedAt: null, 'clientLinkOptions.showPayments': { $ne: false } },
         { $push: { reminderLog: key } },
       );
       if (!claim.modifiedCount) continue;

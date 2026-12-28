@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const Quotation = require("../models/Quotation");
 const Invoice = require("../models/Invoice");
 const Lead = require("../models/Lead");
@@ -11,13 +12,14 @@ const { clientLinkOptions, linkIsActive } = require('../utils/documentDefaults')
 const fail = (status, message) => {
   throw Object.assign(new Error(message), { status });
 };
-async function acceptedQuote(token) {
+async function acceptedQuote(token, includePlanner = false) {
   if (!require('../saas/publicTokens').isShareToken(token))
     fail(404, "This project link is unavailable.");
-  const quote = await Quotation.findOne({
+  const search = Quotation.findOne({
     shareTokenHash: tokenHash(token),
     status: "Accepted",
   });
+  const quote = await (includePlanner ? search.select('+plannerSecret +shareTokenHash') : search);
   if (!quote || !linkIsActive(quote))
     fail(404, "This project link is unavailable. Please contact the studio.");
   return quote;
@@ -44,6 +46,11 @@ function publicTask(task, visibility = clientLinkOptions()) {
     type: task.deliveryType || "Other",
     ...(visibility.showProgress ? { stage: task.productionStage || "Not started", update: task.clientUpdate || "", dueDate: task.dueDate || null, updatedAt: task.updatedAt } : {}),
     url: visibility.showDeliverables ? url : '',
+    ...(visibility.showDeliverables && visibility.allowChat && url && task.deliveryType === 'Album' &&
+      task.productionStage !== 'Delivered' && task.updatedAt ? {
+        reviewVersion: createHash('sha256').update(JSON.stringify([String(task._id), url, task.deliveryPublishedAt || task.updatedAt,
+          task.clientTitle, task.clientUpdate, task.productionStage])).digest('hex'),
+      } : {}),
     crew: visibility.showCrew && task.assignee?.name
       ? {
           name: task.assignee.name,
@@ -120,6 +127,17 @@ async function projectView(quote) {
         )
         .map(task => publicTask(task, visibility));
   }
+  const versions = deliveries.map(item => item.reviewVersion).filter(Boolean);
+  if (versions.length) {
+    const feedback = await ProjectMessage.find({
+      quotation: quote._id, author: 'client', 'albumReview.version': { $in: versions },
+    }).select('albumReview createdAt').sort({ createdAt: -1, _id: -1 }).lean();
+    const latest = new Map(feedback.reverse().map(row => [row.albumReview.version, row]));
+    for (const item of deliveries) {
+      const reply = latest.get(item.reviewVersion);
+      if (reply) item.feedback = { decision: reply.albumReview.decision, at: reply.createdAt };
+    }
+  }
   const crew = [...new Map(deliveries.filter(task => task.crew).map(task => [task.crew.name + task.crew.role, task.crew])).values()];
   const started = deliveries.some((task) => task.stage && task.stage !== "Not started");
   const order = [
@@ -132,6 +150,8 @@ async function projectView(quote) {
   deliveries.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   return {
     visibility,
+    ...(quote.plannerSecret && visibility.allowChat ? { planner: await require('./weddingPlanner').clientView(quote) } : {}),
+    ...(quote.agreementVersion ? { agreement: await require('./projectAgreement').clientView(quote) } : {}),
     supportHours: studio.communication?.supportHours || '',
     crew: visibility.showCrew && (started || deliveries.some(task => task.url)) ? crew : [],
     invoice: invoiceView,
@@ -189,12 +209,32 @@ async function messages(quoteId, before) {
       result.length === 100 ? String(result[result.length - 1]._id) : null,
   };
 }
+async function albumFeedback(quote, review) {
+  const { decision, version, notes } = review;
+  if (!['approve', 'changes'].includes(decision) || typeof version !== 'string' || !/^[a-f0-9]{64}$/.test(version) ||
+      typeof notes !== 'string' || notes.length > 1200 || (decision === 'changes' && !notes.trim()))
+    fail(400, 'Choose a response and describe any changes in 1–1,200 characters.');
+  const project = await projectView(quote);
+  const item = project.production.deliveries.find(row => row.reviewVersion === version);
+  if (!item) fail(409, 'The album has changed or is no longer shared. Refresh this page and review the latest version.');
+  const action = decision === 'approve' ? 'Layout approved' : 'Changes requested';
+  const title = item.title.replace(/[\r\n]+/g, ' ').slice(0, 160);
+  return { albumReview: { version, decision },
+    text: ['Album review · ' + title + ' · ' + version.slice(0, 8), action, notes.trim()].filter(Boolean).join('\n') };
+}
+
 async function saveMessage(quote, author, body) {
   if (author === 'client') await assertClientChat(quote);
-  const values = messageValues(body);
+  const feedback = author === 'client' && body?.albumReview ? await albumFeedback(quote, body.albumReview) : null;
+  const values = messageValues(feedback ? { requestId: body.requestId, text: feedback.text } : body);
   const key = { quotation: quote._id, author, requestId: values.requestId };
   const existing = await ProjectMessage.findOne(key);
-  if (existing) return publicMessage(existing);
+  const replay = message => {
+    if (feedback && (message?.albumReview?.version !== feedback.albumReview.version || message.text !== values.text))
+      fail(409, 'A different response was already sent. Refresh to check it.');
+    return publicMessage(message);
+  };
+  if (existing) return replay(existing);
   const recent = await ProjectMessage.countDocuments({
     quotation: quote._id,
     author,
@@ -207,17 +247,18 @@ async function saveMessage(quote, author, body) {
     message = await ProjectMessage.create({
       ...key,
       text: values.text,
+      ...(feedback && { albumReview: feedback.albumReview }),
       studioRead: author === "studio",
     });
   } catch (error) {
     if (error.code === 11000)
-      return publicMessage(await ProjectMessage.findOne(key));
+      return replay(await ProjectMessage.findOne(key));
     throw error;
   }
   if (author === "client")
     await require("../models/Notification")
       .create({
-        title: "Client support message",
+        title: feedback ? 'Album feedback received' : "Client support message",
         description: `${quote.clientName} sent a project message.`,
         type: "System",
         link: "/admin/chats",

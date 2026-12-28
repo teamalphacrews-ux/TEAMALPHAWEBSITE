@@ -45,7 +45,7 @@ import './taskClientGroups.css';
 import TaskRecords, { TaskClientHeading } from './TaskRecords';
 import TaskRegisterToolbar from './TaskRegisterToolbar';
 import { recordPositions, settleRecordPositions } from './recordTransitions';
-import TaskDeadlines from '../components/operations/TaskDeadlines';
+import TaskDeadlines, { TaskWorkload } from '../components/operations/TaskDeadlines';
 import { useStudioPreferences } from '../components/common/StudioPreferences';
 import { useStudioIdentity } from '../../utils/studioIdentity';
 import { formatWorkspaceDate, resolveWorkspaceTimezone } from '../../utils/workspaceLocale';
@@ -340,6 +340,13 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
     }
   };
 
+  const memberId = user._id || user.id;
+  const studioId = typeof user.workspace === 'string' ? user.workspace : user.workspace?.id || user.workspace?._id || 'personal';
+  const workload = !loading && !loadError && filteredTasks.length > 0 && (
+    <TaskWorkload tasks={filteredTasks} today={today} timezone={timezone} preferences={preferences}
+      filtered={filter !== 'all' || projectFilter !== 'all' || Boolean(query.trim())}
+      storageKey={memberId && 'teamalpha-studio-preferences:' + memberId + ':capacity:' + studioId} />
+  );
   const taskStages = [
     { id: "all", label: "All tasks", count: tasks.length },
     { id: "pending", label: "Pending", count: pending.length },
@@ -571,7 +578,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
               getProject={getProject}
               dueFor={dueFor}
               onOpen={openEditor}
-            />
+            >{workload}</TaskDeadlines>
           )
         ) : (
         <aside className="ops-rail">
@@ -579,6 +586,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
 
             <h2>Delivery focus</h2>
             <p className="studio-muted">The closest deadlines in your queue.</p>
+            {workload}
             <div className="ops-next-tasks">
               {loading ? (
                 <OperationsLoading label="Loading deadlines…" />

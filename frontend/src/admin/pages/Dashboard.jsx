@@ -23,6 +23,8 @@ import { recordDestination } from '../../utils/studioNavigation';
 import { leadStatusLabel } from '../components/studio/leadUtils';
 import OverviewWelcome from '../components/overview/OverviewWelcome';
 import OverviewDaySchedule from '../components/overview/OverviewDaySchedule';
+import FirstBookingGuide from '../components/overview/FirstBookingGuide';
+import { firstBookingGuideKey, guideDismissed } from '../../utils/firstBookingGuide';
 import OverviewNextActions from '../components/overview/OverviewNextActions';
 import CommercialWorkdesk, { WorkdeskHeader, WorkdeskIntro } from '../components/overview/CommercialWorkdesk';
 import { studioDayKey } from '../../utils/studioTime';
@@ -37,6 +39,7 @@ import './overviewPhone.css';
 import './overviewRecovery.css';
 import './overviewReflow.css';
 import './visionOverview.css';
+import './phoneOverview.css';
 
 const OverviewCardGrid = lazy(() => import('../components/overview/OverviewCardGrid'));
 const API = import.meta.env.VITE_API_URL || '';
@@ -83,6 +86,13 @@ function FullDashboard({ loginWelcome }) {
     }, { replace: true });
   };
   const requestOwnerActions = IS_COMMERCIAL_DEPLOYMENT && todayMode;
+  const guideKey = requestOwnerActions ? firstBookingGuideKey(user) : '';
+  const [dismissedGuide, setDismissedGuide] = useState('');
+  const dismissGuide = () => {
+    setDismissedGuide(guideKey);
+    try { localStorage.setItem(guideKey, 'hidden'); } catch { /* Hide for this visit if storage is unavailable. */ }
+    requestAnimationFrame(() => document.getElementById('sx-up-next-title')?.focus({ preventScroll: true }));
+  };
   const canCreateEnquiry = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'enquiries');
   const { identity } = useStudioIdentity();
   const timezone = resolveWorkspaceTimezone(preferences, identity?.timezone);
@@ -118,7 +128,8 @@ function FullDashboard({ loginWelcome }) {
       try {
         const result = await axios.get(API + '/api/dashboard/studio-overview', {
           headers: { Authorization: 'Bearer ' + localStorage.getItem('token') }, signal: controller.signal,
-          params: { timezone, ...(requestOwnerActions ? { nextActions: '1' } : {}) },
+          params: { timezone, ...(requestOwnerActions ? { nextActions: '1' } : {}),
+            ...(guideKey && !guideDismissed(guideKey) ? { firstBooking: '1' } : {}) },
         });
         // Keep an already-running sample server usable without resetting its temporary records.
         // Production insights always come from the workspace-scoped backend aggregates.
@@ -151,7 +162,7 @@ function FullDashboard({ loginWelcome }) {
     load();
     const timer = setInterval(() => { if (!IS_COMMERCIAL_DEPLOYMENT || !document.hidden) load(); }, 60000);
     return () => { controller.abort(); clearInterval(timer); };
-  }, [refreshKey, logout, timezone, user?.isPreview, requestOwnerActions]);
+  }, [refreshKey, logout, timezone, user?.isPreview, requestOwnerActions, guideKey]);
 
   const changeTaskStatus = async (task, status) => {
     // Catch repeat taps before React renders the loading state.
@@ -230,7 +241,7 @@ function FullDashboard({ loginWelcome }) {
             <strong className="studio-metric-value">{formatWorkspaceNumber(metric.value, preferences)}</strong>
             <div className={'studio-metric-foot' + (metric.alert ? ' studio-metric-alert' : '')}><span>{overview ? metric.note : 'Awaiting studio data'}</span><ArrowUpRight size={14} /></div>
           </Link>{remove(metric.id, metric.title)}</div>])),
-    upcomingSchedule: <OverviewDaySchedule timezone={timezone} preferences={preferences} refreshKey={refreshKey} remove={remove('upcomingSchedule', 'Upcoming schedule')} />,
+    upcomingSchedule: <OverviewDaySchedule phone={phoneLayout} timezone={timezone} preferences={preferences} refreshKey={refreshKey} remove={remove('upcomingSchedule', 'Upcoming schedule')} />,
     actionQueue: (<section ref={element => taskControls.current.set('queue', element)} id="overview-work" tabIndex={-1} className="studio-card studio-action-card overview-workspace-card" aria-labelledby="overview-tasks-title" data-overview-card="actionQueue">
           <div className="studio-card-heading"><div><h3 id="overview-tasks-title" lang={preferences.language} dir="auto">{t('Action queue')}<span className="studio-inline-count">{summary.pendingTasks ?? '—'}</span></h3><p className="studio-card-subtitle">{work.overdueTasks ? work.overdueTasks + ' overdue. Start with the earliest deadline.' : 'Your next tasks, ordered by deadline.'}</p></div><div className="overview-card-actions"><Link to="/admin/post-production">View all<ArrowUpRight size={14} /></Link>{remove('actionQueue', 'Action queue')}</div></div>
 
@@ -290,7 +301,9 @@ function FullDashboard({ loginWelcome }) {
   });
   const welcome = <OverviewWelcome key={ideaRevision} name={user?.firstName || identity?.name || 'your studio'} greeting={greeting} date={dateFormat(today, { day: 'numeric', month: 'short', year: 'numeric' })} todayCount={overview ? work.todayEvents : null} pending={summary.pendingTasks} />;
   const workdesk = IS_COMMERCIAL_DEPLOYMENT && todayMode;
-  const nextActions = workdesk && !error && <OverviewNextActions overview={overview} now={today} timezone={timezone} date={dateFormat} time={timeFormat} canCreateEnquiry={canCreateEnquiry} compact={phoneLayout} />;
+  const showGuide = guideKey && guideKey !== dismissedGuide && overview?.emptyBookingWorkspace === true;
+  const nextActions = workdesk && !error && (showGuide ? <FirstBookingGuide dismiss={dismissGuide}/> :
+    <OverviewNextActions overview={overview} now={today} timezone={timezone} date={dateFormat} time={timeFormat} canCreateEnquiry={canCreateEnquiry} compact={phoneLayout} />);
   const deskHasCards = preferences.visibleCards.some(id => !['activityMap', 'enquiryPipeline', 'bookingMomentum'].includes(id));
   return (
     <div className={'studio-overview studio-overview-modern overview-organized studio-overview-reference overview-phone-refined' + (IS_COMMERCIAL_DEPLOYMENT ? ' sx-studio-desk' : '')}>
@@ -301,7 +314,7 @@ function FullDashboard({ loginWelcome }) {
       {IS_COMMERCIAL_DEPLOYMENT && <StudioResetNotice />}
       {error && <div className="studio-error" role="alert"><span>{error}</span><HelpWithError /><button className="studio-button small" onClick={() => setRefreshKey(value => value + 1)}><RefreshCw size={14} />Retry</button></div>}
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="ov-view-controls"><div role="group" aria-label="Overview view"><button type="button" aria-pressed={todayMode} onClick={()=>chooseView('today')}>Today</button><button type="button" aria-pressed={!todayMode} onClick={()=>chooseView('insights')}>Insights</button></div><div className="ov-view-tools">{!todayMode && visibleOrder.includes('actionQueue') && <a className="ov-phone-work-link" href="#overview-work">Jump to work<ArrowDown size={14} aria-hidden="true" /></a>}<Link className="studio-button ov-shoot-day-link" to="/admin/shoot-day" aria-label="Open Shoot day" title="Shoot day"><CalendarDays size={15}/><span>Shoot day</span></Link><button type="button" className="studio-button ov-customize-button" aria-label="Customize overview" title="Customize overview" onClick={() => setCustomizing(true)}><GripVertical size={17}/><span>Customize</span></button></div></div>}
-      {workdesk ? <CommercialWorkdesk
+      {workdesk ? <CommercialWorkdesk phone={phoneLayout}
         metrics={metrics.filter(metric => preferences.visibleCards.includes(metric.id)).map(metric => ({ ...metric, title: t(metric.title) }))}
         overview={overview} overviewError={error} refreshOverview={refreshOverview} preferences={preferences} timezone={timezone} now={today} date={dateFormat} refreshKey={refreshKey} cardContent={cardContent} remove={remove} nextActions={nextActions} welcome={welcome}/> : <Suspense fallback={<div className="studio-loading" role="status">Loading overview cards…</div>}>
         <OverviewCardGrid items={layoutItems} todayMode={todayMode} reduceMotion={preferences.reduceMotion}

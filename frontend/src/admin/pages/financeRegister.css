@@ -75,7 +75,7 @@ html[data-studio-design=vision] #sx-workspace-shell .finance-page-actions .studi
   inset: auto 0 -1px;
   height: 3px;
   border-radius: 3px 3px 0 0;
-  background: var(--studio-control-accent, var(--studio-accent));
+  background: var(--studio-signature-gradient, var(--studio-control-accent, var(--studio-accent)));
   content: "";
 }
 .finance-view-navigation > button:focus-visible {

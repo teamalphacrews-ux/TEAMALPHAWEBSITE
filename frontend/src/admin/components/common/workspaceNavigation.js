@@ -1,4 +1,4 @@
-import { LayoutDashboard, UsersRound, Wallet, CalendarDays, MessageSquare, MessagesSquare, Bell, Folder, Clapperboard, Webhook, FileText, ReceiptText, ListTodo, HardDrive, UserRound, Mail, MessageCircle, Layers3 } from 'lucide-react';
+import { LayoutDashboard, UsersRound, Wallet, CalendarDays, MessageSquare, MessagesSquare, Bell, Folder, Clapperboard, Webhook, FileText, ReceiptText, ListTodo, HardDrive, UserRound, Mail, MessageCircle, Layers3, Camera, FilePenLine, ChartPie, LifeBuoy } from 'lucide-react';
 import { canAccessStudioPath } from '../../../utils/moduleAccess';
 import { IS_COMMERCIAL_DEPLOYMENT, SAAS_RELEASE_ENABLED } from '../../../saas/release';
 
@@ -98,11 +98,23 @@ export const workspacePageNames = {
 
 const commercialTasks = { name: 'Tasks', path: '/admin/post-production', icon: ListTodo };
 
+// All phone surfaces, including the finder and the organizer, use these
+// distinct page symbols. Desktop sidebar definitions remain shared and intact.
+const phonePageIcons = {
+  '/admin/shoot-day': Camera,
+  '/admin/quotations': FilePenLine,
+  '/admin/finance': ChartPie,
+  '/admin/chats': LifeBuoy,
+};
+
 export function commercialNavSections(user, translate, { phoneMenu = false } = {}) {
   return commercialGroups.map(({ id, label, icon, paths, morePaths, items }) => {
     const pagePaths = phoneMenu && morePaths ? morePaths : paths;
     const pages = items ?? pagePaths.map(path => path === commercialTasks.path ? commercialTasks : workspacePages.get(path));
-    return { id, label: translate(label), name: label, icon, items: pages.filter(item => canAccessStudioPath(user, item.path)) };
+    const allowed = pages.filter(item => canAccessStudioPath(user, item.path));
+    return { id, label: translate(label), name: label, icon, items: phoneMenu
+      ? allowed.map(item => phonePageIcons[item.path] ? { ...item, icon: phonePageIcons[item.path] } : item)
+      : allowed };
   }).filter(section => section.items.length);
 }
 

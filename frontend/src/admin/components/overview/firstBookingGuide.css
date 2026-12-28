@@ -1,0 +1,63 @@
+.sx-studio-desk .sx-first-booking {
+  --first-booking-ink: color-mix(in srgb, var(--studio-accent) 62%, var(--studio-text));
+  padding: 12px clamp(16px, 2vw, 24px) 6px;
+  min-width: 0;
+}
+.sx-first-booking .sx-first-heading,
+.sx-first-booking .sx-first-heading button,
+.sx-first-booking a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sx-first-booking .sx-first-heading h2 { margin: 0; font-size: 1.15rem; color: var(--studio-text); }
+.sx-first-booking .sx-first-heading button {
+  background: transparent;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--studio-muted);
+  margin-inline-end: -10px;
+  cursor: pointer;
+}
+.sx-first-booking :is(a, button) { scroll-margin-block: 90px 110px; }
+.sx-first-booking ol {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--studio-border);
+}
+.sx-first-booking a { color: var(--studio-text); text-decoration: none; }
+.sx-first-booking li a { min-height: 64px; height: 100%; padding: 14px 12px; line-height: 1.4; }
+.sx-first-booking li+li { border-inline-start: 1px solid var(--studio-border); }
+.sx-first-booking li span+span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.sx-first-booking li strong { font-size: .96rem; color: var(--studio-text); }
+.sx-first-booking li small { display: block; font-size: .84rem; color: var(--studio-muted); margin-top: 2px; }
+.sx-first-booking li svg, .sx-first-number { flex: none; color: var(--first-booking-ink); }
+.sx-first-number {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: .88rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--studio-accent) 11%, transparent);
+}
+.sx-first-booking > a { width: fit-content; min-height: 44px; color: var(--first-booking-ink); font-size: .9rem; font-weight: 600; gap: 5px; }
+@media (hover:hover) {
+  .sx-first-booking li a:hover, .sx-first-booking .sx-first-heading button:hover {
+    background: color-mix(in srgb, var(--studio-accent) 7%, transparent);
+  }
+  .sx-first-booking > a:hover { text-decoration: underline; }
+}
+@container workdesk (max-width: 790px) {
+  .sx-first-booking ol { grid-template-columns: 1fr; }
+  .sx-first-booking li a { padding: 10px 0; }
+  .sx-first-booking li+li { border-inline-start: 0; border-top: 1px solid var(--studio-border); }
+}

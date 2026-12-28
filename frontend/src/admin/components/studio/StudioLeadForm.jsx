@@ -1,3 +1,4 @@
+import { deadlineDay } from '../../../utils/studioTime';
 import { enquiryDraftWithKey } from "../../../utils/recordCreationKey.js";
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleAccess } from '../../../utils/moduleAccess';
@@ -15,11 +16,11 @@ import { canCollapseLeadDraft, leadDraftSummary } from './leadDraftPresentation'
 
 const emptyLead = { name: "", email: "", phone: "", status: "New", eventType: "Wedding", eventDate: "", eventTime: "", eventLocation: "", followUpDate: "", remarks: "", notes: "", totalAmount: "", depositAmount: "", paymentStatus: "Unpaid", cloudLink: "", cloudPassword: "",  };
 
-export default function StudioLeadForm({ initialData, onClose, onSaved }) {
+export default function StudioLeadForm({ initialData, onClose, onSaved, timezone }) {
   const { user } = useAuth();
   const finance = hasModuleAccess(user, 'finance'), galleries = hasModuleAccess(user, 'galleries');
   const [data, setData] = useState(() => {
-    const initial = { ...emptyLead, ...initialData, eventDate: dateInput(initialData?.eventDate), followUpDate: dateInput(initialData?.followUpDate) };
+    const initial = { ...emptyLead, ...initialData, eventDate: dateInput(initialData?.eventDate), followUpDate: deadlineDay(initialData?.followUpDate, timezone) };
     return initialData?._id ? initial : enquiryDraftWithKey(initial);
   });
   const [saving, setSaving] = useState(false);
@@ -44,7 +45,7 @@ export default function StudioLeadForm({ initialData, onClose, onSaved }) {
     setSaving(true);
     setError("");
     const payload = { ...data, name: data.name.trim(), email: data.email.trim(), totalAmount: Number(data.totalAmount) || 0, depositAmount: Number(data.depositAmount) || 0, eventDate: data.eventDate || null, followUpDate: data.followUpDate || null };
-    const writable = ['name','email','phone','status','eventType','eventDate','eventTime','eventLocation','followUpDate','remarks','notes', ...(finance ? ['totalAmount','depositAmount','paymentStatus'] : []), ...(galleries ? ['cloudLink','cloudPassword'] : [])];
+    const writable = [...(!editing ? ['source'] : []), 'name','email','phone','status','eventType','eventDate','eventTime','eventLocation','followUpDate','remarks','notes', ...(finance ? ['totalAmount','depositAmount','paymentStatus'] : []), ...(galleries ? ['cloudLink','cloudPassword'] : [])];
     Object.keys(payload).forEach(key => { if (!writable.includes(key)) delete payload[key]; });
     if (editing && !passwordChanged) delete payload.cloudPassword;
     delete payload._id;
@@ -87,6 +88,10 @@ export default function StudioLeadForm({ initialData, onClose, onSaved }) {
           </div></div>
           <div className="studio-crm-form-section"><h3>Event & follow-up</h3><div className="studio-form-grid">
             <label className="studio-field">Event type<input className="studio-input" list="studio-event-types" value={data.eventType} onChange={set("eventType")} placeholder="Wedding, engagement…" /><datalist id="studio-event-types"><option>Wedding</option><option>Engagement</option><option>Pre-wedding</option><option>Bespoke</option></datalist></label>
+            {!editing && <label className="studio-field">How they found you<StudioSelect className="studio-input" title="Enquiry source" value={data.source || ''} onChange={set('source')}>
+              <option value="">Not recorded</option>
+              {['Website','Instagram','WhatsApp','Referral','Google','Other'].map(source => <option key={source}>{source}</option>)}
+            </StudioSelect></label>}
             <label className="studio-field">Event date<input type="date" className="studio-input" value={data.eventDate} onChange={set("eventDate")} /></label>
             <label className="studio-field">Event time<input className="studio-input" value={data.eventTime} onChange={set("eventTime")} placeholder="e.g. 10:00 AM" /></label>
             <label className="studio-field">Venue / location<input className="studio-input" value={data.eventLocation} onChange={set("eventLocation")} placeholder="Venue and city" /></label>

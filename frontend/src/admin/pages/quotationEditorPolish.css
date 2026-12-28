@@ -61,7 +61,7 @@ html[data-studio-appearance=dark] .studio-app.studio-app.studio-personal-workspa
 .qw-reminder-summary > div { flex: 1; min-width: 0; }
 .qw-reminder-summary strong { font-size: 14px; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-reminder-summary p { margin: 4px 0 0; }
-.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-reminder-summary > button { min-width: 44px; min-height: 44px; font: inherit; font-size: 14px; color: var(--studio-accent, #245bd8); }
+.studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-reminder-summary > button { min-width: 44px; min-height: 44px; font: inherit; font-size: 14px; color: var(--studio-accent-ink-text, #245bd8); }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-check-list { gap: 0; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-check-list label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .studio-app.studio-app.studio-personal-workspace .qw-quote-editor .qw-check-list input { width: 18px; height: 18px; flex: 0 0 18px; }

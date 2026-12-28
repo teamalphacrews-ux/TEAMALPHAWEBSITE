@@ -1,0 +1,28 @@
+.task-record-dialog .production-preview {
+  min-width: 0;
+  color: var(--studio-text);
+  font-size: .9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.task-record-dialog .production-preview > p { margin: 4px 0; }
+.task-record-dialog .production-preview > ul {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.task-record-dialog .production-preview li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(48%);
+  gap: 12px;
+  padding: 10px 0;
+  border-block-start: 1px solid var(--studio-border);
+  align-items: baseline;
+}
+.task-record-dialog .production-preview li small {
+  display: block;
+  color: var(--studio-muted);
+  font-size: .76rem;
+}
+.task-record-dialog .production-preview li time { text-align: end; font-weight: 600; }

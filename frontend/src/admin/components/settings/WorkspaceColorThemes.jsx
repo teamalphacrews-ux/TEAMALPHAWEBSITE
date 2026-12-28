@@ -9,7 +9,7 @@ export default function WorkspaceColorThemes({ current, onChange }) {
   return (
     <fieldset className="settings-color-themes">
       <legend>Accent color</legend>
-      <p>Change the color of buttons and highlights. Backgrounds follow your display mode.</p>
+      <p>Choose a gradient for buttons and highlights. It stays the same when you switch display modes.</p>
       <div className="settings-color-grid">
         {STUDIO_COLOR_THEMES.map(({ value, label, description }) => (
           <label className="settings-color-option" data-studio-palette-preview={value} key={value}>

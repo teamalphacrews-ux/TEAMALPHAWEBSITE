@@ -9,8 +9,8 @@
   .fx-hero-copy { transform:translateY(calc(var(--sweep,0)*42px)); }
   .fx-cta,.fx-cta svg,.fx-signature svg,.fx-text-link svg { transition:transform .35s var(--site-ease); }
   .fx-cta:hover { transform:translateY(-3px); }
-  .fx-cta:hover svg,.fx-signature a:hover svg { transform:translateY(3px); }
-  .fx-text-link:hover svg,.fx-ending .fx-cta:hover svg { transform:translate(2px,-2px); }
+  .fx-signature a:hover svg { transform:translateY(3px); }
+  .fx-text-link:hover svg,.fx-cta:hover svg { transform:translate(2px,-2px); }
   .xh[data-vision-public=home] :is(.fx-title span,.fx-description,.fx-kicker,.fx-art,.xh-capture,.xh-plans article,.xh-split,.xh-docs a,.xh-plan-heading) {
     --off:calc(1 - var(--enter,1) - var(--leave,0));
     translate:0 calc(var(--off)*var(--lift,35px));

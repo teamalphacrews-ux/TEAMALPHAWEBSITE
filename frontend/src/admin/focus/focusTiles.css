@@ -4,7 +4,7 @@
   justify-content: center;
   gap: 1px;
   color: var(--vision-link) !important;
-  background: var(--vision-selected) !important;
+  background: var(--vision-wash) !important;
 }
 #sx-workspace-shell .sx-focus-clock span {
   /* The full-size timer stays available from this fixed 44px control. */
@@ -15,105 +15,129 @@
   color: inherit;
 }
 #sx-workspace-shell .sx-focus-clock svg { height: 15px; width: 15px; }
-.sx-focus-row { container: focus / inline-size; flex: 1; align-self: stretch; display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+/* The greeting and all three controls share a single, non-interactive backdrop.
+   Keep it outside the horizontal scroller so the wave and progress stay in place. */
+.fc-backdrop {
+  --fc-glow: #8bb3ff;
+  --fc-intensity: .16;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 46% 115% at 45% 125%, color-mix(in srgb, var(--fc-glow) 13%, transparent), transparent),
+    radial-gradient(ellipse 38% 58% at 75% -30%, color-mix(in srgb, var(--fc-glow) 21%, transparent), transparent);
+  box-shadow: inset 0 1px 1px #e2eeff1a, inset 0 -1px 1px #a9baff17;
+}
+[data-vision-mode=light] .fc-backdrop { --fc-glow: #789aff; --fc-intensity: .10; }
+.fc-backdrop .sx-focus-wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: var(--fc-intensity);
+  filter: blur(7px);
+}
+.fc-backdrop[data-running=true] .sx-focus-wave { opacity: calc(var(--fc-intensity) * 1.5); }
+.fc-elapsed {
+  position: absolute;
+  inset: auto 14px 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--vision-gradient);
+  transform-origin: left;
+}
+.sx-focus-row {
+  container: focus / inline-size;
+  flex: 1;
+  align-self: stretch;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
 .sx-focus-tiles {
   --fc-bed: #020305;
-  --fc-light: #a6c9f4;
   --fc-ink: #fff;
-  --fc-edge: #c9e1ff37;
-  --fc-inset: inset 0 0 18px #b7ddff20, inset 0 2px 2px #deefff25;
-  --fc-pad: clamp(12px, 2cqi, 20px);
+  --fc-pad: clamp(12px, 2.5cqi, 28px);
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.42fr);
-  gap: clamp(8px, 1.4cqi, 14px);
 }
-[data-vision-mode=vision] .sx-focus-tiles { --fc-bed: #060b22; --fc-light: #6fa4ff; }
-[data-vision-mode=light] .sx-focus-tiles {
-  --fc-bed: #f3f7ff; --fc-light: #8295b6; --fc-edge: #d3dff3; --fc-ink: #15223e;
-  --fc-inset: inset 0 2px 5px #fff, inset 0 -5px 20px #a0bcf120;
-}
+[data-vision-mode=vision] .sx-focus-tiles { --fc-bed: #060b22; }
+[data-vision-mode=light] .sx-focus-tiles { --fc-bed: #f3f7ff; --fc-ink: #15223e; }
 #sx-workspace-shell .sx-focus-tile {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
   text-align: start;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: space-between;
   min-width: 0;
-  min-height: clamp(118px, 15.5cqi, 158px);
-  padding: var(--fc-pad);
-  border: 1px solid var(--fc-edge);
-  border-radius: 16px;
-  background: radial-gradient(ellipse 48% 41% at 44% -4%,color-mix(in srgb,var(--fc-light) 42%,transparent),transparent 80%),
-    radial-gradient(ellipse 46% 80% at 100% 110%,color-mix(in srgb,var(--fc-light) 24%,transparent),transparent 80%),var(--fc-bed);
-  box-shadow: var(--fc-inset);
+  min-height: clamp(122px, 15.5cqi, 158px);
+  padding: clamp(12px, 2cqi, 20px) var(--fc-pad);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--fc-ink);
   font-family: var(--studio-font);
   font-weight: 400;
   cursor: pointer;
 }
 #sx-workspace-shell .sx-focus-tile span { color: inherit; }
-#sx-workspace-shell .sx-focus-tile:focus-visible { outline: 3px solid var(--vision-focus); outline-offset: 3px; }
-.fc-caption { font-size: 1rem; letter-spacing: -.02em; line-height: 1.3; font-weight: 600; }
-.fc-spot .fc-caption { padding-inline-end: 34px; }
-.fc-spot::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  right: -2%;
-  top: -11%;
-  width: 50%;
-  height: 108%;
-  transform: rotate(36deg);
-  background: radial-gradient(ellipse, #ffcd68e6 1%, #ffb01faa 17%, #eea11231 42%, transparent 67%);
-  mask-image: linear-gradient(transparent,black 28%,black 50%,transparent);
+#sx-workspace-shell .sx-focus-tile:focus-visible {
+  outline: 2px solid var(--vision-focus);
+  outline-offset: -3px;
+  border-radius: 14px;
 }
+@container focus (min-width: 410px) {
+  .sx-focus-tile::before {
+    content: '';
+    position: absolute;
+    inset: 7% auto 7% 0;
+    width: 1px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--fc-ink) 19%, transparent) 30% 70%, transparent);
+  }
+}
+@media (hover:hover) {
+  #sx-workspace-shell .sx-focus-tile:hover {
+    background: radial-gradient(ellipse, color-mix(in srgb, var(--fc-ink) 6%, transparent), transparent 74%);
+  }
+}
+.fc-caption { font-size: 1rem; letter-spacing: -.02em; line-height: 1.3; font-weight: 600; }
+.fc-spot .fc-caption { padding-inline-end: 36px; }
 .fc-light {
   position: absolute;
-  top: calc(var(--fc-pad) - 5px);
-  right: calc(var(--fc-pad) - 5px);
+  top: calc(clamp(12px, 2cqi, 20px) - 5px);
+  right: var(--fc-pad);
   background: white;
   border-radius: 50%;
   width: 32px;
   height: 32px;
   display: grid;
   place-items: center;
-  box-shadow: 0 0 8px 3px #ffeab0, -9px 13px 30px 10px #ffb6278c;
+  box-shadow: 0 0 20px #ac82ff70, 0 1px 6px #47298924;
 }
-#sx-workspace-shell .fc-spot:has(.sx-focus-wave) {
-  background: #030309;
-  color: white;
-}
-.fc-spot:has(.sx-focus-wave)::before { display:none; }
-.fc-spot:has(.sx-focus-wave) .fc-light { box-shadow: 0 0 22px #b687ff80; }
-.fc-spot .sx-focus-wave { position:absolute; width:100%; height:49%; top:10%; left:0; z-index:-1; }
-.fc-spot .sx-focus-wave ~ .fc-readout { text-shadow: 0 1px 5px #000; }
-.fc-light svg { color: #171106; }
+.fc-light svg { color: #17132c; }
 .fc-readout, .fc-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-.fc-readout { align-items: baseline; margin-top: 16px; }
-.fc-value { font-size: 2rem; letter-spacing: -.04em; line-height: 1.1; font-weight: 450; font-variant-numeric: tabular-nums; }
+.fc-chart-head { align-items: flex-start; }
+.fc-readout { align-items: baseline; margin-top: 20px; }
+.fc-value { font-size: 2rem; letter-spacing: -.04em; line-height: 1.1; font-weight: 500; font-variant-numeric: tabular-nums; }
 .fc-note, .fc-streak, .fc-line > span { font-size: .8125rem; line-height: 1.35; font-weight: 500; }
-.fc-elapsed { position: absolute; height: 4px; bottom: 0; left: 0; right: 0; background: linear-gradient(90deg,#a766ff,#ff5d99); transform-origin: left; }
-#sx-workspace-shell .sx-focus-tile.fc-attention {
-  color: #fff;
-  text-shadow: 0 1px 5px #42180088;
-  background:
-    linear-gradient(#180500b8, transparent 43%, transparent 53%, #180600ca),
-    repeating-linear-gradient(90deg, #ffdf9717 0, transparent 1px 3px, #42100029 5px, transparent 6px),
-    radial-gradient(ellipse 69% 103% at 101% 8%, #3b0d00 34%, #b33b04 48%, #ffb22c 61%, #ffe191 66%, transparent 70%),
-    radial-gradient(ellipse 94% 112% at 16% 113%, #411000 25%, #9c2e04 59%, #ff9b0b 72%, #ffcd5c 82%, #902700);
-  border-color: #f1a23a85;
-  box-shadow: inset 0 1px 2px #ffda8d52, inset 0 0 16px #ff912421;
+@container focus (width > 750px) {
+  .fc-readout { flex-wrap: nowrap; align-items: last baseline; gap: 10px; }
+  .fc-value { white-space: nowrap; font-size: min(2rem, 3.6cqi); }
+  .fc-note { text-align: end; text-wrap: balance; }
 }
 .fc-streak {
   border: 1px solid #9dadc02b;
   background: #a7b4c61d;
   border-radius: 99px;
-  padding: 5px 11px;
+  padding: 4px 10px;
+  margin-top: -3px;
 }
-#sx-workspace-shell .sx-focus-tile.fc-stability { padding-bottom: 0; }
+#sx-workspace-shell .sx-focus-tile.fc-stability { padding-bottom: 2px; }
 .fc-chart {
   display: flex;
   flex: 1;
@@ -159,9 +183,11 @@
   font-weight: 650;
 }
 @media (prefers-reduced-motion:no-preference) {
-  [data-studio-motion=standard] .fc-light, [data-studio-motion=standard] .fc-spot::before { transition: scale .35s ease-out; }
+  [data-studio-motion=standard] .fc-light { transition: scale .35s ease-out; }
   [data-studio-motion=standard] .fc-track > span { transition: height .4s ease-out; }
-  [data-studio-motion=standard] .sx-focus-tile:hover :is(.fc-light), [data-studio-motion=standard] .fc-spot:hover::before { scale: 1.1; }
+  [data-studio-motion=standard] .fc-spot:is(:hover, :focus-visible) .fc-light { scale: 1.08; }
+  [data-studio-motion=standard] .fc-elapsed { transition: transform 1s linear; }
+  [data-studio-motion=standard] .fc-backdrop .sx-focus-wave { transition: opacity 1.2s ease; }
 }
 @container focus (max-width: 870px) {
   .fc-caption { font-size: .875rem; }
@@ -175,18 +201,18 @@
   .fc-readout { flex-direction: column; gap: 2px; margin-top: 14px; }
   .fc-chart-head { row-gap: 4px; }
   .fc-chart { min-height: 50px; }
-  .fc-spot .fc-caption { padding-inline-end: 25px; }
+  .fc-spot .fc-caption { padding-inline-end: 30px; }
   .fc-value { font-size: min(calc(1.75rem * var(--sx-screen-type-scale, 1)), 6.5cqi); }
   .fc-caption { overflow-wrap: anywhere; }
 }
 @container focus (max-width: 575px) {
-  .fc-streak { display: none; }
+  .fc-streak { padding: 0; border: none; background: none; margin-top: 0; }
   .fc-caption { font-size: .8125rem; }
   .fc-light { width: 24px; height: 24px; top: 9px; right: 8px; }
 }
-/* On a narrow desk the cards scroll within the same row as the greeting.
+/* On a narrow desk the controls scroll within the same row as the greeting.
    Use native touch and keyboard scrolling, with each tile as a snap point. */
-@container focus (max-width: 470px) {
+@container focus (width < 410px) {
   .sx-focus-tiles {
     grid-template-columns: repeat(3, calc((100% - 8px) / 2));
     gap: 8px;
@@ -196,8 +222,7 @@
     scrollbar-width: thin;
     scrollbar-color: var(--vision-outline) transparent;
   }
-  #sx-workspace-shell .sx-focus-tile { scroll-snap-align: start; border-radius: 13px; }
-  #sx-workspace-shell .sx-focus-tile:focus-visible { outline-offset: -3px; }
+  #sx-workspace-shell .sx-focus-tile { scroll-snap-align: start; }
 }
 @container focus (max-width: 340px) {
   .sx-focus-tiles { grid-template-columns: repeat(3, 100%); scrollbar-width: none; }

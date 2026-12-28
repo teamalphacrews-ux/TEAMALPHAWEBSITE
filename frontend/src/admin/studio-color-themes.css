@@ -12,15 +12,20 @@ html[data-studio-appearance="dark"] {
   --palette-selection: #2a2a2a;
 }
 
-:where(html[data-studio-color-theme]:not([data-studio-color-theme="default"]), [data-studio-palette-preview]) {
-  --palette-gradient: linear-gradient(135deg, var(--palette-sheen), var(--palette-accent));
+/* Define each gradient once for the workspace and its swatch. Display
+   modes only adjust contrast on neutral surfaces, never the accent fill. */
+:where(html[data-studio-color-theme]:not([data-studio-color-theme="default"]),
+       html[data-studio-design=vision][data-studio-color-theme], [data-studio-palette-preview]) {
+  --palette-gradient: linear-gradient(115deg, var(--palette-sheen), var(--palette-accent) 48%, var(--palette-tail));
+  --palette-gradient-hover: linear-gradient(115deg, var(--palette-sheen), var(--palette-accent) 30%, var(--palette-tail) 88%);
 }
 
 :is(html[data-studio-color-theme="rosso-corsa"], [data-studio-palette-preview="rosso-corsa"]) {
-  --palette-accent: #a71c32;
+  --palette-accent: #cc1c40;
   --palette-accent-hover: #8e162b;
-  --palette-on-accent: #fffafa;
-  --palette-sheen: #b82942;
+  --palette-on-accent: #ffffff;
+  --palette-sheen: #d13919;
+  --palette-tail: #be2878;
   --palette-tint: #f3dbe1;
   --palette-on-tint: #84172e;
   --palette-focus: #9a1d35;
@@ -28,19 +33,16 @@ html[data-studio-appearance="dark"] {
 
 html[data-studio-appearance="dark"][data-studio-color-theme="rosso-corsa"],
 html[data-studio-appearance="dark"] [data-studio-palette-preview="rosso-corsa"] {
-  --palette-accent: #f3656e;
-  --palette-accent-hover: #ff747b;
-  --palette-on-accent: #2b1218;
-  --palette-sheen: #ff787c;
   --palette-on-tint: #ffb7c1;
   --palette-focus: #f5a1ad;
 }
 
 :is(html[data-studio-color-theme="riviera-teal"], [data-studio-palette-preview="riviera-teal"]) {
-  --palette-accent: #006565;
+  --palette-accent: #007580;
   --palette-accent-hover: #084f49;
-  --palette-on-accent: #f4fffd;
-  --palette-sheen: #137477;
+  --palette-on-accent: #ffffff;
+  --palette-sheen: #007e69;
+  --palette-tail: #1364cb;
   --palette-tint: #d7eded;
   --palette-on-tint: #07544c;
   --palette-focus: #0b665b;
@@ -48,19 +50,16 @@ html[data-studio-appearance="dark"] [data-studio-palette-preview="rosso-corsa"] 
 
 html[data-studio-appearance="dark"][data-studio-color-theme="riviera-teal"],
 html[data-studio-appearance="dark"] [data-studio-palette-preview="riviera-teal"] {
-  --palette-accent: #58ceca;
-  --palette-accent-hover: #87e3de;
-  --palette-on-accent: #102724;
-  --palette-sheen: #87e3de;
   --palette-on-tint: #a3ebe1;
   --palette-focus: #85ded0;
 }
 
 :is(html[data-studio-color-theme="alpine-jade"], [data-studio-palette-preview="alpine-jade"]) {
-  --palette-accent: #3a613e;
+  --palette-accent: #167947;
   --palette-accent-hover: #2b4e31;
-  --palette-on-accent: #fbfff6;
-  --palette-sheen: #50774a;
+  --palette-on-accent: #ffffff;
+  --palette-sheen: #467d16;
+  --palette-tail: #007875;
   --palette-tint: #e0ecd9;
   --palette-on-tint: #315837;
   --palette-focus: #37633b;
@@ -68,19 +67,16 @@ html[data-studio-appearance="dark"] [data-studio-palette-preview="riviera-teal"]
 
 html[data-studio-appearance="dark"][data-studio-color-theme="alpine-jade"],
 html[data-studio-appearance="dark"] [data-studio-palette-preview="alpine-jade"] {
-  --palette-accent: #9ac98a;
-  --palette-accent-hover: #b7dca7;
-  --palette-on-accent: #1b2b1d;
-  --palette-sheen: #b8dba9;
   --palette-on-tint: #c8e5bd;
   --palette-focus: #b1d3a3;
 }
 
 :is(html[data-studio-color-theme="midnight-orchid"], [data-studio-palette-preview="midnight-orchid"]) {
-  --palette-accent: #7246a0;
+  --palette-accent: #8e43c6;
   --palette-accent-hover: #5a307e;
-  --palette-on-accent: #fff9ff;
-  --palette-sheen: #8450af;
+  --palette-on-accent: #ffffff;
+  --palette-sheen: #6050df;
+  --palette-tail: #b63186;
   --palette-tint: #ebdcf6;
   --palette-on-tint: #623488;
   --palette-focus: #6a3c8d;
@@ -88,55 +84,48 @@ html[data-studio-appearance="dark"] [data-studio-palette-preview="alpine-jade"] 
 
 html[data-studio-appearance="dark"][data-studio-color-theme="midnight-orchid"],
 html[data-studio-appearance="dark"] [data-studio-palette-preview="midnight-orchid"] {
-  --palette-accent: #c49ae4;
-  --palette-accent-hover: #d5afea;
-  --palette-on-accent: #2c193a;
-  --palette-sheen: #d7b0ec;
   --palette-on-tint: #e4c1f4;
   --palette-focus: #d1a8ea;
 }
 
+/* McLaren Orange uses the original saved preference key. */
 :is(html[data-studio-color-theme="sahara-gold"], [data-studio-palette-preview="sahara-gold"]) {
-  --palette-accent: #885014;
-  --palette-accent-hover: #6c3d0d;
-  --palette-on-accent: #fffbf2;
-  --palette-sheen: #965919;
-  --palette-tint: #f4e2c3;
-  --palette-on-tint: #714111;
-  --palette-focus: #825015;
+  --palette-accent: #ff8000;
+  --palette-accent-hover: #f66b00;
+  --palette-on-accent: #19130f;
+  --palette-sheen: #ffac35;
+  --palette-tail: #ff5015;
+  --palette-tint: #ffe8d4;
+  --palette-on-tint: #8c3600;
+  --palette-focus: #a34000;
 }
 
 html[data-studio-appearance="dark"][data-studio-color-theme="sahara-gold"],
 html[data-studio-appearance="dark"] [data-studio-palette-preview="sahara-gold"] {
-  --palette-accent: #efbc70;
-  --palette-accent-hover: #f4d09a;
-  --palette-on-accent: #2a1e0e;
-  --palette-sheen: #f4ce92;
-  --palette-on-tint: #f2d6ac;
-  --palette-focus: #f0c583;
+  --palette-on-tint: #ffc38e;
+  --palette-focus: #ffa153;
 }
 
 [data-studio-palette-preview="default"] {
   --palette-accent: #f29b23;
   --palette-on-accent: #1c1304;
   --palette-sheen: #f8bd57;
-}
-
-html[data-studio-appearance="dark"] [data-studio-palette-preview="default"] {
-  --palette-accent: #f4a43a;
-  --palette-on-accent: #1c1304;
-  --palette-sheen: #f8c062;
+  --palette-tail: #ee8420;
 }
 
 .studio-personal-workspace:not(.studio-commercial-glass) [data-studio-palette-preview="default"] {
   --palette-accent: #245bd8;
   --palette-on-accent: #fff;
-  --palette-sheen: #245bd8;
+  --palette-sheen: #0067d3;
+  --palette-tail: #6538d5;
 }
 
-html[data-studio-appearance="dark"] .studio-personal-workspace:not(.studio-commercial-glass) [data-studio-palette-preview="default"] {
-  --palette-accent: #3265d7;
-  --palette-sheen: #3265d7;
+html[data-studio-design=vision][data-studio-color-theme="default"],
+html[data-studio-design=vision] [data-studio-palette-preview="default"] {
+  --palette-sheen: #0069d7;
+  --palette-accent: #265cee;
+  --palette-tail: #6849ef;
+  --palette-on-accent: #ffffff;
 }
 
 /* Keep overlays in sync with the workspace without overriding the underlying
@@ -187,7 +176,7 @@ html[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-c
 }
 
 html[data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .sx-desk-new:hover {
-  --desk-primary-background: var(--palette-accent-hover);
+  --desk-primary-background: var(--palette-gradient-hover);
 }
 
 html[data-studio-color-theme]:not([data-studio-color-theme="default"]) .studio-personal-workspace .studio-settings-page {
@@ -216,7 +205,7 @@ html[data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-works
 }
 
 html[data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .sx-desk-badge {
-  background: var(--palette-accent);
+  background: var(--palette-gradient);
   color: var(--palette-on-accent);
 }
 
@@ -227,7 +216,7 @@ html[data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-works
 
 /* Only the wider Daylight layout has gold account and welcome cards. */
 @media (width > 768px) {
-  html[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .ov-welcome {
+  html:not([data-studio-design=vision])[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .ov-welcome {
     --ov-welcome-surface: color-mix(in srgb, var(--palette-accent) 5%, white);
     --ov-welcome-edge: var(--palette-tint);
     --ov-welcome-strong: var(--studio-text);
@@ -235,16 +224,16 @@ html[data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-works
     --ov-welcome-amber: color-mix(in srgb, var(--palette-accent) 20%, transparent);
   }
 
-  html[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .sx-desk-account {
+  html:not([data-studio-design=vision])[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .sx-desk-account {
     background: var(--palette-gradient);
     color: var(--palette-on-accent);
   }
 
-  html[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .sx-desk-account :is(dt, small, .overview-hide-card) {
+  html:not([data-studio-design=vision])[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .sx-desk-account :is(dt, small, .overview-hide-card) {
     color: inherit;
   }
 
-  html[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .sx-desk-account :is(dl > div, header a, .sx-desk-account-link, button:not(.overview-hide-card)) {
+  html:not([data-studio-design=vision])[data-studio-appearance="light"][data-studio-color-theme]:not([data-studio-color-theme="default"]) #sx-workspace-shell .sx-desk-account :is(dl > div, header a, .sx-desk-account-link, button:not(.overview-hide-card)) {
     background: rgb(0 0 0 / 12%);
   }
 }

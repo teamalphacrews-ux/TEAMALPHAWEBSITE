@@ -241,7 +241,7 @@ router.post(
       {
         $push: {
           deliveries: {
-            $each: [{ sentAt: new Date(), channel: "link", state: "shared" }],
+            $each: [{ sentAt: new Date(), editVersion: invoice.editVersion, channel: "link", state: "shared" }],
             $slice: -50,
           },
         },

@@ -55,7 +55,7 @@
 .studio-app.studio-app .overview-day-event.tone-1 { background: #69c79a; color: #103323; }
 .studio-app.studio-app .overview-day-event.tone-2 { background: #f2f3ed; color: #282c28; }
 html[data-studio-color-theme]:not([data-studio-color-theme="default"]) .studio-app .overview-day-event.tone-0 {
-  background: var(--studio-accent);
+  background: var(--studio-signature-gradient, var(--studio-accent));
   color: var(--studio-on-accent);
 }
 .studio-app.studio-app .overview-day-event.is-all-day { left: 0; width: 100%; }

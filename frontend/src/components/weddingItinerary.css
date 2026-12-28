@@ -1,0 +1,72 @@
+.sx-wedding, .sx-wedding-confirmed, .sx-itinerary, .sx-itinerary-entry,
+.sx-wedding .sx-wedding-fields, .sx-wedding .sx-wedding-decision {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sx-wedding p { margin: 0; }
+.sx-wedding :is(.sx-wedding-intro, .sx-wedding-actions) { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.sx-wedding-intro { justify-content: space-between; }
+.sx-wedding .sx-wedding-note {
+  border-inline-start: 2px solid currentColor;
+  padding: 6px 0 6px 14px;
+  white-space: pre-wrap;
+}
+.sx-wedding :is(.sx-wedding-intro small,.sx-wedding-confirmed small,.sx-wedding-explain) {
+  opacity: .83;
+  font-size: .89rem;
+}
+.sx-itinerary { gap: 0; }
+.sx-itinerary-heading { font-size: 1.1rem; letter-spacing: -.02em; }
+.sx-itinerary-entry { gap: 6px; }
+.sx-itinerary-entry time {
+  padding: 14px 0 4px;
+  font-size: .88rem;
+  font-weight: 650;
+  color: var(--client-muted,var(--studio-muted,currentColor));
+}
+.sx-itinerary-entry .sx-itinerary-event {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  font-size: .94rem;
+  border-inline-start: 1px solid color-mix(in srgb,currentColor 17%,transparent);
+  padding: 5px 0 15px 17px;
+  margin-inline-start: 5px;
+}
+.sx-itinerary-event::before {
+  content:"";
+  position: absolute;
+  left: -5px;
+  top: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sx-itinerary-event > div { display: flex; align-items: start; gap: 9px; min-width: 0; }
+.sx-itinerary-event span { min-width: 0; white-space: pre-wrap; }
+.sx-itinerary-event svg { width: 16px; height: 16px; margin-top: 3px; flex-shrink: 0; }
+.sx-itinerary-event .sx-itinerary-title { font-size: 1.04rem; justify-content: space-between; }
+.sx-itinerary-title button {
+  font: inherit;
+  font-size: .9rem;
+  cursor: pointer;
+  padding: 9px;
+  margin-block: -8px;
+  border-radius: 9px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+.sx-itinerary-title button:hover { background: color-mix(in srgb,currentColor 6%,transparent); }
+.sx-wedding-confirmed > button { display: inline-flex; align-items: center; gap: 8px; justify-self: start; }
+.sx-wedding .sx-wedding-decision { max-width: 40rem; padding-block: 8px; }
+.sx-wedding :is(.sx-wedding-decision, .sx-wedding-fields) textarea { min-height: 90px; resize: vertical; }
+.client-project .sx-wedding form { max-width: 38rem; }
+.client-project .sx-wedding .sx-wedding-fields { grid-template-columns: repeat(auto-fit,minmax(min(120px,100%),1fr)); gap: 12px; }
+.client-project .sx-wedding input:is([type=time],[type=date]) { min-height: 46px; max-width: 100%; }
+.sx-wedding-timezone { font-variant-numeric: tabular-nums; }

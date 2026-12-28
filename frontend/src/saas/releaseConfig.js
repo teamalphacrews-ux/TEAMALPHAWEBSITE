@@ -1,9 +1,9 @@
 import { STUDIO_X_FAVICON, STUDIO_X_TOUCH_ICON } from '../utils/branding.js';
 
 export const PRODUCT_METADATA = Object.freeze({
-  title: 'Photography Studio Management Software in India · Studio X OS',
-  description: 'Manage photography enquiries, bookings, quotes, invoices and delivery. Share UPI details with clients. Try Studio X OS free for 14 days. Plans from ₹199/month.',
-  socialDescription: 'Manage bookings, quotes and payments for your photography studio. Share project updates through one private client link.',
+  title: 'Studio Software for Pro Wedding Photographers · Studio X OS',
+  description: 'Studio software for professional wedding photographers in India. Quote multi-day weddings, schedule crew, track instalments and share albums. Try 14 days free.',
+  socialDescription: 'For pro wedding photographers. Manage quotes, second shooters and instalments. Give couples one link for invoices and album approvals.',
   // Match the commercial canvas before route-specific browser colors take over.
   themeColor: '#060b25',
 });

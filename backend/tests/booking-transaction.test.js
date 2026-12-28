@@ -175,3 +175,49 @@ test('the final production task creates delivery tasks for the shared and accept
   assert.equal(replay.body.deliveryTasks, undefined);
   assert.equal(await Task.countDocuments({ lead: lead.id }), 4);
 });
+
+test('worker resumes a failed acceptance without another client POST or a new template', dbTest, async t => {
+  await openFixture(t);
+  const { reconcileQuoteDeliveryTasks: sweep } = require('../services/quoteDeliveryTasks');
+  const lead = await Lead.create({ name: 'Sample couple', email: 'retry@example.test', eventDate: '2026-12-01' });
+  const template = { id: 'portrait', name: 'Portrait', stages: [
+    { title: 'Cull images', category: 'Photos', dueDays: 1 },
+    { title: 'Deliver proofs', category: 'Photos', dueDays: 5, clientVisible: true },
+  ] };
+  const studio = await Config.create({ productionDefaults: { defaultTemplateId: template.id, templates: [template] } });
+  const token = 'c'.repeat(64);
+  const quote = await Quote.create({
+    shareTokenHash: tokenHash(token), sharedAt: new Date(), clientName: lead.name, email: lead.email,
+    lead: lead.id, status: 'Sent', title: 'Portrait booking', expiryEnabled: false, totalPaise: 200000,
+    autoCreateInvoice: false, autoCreateDeliveryTasks: false, softCopyDeliverables: ['Proofs'],
+  });
+  const original = Task.findOneAndUpdate;
+  let fail = true;
+  t.mock.method(Task, 'findOneAndUpdate', function (filter, ...args) {
+    if (fail && filter.templateKey === 'portrait:1') throw new Error('Interrupted after acceptance');
+    return original.call(this, filter, ...args);
+  });
+  const accept = () => request(publicQuotes, 'post', '/:token/accept', { token },
+    { consent: true, acceptedBy: 'Sample couple', revision: 1 });
+  assert.equal((await accept()).statusCode, 503);
+  await Config.updateOne({ _id: studio.id }, { $set: { productionDefaults: { defaultTemplateId: '', templates: [] } } });
+  await assert.rejects(sweep(), /Interrupted after acceptance/);
+  assert.equal((await Quote.findById(quote.id)).pendingProductionTemplate.id, template.id);
+  assert.equal((await Lead.findById(lead.id)).tasks.length, 0);
+  assert.equal(await Task.countDocuments(), 0);
+  fail = false;
+  await sweep({ leadId: lead.id, includeTasks: true });
+  assert.equal(await Task.countDocuments(), 0, 'A manual task action does not run global recovery');
+  await Promise.all([sweep(), sweep()]);
+  assert.equal((await Quote.findById(quote.id)).pendingProductionTemplate, undefined);
+  assert.equal((await Lead.findById(lead.id)).tasks.length, 2);
+  const tasks = await Task.find({ lead: lead.id }).sort('templateKey');
+  assert.deepEqual(tasks.map(task => task.title), ['Cull images', 'Deliver proofs']);
+  assert.deepEqual(tasks.map(task => task.clientVisible), [false, true]);
+  assert.deepEqual(tasks.map(task => task.dueDate.toISOString().slice(0, 10)), ['2026-12-02', '2026-12-06']);
+  await Task.updateMany({ lead: lead.id }, { $set: { status: 'completed' } });
+  await sweep();
+  assert.equal((await accept()).statusCode, 200);
+  assert.equal(await Task.countDocuments(), 2, 'Soft-copy task opt-out and completed progress survive retries');
+  assert.equal(await Task.countDocuments({ status: 'pending' }), 0);
+});

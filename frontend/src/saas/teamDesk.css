@@ -2,12 +2,10 @@
 .saas-workspace-page.sx-team-desk {
   --saas-panel-gap: clamp(16px, 1.7vw, 24px);
   --team-pad: clamp(17px, 2cqi, 24px);
-  --team-control: var(--vision-blue);
   --team-ink: var(--vision-text);
   --team-soft: var(--vision-muted);
   color: var(--team-ink);
 }
-[data-studio-color-theme=default] .sx-team-desk { --team-control: #0066dc; }
 .sx-team-desk .saas-tab-content { grid-template-columns: minmax(0, 1fr); }
 .sx-team-desk .team-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sx-team-desk .team-panel {
@@ -47,7 +45,7 @@
 #sx-workspace-shell .team-heading .saas-tab-full-label { display: none; }
 #sx-workspace-shell .team-heading .saas-tab-compact-label { display: inline; }
 #sx-workspace-shell .team-heading .saas-workspace-tabs button[aria-selected=true],
-#sx-workspace-shell .sx-team-desk .team-primary { background: var(--team-control); color: var(--vision-on-blue); }
+#sx-workspace-shell .sx-team-desk .team-primary { background: var(--vision-gradient); color: var(--vision-on-blue); }
 .team-heading .saas-workspace-tabs svg { stroke-width: 2.4; flex: none; }
 
 /* Real memberships only. Keep the same monogram in the strip, spotlight and roster. */
@@ -90,7 +88,7 @@
   width: calc(var(--portrait) + 10px); height: calc(var(--portrait) + 10px); display: grid;
   place-items: center; border: 1.5px solid var(--vision-blue); border-radius: 50%; position: relative;
 }
-.team-rail .team-add { background: var(--vision-blue); color: var(--vision-on-blue); }
+.team-rail .team-add { background: var(--vision-gradient); color: var(--vision-on-blue); }
 .team-choice[aria-pressed=true] .team-orbit { box-shadow: 0 0 0 2px var(--vision-blue); }
 .team-choice[aria-pressed=true] .team-choice-label { color: var(--team-ink); font-weight: 700; }
 .sx-team-desk .team-choice:disabled { opacity: .62; }
@@ -130,7 +128,7 @@
 .team-summary .team-icon { margin: -8px -10px -8px 0; }
 .sx-team-desk .team-summary p { margin-top: 14px; }
 .team-usage { height: 5px; margin: 10px 0 14px; border-radius: 8px; background: var(--vision-line); }
-.team-usage > span { display: block; background: var(--vision-blue); border-radius: inherit; height: 100%; }
+.team-usage > span { display: block; background: var(--vision-gradient); border-radius: inherit; height: 100%; }
 .sx-team-desk .team-panel .team-breakdown {
   display: flex; gap: 12px; align-items: center; min-height: 58px; width: 100%; text-align: start; font-size: 14px;
 }

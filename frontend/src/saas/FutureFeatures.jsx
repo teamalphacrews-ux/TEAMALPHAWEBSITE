@@ -10,17 +10,17 @@ import './futureFeatures.css';
 
 const controls = [
   ['Dashboard', 'Arrange your workspace', '#tour-overview', LayoutDashboard],
-  ['Workflows', 'Shape your operations', '#tour-project', Workflow],
-  ['Integrations', 'Connect your ecosystem', '#integrations', Blocks],
-  ['Settings', 'Control your experience', '#tour-settings', SlidersHorizontal],
+  ['Workflows', 'Open the project brief', '#tour-project', Workflow],
+  ['Integrations', 'Check available connections', '#integrations', Blocks],
+  ['Settings', 'Set your studio defaults', '#tour-settings', SlidersHorizontal],
 ];
 
 export function FutureControl() {
   return <FutureChapter
-    id="control" number="04" label="Absolute control"
-    title={['Your studio.', 'Your universe.']}
-    description={['Personalise dashboards, configure workflows and settings.', 'Make technology adapt to the way you work.']}
-    footer="Limitless connectivity  /  Cutting-edge tools"
+    id="control" number="07" label="Personalisation"
+    title={['Put today’s work', 'within reach.']}
+    description={['Move your schedule above pending edits, put enquiries first or hide sections you rarely use.', 'Each team member can choose their own layout.']}
+    footer="Your personal layout leaves the rest of the team’s workspace unchanged."
   >
     <nav className="xf-controls" aria-label="Explore studio controls">
       {controls.map(([label, detail, href, Icon]) =>
@@ -35,9 +35,9 @@ export function FutureControl() {
 }
 
 const steps = [
-  ['01', 'Understand', 'Review enquiries and project context', Search],
-  ['02', 'Plan', 'Suggest next actions and workflows', NotebookPen],
-  ['03', 'Execute', 'Run approved actions with safeguards', ShieldCheck],
+  ['01', 'Choose the details', 'Use only what the reply needs', Search],
+  ['02', 'Draft a response', 'Ask for a brief, friendly follow-up', NotebookPen],
+  ['03', 'Review before sharing', 'Check the dates, fees and recipient', ShieldCheck],
 ];
 
 function Circuit() {
@@ -68,15 +68,15 @@ function Orbit() {
 
 export function FutureIntelligence() {
   return <FutureChapter
-    id="intelligence" number="05" label="Next-generation intelligence" flipped
-    title={['Beyond assistance.', 'Towards autopilot.']}
-    description={['A vision for intelligent studio operations.', 'Meta and Muse AI integrations are planned capabilities.']}
-    footer="AI vision  /  Approvals  /  Intelligent automation"
+    id="intelligence" number="08" label="AI drafting on Pro" flipped
+    title={['Find the words.', 'Keep your voice.']}
+    description={['Draft replies with ChatGPT or Claude when your studio has API access.', 'Check the details and adjust the wording before sharing it with a client.']}
+    footer="Pro includes drafting tools. Provider setup is required and API usage may cost extra."
   >
     <div className="xf-intelligence">
       <Orbit/>
-      <strong className="xf-title">Intelligent operations</strong>
-      <ol className="xf-steps" role="list" aria-label="Planned workflow">
+      <strong className="xf-title">Draft a client reply</strong>
+      <ol className="xf-steps" role="list" aria-label="Draft and review">
         {steps.map(([number, label, detail, Icon]) =>
           <li className="xf-step" key={number}>
             <span className="xf-number" aria-hidden="true">{number}</span>
@@ -91,10 +91,10 @@ export function FutureIntelligence() {
 
 export function FutureTeam({ pageMode }) {
   return <FutureChapter
-    id="team-chat" number="07" label="One team. One frequency."
-    title={['Collaboration', 'without boundaries.']}
-    description={['Team chats, tasks, meetings and video calls.', 'Keep your entire crew aligned, wherever they are.']}
-    footer="Different people. One powerful ecosystem."
+    id="team-chat" number="04" label="Team chat"
+    title={['Keep the brief', 'with the crew.']}
+    description={['Share family group shots with your second shooter and the ceremony timeline with your filmmaker.', 'Assign edits and review feedback in the same project chat.']}
+    footer="Team access starts with Plus. Pro lets owners choose which modules each member can use."
     action={<a className="fx-text-link" href="#tour-team-chat">Explore Team Chat <ArrowUpRight size={17}/></a>}
   >
     <WorkspaceSpotlight screen="team-chat" pageMode={pageMode}/>

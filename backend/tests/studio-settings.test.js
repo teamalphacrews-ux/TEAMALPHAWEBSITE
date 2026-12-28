@@ -62,8 +62,9 @@ test('reapplying a template keeps existing task progress and repairs enquiry ref
   const Task = { db: { transaction: work => work({}) }, findOneAndUpdate: async (filter, update) => { if (!store.has(filter.templateKey)) store.set(filter.templateKey, { _id: String(++serial), ...update.$setOnInsert }); return store.get(filter.templateKey); } };
   const Lead = { findOneAndUpdate: async () => lead, updateOne: async (_, update) => update.$addToSet.tasks.$each.forEach(id => ids.add(id)) };
   const Config = { findOne: async () => ({ productionDefaults: { defaultTemplateId: 'wedding', templates: [{ id: 'wedding', name: 'Wedding', stages: [{ title: 'Photos', category: 'Photos', dueDays: 30, clientVisible: true }] }] } }) };
-  await applyProductionTemplate(lead._id, '', { Task, Lead, Config });
+  const Event = { aggregate: () => ({ option: async () => [] }) };
+  await applyProductionTemplate(lead._id, '', { Task, Lead, Config, Event });
   store.get('wedding:0').status = 'completed'; ids.clear();
-  await applyProductionTemplate(lead._id, 'wedding', { Task, Lead, Config });
+  await applyProductionTemplate(lead._id, 'wedding', { Task, Lead, Config, Event });
   assert.equal(store.size, 1); assert.equal(store.get('wedding:0').status, 'completed'); assert.equal(ids.size, 1);
 });

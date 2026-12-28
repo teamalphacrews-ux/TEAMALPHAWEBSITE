@@ -1,0 +1,305 @@
+/* A single sheet between the existing profile header and floating dock. */
+.studio-commercial-glass #studio-iphone-more:has(.sx-more-directory) {
+  --directory-ink: #060606;
+  --directory-paper: #fff;
+  --directory-edge: #dedede;
+  --directory-ease: cubic-bezier(.21,.82,.23,1);
+  & .studio-more-panel:has(.studio-more-content:not([hidden])) {
+    display: flex;
+    gap: 0;
+    overflow: visible;
+  }
+  & .studio-more-content:not([hidden]) {
+    display: flex;
+    min-height: 0;
+    padding-block: 2px 0;
+  }
+  & .studio-more-content:has(> .sx-more-identity) {
+    container-type: normal;
+    overflow: visible;
+    & > .sx-more-identity {
+      flex: none;
+      margin-inline: 4px;
+      padding-block: 6px 0;
+      /* Keep the plan and sign-out target anchored as the list opens below. */
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 4px;
+      & .studio-more-workspace-switch, & .saas-switcher { display: contents; }
+      & .studio-more-account { grid-area: 1 / 2; padding: 0; }
+      & .saas-switcher-panel { grid-column: 1 / -1; }
+    }
+    & .saas-switcher-name small {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    /* Give the inline picker the section area, including on short phones. */
+    &:has(.saas-switcher-panel) {
+      overflow-y: auto;
+      & .sx-more-directory { display: none; }
+    }
+  }
+  & > .studio-phone-dock { z-index: 1; }
+  & .studio-phone-dock > button::before { background: var(--directory-ink); box-shadow: none; }
+  & .studio-phone-dock > button.is-active { color: var(--directory-paper); }
+}
+html[data-studio-appearance=dark] .studio-commercial-glass #studio-iphone-more:has(.sx-more-directory) {
+  --directory-ink: #fff;
+  --directory-paper: #0b0b0b;
+  --directory-edge: #414141;
+}
+html[data-studio-vision] .studio-commercial-glass #studio-iphone-more:has(.sx-more-directory) {
+  --directory-ink: #fff;
+  --directory-paper: #131735;
+  --directory-edge: #ffffff45;
+}
+#studio-iphone-more .sx-more-directory {
+  --rail-width: 64px;
+  --rail-length: 336px;
+  --rail-x: calc(100% - 46px);
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  color: var(--directory-ink);
+  -webkit-tap-highlight-color: transparent;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: 6px;
+}
+.sx-dir-pages {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+  border-radius: clamp(28px,11vw,45px) clamp(28px,11vw,45px) 0 0;
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sx-dir-pages[data-scrollable] { touch-action: pan-y pinch-zoom; }
+.sx-dir-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  scrollbar-width: none;
+  opacity: 0;
+}
+.sx-dir-page[data-center] {
+  opacity: 1;
+  touch-action: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sx-dir-copy {
+  --pad: clamp(15px,5.2cqw,27px);
+  padding: clamp(18px,6cqh,46px) var(--pad) 18px;
+}
+#studio-iphone-more .sx-dir-copy h3 {
+  color: inherit;
+  font-size: min(var(--title-limit,13cqw),clamp(32px,8.6cqh,55px));
+  line-height: 1.12;
+  text-transform: uppercase;
+  margin: 0 0 clamp(18px,5.1cqh,38px);
+  overflow-wrap: anywhere;
+}
+.sx-more-directory[data-large-type] { --title-limit: 11.8cqw; }
+#studio-iphone-more .sx-dir-copy h3[data-long] { font-size: min(9.8cqw,clamp(27px,8cqh,49px)); }
+#studio-iphone-more .sx-dir-copy h3 bdi {
+  font-family: system-ui,sans-serif;
+  font-weight: 750;
+  letter-spacing: -.028em;
+}
+#studio-iphone-more .sx-dir-copy h3 a {
+  font: inherit;
+  color: inherit;
+  display: inline-block;
+  text-decoration: none;
+}
+#studio-iphone-more .sx-dir-copy .studio-more-shortcut {
+  width: fit-content;
+  max-width: 100%;
+  min-height: clamp(44px,8.2cqh,58px);
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: .48em;
+  padding: 5px 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: 400 clamp(19px,min(6.95cqw,4.4cqh),28px)/1.24 system-ui,sans-serif;
+  letter-spacing: -.008em;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+#studio-iphone-more .sx-dir-copy .studio-more-shortcut > .studio-icon { display: none; }
+#studio-iphone-more .sx-dir-copy .studio-more-shortcut.is-active { font-weight: 650; }
+#studio-iphone-more .sx-more-directory .sx-dir-copy .studio-more-shortcut:is(.is-active, :active) {
+  color: inherit;
+  background: none;
+}
+#studio-iphone-more .sx-dir-copy .sx-plan-emblem { --tier-size: 11px; }
+#studio-iphone-more .sx-dir-copy a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+#studio-iphone-more .sx-dir-pages:not([data-dragging]) .sx-dir-copy a:active { opacity: .65; }
+@media (hover:hover) and (pointer:fine) {
+  #studio-iphone-more .sx-dir-copy a:hover { text-decoration: underline; text-underline-offset: .2em; }
+}
+
+/* Keep utilities outside the swipe surface, aligned with the dock capsule. */
+#studio-iphone-more .sx-dir-actions {
+  --tool-size: 18px;
+  display: flex;
+  width: calc(var(--rail-length) - var(--rail-width) - 8px);
+  margin-inline-start: calc((100% - var(--rail-length)) / 2);
+  margin-block-end: max(0px, 8px - var(--more-gap));
+  align-items: center;
+}
+.studio-commercial-glass #studio-iphone-more .sx-more-directory .sx-dir-actions .studio-more-settings {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 44px;
+  padding: 4px 2px;
+  font-size: clamp(11px,3vw,13px);
+  background: none;
+  box-shadow: none;
+  text-decoration: none;
+  cursor: pointer;
+  color: var(--directory-ink);
+}
+.studio-commercial-glass #studio-iphone-more .sx-dir-actions .studio-more-settings > svg:first-child {
+  width: var(--tool-size);
+  height: var(--tool-size);
+  flex: none;
+  padding: 0;
+  margin: 0;
+  color: currentColor;
+  background: none;
+  box-shadow: none;
+}
+#studio-iphone-more .sx-dir-actions .studio-more-settings:active {
+  opacity: .65;
+}
+
+/* The index shares the dock's centre line. Keep the hit areas still as
+   the selection travels, so a tap never has to chase the animation. */
+.sx-dir-rail {
+  position: absolute;
+  isolation: isolate;
+  left: calc(var(--rail-x) - var(--rail-width) / 2);
+  bottom: calc(var(--dock-gap) - var(--more-gap));
+  width: var(--rail-width);
+  /* Keep the round end caps and space the letters 44px apart. */
+  height: min(var(--rail-length), calc(var(--rail-width) + (var(--stops) - 1) * 44px), 90%);
+  border-radius: 999px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sx-dir-rail::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.sx-dir-stops {
+  /* Centre the end stops in the rounded caps, independent of tab count. */
+  position: absolute;
+  inset: calc((var(--rail-width) * var(--stops) - 100%) / (2 * max(1,var(--stops) - 1))) 0;
+  display: grid;
+  grid-template-rows: repeat(var(--stops),minmax(0,1fr));
+}
+#studio-iphone-more .sx-dir-rail button {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 100px;
+  font: 500 clamp(16px,calc(var(--rail-width) * .30),19px)/1 system-ui,sans-serif;
+  color: var(--vision-focus, var(--dock-ink));
+  cursor: pointer;
+}
+#studio-iphone-more .sx-dir-rail [data-current] { cursor: grab; }
+#studio-iphone-more .sx-dir-rail[data-scrubbing] button { cursor: grabbing; }
+#studio-iphone-more .sx-dir-rail button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.sx-dir-thumb {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(100% / var(--stops));
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--dock-active-ink);
+  font: 550 clamp(20px,calc(var(--rail-width) * .38),24px)/1 system-ui,sans-serif;
+}
+.sx-dir-thumb::before {
+  content: '';
+  grid-area: 1/1;
+  position: absolute;
+  width: calc(100% - 8px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--dock-lens);
+}
+@media (forced-colors: active) {
+  .sx-dir-thumb { color: HighlightText; forced-color-adjust: none; }
+  .sx-dir-thumb::before { background: Highlight; }
+}
+.sx-dir-thumb span {
+  position: relative;
+  grid-area: 1/1;
+  opacity: 0;
+}
+
+@container (height < 525px) {
+  .sx-dir-copy { padding-block: 18px 10px; }
+  #studio-iphone-more .sx-dir-copy h3 { margin-bottom: 16px; }
+  #studio-iphone-more .sx-dir-copy .studio-more-shortcut { min-height: 44px; font-size: 19px; }
+}
+#studio-iphone-more .sx-dir-copy .studio-more-shortcut {
+  max-width: calc(var(--rail-x) - var(--pad) - var(--rail-width) / 2 - 8px);
+}
+#studio-iphone-more .sx-dir-copy:dir(rtl) .studio-more-shortcut {
+  max-width: calc(100cqw - var(--rail-x) - var(--pad) - var(--rail-width) / 2 - 8px);
+}
+@container (height < 460px) {
+  #studio-iphone-more .sx-dir-copy h3 { font-size: min(8cqw,30px); }
+}
+@container (height < 350px) {
+  .sx-dir-copy { padding-block: 12px 4px; }
+  #studio-iphone-more .sx-dir-copy h3 { margin-bottom: 10px; }
+}
+@container (height < 310px) {
+  .sx-dir-copy { padding-inline-end: calc(100cqw - var(--rail-x) + var(--rail-width) / 2 + 6px); }
+  .sx-dir-copy:dir(rtl) { padding-inline-end: calc(var(--rail-x) + var(--rail-width) / 2 + 6px); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-studio-motion=reduced]) {
+    & .sx-dir-thumb::before { transition: transform 180ms var(--directory-ease); }
+    & .sx-dir-rail:active .sx-dir-thumb::before { transform: scale(1.05); }
+    & .studio-more-content > .sx-more-identity .saas-switcher-panel {
+      animation: sx-dir-appear 210ms var(--directory-ease) backwards;
+    }
+  }
+}
+@keyframes sx-dir-appear {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}

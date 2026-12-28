@@ -61,10 +61,24 @@ test('the first response includes the actual tour, prices, guides and policies',
   assert.match(home, /home-vision-20261223\/overview-demo\.mp4/);
   assert.match(home, /home-vision-20261223\/team-chat-desktop\.webp/);
   assert.doesNotMatch(home, /home-(opening-)?20261215|mobile-tour\/overview/);
-  assert.match(home, /Beyond Studio.*Management[.]/);
-  assert.match(home, /professional wedding photography studios/);
-  assert.match(home, /Meta and Muse AI integrations are planned capabilities/);
-  assert.match(home, /We power everything behind them/);
+  assert.match(home, /From enquiry.*to final album[.]/);
+  const hero = home.match(/<h1[^>]*>(.*?)<\/h1>/s)[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+  assert.equal(hero, 'Studio software for pro wedding photographers.');
+  assert.match(home, /Quote multi-day weddings, assign second shooters and track instalments/);
+  assert.match(home, /approve album layouts/);
+  assert.match(studioSearchPages.home.title, /pro wedding photographers/i);
+  assert.match(home, /Provider setup is required and API usage may cost extra/);
+  assert.match(home, /Each email request needs a configured studio mailbox and owner approval/);
+  assert.match(home, /WhatsApp Business setup and client opt-in/);
+  assert.match(home, /Start with your/);
+  assert.match(home, /14 days free · No card needed/);
+  assert.match(home, /href="\/signup" class="fx-cta"/);
+  assert.match(home, /aria-label="Wedding workflow"/);
+  for (const label of ['Enquiry', 'Quote', 'Invoice', 'Shoot day', 'Editing', 'Delivery']) {
+    assert.ok(home.includes('<strong>' + label + '</strong>'), label);
+  }
+  assert.ok(home.indexOf('id="product-demo"') < home.indexOf('id="smart-link"'));
+  assert.ok(home.indexOf('id="smart-link"') < home.indexOf('id="on-the-go"'));
   for (const id of ['workspace', 'product-demo', 'experience', 'on-the-go', 'control', 'intelligence',
     'smart-link', 'team-chat', 'financial-intelligence', 'start']) {
     assert.ok(home.includes('id="' + id + '"'), id);

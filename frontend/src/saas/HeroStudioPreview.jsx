@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, CalendarDays, LayoutGrid, Link2 } from 'lucide-react';
 import { heroImageSet, homeImage } from './homeScreens';
+import { Lightbox } from './HomeGallery';
 import useHydrated from './useHydrated';
 import './heroStudioPreview.css';
 
@@ -9,9 +10,8 @@ const scenes = [
     title: 'Overview',
     icon: LayoutGrid,
     wide: 'overview',
-    phone: 'project',
-    heading: 'The whole studio at a glance',
-    description: 'See today’s shoots, open tasks and upcoming payments.',
+    phone: 'overview',
+    heading: 'Your day at a glance',
     link: '#tour-overview',
     action: 'Explore overview',
   },
@@ -21,17 +21,15 @@ const scenes = [
     wide: 'calendar',
     phone: 'shoot',
     heading: 'From calendar to call sheet',
-    description: 'Review upcoming sessions and check the shoot-day details on your phone.',
     link: '#tour-calendar',
     action: 'Explore calendar',
   },
   {
-    title: 'Smart Link',
+    title: 'Client link',
     icon: Link2,
     wide: 'smartLink',
     phone: 'clientDelivery',
     heading: 'One private link for every client',
-    description: 'Give clients one place for their quote, payments and delivery updates.',
     link: '#smart-link',
     action: 'Try the Smart Link demo',
   },
@@ -40,30 +38,40 @@ const scenes = [
 export default function HeroStudioPreview({ pageMode }) {
   const interactive = useHydrated();
   const [active, setActive] = useState(0);
+  const [shot, setShot] = useState(null);
   const scene = scenes[active];
+
+  function openImage(event, device) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setShot({ src: event.currentTarget.href, device, title: scene.title });
+  }
 
   return (
     <div className="studio-hero-preview">
-      <div className="studio-hero-devices" data-hero-scene={scene.wide} aria-hidden="true">
+      <div className="studio-hero-devices" data-hero-scene={scene.wide}>
         <div className="studio-hero-field" />
-        <div className="studio-hero-desktop">
-          <div className="studio-hero-chrome">
+        <a href={homeImage(scene.wide, 'desktop', pageMode)} className="studio-hero-desktop" aria-label={'Enlarge desktop preview of ' + scene.title}
+          onClick={event => openImage(event, 'desktop')}>
+          <span className="studio-hero-chrome">
             <img src="/assets/studio-x-os/symbol-color-144-20261108.webp" width="18" height="18" alt="" />
             <span>{scene.title}</span>
             <span className="studio-hero-sample">Sample workspace</span>
-          </div>
+          </span>
           <img key={scene.wide} className="studio-hero-screen" src={homeImage(scene.wide, 'desktop', pageMode)}
             srcSet={heroImageSet(scene.wide, 'desktop', pageMode)}
-            sizes="(max-width: 960px) min(77vw, 585px), min(41vw, 666px)"
+            sizes="(max-width: 899px) min(79vw, 600px), min(43vw, 696px)"
             fetchPriority={active === 0 ? 'high' : undefined} width="2160" height="1350" alt="" />
-        </div>
-        <div className="studio-hero-phone">
+        </a>
+        <a href={homeImage(scene.phone, 'phone', pageMode)} className="studio-hero-phone" aria-label={'Enlarge phone preview of ' + scene.title}
+          onClick={event => openImage(event, 'phone')}>
           <img key={scene.phone} className="studio-hero-screen" src={homeImage(scene.phone, 'phone', pageMode)}
             srcSet={heroImageSet(scene.phone, 'phone', pageMode)}
-            sizes="(max-width: 960px) min(22vw, 164px), min(12vw, 186px)"
+            sizes="(max-width: 899px) min(23vw, 175px), min(13vw, 196px)"
             fetchPriority="low" decoding="async" width="786" height="1704" alt="" />
-        </div>
+        </a>
       </div>
+      {shot && <Lightbox {...shot} mode={pageMode} close={() => setShot(null)}/>}
 
       <div className="studio-hero-controls">
         <div className="studio-hero-scenes" role="group" aria-label="Sample workspace views">
@@ -76,13 +84,9 @@ export default function HeroStudioPreview({ pageMode }) {
                   onClick={() => setActive(index)}>{label}</button>;
           })}
         </div>
-        <div className="studio-hero-caption">
-          <div aria-live="polite" aria-atomic="true">
-            <strong>{scene.heading}</strong>
-            <p>{scene.description}</p>
-          </div>
-          <a href={scene.link} aria-label={scene.action}>
-            <span>{scene.action}</span><ArrowUpRight size={17} aria-hidden="true" />
+        <div className="studio-hero-caption" aria-live="polite" aria-atomic="true">
+          <a href={scene.link} aria-label={scene.heading + ' — ' + scene.action}>
+            {scene.heading} <ArrowUpRight size={15} aria-hidden="true" />
           </a>
         </div>
       </div>

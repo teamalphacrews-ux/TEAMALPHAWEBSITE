@@ -120,6 +120,11 @@
 }
 .sx-order-row .studio-app-icon, .sx-order-row .studio-app-icon > svg { flex: none; }
 .sx-order-row .studio-app-icon > svg { min-width: 17px; min-height: 17px; }
+.sx-order-row > .studio-icon {
+  flex: none;
+  color: var(--studio-muted);
+  fill: color-mix(in srgb, currentColor 10%, transparent);
+}
 .sx-order-row:disabled { cursor: default; opacity: 1; }
 .sx-order-name {
   min-width: 0;

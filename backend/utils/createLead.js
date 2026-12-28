@@ -43,6 +43,8 @@ function createLeadHandler({ Lead, User, Notification, bcrypt, allowedLeadFields
                     }
                 }
                 const lead = new Lead(allowedLeadFields(req.body));
+                if (['Website', 'Instagram', 'WhatsApp', 'Referral', 'Google', 'Other'].includes(req.body.source))
+                    lead.source = req.body.source;
                 await lead.validate();
                 let newUser;
                 if (account) {

@@ -2,7 +2,8 @@ import { newRecordCreationKey } from "../../../utils/recordCreationKey.js";
 import { useAuth } from '../../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import { canWriteWorkspaceModule } from '../../../utils/workspaceActions';
-import { hasModuleAccess } from '../../../utils/moduleAccess';
+import ContractDialog from './ContractDialog';
+import { hasModuleAccess, hasFullModuleAccess } from '../../../utils/moduleAccess';
 import { useEffect, useId, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -309,10 +310,12 @@ export function ContactDocumentForm({
   contact,
   projectId,
   record,
+  quotations = [],
   readOnly = false,
   onClose,
   onSaved,
 }) {
+  const { user } = useAuth();
   const [form, setForm] = useState({
       title: record?.title || `${type} for ${contact.firstName}`,
       content: record?.content || "",
@@ -345,6 +348,10 @@ export function ContactDocumentForm({
       setBusy(false);
     }
   };
+  const manage = !!projectId && !readOnly && hasFullModuleAccess(user) && canWriteWorkspaceModule(user, 'contacts');
+  if (type === 'Contract' && (record?.agreement || (manage && (!record || record.contactId === contact._id)))) {
+    return <ContractDialog {...{ record, projectId, quotations, contact, manage, onClose, onSaved }} />;
+  }
   if (readOnly) return (
     <WorkspaceDialog title={form.title} onClose={onClose} onSubmit={event => event.preventDefault()}
       footer={<button type="button" className="studio-button" onClick={onClose}>Close</button>}>
@@ -387,7 +394,7 @@ export function ContactDocumentForm({
         {type === "Message"
           ? "This does not send a message to the client."
           : type === "Contract"
-            ? "Client signing and document delivery are not enabled for this draft."
+            ? "A studio administrator can publish a contract from the project’s Documents tab."
             : "Client responses and document delivery are not enabled for this draft."}
       </p>
     </WorkspaceDialog>

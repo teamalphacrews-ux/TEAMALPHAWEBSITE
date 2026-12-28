@@ -131,3 +131,38 @@ test('interruption rolls delivery tasks, enquiry membership and completion marke
   assert.deepEqual(await reconcileQuoteDeliveryTasks(), { quotesCreated: 1, tasksCreated: 2 });
   assert.equal((await Lead.findById(lead.id)).tasks.length, 2);
 });
+
+test('snapshot recovery respects archived, superseded and ambiguous records and preserves completed stages', dbTest, async t => {
+  await openFixture(t);
+  const pendingProductionTemplate = { id: 'active', name: 'Active', stages: [
+    { title: 'First', category: 'Other', dueDays: 1 },
+    { title: 'Second', category: 'Other', dueDays: 3 },
+  ] };
+  const lead = await Lead.create({ name: 'Sample', email: 'sample@example.test', status: 'Converted' });
+  const waiting = async fields => quoted({ lead: lead.id, autoCreateDeliveryTasks: false, pendingProductionTemplate, ...fields });
+  const archivedLead = await Lead.create({ name: 'Earlier', email: 'older@example.test', status: 'Archived' });
+  const superseded = await Lead.create({ name: 'Revised', email: 'newer@example.test', status: 'Converted',
+    quotationId: new mongoose.Types.ObjectId() });
+  const blocked = [];
+  for (const fields of [{ lead: archivedLead.id }, { lead: superseded.id }, { status: 'Archived' },
+    { status: 'Cancelled' }, { archivedAt: new Date() }, { acceptedAt: null }, { lead: null }, { status: 'Sent' }])
+    blocked.push(await waiting(fields));
+  const contactId = new mongoose.Types.ObjectId();
+  const job = await Project.create({ name: 'New job', status: 'Archived', contactId });
+  const assigned = await Lead.create({ name: 'Assigned', email: 'assigned@example.test', contactId,
+    studioProjectId: job.id, status: 'Converted' });
+  const queued = await waiting({ lead: null, studioProjectId: job.id, contactId });
+  blocked.push(await waiting({ lead: lead.id, studioProjectId: job.id, contactId }));
+  const previous = await Task.create({ lead: assigned.id, title: 'Edited stage', templateKey: 'active:0', status: 'completed' });
+  await reconcileQuoteDeliveryTasks();
+  assert.equal(await Task.countDocuments(), 1);
+  await Project.updateOne({ _id: job.id }, { $set: { status: 'Booked' } });
+  await reconcileQuoteDeliveryTasks();
+  assert.equal(await Task.countDocuments(), 2);
+  assert.equal((await Task.findById(previous.id)).status, 'completed');
+  assert.equal((await Task.findById(previous.id)).title, 'Edited stage');
+  assert.equal((await Lead.findById(assigned.id)).tasks.length, 2);
+  assert.equal((await Quote.findById(queued.id)).pendingProductionTemplate, undefined);
+  assert.equal(await Quote.countDocuments({ _id: { $in: blocked.map(item => item._id) },
+    pendingProductionTemplate: { $exists: true } }), blocked.length);
+});

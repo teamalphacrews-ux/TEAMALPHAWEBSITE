@@ -4,6 +4,7 @@ const Project = require('../models/StudioProject');
 const Task = require('../models/Task');
 const { identifier, projectLead } = require('../utils/projectWorkspace');
 const { currentWorkspace } = require('../saas/tenantContext');
+const { finishAcceptedProduction } = require('./productionTemplates');
 const { accessStatus } = require('../saas/plans');
 
 const deliveryTaskKey = /^quote-delivery:[a-f\d]{24}:\d+$/;
@@ -107,6 +108,36 @@ async function generateTasks(quoteId, leadOnly, includeTasks) {
   });
 }
 
+// The client acceptance may have committed before its production transaction
+// finished. Only a saved snapshot is a request for setup. Never infer one from
+// today's default template or from the independent soft-copy delivery switch.
+const pendingSetup = {
+  status: 'Accepted', acceptedAt: { $type: 'date' }, archivedAt: null, cancelledAt: null,
+  'pendingProductionTemplate.id': { $type: 'string', $ne: '' },
+  'pendingProductionTemplate.stages.0': { $exists: true },
+  $or: [{ lead: { $type: 'objectId' } }, { studioProjectId: { $type: 'objectId' } }],
+};
+
+async function resumeSetup(quoteId) {
+  await Quote.db.transaction(async session => {
+    const quote = await Quote.findOne({ ...pendingSetup, _id: quoteId }, null, { session }).lean();
+    if (!quote) return;
+    const link = await resolveLink(quote, session);
+    // Never create or convert an enquiry as a side effect of this retry.
+    if (!link || link.lead.status !== 'Converted') return;
+    const { lead, project } = link;
+    if (lead.quotationId && identifier(lead.quotationId) !== identifier(quoteId)) return;
+    if (project) {
+      // A simultaneous archive or relink must invalidate this snapshot. The
+      // shared template writer already acquires the enquiry and quote locks.
+      const locked = await Project.updateOne({ _id: project._id, status: project.status },
+        { $currentDate: { updatedAt: true } }, { session, timestamps: false });
+      if (!locked.matchedCount) return;
+    }
+    await finishAcceptedProduction(quoteId, lead._id, session);
+  });
+}
+
 async function reconcileQuoteDeliveryTasks({ leadId, includeTasks = false } = {}) {
   const summary = { quotesCreated: 0, tasksCreated: 0 };
   if (includeTasks) summary.deliveryTasks = [];
@@ -122,8 +153,16 @@ async function reconcileQuoteDeliveryTasks({ leadId, includeTasks = false } = {}
   } else {
     filter.$or = [{ lead: { $type: 'objectId' } }, { studioProjectId: { $type: 'objectId' } }];
   }
-  const candidates = Quote.find(filter).select('_id').lean().cursor({ batchSize: 100 });
   let firstError;
+  // Scoped project and task requests must not start unrelated background work.
+  if (!leadId) {
+    const interrupted = Quote.find(pendingSetup).select('_id').lean().cursor({ batchSize: 100 });
+    for await (const candidate of interrupted) {
+      try { await resumeSetup(candidate._id); }
+      catch (error) { firstError ||= error; }
+    }
+  }
+  const candidates = Quote.find(filter).select('_id').lean().cursor({ batchSize: 100 });
   for await (const candidate of candidates) {
     try {
       const result = await generateTasks(candidate._id, leadId, includeTasks);

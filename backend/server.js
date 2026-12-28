@@ -49,7 +49,7 @@ const readiness = createRuntimeReadiness({
         'ContactDocument', 'ProjectMessage', 'QuoteDelivery', 'GmailConnection', 'GmailOAuthNonce',
         'StudioArchive', 'StudioArchiveChunk', 'StudioArchiveState', 'DriveBackupConnection', 'DriveBackupOAuthNonce',
         'AdminSession', 'StudioBackup', 'RecoveryRecord', 'StudioProfileImage', 'DocumentCounter', 'Task', 'Notification', 'StudioOperationLease',
-        'WhatsAppConnection', 'WhatsAppConversation', 'WhatsAppMessage', 'WhatsAppReceipt', 'WabbMessageAttempt', 'StudioPushDevice', 'FinanceReceipt'].map(name => require(`./models/${name}`)).concat(Object.values(require('./saas/models')))
+        'EnquiryForm', 'ClientDispatch', 'WhatsAppOptOut', 'WhatsAppConnection', 'WhatsAppConversation', 'WhatsAppMessage', 'WhatsAppReceipt', 'WabbMessageAttempt', 'StudioPushDevice', 'FinanceReceipt'].map(name => require(`./models/${name}`)).concat(Object.values(require('./saas/models')))
         .concat(commercial ? [registration.RegistrationPolicy, registration.RegistrationRequest, require('./models/MuseOperation'),
             help.PlatformTicket, help.PlatformBulletin,
             ...(require('./saas/supportCore').enabled() ? [require('./saas/supportCore').SupportIssue,
@@ -69,6 +69,9 @@ app.set('onlineUsers', onlineUsers);
 
 // CRITICAL: Attach io instance so routes can access it for real-time broadcasts
 app.set('io', scopedIO);
+
+// The signed Business callback uses raw bytes and resolves the studio from the sender.
+if (commercial) app.use('/api/studio-whatsapp/webhook', readiness.requireReady, require('./routes/studioWhatsAppWebhook'));
 
 app.use(express.json({
     verify: (req, _res, buffer) => {
@@ -341,6 +344,13 @@ app.use('/api/studio/security', require('./routes/studioSecurityRoutes'));
 app.use('/api/studio', require('./routes/studioPreferencesRoutes'));
 app.use('/api/studio', require('./routes/studioProfileRoutes'));
 app.use('/api/studio', require('./routes/studioCommunicationRoutes'));
+if (commercial) {
+    const intake = require('./routes/enquiryForms');
+    app.use('/api/enquiry-forms', intake.publicForm);
+    app.use('/api/studio/settings/enquiry-form', intake.manage);
+    app.post('/api/leads/:id/whatsapp-permission', auth, requireAdmin, intake.recordPermission);
+    app.post('/api/leads/:id/stop-whatsapp', auth, requireAdmin, intake.stopWhatsApp);
+}
 app.use('/api/quotes', require('./routes/publicQuoteRoutes'));
 app.use('/api/studio', require('./routes/documentCoverRoutes'));
 app.use('/api/studio', require('./routes/quoteWorkflowRoutes'));

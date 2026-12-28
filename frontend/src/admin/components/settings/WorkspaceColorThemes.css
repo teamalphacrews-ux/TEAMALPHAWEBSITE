@@ -219,7 +219,7 @@
   inline-size: 18px;
   block-size: 18px;
   border-radius: 50%;
-  background: var(--palette-accent);
+  background: var(--palette-gradient);
   color: var(--palette-on-accent);
 }
 

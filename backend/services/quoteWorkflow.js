@@ -222,7 +222,8 @@ async function deliver(job, approved) {
     );
     const valid =
       quote &&
-      (job.kind !== "reminder" || (quote.status === "Sent" && quote.remindersEnabled)) &&
+      (job.kind !== "reminder" || (quote.status === "Sent" && quote.remindersEnabled &&
+        quote.changeRequestedRevision !== quote.revision)) &&
       require('../utils/documentDefaults').linkIsActive(quote) &&
       quote.revision === job.revision &&
       (job.kind === "confirmation"
@@ -246,10 +247,16 @@ async function deliver(job, approved) {
       (await Quotation.findById(quote._id).select("+shareToken")).shareToken;
     const link = `${mailer.frontendOrigin()}/quote/${token}`;
     const studio = await StudioConfig.findOne({ key: "studio" });
-    const brand = studio?.studioName || "Team Alpha";
+    const brand = studio?.studioName || currentWorkspace()?.name || "Team Alpha";
     const h = mailer.escapeHtml;
     const text = `${job.message}\n\n${brand}\n${quote.documentNumber || "Quotation"}\n${link}`;
     const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:32px"><h2>${h(brand)}</h2><p style="white-space:pre-wrap">${h(job.message)}</p><p><strong>${h(quote.documentNumber || "Quotation")}</strong></p><p><a href="${h(link)}">${job.kind === "confirmation" ? "View accepted quotation" : "Review quotation"}</a></p></div>`;
+    if (job.kind === 'reminder' && !await Quotation.exists({
+      _id: quote._id, revision: job.revision, status: 'Sent', remindersEnabled: true,
+      shareTokenHash: tokenHash(token), changeRequestedRevision: { $ne: job.revision },
+    })) return QuoteDelivery.findByIdAndUpdate(job._id, { $set: {
+      status: 'cancelled', error: 'Quotation reminder stopped before sending.',
+    } }, { new: true });
     const result = await mailer.sendStudioMail({
       to: quote.email,
       ...(approved && { muse: { kind: 'quote', id: quote._id, revision: approved.revision, url: link } }),
@@ -257,7 +264,7 @@ async function deliver(job, approved) {
       text,
       html,
       cc: job.sendCopy
-        ? studio?.email || process.env.SMTP_USER || process.env.EMAIL_USER
+        ? studio?.email || (currentWorkspace() ? mailer.senderAddress({ muse: !!approved }) : process.env.SMTP_USER || process.env.EMAIL_USER)
         : undefined,
       messageId: `<quote-${job._id}@teamalpha.local>`,
     });
@@ -319,6 +326,7 @@ async function runQuoteDeliveryJobs() {
   if (runningStudios.has(studio)) return;
   runningStudios.add(studio);
   try {
+    if (currentWorkspace() && require('./workspaceChannels').studioSmtp() && !await require('./clientDispatch').activeOwner()) return;
     const interrupted = {
       status: "processing",
       startedAt: { $lt: new Date(Date.now() - 5 * 60000) },
@@ -366,7 +374,8 @@ async function runQuoteDeliveryJobs() {
           });
         continue;
       }
-      if (!hasFeature(currentWorkspace(), 'quoteReminders') || !require('../utils/documentDefaults').linkIsActive(quote) || !mailer.mailerReady() || !quote.remindersEnabled) continue;
+      if (!hasFeature(currentWorkspace(), 'quoteReminders') || !require('../utils/documentDefaults').linkIsActive(quote) ||
+          !mailer.mailerReady() || !quote.remindersEnabled || quote.changeRequestedRevision === quote.revision) continue;
       // After downtime or a newly configured mailer, send the latest due reminder
       // once rather than delivering every missed reminder in a burst.
       const day = (quote.reminderDays || [])
