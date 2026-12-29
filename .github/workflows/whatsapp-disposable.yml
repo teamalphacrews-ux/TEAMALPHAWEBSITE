@@ -73,6 +73,17 @@ jobs:
             node --test --test-concurrency=1 --test-reporter=tap backend/integration/whatsappTestBrowser.cjs backend/integration/whatsappSignupBrowser.cjs backend/integration/whatsappDualStudio.cjs | tee "$scratch/browser.tap"
           grep -qx '# pass 5' "$scratch/browser.tap"
           grep -qx '# skipped 0' "$scratch/browser.tap"
+      - name: Check the local attachment scanner with a harmless synthetic signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="local/whatsapp-clamd-check:${GITHUB_SHA}"
+          docker build --file ops/whatsapp-qa/clamd.Dockerfile -t "$image" .
+          docker run --rm --network none --memory 512m --read-only \
+            --tmpfs /run/clamav:uid=1000,gid=1000,mode=0700,size=1m \
+            --tmpfs /tmp:uid=1000,gid=1000,mode=0700,size=64m "$image" | tee "$RUNNER_TEMP/scan.tap"
+          grep -qx '# pass 1' "$RUNNER_TEMP/scan.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/scan.tap"
       - name: Check the isolated callback image without network access or secrets
         shell: bash
         run: |

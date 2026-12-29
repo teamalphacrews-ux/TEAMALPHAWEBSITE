@@ -2,7 +2,7 @@
 
 const { createHash } = require('node:crypto');
 const { currentWorkspace } = require('../saas/tenantContext');
-const { metaInboxModels } = require('../models/MetaInbox');
+const { metaInboxModels, consentSources, consentPurposes } = require('../models/MetaInbox');
 const { DAY, delivery, events, providerId } = require('./metaInboxEvents');
 const { validateFile, MAX_BYTES, selection } = require('./metaAssets');
 
@@ -60,7 +60,22 @@ const formats = new Map([
   ['image/jpeg', ['image', 'jpg']], ['image/png', ['image', 'png']],
   ['application/pdf', ['document', 'pdf']], ['audio/mpeg', ['audio', 'mp3']], ['video/mp4', ['video', 'mp4']],
 ]);
-function draft(input) {
+// Capture source, purpose and original opt-in time without free-form notes.
+// Canonical field order keeps an equivalent replay tied to the same claim.
+function consentEvidence(value, now) {
+  if (!value || Object.getPrototypeOf(value) !== Object.prototype) invalid();
+  const { source, purpose, obtainedAt, messageId } = value;
+  const linked = source === 'whatsapp';
+  const fields = ['source', 'purpose', 'obtainedAt', ...(linked ? ['messageId'] : [])];
+  if (Object.keys(value).length !== fields.length || !fields.every(k => Object.hasOwn(value, k)) ||
+      !consentSources.includes(source) || !consentPurposes.includes(purpose) ||
+      !Number.isSafeInteger(obtainedAt) || obtainedAt < 1e12 || obtainedAt > now ||
+      (linked && !key(messageId))) invalid();
+  return { consentSource: source, consentPurpose: purpose, consentObtainedAt: obtainedAt,
+    ...(linked && { consentMessageId: messageId }) };
+}
+
+function draft(input, now, testPair) {
   const present = ['text', 'attachment', 'template'].filter(k => Object.hasOwn(input, k));
   if (present.length !== 1) invalid();
   if (present[0] === 'text') {
@@ -71,11 +86,16 @@ function draft(input) {
   }
   if (present[0] === 'template') {
     if (input.template?.consent !== true) invalid();
-    const { consent, ...fields } = input.template;
+    const { consent, evidence, ...fields } = input.template;
+    // The private test pair is pre-authorized against an exact frozen sample.
+    // UI flags, body fields and workspace settings cannot grant this exception.
+    if (testPair && evidence !== undefined) invalid();
+    const attestation = testPair ? undefined : consentEvidence(evidence, now);
     const template = selection(fields);
     const text = template.body.replace(/\{\{(\d+)\}\}/g, (_, i) => template.parameters[Number(i) - 1]);
     if (text.length > 4096) invalid();
-    return { wire: { type: 'template', template }, text, fingerprint: ['template', template, consent] };
+    return { wire: { type: 'template', template }, text, attestation,
+      fingerprint: ['template', template, consent, attestation] };
   }
   const file = input.attachment;
   if (!file || Object.getPrototypeOf(file) !== Object.prototype ||
@@ -224,12 +244,20 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     }
   }
 
-  async function receive(binding, change) {
+  async function receive(binding, change, fence) {
     const scope = scopeOf(binding), now = clock();
     // Commit in small batches so a large history import cannot hold one long
     // transaction. A failed batch may be retried by replaying the whole change.
     async function commit(batch) {
       await transaction(Thread.db, async session => {
+        // The binding write and content writes share the transaction. When
+        // teardown wins the race, retain only eligible live opt-out hashes.
+        if (fence && await fence(session) !== true) {
+          if (binding.mode !== 'test' && change.field === 'messages') {
+            for (const event of batch) if (event.stop) await suppress(binding, event, now, session);
+          }
+          return;
+        }
         for (const event of batch) await project(binding, scope, event, now, session);
       });
     }
@@ -312,11 +340,11 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
         typeof actorId !== 'string' || !actorId.trim() || actorId.length > 100 ||
         typeof requestId !== 'string' || !/^[\w-]{10,90}$/.test(requestId) ||
         typeof authorizeAndSend !== 'function') invalid();
-    const outgoing = draft(input);
-    const { wire, text } = outgoing;
+    const testPair = binding.mode === 'test' && require('./metaTestPair').authorizedBinding(binding);
+    if (binding.mode === 'test' && !testPair && (Object.hasOwn(input, 'template') || Object.hasOwn(input, 'attachment'))) denied();
+    const outgoing = draft(input, clock(), testPair);
+    const { wire, text, attestation } = outgoing;
     const template = wire.type === 'template';
-    if (binding.mode === 'test' && wire.type !== 'text' &&
-        !require('./metaTestPair').authorizedBinding(binding)) denied();
     const id = hash(scope, 'request', requestId), fingerprint = hash(actorId, threadId, outgoing.fingerprint);
     const claim = await transaction(Thread.db, async session => {
       const prior = await one(Message, { _id: id, scope }, session);
@@ -329,6 +357,14 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
       if (!thread?.lastAt) missing();
       if (thread.version !== version) conflict();
       await canReply(binding, thread, session, template);
+      if (attestation?.consentMessageId) {
+        // Only a signed, live inbound text in this exact connection and
+        // thread can support the operator's attestation. Never infer consent.
+        const source = await one(Message, { scope, threadId, _id: attestation.consentMessageId,
+          origin: 'live', direction: 'in', kind: 'text', status: 'received',
+          participant: thread.participant, at: attestation.consentObtainedAt }, session);
+        if (!source || !source.text || source.text === '[text]') invalid();
+      }
       const at = clock();
       const claimed = await Thread.updateOne({ _id: threadId, scope, version, ...(!template && { windowUntil: { $gt: at } }),
         blocked: { $ne: true }, identityReview: { $ne: true } },
@@ -337,7 +373,7 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
       const row = { _id: id, scope, threadId, fingerprint, actorId, at, direction: 'out',
         origin: 'api', kind: wire.type, text, status: 'sending',
         ...(template && { templateName: wire.template.name, templateLanguage: wire.template.language,
-          consentAttestedAt: at }),
+          consentAttestedAt: at, ...attestation }),
         participant: thread.participant, phone: thread.phone };
       await save(Message, row, session);
       return row;

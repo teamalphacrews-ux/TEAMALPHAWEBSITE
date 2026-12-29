@@ -100,6 +100,49 @@ test('STOP follows user and phone identities across reconnects without mutating 
   await assert.rejects(service.send(fresh, blocked.id, input(blocked), assert.fail), { code: 'META_INBOX_POLICY' });
 }));
 
+test('opt-in references must identify live inbound text from the same chat and connection', () => runInWorkspace(A, async () => {
+  const { service, stores, accept, tick } = fixture();
+  await accept(live('permission', 'Yes, send my gallery in WhatsApp.'),
+    live('other', 'Please update me.', { from: '12025550102' }));
+  await service.receive(binding, change({ message_echoes: [live('mine', 'My own reply', { to: phone })] },
+    'smb_message_echoes'));
+  await service.receive(binding, change({ history: [{ threads: [{ id: phone, messages: [
+    live('old', 'Older permission', { timestamp: String(now / 1000 - 120) }),
+  ] }] }] }, 'history'));
+  const { threads } = await service.list(binding);
+  const thread = threads.find(t => t.phone === phone);
+  const other = threads.find(t => t.phone !== phone);
+  const original = thread.messages.find(m => m.origin === 'live');
+  const template = { name: 'gallery_ready', language: 'en_US', body: 'Gallery ready.', parameters: [], consent: true };
+  const evidence = { source: 'whatsapp', purpose: 'gallery', messageId: original.id, obtainedAt: original.at };
+  const send = (entry, dispatch = assert.fail, reference = binding, target = thread) =>
+    service.send(reference, target.id, { version: target.version, requestId: 'gallery_send_1',
+      actorId: 'staff', template: { ...template, evidence: entry } }, dispatch);
+  for (const item of [...thread.messages.filter(m => m.id !== original.id), other.messages[0]]) {
+    await assert.rejects(send({ ...evidence, messageId: item.id, obtainedAt: item.at }), { code: 'META_INBOX_INPUT' });
+  }
+  for (const mismatch of [{ messageId: '0'.repeat(64) }, { messageId: 'permission' }, { obtainedAt: original.at - 1 }])
+    await assert.rejects(send({ ...evidence, ...mismatch }), { code: 'META_INBOX_INPUT' });
+  const fresh = { ...binding, generation: '5'.repeat(32) };
+  await service.receive(fresh, change({ messages: [live('permission')] }));
+  const next = (await service.list(fresh)).threads[0];
+  await assert.rejects(send(evidence, assert.fail, fresh, next), { code: 'META_INBOX_INPUT' });
+  tick(DAY + 1000);
+  const result = await send(evidence, async body => {
+    const { name, language, body: text, parameters } = template;
+    assert.deepEqual(body, { to: phone, type: 'template', template: { name, language, body: text, parameters } });
+    return { id: 'wamid.gallery' };
+  });
+  assert.equal(result.status, 'accepted');
+  const record = stores[A._id].Message.find(m => m._id === result.id);
+  assert.equal(record.consentMessageId, original.id);
+  assert.equal(record.consentObtainedAt, original.at);
+  assert.equal(record.consentSource, 'whatsapp');
+  assert.equal(record.consentPurpose, 'gallery');
+  assert.doesNotMatch(JSON.stringify(record), /send my gallery/);
+  assert.doesNotMatch(JSON.stringify(await service.list(binding)), /consentMessageId|consentSource|consentObtainedAt/);
+}));
+
 test('rechecks legacy opt-out and reply expiry during claim, before any transport call', () => runInWorkspace(A, async () => {
   const { service, first, accept, tick, stores } = fixture();
   await accept(live('1'));

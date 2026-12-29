@@ -59,6 +59,29 @@ test('disposable replica enforces tenant reservations, encrypted credentials and
     return { generation, provider, sealed, reserve: () => registry.reserve(id, generation, verifiedAssets, sealed, now) };
   }
 
+  const directory = mongoose.connection.db.collection('saas_meta_bindings');
+  const batch = work => Credential.db.transaction(work, {
+    readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' },
+  });
+  // Hold an old snapshot while a second session retires the binding. A
+  // read-only precondition would keep matching that old snapshot. The real
+  // write forces a conflict, and the driver's retry must observe retirement.
+  async function retireBeforeFence(binding, retire) {
+    let retired = false;
+    const result = await batch(async session => {
+      if (!retired) {
+        const stale = await directory.findOne({ _id: binding.studioId }, { session });
+        assert.equal(stale.state, 'active');
+        assert.equal(stale.generation, binding.generation);
+        await retire();
+        retired = true;
+      }
+      return registry.fenceIntake(binding, session);
+    });
+    assert.equal(retired, true);
+    assert.equal(result, false);
+  }
+
   const binding = await runInWorkspace(a, async () => {
     await inbox.ready();
     const { generation, provider, sealed, reserve } = await prepare(a._id, assets);
@@ -75,8 +98,20 @@ test('disposable replica enforces tenant reservations, encrypted credentials and
     assert.doesNotMatch(JSON.stringify(route), /sealed|stateHash|sessionHash/);
     assert.doesNotMatch(JSON.stringify({ raw, route }), /fixture-(token|secret|code)/);
     const active = { ...row, studioId: a._id };
+    await assert.rejects(registry.fenceIntake(active), { code: 'META_SANDBOX' });
+    assert.equal(await batch(session => registry.fenceIntake(active, session)), true);
+    assert.equal((await directory.findOne({ _id: a._id })).intakeRevision, 1);
     await provider.activate({ ...active, sealed });
     await registry.activate(a._id, generation);
+    assert.equal((await registry.get(a._id)).intakeRevision, undefined);
+    await assert.rejects(batch(async session => {
+      assert.equal(await registry.fenceIntake(active, session), true);
+      throw new Error('Abort this batch');
+    }), /Abort this batch/);
+    for (const mismatch of [{ generation: hex(16) }, { phoneNumberId: '11111' }, { mode: 'new' }]) {
+      assert.equal(await batch(session => registry.fenceIntake({ ...active, ...mismatch }, session)), false);
+    }
+    assert.equal((await directory.findOne({ _id: a._id })).intakeRevision, 1);
     const rotating = grants(assets, keys, 'second');
     const next = rotating.rotate({ ...active, sealed });
     await registry.rewrap(a._id, generation, sealed, next);
@@ -108,6 +143,7 @@ test('disposable replica enforces tenant reservations, encrypted credentials and
   await runInWorkspace(b, async () => {
     await inbox.ready();
     await assert.rejects(inbox.list(binding), { code: 'META_INBOX_SCOPE' });
+    await assert.rejects(batch(session => registry.fenceIntake(binding, session)), { code: 'META_SANDBOX' });
     await assert.rejects(registry.credential(a._id, binding.generation), { code: 'META_SANDBOX' });
     await assert.rejects(registry.credential(b._id, binding.generation), { code: 'META_CONFLICT' });
     const other = simulatedAssets(b._id);
@@ -122,14 +158,17 @@ test('disposable replica enforces tenant reservations, encrypted credentials and
     const row = await distinct.reserve();
     await distinct.provider.activate({ ...row, studioId: b._id, sealed: distinct.sealed });
     await registry.activate(b._id, row.generation);
-    assert.deepEqual((await inbox.list({ ...row, studioId: b._id })).threads, []);
+    const active = { ...row, studioId: b._id };
+    assert.deepEqual((await inbox.list(active)).threads, []);
+    await retireBeforeFence(active, () => registry.attention(b._id, row.generation));
+    assert.equal((await registry.get(b._id)).state, 'attention');
     await registry.disconnect(b._id, row.generation);
   });
 
   await runInWorkspace(a, async () => {
     assert.equal((await registry.get(a._id)).state, 'active');
     await assert.rejects(registry.disconnect(a._id, hex(16)), { code: 'META_CONFLICT' });
-    await registry.disconnect(a._id, binding.generation);
+    await retireBeforeFence(binding, () => registry.disconnect(a._id, binding.generation));
     assert.equal(await registry.get(a._id), null);
     assert.equal(await registry.lookup(assets.businessAccountId, assets.phoneNumberId), null);
     assert.equal(await Credential.countDocuments(), 0);

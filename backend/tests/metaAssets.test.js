@@ -36,7 +36,7 @@ const envFor = () => ({ ...configuration(), STUDIO_META_MEDIA_ENABLED: 'true', S
   STUDIO_META_TEST_STUDIOS: JSON.stringify(pins) });
 const isolated = (label, body) => test(label, () => runInWorkspace(a, body));
 
-async function setup(studio = a, env = envFor()) {
+async function setup(studio = a, env = envFor(), { scanMedia = async () => 'clean' } = {}) {
   const { portfolioId, businessAccountId, phoneNumberId } = pins[studio._id];
   const calls = [];
   const responses = {
@@ -65,7 +65,7 @@ async function setup(studio = a, env = envFor()) {
     const data = responses[path];
     return typeof data === 'function' ? data(parsed, options) : Response.json(data);
   };
-  const grant = createMetaGrant({ env, studioId: studio._id, transport, clock: () => now });
+  const grant = createMetaGrant({ env, studioId: studio._id, transport, clock: () => now, scanMedia });
   const identity = { studioId: studio._id, generation: 'c'.repeat(32), mode: 'coexistence' };
   const connect = async values => ({ ...identity, history: false,
     ...await grant.verify({ ...identity, businessAccountId, code: 'fixture-code', ...values }) });
@@ -190,6 +190,63 @@ isolated('upload uses multipart and a fresh provider ID for images, audio, video
     assert.equal(calls[0].headers['Content-Type'], undefined);
     assert.deepEqual(JSON.parse(calls[1].body)[type], { id: mediaId,
       ...(caption && { caption }), ...(type === 'document' && { filename: file.filename }) });
+  }
+});
+
+isolated('blocked, unavailable and ambiguous media verdicts prevent upload and inbound release', async () => {
+  for (const verdict of ['blocked', undefined, true, 'CLEAN', 'error', new Error('sensitive scanner trace')]) {
+    const code = verdict === 'blocked' ? 'META_MEDIA_BLOCKED' : 'META_MEDIA_UNAVAILABLE';
+    let scans = 0;
+    const scanMedia = async bytes => {
+      assert.deepEqual(bytes, png.bytes);
+      scans++;
+      if (verdict instanceof Error) throw verdict;
+      return verdict;
+    };
+    const { grant, connection, calls } = await setup(a, envFor(), { scanMedia });
+    const withheld = error => error.code === code && error.ambiguous === false &&
+      !/sensitive|lookaside|fake-token/.test(error.stack);
+    await assert.rejects(grant.send(connection, attachment, recheck), withheld);
+    assert.equal(calls.length, 0);
+    await assert.rejects(grant.download(connection, mediaId, recheck), withheld);
+    assert.equal(scans, 2);
+    assert.deepEqual(calls.map(c => c.path), [mediaId, 'download']);
+  }
+});
+
+isolated('no configured scanner stops media before Graph but leaves template operations independent', async () => {
+  const { grant, connection, calls } = await setup(a, envFor(), { scanMedia: null });
+  await assert.rejects(grant.send(connection, attachment, recheck), denied);
+  await assert.rejects(grant.download(connection, mediaId, recheck), denied);
+  assert.deepEqual(calls, []);
+  await grant.send(connection, message, recheck);
+  assert.deepEqual(calls.map(c => c.path), ['message_templates', 'messages']);
+});
+
+isolated('outbound upload uses an immutable snapshot and rechecks authority after inspection', async () => {
+  const file = { ...png, bytes: Buffer.from(png.bytes) };
+  const scanMedia = async bytes => {
+    assert.deepEqual(bytes, png.bytes);
+    file.bytes.fill(0);
+    file.filename = 'replacement.png';
+    file.mime = 'application/pdf';
+    return 'clean';
+  };
+  const { grant, connection, calls } = await setup(a, envFor(), { scanMedia });
+  await grant.send(connection, { ...attachment, file }, recheck);
+  const uploaded = calls[0].body.get('file');
+  assert.equal(uploaded.name, png.filename);
+  assert.equal(uploaded.type, png.mime);
+  assert.deepEqual(Buffer.from(await uploaded.arrayBuffer()), png.bytes);
+  for (const inbound of [false, true]) {
+    const env = envFor();
+    const h = await setup(a, env, { scanMedia: async () => {
+      env.STUDIO_META_MEDIA_ENABLED = 'false';
+      return 'clean';
+    } });
+    await assert.rejects(inbound ? h.grant.download(h.connection, mediaId, recheck) :
+      h.grant.send(h.connection, attachment, recheck), denied);
+    assert.deepEqual(h.calls.map(c => c.path), inbound ? [mediaId, 'download'] : []);
   }
 });
 

@@ -183,6 +183,10 @@ test('Chrome + disposable MongoDB: download, attach, preview and deliver an appr
   const parameter = page.getByLabel('Parameter 1', { exact: true });
   const consent = page.getByRole('checkbox', { name: 'The client opted in to this update.' });
   await parameter.fill('Preview');
+  assert.equal(await button('Send template').isDisabled(), true);
+  await page.getByLabel('Opt-in source').selectOption('booking_form');
+  await page.getByLabel('Update type').selectOption('gallery');
+  await page.getByLabel('Opt-in date and time').fill('2025-01-01T10:00');
   await consent.check();
   await parameter.fill('Summer');
   await visible('Your gallery Summer is ready.');
@@ -216,7 +220,9 @@ test('Chrome + disposable MongoDB: download, attach, preview and deliver an appr
   const messages = studio => db.mongoose.connection.getClient().db(studio.databaseName).collection(collection);
   assert.equal(await messages(a).countDocuments({ direction: 'out', status: 'delivered' }), 2);
   assert.equal(await messages(a).countDocuments({ kind: 'template', templateName: 'gallery_ready',
-    consentAttestedAt: { $exists: true } }), 1);
+    consentAttestedAt: { $exists: true }, consentSource: 'booking_form', consentPurpose: 'gallery',
+    consentObtainedAt: { $gt: 0, $lt: h.changes.now } }), 1);
+  assert.doesNotMatch(JSON.stringify(f.sent), /booking_form|consent|obtainedAt/);
   assert.equal(await messages(b).countDocuments(), 0);
   assert.equal(await db.mongoose.connection.db.collection(collection).countDocuments(), 0);
   assert.deepEqual(errors, []);

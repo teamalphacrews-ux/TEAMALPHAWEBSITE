@@ -1,5 +1,8 @@
 'use strict';
 
+const consentSources = Object.freeze(['whatsapp', 'booking_form', 'enquiry_form', 'client_portal', 'signed_agreement']);
+const consentPurposes = Object.freeze(['booking', 'appointment', 'billing', 'project', 'gallery', 'delivery']);
+
 // Build these schemas only for the opt-in integration. The application's
 // installTenantModels dispatcher chooses the current studio at invocation.
 // Explicit per-studio ready() creates indexes, never the personal DB.
@@ -36,6 +39,11 @@ function metaInboxModels(mongoose = require('mongoose')) {
     // Reference only. Raw file bytes, download URLs and tokens never enter the inbox.
     mediaId: { type: String, match: /^\d{5,30}$/ }, mediaMime: String, mediaHash: String,
     templateName: String, templateLanguage: String, consentAttestedAt: Number,
+    // Staff attestations are private to this tenant. A WhatsApp reference
+    // points at the original message and never copies its contents.
+    consentSource: { type: String, enum: consentSources },
+    consentPurpose: { type: String, enum: consentPurposes },
+    consentObtainedAt: Number, consentMessageId: { type: String, match: /^[a-f0-9]{64}$/ },
   }, options);
   message.index({ scope: 1, threadId: 1, at: -1, _id: -1 });
   message.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
@@ -50,4 +58,4 @@ function metaInboxModels(mongoose = require('mongoose')) {
   };
 }
 
-module.exports = { metaInboxModels };
+module.exports = { metaInboxModels, consentSources, consentPurposes };

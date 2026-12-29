@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, FileText, Paperclip, Send, X } from 'lucide-react';
 import {
   acceptedMedia, downloadAttachment, fileBody, prepareAttachment, replyBody,
-  templateBody, templateCatalog, templatePreview,
+  consentPurposes, consentSources, eligibleConsentMessage, templateBody, templateCatalog,
+  templatePreview, validTemplateValues,
 } from '../../../utils/metaCommercial';
 import './metaComposer.css';
 
@@ -34,12 +35,15 @@ export function DownloadAttachment({ api, threadId, messageId, locked }) {
   </>;
 }
 
-function TemplateEditor({ api, row, connection, locked, submit }) {
+const emptyRecord = { source: '', purpose: '', localTime: '', messageId: '' };
+
+function TemplateEditor({ api, row, connection, locked, submit, now }) {
   const [items, setItems] = useState(null);
   const [failed, setFailed] = useState(false);
   const [choice, select] = useState('');
   const [values, setValues] = useState([]);
   const [consent, setConsent] = useState(false);
+  const [record, setRecord] = useState(emptyRecord);
   useEffect(() => {
     const controller = new AbortController();
     api('/templates', undefined, controller.signal).then(templateCatalog).then(result => {
@@ -54,12 +58,24 @@ function TemplateEditor({ api, row, connection, locked, submit }) {
   if (!items.length) return <p role="status">No approved utility templates with a text body are available for this studio.</p>;
   const template = items[choice];
   const preview = template && templatePreview(template.body, values);
-  const build = confirmed => templateBody(row, connection, row.version, template, values, confirmed);
+  const { source, purpose, localTime, messageId } = record;
+  const linked = source === 'whatsapp';
+  const messages = row.messages.filter(m => eligibleConsentMessage(m, now));
+  const selectedMessage = linked && messages.find(m => m.id === messageId);
+  const obtainedAt = linked ? selectedMessage?.at : new Date(localTime).getTime();
+  const evidence = { source, purpose, obtainedAt, ...(linked && { messageId }) };
+  const build = confirmed => templateBody(row, connection, row.version, template, values, confirmed, evidence, now);
   const ready = !!build(true);
+
+  function update(fields) {
+    setRecord(current => ({ ...current, ...fields }));
+    setConsent(false);
+  }
 
   function choose(key) {
     select(key);
     setValues(Array(items[key]?.parameters || 0).fill(''));
+    setRecord(emptyRecord);
     setConsent(false);
   }
   function send() {
@@ -83,9 +99,42 @@ function TemplateEditor({ api, row, connection, locked, submit }) {
             setConsent(false);
           }} />
       </label>)}
-      {!ready && values.every(value => value.trim()) && <p role="alert">
+      {!validTemplateValues(template, values) && values.every(value => value.trim()) && <p role="alert">
         Check the length, spaces and special characters in the parameters.
       </p>}
+      <p>Check the original record of this client’s permission for WhatsApp updates.</p>
+      <label className="wa-form-field">Opt-in source
+        <select aria-label="Opt-in source" required value={source} disabled={locked}
+          onChange={event => update({ source: event.target.value, localTime: '', messageId: '' })}>
+          <option value="">Choose a source</option>
+          {Object.entries(consentSources).map(([id, label]) =>
+            <option key={id} value={id} disabled={id === 'whatsapp' && !messages.length}>{label}</option>)}
+        </select>
+      </label>
+      <label className="wa-form-field">Update type
+        <select aria-label="Update type" required value={purpose} disabled={locked}
+          onChange={event => update({ purpose: event.target.value })}>
+          <option value="">Choose an update</option>
+          {Object.entries(consentPurposes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+      {linked ? <label className="wa-form-field">Opt-in message
+        <select aria-label="Opt-in message" required value={messageId} disabled={locked}
+          onChange={event => update({ messageId: event.target.value })}>
+          <option value="">Choose the client’s message</option>
+          {messages.map(m => <option key={m.id} value={m.id}>
+            {new Date(m.at).toLocaleString()} · {m.text.length > 60 ? m.text.slice(0, 60) + '…' : m.text}
+          </option>)}
+        </select>
+      </label> : <label className="wa-form-field">Opt-in date and time (local)
+        <input type="datetime-local" aria-label="Opt-in date and time" autoComplete="off" required
+          value={localTime} disabled={locked} onChange={event => update({ localTime: event.target.value })} />
+      </label>}
+      {selectedMessage && <p className="wa-template-preview" aria-label="Selected opt-in message">
+        <bdi>{selectedMessage.text}</bdi>
+      </p>}
+      {!linked && localTime && (!Number.isSafeInteger(obtainedAt) || obtainedAt < 1e12 || obtainedAt > now) &&
+        <p role="alert">Enter the date and time the client gave permission. Use a past time on this device.</p>}
       <div className="wa-composer-footer">
         <label className="wa-permission-check"><input type="checkbox" checked={consent} disabled={locked || !ready}
           onChange={event => setConsent(event.target.checked)} />The client opted in to this update.</label>
@@ -176,7 +225,7 @@ export default function MetaComposer({ api, row, connection, locked, policy, dra
         </div>}
     </div>
     {file ? <FileEditor file={file} connection={connection} row={row} locked={locked} submit={send} now={now} />
-      : template ? <TemplateEditor api={api} connection={connection} row={row} locked={locked} submit={send} />
+      : template ? <TemplateEditor api={api} connection={connection} row={row} locked={locked} submit={send} now={now} />
         : policy.allowed ? <>
           <textarea id="meta-reply" maxLength={4096} value={draft?.text || ''} disabled={locked}
             onChange={event => edit(event.target.value)} />

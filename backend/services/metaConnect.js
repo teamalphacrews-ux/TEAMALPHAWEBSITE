@@ -312,7 +312,12 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now, das
       pair.uploaded(message.mediaId);
       return deliver(message);
     } });
-    return assets.dispatch(binding, token, input, check);
+    // This private runner accepts only the exact generated card. Check the
+    // snapshot again after async sender verification and before upload.
+    return assets.dispatch(binding, token, input, check, bytes => {
+      pair.checkInput({ ...input, file: { ...input.file, bytes } });
+      return 'clean';
+    });
   }
   return { send, onboard, exchange, activate, verifyTestSender, assertTestSubscription, checkSample, sendPairItem,
     assets: dashboardEnv ? undefined : graphAssets({ request, transport, send }) };

@@ -46,6 +46,7 @@ function registryModels(mongoose) {
     setupHash: { type: String, select: false, match: /^[a-f0-9]{64}$/ },
     businessAccountId: String, phoneNumberId: String, portfolioId: String,
     displayPhone: String, connectedAt: Number, syncRequestedAt: Number,
+    intakeRevision: { type: Number, select: false },
     historyRequest: { type: String, maxlength: 256, select: false },
     contactRequest: { type: String, maxlength: 256, select: false },
   }, options);
@@ -131,6 +132,23 @@ function createMetaRegistry({ env, mongoose = require('mongoose') }) {
     async attention(id, generation, { activatingOnly = false } = {}) {
       await Binding.updateOne({ ...scoped(id), generation, state: activatingOnly ? 'activating' : { $in: ['active', 'activating'] } },
         { $set: { state: 'attention' } });
+    },
+    // A snapshot read or a same-value update cannot serialize content
+    // writes with concurrent removal. Touch only the existing route in the
+    // tenant batch's transaction. A retry checks the current generation
+    // again. No counter or message details are sent to the caller.
+    async fenceIntake(binding, session) {
+      if (session?.inTransaction?.() !== true || session.client !== connection.getClient()) denied();
+      const { studioId, generation, portfolioId, businessAccountId, phoneNumberId, mode } = binding;
+      if (typeof generation !== 'string' || !/^[a-f0-9]{32}$/.test(generation) ||
+          ![portfolioId, businessAccountId, phoneNumberId].every(id => typeof id === 'string' && /^\d{5,30}$/.test(id)) ||
+          !['new', 'coexistence', 'test'].includes(mode)) denied();
+      const filter = { ...scoped(studioId), generation, portfolioId, businessAccountId,
+        phoneNumberId, mode, state: { $in: ['active', 'activating'] } };
+      const result = await Binding.updateOne(filter, { $inc: { intakeRevision: 1 } }, { session });
+      if (result.matchedCount === 0) return false;
+      if (result.modifiedCount !== 1) denied();
+      return true;
     },
     get(id) { return Binding.findOne(scoped(id)).lean(); },
     // Only the verified callback dispatcher may look up a tenant by assets.

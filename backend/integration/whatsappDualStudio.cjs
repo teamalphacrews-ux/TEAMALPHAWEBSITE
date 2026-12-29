@@ -133,11 +133,15 @@ async function exercise(h) {
     const [thread] = threads;
     assert.equal(thread.phone, recipient);
     assert.doesNotMatch(JSON.stringify(thread), new RegExp(studios[1 - s.actor].label));
+    assert.doesNotMatch(JSON.stringify(thread), /consentSource|consentObtainedAt|consentPurpose|booking_form/);
     return thread;
   }
 
   // Same contact, same ID, same signed batch, then an interleaved replay.
-  await deliver(event(left), event(right), event(right), event(left));
+  const unrelated = event(left);
+  unrelated.changes[0].value.messages[0].from = '12025550101';
+  unrelated.changes[0].value.messages[0].id = 'wamid.wrong.sender';
+  await deliver(unrelated, event(left), event(right), event(right), event(left));
   await both(async s => {
     const thread = await inbox(s);
     assert.equal(thread.unread, 1);
@@ -160,7 +164,8 @@ async function exercise(h) {
     await both(async s => {
       const { version } = await inbox(s);
       const content = kind === 'image' ? { attachment: s.file } : { template: {
-        name: 'gallery_ready', language: 'en_US', body: s.body, parameters: [s.label], consent: true } };
+        name: 'gallery_ready', language: 'en_US', body: s.body, parameters: [s.label], consent: true,
+        evidence: { source: 'booking_form', purpose: 'gallery', obtainedAt: h.changes.now - 60000 } } };
       const body = { version, requestId: 'same-request-' + kind, ...content };
       const path = '/threads/' + s.thread + '/send';
       const result = await request(s, path, body);
@@ -225,6 +230,10 @@ async function verifyDatabases(db, studios) {
     assert.ok(messages.every(m => m.threadId === s.thread));
     assert.deepEqual(receipts.map(m => m.canonicalId).sort(), s.ids.slice(1).sort());
     assert.equal(messages.filter(m => m.direction === 'out' && m.status === 'delivered').length, 2);
+    const template = messages.find(m => m.kind === 'template');
+    assert.equal(template.consentSource, 'booking_form');
+    assert.equal(template.consentPurpose, 'gallery');
+    assert.ok(template.consentObtainedAt <= template.consentAttestedAt);
     const stored = JSON.stringify([row, grants, threads, records]);
     assert.doesNotMatch(stored, /synthetic-(grant|code)-/);
     assert.ok(!studios.some(item => stored.includes(item.file.data)));
@@ -243,6 +252,11 @@ async function disconnectOne(h, db, [left, right]) {
   for (const key of ['canManage', 'canConnect', 'canSend', 'canMedia', 'canTemplates', 'canMarkRead']) {
     assert.equal(body[key], false, key);
   }
+  const duringExpiry = message('Expired studio must drop this', 'wamid.after-expiry');
+  duringExpiry.value.metadata.phone_number_id = left.assets.phoneNumberId;
+  assert.equal((await h.post(payload([duringExpiry], left.assets.businessAccountId))).status, 200);
+  const { threads: whileExpired } = (await h.call('/inbox', undefined, left.actor)).body;
+  assert.equal(whileExpired[0].messages.length, 3);
   const revision = body.disconnectRevision;
   assert.match(revision, /^[a-f0-9]{64}$/);
   assert.equal((await h.call(path, { revision }, 2)).status, 402);

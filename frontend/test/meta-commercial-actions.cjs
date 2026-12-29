@@ -93,6 +93,57 @@ test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh 
   }
 });
 
+test('ReactDOM and Express link the selected WhatsApp record without forwarding its content', async t => {
+  assert.ok(globalThis[Symbol.for('sx.connect.fixture')], 'Use ./connect-offline');
+  const h = fixture();
+  const f = require('../../backend/tests/metaAssetFixture').assetFixture(h);
+  await h.connect();
+  const statement = 'Yes, please contact me here on WhatsApp when our wedding gallery is ready for viewing.';
+  assert.equal((await h.post(payload([message(statement)]))).status, 200);
+  const inbound = (await h.call('/inbox')).body.threads[0].messages[0];
+  const { host, root, view, writes } = studioSession(t, h, 2, 'admin');
+  try {
+    const { all, fire, click } = controls(host);
+    const select = (label, value) => act(async () => {
+      const target = all('SELECT').find(el => el.getAttribute('aria-label') === label);
+      target.value = value;
+      fire(target, 'change');
+    });
+    await act(async () => root.render(view));
+    await click(/Yes, please contact me/);
+    await click('Template');
+    await select('Approved template', '0');
+    await act(async () => {
+      const parameter = all('INPUT').find(el => el.type === 'text' || el.getAttribute('type') === 'text');
+      parameter.value = 'Summer';
+      fire(parameter, 'input');
+    });
+    await select('Opt-in source', 'whatsapp');
+    await select('Update type', 'gallery');
+    await select('Opt-in message', inbound.id);
+    assert.equal(all('P').find(p => p.getAttribute('aria-label') === 'Selected opt-in message').textContent, statement);
+    await act(async () => {
+      const confirm = all('INPUT').find(el => el.type === 'checkbox' || el.getAttribute('type') === 'checkbox');
+      confirm.checked = true;
+      fire(confirm, 'click');
+    });
+    h.changes.now += 1000;
+    await click('Send template');
+    assert.equal(writes.length, 1);
+    assert.equal(f.sent.length, 1);
+    assert.equal(f.sent[0].template.name, 'gallery_ready');
+    assert.doesNotMatch(JSON.stringify(f.sent[0]), /opt-in|consent|evidence|wedding gallery/);
+    const stored = h.stores[a._id].Message.find(m => m.direction === 'out');
+    assert.equal(stored.actorId, h.actorId(2));
+    assert.equal(stored.consentMessageId, inbound.id);
+    assert.equal(stored.consentObtainedAt, inbound.at);
+    assert.equal(stored.consentPurpose, 'gallery');
+    assert.equal(stored.status, 'accepted');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 test('after plan expiry the owner keeps unread chats and Disconnect but loses Mark as read', async t => {
   assert.ok(globalThis[Symbol.for('sx.connect.fixture')], 'Use ./connect-offline');
   const h = fixture();
@@ -129,7 +180,9 @@ test('React controls scope attachments, reset template consent, and keep unsuppo
   const row = {
     id: 'a'.repeat(64), name: 'Test recipient', participant: 'fixture', version: 1,
     identityReview: false, blocked: false, windowUntil: Date.now() + 3600000,
-    messages: [{ id: 'b'.repeat(64), direction: 'in', attachment: true, kind: 'document', at: Date.now() }],
+    messages: [{ id: 'b'.repeat(64), direction: 'in', attachment: true, kind: 'document', at: Date.now() },
+      { id: 'c'.repeat(64), direction: 'in', origin: 'live', kind: 'text', status: 'received',
+        text: 'Please send appointment reminders here.', at: Date.now() - 60000 }],
   };
   const entry = { name: 'reminder', language: 'en', body: 'See you on {{1}}.', parameters: 1 };
   const sent = [];
@@ -198,6 +251,20 @@ test('React controls scope attachments, reset template consent, and keep unsuppo
     assert.notEqual(button('Send template').getAttribute('disabled'), null);
     await change(field('text'), { value: 'Monday' });
     assert.match(host.textContent, /See you on Monday/);
+    const select = (name, value) => change(all('SELECT').find(el => el.getAttribute('aria-label') === name),
+      { value }, 'change');
+    assert.notEqual(field('checkbox').getAttribute('disabled'), null);
+    await select('Opt-in source', 'booking_form');
+    await select('Update type', 'booking');
+    await change(field('datetime-local'), { value: '2199-01-01T10:00' });
+    assert.notEqual(field('checkbox').getAttribute('disabled'), null);
+    assert.match(host.textContent, /Use a past time/);
+    const localTime = '2025-01-01T10:00';
+    await change(field('datetime-local'), { value: localTime });
+    await change(field('checkbox'), { checked: true }, 'click');
+    assert.equal(button('Send template').getAttribute('disabled'), null);
+    await select('Update type', 'appointment');
+    assert.notEqual(button('Send template').getAttribute('disabled'), null);
     await change(field('checkbox'), { checked: true }, 'click');
     assert.equal(button('Send template').getAttribute('disabled'), null);
     await change(field('text'), { value: 'Tuesday' });
@@ -205,13 +272,27 @@ test('React controls scope attachments, reset template consent, and keep unsuppo
     await change(field('checkbox'), { checked: true }, 'click');
     await click('Send template');
     assert.equal(sent.length, 2);
-    assert.deepEqual(sent[1].template, { ...entry, parameters: ['Tuesday'], consent: true });
+    assert.deepEqual(sent[1].template, { ...entry, parameters: ['Tuesday'], consent: true,
+      evidence: { source: 'booking_form', purpose: 'appointment', obtainedAt: new Date(localTime).getTime() } });
     assert.ok(sent[1].requestId);
     assert.notEqual(sent[1].requestId, sent[0].requestId);
 
     await click('Template');
     await change(all('SELECT')[0], { value: '0' }, 'change');
     await change(field('text'), { value: 'Wednesday' });
+    assert.notEqual(field('checkbox').getAttribute('disabled'), null);
+    await select('Opt-in source', 'whatsapp');
+    await select('Update type', 'appointment');
+    assert.equal(field('datetime-local'), undefined);
+    assert.notEqual(field('checkbox').getAttribute('disabled'), null);
+    await select('Opt-in message', row.messages[1].id);
+    await change(field('checkbox'), { checked: true }, 'click');
+    assert.equal(button('Send template').getAttribute('disabled'), null);
+    await select('Opt-in source', 'client_portal');
+    assert.notEqual(field('checkbox').getAttribute('disabled'), null);
+    await select('Opt-in source', 'whatsapp');
+    assert.notEqual(field('checkbox').getAttribute('disabled'), null);
+    await select('Opt-in message', row.messages[1].id);
     await change(field('checkbox'), { checked: true }, 'click');
     row.blocked = true;
     row.version++;

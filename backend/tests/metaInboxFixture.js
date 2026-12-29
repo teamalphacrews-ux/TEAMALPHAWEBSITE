@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { isDeepStrictEqual } = require('node:util');
 const Mongoose = require('mongoose');
 const sift = require('sift').default;
 const { installTenantModels } = require('../saas/tenantModels');
@@ -34,11 +35,12 @@ function offlineMongo(env) {
   function transaction(callback) {
     const run = queue.then(async () => {
       const snapshot = structuredClone(stores);
-      try { return await callback({ fixture: true }); }
+      let active = true;
+      try { return await callback({ fixture: true, client: platform.getClient(), inTransaction: () => active }); }
       catch (error) {
         for (const [id, collections] of Object.entries(snapshot)) Object.assign(stores[id], collections);
         throw error;
-      }
+      } finally { active = false; }
     });
     queue = run.catch(() => {});
     return run;
@@ -104,17 +106,20 @@ function offlineMongo(env) {
           const rows = data[name].filter(sift(filter));
           const matchedCount = rows.length;
           if (!rows.length && options.upsert) rows.push(null);
-          let row;
+          let row, modifiedCount = 0;
+          if (name === 'Binding' && update.$inc?.intakeRevision) assert.equal(options.session.inTransaction(), true);
           for (const previous of rows) {
             const seed = Object.fromEntries(Object.entries(filter).filter(([, v]) => typeof v !== 'object'));
             row = { ...(previous || { ...seed, ...update.$setOnInsert }), ...update.$set };
             for (const field of Object.keys(update.$unset || {})) delete row[field];
-            for (const [field, n] of Object.entries(update.$inc || {})) row[field] += n;
+            for (const [field, n] of Object.entries(update.$inc || {})) row[field] = (row[field] ?? 0) + n;
             for (const [field, n] of Object.entries(update.$max || {})) row[field] = Math.max(n, row[field]);
+            if (previous && !isDeepStrictEqual(row, previous)) modifiedCount++;
             write(row, previous);
             if (operation !== 'updateMany') break;
           }
-          return operation === 'findOneAndUpdate' ? project(row, options.projection) : { acknowledged: true, matchedCount };
+          return operation === 'findOneAndUpdate' ? project(row, options.projection) :
+            { acknowledged: true, matchedCount, modifiedCount };
         };
       }
     }

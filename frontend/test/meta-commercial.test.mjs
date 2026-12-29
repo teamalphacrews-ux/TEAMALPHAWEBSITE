@@ -366,10 +366,12 @@ test('only unique utility templates with ordered positional fields reach the pic
 
 test('a template requires reviewed opt-in and the exact current thread even outside the reply window', () => {
   const values = [' Team ', 'Monday'];
-  const build = (changes, args = values, consent = true) => templateBody({ ...thread, ...changes }, flags, 9, approved, args, consent);
+  const evidence = { source: 'booking_form', purpose: 'appointment', obtainedAt: 1720000000000 };
+  const build = (changes, args = values, consent = true) =>
+    templateBody({ ...thread, ...changes }, flags, 9, approved, args, consent, evidence);
   assert.equal(templatePreview(approved.body, values), 'Hello Team, your appointment is on Monday.');
   assert.deepEqual(build({ windowUntil: 0 }), { version: 9, template: {
-    ...approved, parameters: ['Team', 'Monday'], consent: true,
+    ...approved, parameters: ['Team', 'Monday'], consent: true, evidence,
   } });
   for (const change of [{ identityReview: true }, { blocked: true }, { blocked: undefined }, { status: 'resolved' },
     { version: 10 }, { windowUntil: NaN }]) assert.equal(build(change), null);
@@ -377,6 +379,27 @@ test('a template requires reviewed opt-in and the exact current thread even outs
     ['a', 'x'.repeat(257)], Array(2)]) assert.equal(build({}, args), null);
   assert.equal(build({}, values, false), null);
   for (const f of [{ canTemplates: false }, { canSend: false }])
-    assert.equal(templateBody(thread, { ...flags, ...f }, 9, approved, values, true), null);
+    assert.equal(templateBody(thread, { ...flags, ...f }, 9, approved, values, true, evidence), null);
   assert.equal(replyBody(thread, { version: 9, text: 'hello', template: approved }, true, 100), null);
+});
+
+test('opt-in fields reject future dates, arbitrary notes and references outside the active chat', () => {
+  const now = 1800000000000;
+  const message = { direction: 'in', origin: 'live', kind: 'text', status: 'received',
+    text: 'Yes, send WhatsApp reminders.', id: 'b'.repeat(64), at: now - 2000 };
+  const evidence = { source: 'booking_form', purpose: 'appointment', obtainedAt: message.at };
+  const build = (info, messages = [message]) =>
+    templateBody({ ...thread, messages }, flags, 9, approved, ['Team', 'Tuesday'], true, info, now);
+  for (const invalid of [undefined, null, {}, { ...evidence, obtainedAt: now + 1 },
+    { ...evidence, obtainedAt: '2025-01-05' }, { ...evidence, obtainedAt: now / 1000 },
+    { ...evidence, source: 'toString' }, { ...evidence, purpose: ['delivery'] },
+    { ...evidence, source: 'whatsapp' }, { ...evidence, notes: 'name' }, { ...evidence, messageId: message.id }])
+    assert.equal(build(invalid), null);
+  const linked = { ...evidence, source: 'whatsapp', messageId: message.id };
+  assert.deepEqual(build(linked).template.evidence, linked);
+  for (const change of [{ direction: 'out' }, { origin: 'history' }, { status: 'read' },
+    { kind: 'image' }, { at: message.at - 1 }, { id: 'c'.repeat(64) }, { text: '[text]' }])
+    assert.equal(build(linked, [{ ...message, ...change }]), null);
+  assert.equal(build(linked, []), null);
+  assert.doesNotMatch(JSON.stringify(build(linked)), /WhatsApp reminders/);
 });

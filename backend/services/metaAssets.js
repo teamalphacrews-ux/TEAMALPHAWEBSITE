@@ -114,7 +114,8 @@ function validMediaURL(href, mediaId) {
     !url.searchParams.has('access_token');
 }
 
-async function download(request, transport, binding, token, mediaId, check) {
+async function download(request, transport, binding, token, mediaId, check, inspect) {
+  if (typeof inspect !== 'function') throw unavailable();
   if (!id(mediaId)) throw invalid();
   await check();
   const info = await request(mediaId, { token, query: { phone_number_id: binding.phoneNumberId }, mediaId });
@@ -142,11 +143,19 @@ async function download(request, transport, binding, token, mediaId, check) {
     const digest = createHash('sha256').update(bytes).digest();
     if (digest.toString('hex') !== sha256.toLowerCase() && digest.toString('base64') !== sha256) throw unavailable();
   } catch {
+    bytes?.fill(0);
     try { await response?.body?.cancel(); } catch { /* Closed or cancelled by async iteration. */ }
     throw unavailable();
   }
-  await check();
-  return { bytes, mime };
+  try {
+    await check();
+    if (await inspect(bytes) !== 'clean') throw unavailable();
+    await check();
+    return { bytes, mime };
+  } catch (error) {
+    bytes.fill(0);
+    throw error;
+  }
 }
 
 // Authorize the upload/lookup separately from the message. A STOP, expired
@@ -158,8 +167,9 @@ function graphAssets({ request, transport, send }) {
       await check();
       return rows;
     },
-    download: (binding, token, mediaId, check) => download(request, transport, binding, token, mediaId, check),
-    async dispatch(binding, token, input, check) {
+    download: (binding, token, mediaId, check, inspect) =>
+      download(request, transport, binding, token, mediaId, check, inspect),
+    async dispatch(binding, token, input, check, inspect) {
       const { type, to, file, caption } = input;
       if (!matches(to, /^\+?[1-9]\d{6,14}$/) && !matches(to, /^[A-Z]{2}\.(?:ENT\.)?[A-Za-z0-9]{1,128}$/)) throw invalid();
       const message = { phoneNumberId: binding.phoneNumberId, type, to };
@@ -174,12 +184,22 @@ function graphAssets({ request, transport, send }) {
         if (!exact(input, ['type', 'to', 'file', 'caption']) ||
             (caption != null && (type === 'audio' || typeof caption !== 'string' || !caption.trim() ||
               caption.length > 1024 || control.test(caption.replace(/\n/g, ''))))) throw invalid();
-        validateFile(file, type);
+        if (typeof inspect !== 'function') throw unavailable();
+        const { bytes, mime, filename } = file || {};
+        validateFile({ bytes, mime, filename }, type);
+        // Snapshot before the first await. The multipart upload must contain
+        // exactly the bytes inspected, even if the draft changes meanwhile.
+        const snapshot = Buffer.from(bytes);
         const form = new FormData();
-        form.set('messaging_product', 'whatsapp');
-        form.set('type', file.mime);
-        form.set('file', new Blob([file.bytes], { type: file.mime }), file.filename);
-        if (type === 'document') message.filename = file.filename;
+        try {
+          if (await inspect(snapshot) !== 'clean') throw unavailable();
+          form.set('messaging_product', 'whatsapp');
+          form.set('type', mime);
+          form.set('file', new Blob([snapshot], { type: mime }), filename);
+        } finally {
+          snapshot.fill(0);
+        }
+        if (type === 'document') message.filename = filename;
         if (caption) message.caption = caption;
         await check();
         const result = await request(binding.phoneNumberId + '/media', { token, form });

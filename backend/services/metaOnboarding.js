@@ -3,6 +3,8 @@
 const { randomBytes, createHash } = require('node:crypto');
 const { GRAPH_VERSION, SIGNUP_VERSION } = require('./metaConnect');
 const { createMetaGrant } = require('./metaGrant');
+const { mediaScannerConfigured } = require('./metaMediaScan');
+const { requiresTestPins } = require('./metaTestGuard');
 const { currentWorkspace } = require('../saas/tenantContext');
 
 const digest = s => createHash('sha256').update(s).digest('hex');
@@ -47,16 +49,18 @@ const sender = row => ({
   phoneNumberId: row.phoneNumberId, connectedAt: row.connectedAt,
 });
 
-function createOnboarding({ registry, inbox, env, clock = Date.now, transport }) {
+function createOnboarding({ registry, inbox, env, clock = Date.now, transport, scanMedia }) {
+  const mediaEnabled = () => env.STUDIO_META_MEDIA_ENABLED === 'true' &&
+    mediaScannerConfigured(env, transport, scanMedia);
   const graph = () => env.STUDIO_META_GRAPH_ENABLED === 'true';
-  const canHistory = () => env.STUDIO_META_HISTORY_ENABLED === 'true';
+  const canHistory = () => !requiresTestPins(env, transport) && env.STUDIO_META_HISTORY_ENABLED === 'true';
   const canCoexist = () => env.STUDIO_META_COEXISTENCE_ENABLED === 'true';
   const signupVersion = () => env.STUDIO_META_SIGNUP_VERSION ?? SIGNUP_VERSION;
   // A worker cannot consume a pending lease with a different Login for
   // Business configuration, app, Graph version or expected callback format.
   const setupHash = () => digest(JSON.stringify([env.STUDIO_META_APP_ID, env.STUDIO_META_CONFIG_ID,
     GRAPH_VERSION, signupVersion()]));
-  const provider = studioId => createMetaGrant({ env, studioId, clock, transport: graph() ? transport :
+  const provider = studioId => createMetaGrant({ env, studioId, clock, scanMedia, transport: graph() ? transport :
     async () => fail('META_CONFIGURATION') });
   function canConnect(studioId) {
     if (!allowed(env, studioId) || !graph() || !webhookReady(env) || conflict(env, studioId) ||
@@ -127,7 +131,7 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
       canDisconnect: Boolean(revision && removable(row)), ...(revision && { disconnectRevision: revision }),
       canMarkRead: actor.write && state === 'active',
       canHistory: canHistory(), canCoexist: canCoexist(),
-      canSend, canMedia: expanded && env.STUDIO_META_MEDIA_ENABLED === 'true',
+      canSend, canMedia: expanded && mediaEnabled(),
       canTemplates: expanded && env.STUDIO_META_TEMPLATES_ENABLED === 'true',
       ...(canManage && state === 'pending' && row.expiresAt && { pendingExpiresAt: +row.expiresAt }),
       ...(state !== 'disconnected' && { mode: row.mode, displayPhone: row.displayPhone, history: row.history,
@@ -246,6 +250,7 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
     return { ok: true };
   }
   function checkFeature(actor, binding, feature) {
+    if (feature === 'STUDIO_META_MEDIA_ENABLED' && !mediaEnabled()) fail('META_ACCESS');
     if (!actor.write || actor.studioId !== currentWorkspace()?._id || !graph() ||
         env.STUDIO_META_SEND_ENABLED !== 'true' || (feature && (env[feature] !== 'true' ||
           env.STUDIO_META_TEST_RUN === 'true' || binding.mode === 'test'))) fail('META_ACCESS');
@@ -322,7 +327,7 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
     return inbox.send(binding, threadId, { ...body, actorId: actor.id }, (input, policy) =>
       withGrant(actor, binding, gate, policy, (grant, connection, check) => grant.send(connection, input, check)));
   }
-  return { begin, finish, cancel, disconnect, rotate, status, active, validateIntake, send, templates, attachment };
+  return { begin, finish, cancel, disconnect, rotate, status, active, validateIntake, send, templates, attachment, mediaEnabled };
 }
 
 module.exports = { createOnboarding, allowed, conflict, id, sender, webhookReady, exact, fail, digest };

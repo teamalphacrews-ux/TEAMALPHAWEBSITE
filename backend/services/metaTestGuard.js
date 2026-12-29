@@ -103,6 +103,25 @@ function createMetaTestGuard(env, selectedStudio) {
     return portfolioId;
   }
 
+  // Shared developer senders can receive other testers' events. Bind
+  // each item independently. Contact profiles and sync payloads are out of
+  // scope even when they appear beside an authorized inbound message.
+  function intake(binding, change) {
+    assets(binding);
+    const value = change.value;
+    if (value.metadata?.phone_number_id !== phoneNumberId) return null;
+    const only = (items, field) => Array.isArray(items) ? items.filter(item => item?.[field] === recipient) : [];
+    const base = { messaging_product: 'whatsapp', metadata: { phone_number_id: phoneNumberId } };
+    if (change.field === 'messages') {
+      const messages = only(value.messages, 'from'), statuses = only(value.statuses, 'recipient_id');
+      if (messages.length || statuses.length) return { field: change.field, value: { ...base, messages, statuses } };
+    } else if (change.field === 'smb_message_echoes' && binding.mode === 'coexistence') {
+      const message_echoes = only(value.message_echoes, 'to');
+      if (message_echoes.length) return { field: change.field, value: { ...base, message_echoes } };
+    }
+    return null;
+  }
+
   function destination(to) {
     configured();
     if (to !== recipient && to !== '+' + recipient) deny();
@@ -174,13 +193,15 @@ function createMetaTestGuard(env, selectedStudio) {
       return;
     }
     if (env.STUDIO_META_TEST_RUN === 'true' || env.STUDIO_META_SIGNUP_ENABLED !== 'true' ||
-        ![businessAccountId + '/subscribed_apps', phoneNumberId + '/register',
-          phoneNumberId + '/smb_app_data'].includes(path)) deny();
-    if (path === phoneNumberId + '/smb_app_data' && (env.STUDIO_META_HISTORY_ENABLED !== 'true' ||
-        env.STUDIO_META_COEXISTENCE_ENABLED !== 'true')) deny();
+        ![businessAccountId + '/subscribed_apps', phoneNumberId + '/register'].includes(path)) deny();
   }
 
-  return { assets, signup, destination, request };
+  return { assets, signup, destination, request, intake };
 }
 
-module.exports = { createMetaTestGuard };
+// Only a synthetic transport without any operator-supplied pins can
+// exercise unrestricted synthetic contacts and history in the offline tests.
+const requiresTestPins = (env, transport) => transport == null || transport === globalThis.fetch ||
+  env.STUDIO_META_TEST_STUDIOS !== undefined || hasSinglePins(env) || env.STUDIO_META_TEST_RUN === 'true';
+
+module.exports = { createMetaTestGuard, requiresTestPins };

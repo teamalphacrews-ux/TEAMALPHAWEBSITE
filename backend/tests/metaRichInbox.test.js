@@ -21,7 +21,8 @@ async function setup(before) {
   }, actor);
   const attachment = { mime: 'image/png', filename: 'proof.png', data: f.png.toString('base64'), caption: 'Proof' };
   const template = { name: 'gallery_ready', language: 'en_US', body: f.template.components[0].text,
-    consent: true, parameters: ['Summer'] };
+    consent: true, parameters: ['Summer'],
+    evidence: { source: 'booking_form', purpose: 'gallery', obtainedAt: h.changes.now - 60000 } };
   return { h, f, first, thread, download, send, attachment, template };
 }
 
@@ -106,6 +107,47 @@ test('approved utility template and explicit opt-in allow a reply outside the se
   assert.equal(blocked, true);
   assert.ok((await send({ template, version })).status >= 400);
   assert.equal(f.sent.length, 1);
+});
+
+test('structured opt-in is required before a claim and is private to the original tenant and request', async () => {
+  const { h, f, first, thread, send, template } = await setup();
+  const { evidence } = template;
+  const requestId = hex(16);
+  const attempt = entry => send({ requestId, template: { ...template, evidence: entry } }, 2);
+  for (const record of [undefined, null, true, [], {}, { ...evidence, source: 'unknown' },
+    { ...evidence, source: ['booking_form'] }, { ...evidence, source: 'whatsapp' },
+    { ...evidence, purpose: 'marketing' }, { ...evidence, purpose: { $ne: null } },
+    { ...evidence, obtainedAt: h.changes.now + 1 }, { ...evidence, obtainedAt: h.changes.now / 1000 },
+    { ...evidence, obtainedAt: String(h.changes.now) }, { ...evidence, obtainedAt: 0 },
+    { ...evidence, obtainedAt: evidence.obtainedAt + 0.1 }, { ...evidence, messageId: first.messages[0].id },
+    { ...evidence, source: 'whatsapp', obtainedAt: first.messages[0].at, messageId: first.messages[0].id },
+    { ...evidence, notes: 'private details' }, { ...evidence, actorId: h.actorId(0) }]) {
+    assert.equal((await attempt(record)).status, 400);
+  }
+  assert.deepEqual(f.lookups, []);
+  assert.equal(h.stores[a._id].Message.length, 1);
+  assert.equal((await thread()).version, first.version);
+  h.changes.now += 2000;
+  const submitted = await attempt(evidence);
+  assert.equal(submitted.body.status, 'accepted');
+  assert.equal((await attempt({ obtainedAt: evidence.obtainedAt, purpose: 'gallery', source: 'booking_form' })).body.duplicate, true);
+  for (const change of [{ source: 'signed_agreement' }, { purpose: 'delivery' }, { obtainedAt: evidence.obtainedAt - 1 }])
+    assert.equal((await attempt({ ...evidence, ...change })).status, 409);
+  assert.equal(f.sent.length, 1);
+  await f.receipt('delivered');
+  const record = h.stores[a._id].Message.find(m => m._id === submitted.body.id);
+  assert.equal(record.status, 'delivered');
+  assert.equal(record.actorId, h.actorId(2));
+  assert.equal(record.consentAttestedAt, h.changes.now);
+  assert.equal(record.consentSource, evidence.source);
+  assert.equal(record.consentObtainedAt, evidence.obtainedAt);
+  assert.equal(record.consentPurpose, evidence.purpose);
+  assert.equal(record.consentMessageId, undefined);
+  assert.equal(record.templateName, template.name);
+  assert.equal(record.templateLanguage, template.language);
+  assert.equal(h.stores[b._id].Message.length, 0);
+  assert.doesNotMatch(JSON.stringify([f.sent, submitted.body, await thread()]), /consent|evidence|booking_form|actorId|obtainedAt/i);
+  assert.doesNotMatch(JSON.stringify(record), /private details/);
 });
 
 test('a stale template preview or withdrawn provider approval blocks dispatch', async () => {

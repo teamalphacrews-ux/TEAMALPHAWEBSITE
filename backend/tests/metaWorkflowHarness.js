@@ -165,6 +165,7 @@ function workflow({ env, mongoose, models, registry, stores, indexes, request })
     return work();
   } };
   const api = createMetaBusiness({ env, auth, registry, inbox, transport, clock, gate,
+    scanMedia: async bytes => changes.scanMedia ? changes.scanMedia(bytes) : 'clean',
     recheck: async (req, actor, disconnect) => {
       if (changes.beforeEffect) await changes.beforeEffect();
       await revalidate(req, actor, disconnect, { env, models: directory, User, verifySession });

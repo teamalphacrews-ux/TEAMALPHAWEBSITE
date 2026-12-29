@@ -64,7 +64,8 @@ test('Graph paths are limited to the pinned sender and WABA, with opt-ins rechec
   for (const path of ['oauth/access_token', 'debug_token', '720001', '720001/phone_numbers', '730001']) {
     guard.request(base + path, get);
   }
-  for (const path of ['720001/subscribed_apps', '730001/register', '730001/smb_app_data']) {
+  assert.throws(() => guard.request(base + '730001/smb_app_data', post()), rejected);
+  for (const path of ['720001/subscribed_apps', '730001/register']) {
     guard.request(base + path, post());
   }
   for (const [url, init] of [

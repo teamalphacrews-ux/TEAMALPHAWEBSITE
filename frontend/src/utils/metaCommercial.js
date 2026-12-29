@@ -196,13 +196,43 @@ export function templatePreview(body, values) {
   return body.replace(/\{\{(\d+)\}\}/g, (token, n) => values[n - 1]?.trim() || token);
 }
 
-export function templateBody(thread, connection, version, template, values, consent) {
+export const consentSources = Object.freeze({
+  whatsapp: 'Message in this chat', booking_form: 'Booking form', enquiry_form: 'Enquiry form',
+  client_portal: 'Client portal', signed_agreement: 'Signed agreement',
+});
+export const consentPurposes = Object.freeze({
+  booking: 'Booking', appointment: 'Appointment', billing: 'Billing', project: 'Project status',
+  gallery: 'Gallery', delivery: 'Delivery',
+});
+
+export function eligibleConsentMessage(message, now) {
+  return message?.direction === 'in' && message.origin === 'live' && message.kind === 'text' &&
+    message.status === 'received' && typeof message.text === 'string' && !!message.text.trim() &&
+    message.text !== '[text]' && typeof message.id === 'string' && /^[a-f0-9]{64}$/.test(message.id) &&
+    Number.isSafeInteger(message.at) && message.at >= 1e12 && message.at <= now;
+}
+
+export function validTemplateValues(template, values) {
+  return !!template && Array.isArray(values) && values.length === template.parameters &&
+    Array.from(values).every(s => typeof s === 'string' && !!s.trim() && s.length <= 256 &&
+      !control.test(s) && !/[{}]| {4}/.test(s)) && templatePreview(template.body, values).length <= 4096;
+}
+
+export function templateBody(thread, connection, version, template, values, consent, evidence, now = Date.now()) {
   if (!currentThread(thread, connection, version) || connection.canTemplates !== true ||
-      thread.status === 'resolved' || consent !== true || !template || !Array.isArray(values) ||
-      values.length !== template.parameters || Array.from(values).some(s => typeof s !== 'string' || !s.trim() ||
-        s.length > 256 || control.test(s) || /[{}]| {4}/.test(s))) return null;
+      thread.status === 'resolved' || consent !== true || !validTemplateValues(template, values) ||
+      !evidence || Object.getPrototypeOf(evidence) !== Object.prototype) return null;
+  const { source, purpose, obtainedAt, messageId } = evidence;
+  const linked = source === 'whatsapp';
+  const fields = ['source', 'purpose', 'obtainedAt', ...(linked ? ['messageId'] : [])];
+  if (Object.keys(evidence).length !== fields.length || !fields.every(k => Object.hasOwn(evidence, k)) ||
+      typeof source !== 'string' || !Object.hasOwn(consentSources, source) ||
+      typeof purpose !== 'string' || !Object.hasOwn(consentPurposes, purpose) ||
+      !Number.isSafeInteger(obtainedAt) || obtainedAt < 1e12 || obtainedAt > now) return null;
+  if (linked && !thread.messages?.some(m =>
+    eligibleConsentMessage(m, now) && m.id === messageId && m.at === obtainedAt)) return null;
   const { name, language, body } = template;
   const parameters = values.map(value => value.trim());
-  if (templatePreview(body, parameters).length > 4096) return null;
-  return { version, template: { name, language, body, parameters, consent: true } };
+  return { version, template: { name, language, body, parameters, consent: true,
+    evidence: { source, purpose, obtainedAt, ...(linked && { messageId }) } } };
 }

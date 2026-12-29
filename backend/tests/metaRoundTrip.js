@@ -94,7 +94,7 @@ function scopedInbox(inbox, env, prompt) {
   const guard = createMetaTestGuard(env);
   return {
     ...inbox,
-    async receive(binding, change) {
+    async receive(binding, change, fence) {
       guard.assets(binding);
       if (binding.mode !== 'test' || change.field !== 'messages') return;
       const value = change.value;
@@ -114,7 +114,7 @@ function scopedInbox(inbox, env, prompt) {
       }
       if (messages.length || statuses.length) await inbox.receive(binding, { field: 'messages', value: {
         messaging_product: 'whatsapp', metadata: value.metadata, messages, statuses,
-      } });
+      } }, fence);
     },
     async send(binding, thread, input, send) {
       guard.assets(binding);

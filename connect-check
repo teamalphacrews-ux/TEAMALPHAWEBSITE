@@ -8,7 +8,7 @@ run_tests() {
 }
 run_tests backend/tests/connectCampaigns.test.js backend/tests/connectMedia.test.js \
   backend/tests/connectWorkflow.test.js backend/tests/metaConnect.test.js backend/tests/metaWedding.test.js
-run_tests backend/tests/metaAssets.test.js backend/tests/metaRichInbox.test.js backend/tests/metaGrant.test.js backend/tests/metaInbox.test.js backend/tests/metaBusiness.test.js \
+run_tests backend/tests/metaIntake.test.js backend/tests/metaMediaScan.test.js backend/tests/metaAssets.test.js backend/tests/metaRichInbox.test.js backend/tests/metaGrant.test.js backend/tests/metaInbox.test.js backend/tests/metaBusiness.test.js \
   backend/tests/metaTestGuard.test.js backend/tests/metaJourney.test.js \
   backend/tests/metaProvisionedGrant.test.js backend/tests/metaRoundTrip.test.js
 run_tests backend/integration/whatsappDualStudio.cjs

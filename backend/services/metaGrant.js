@@ -3,6 +3,7 @@
 const { createCipheriv, createDecipheriv, createSecretKey, randomBytes, randomInt } = require('node:crypto');
 const { pairFor } = require('./metaTestPair');
 const { createGraphAdapter } = require('./metaConnect');
+const { createMediaInspector } = require('./metaMediaScan');
 const { createMetaTestGuard } = require('./metaTestGuard');
 const { sandbox } = require('../saas/metaRegistry');
 
@@ -113,7 +114,8 @@ function developmentTransport(env, guard) {
   };
 }
 
-function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: selectedStudio } = {}) {
+function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: selectedStudio, scanMedia } = {}) {
+  const inspector = () => createMediaInspector({ env, transport, scanMedia });
   const appId = env.STUDIO_META_APP_ID;
   const appSecret = env.STUDIO_META_APP_SECRET;
   if (!matches(META_ID, appId) || !matches(/^[\x21-\x7e]{1,512}$/, appSecret)) throw configError();
@@ -244,7 +246,7 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
 
     async download(connection, mediaId, recheck) {
       const { binding, token, check } = assets(connection, 'STUDIO_META_MEDIA_ENABLED', recheck);
-      return graph.assets.download(binding, token, mediaId, check);
+      return graph.assets.download(binding, token, mediaId, check, inspector());
     },
 
     async send(connection, input, recheck) {
@@ -266,7 +268,7 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
         const feature = input.type === 'template' ? 'STUDIO_META_TEMPLATES_ENABLED' : 'STUDIO_META_MEDIA_ENABLED';
         const { binding, token, check } = assets(connection, feature, recheck, true);
         guard?.destination(input.to);
-        return graph.assets.dispatch(binding, token, input, check);
+        return graph.assets.dispatch(binding, token, input, check, input.type === 'template' ? undefined : inspector());
       }
       if (test && env.STUDIO_META_SEND_ENABLED !== 'true') throw configError();
       const grant = current(connection);

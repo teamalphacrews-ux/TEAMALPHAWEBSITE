@@ -1,0 +1,4 @@
+**
+!backend/services/metaAssets.js
+!backend/services/metaMediaScan.js
+!ops/whatsapp-qa/clamd.test.cjs

@@ -6,6 +6,7 @@ const { currentWorkspace, runInWorkspace } = require('../saas/tenantContext');
 const { readToken, resolveSession, canDisconnectExpiredWhatsApp } = require('../saas/access');
 const { accessStatus } = require('../saas/plans');
 const { hasModule } = require('../utils/moduleAccess');
+const { requiresTestPins, createMetaTestGuard } = require('../services/metaTestGuard');
 const { createOnboarding, allowed, conflict, sender, webhookReady, id, exact, digest, fail } =
   require('../services/metaOnboarding');
 
@@ -20,6 +21,8 @@ const errors = {
   META_CONFIGURATION: [503, 'WhatsApp signup is unavailable for this studio.'],
   META_THROTTLED: [429, 'Meta temporarily limited this request. Check connection status before retrying.'],
   META_UNAVAILABLE: [502, 'Meta could not confirm the request. Refresh the connection before trying again.'],
+  META_MEDIA_BLOCKED: [422, 'This file did not pass the attachment safety check.'],
+  META_MEDIA_UNAVAILABLE: [503, 'File scanning is unavailable. The attachment was withheld.'],
   META_INBOX_INPUT: [400, 'Check the conversation and message.'],
   META_INBOX_SCOPE: [403, 'A verified studio sender is required.'],
   META_INBOX_MISSING: [404, 'Conversation unavailable.'],
@@ -127,7 +130,7 @@ function managementRouter({ env, auth, registry, inbox, onboarding, gate, rechec
       const actor = identify(req.saas, req.user, readToken(req), req.sessionId);
       if (!actor.write || !req.is('application/json')) fail('META_ACCESS');
     } catch (error) { return reject(res, error); }
-    const media = env.STUDIO_META_MEDIA_ENABLED === 'true' && env.STUDIO_META_TEST_RUN !== 'true';
+    const media = onboarding.mediaEnabled();
     express.json({ limit: media ? '7mb' : '16kb', inflate: false })(req, res, error => {
       if (error) return res.status(error.status === 413 ? 413 : 400).json({ message: 'Check the file and request size.' });
       next();
@@ -166,7 +169,7 @@ function changes(payload, appId) {
   return rows.sort((a, b) => Number(!!b.revoke) - Number(!!a.revoke));
 }
 
-function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding }) {
+function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding, transport }) {
   const router = express.Router();
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -196,17 +199,23 @@ function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding })
     await runInWorkspace(workspace, () => gate.withShared(async () => {
       const current = await registry.get(match._id);
       if (!current || current.generation !== match.generation) return;
-      if (workspace.state !== 'active' || !await onboarding.validateIntake(current)) {
+      const binding = sender(current);
+      let change = row.change;
+      if (requiresTestPins(env, transport)) {
+        change = createMetaTestGuard(env, match._id).intake(binding, change);
+        if (!change) return;
+      }
+      const writable = workspace.setupStep == null && ['active', 'trialing'].includes(accessStatus(workspace));
+      if (!writable || !await onboarding.validateIntake(current)) {
         // Isolated test sessions own distinct single-recipient filtering and
         // are never reused. A blocked test session cannot persist any event.
-        if (current.mode !== 'test') await inbox.recordStops(sender(current), row.change);
+        if (current.mode !== 'test') await inbox.recordStops(binding, change);
         return;
       }
       // History can arrive while activation is still awaiting Graph. Accept
       // only the exact reserved assets and the server-recorded consent.
-      const binding = sender(current);
-      binding.history = binding.history && env.STUDIO_META_HISTORY_ENABLED === 'true';
-      await inbox.receive(binding, row.change);
+      binding.history = binding.history && env.STUDIO_META_HISTORY_ENABLED === 'true' && !requiresTestPins(env, transport);
+      await inbox.receive(binding, change, session => registry.fenceIntake(binding, session));
     }, { integrations: true, rejectPaused: true }));
   }
   router.post('/', express.raw({ type: 'application/json', limit: '3mb', inflate: false }), async (req, res) => {
@@ -238,13 +247,13 @@ function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding })
 
 function createMetaBusiness({ env = process.env, registry = require('../saas/metaRegistry').createMetaRegistry({ env }),
   inbox = require('../services/metaInbox').createMetaInbox(), gate = require('../services/studioArchiveGate'),
-  auth = require('../middleware/auth'), recheck = revalidate, clock = Date.now, transport,
+  auth = require('../middleware/auth'), recheck = revalidate, clock = Date.now, transport, scanMedia,
   workspaceFor = id => require('../saas/models').Workspace.findById(id)
-    .select('name databaseName state resetRevision ownerAccountId').lean() } = {}) {
-  const onboarding = createOnboarding({ registry, inbox, env, clock, transport });
+    .select('name databaseName state resetRevision ownerAccountId setupStep subscriptionStatus trialEndsAt bonusUntil').lean() } = {}) {
+  const onboarding = createOnboarding({ registry, inbox, env, clock, transport, scanMedia });
   return {
     management: managementRouter({ env, auth, registry, inbox, onboarding, gate, recheck }),
-    webhook: webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding }),
+    webhook: webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding, transport }),
   };
 }
 
