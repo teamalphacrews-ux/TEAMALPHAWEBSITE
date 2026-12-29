@@ -2,7 +2,7 @@
 
 **29 December 2026 · Local development only**
 
-See the [Phase 3 test record](STUDIO_META_PHASE3.md) for the latest test results, the three-test replica runner, the Chrome check and the additional direct Meta test-asset restrictions.
+See [Phase 6](STUDIO_META_PHASE6.md) for the latest isolated test results and the revised owner disconnect API. [Phase 5](STUDIO_META_PHASE5.md) records the one-sender phone test and its cleanup. [Phase 3](STUDIO_META_PHASE3.md) describes the replica runner and direct Meta test restrictions.
 
 This change adds the commercial MongoDB integration, encrypted credential storage and Meta Embedded Signup to `feature/studioxos-whatsapp-cloud-api`. The feature is disabled. No production migration, deployment, provider call, real account signup, subscription, import or send was performed.
 
