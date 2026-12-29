@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState } from 'react';
+import { RefreshCw, ShieldCheck } from 'lucide-react';
+import { WorkspaceDialog } from '../operations/WorkspaceUI';
+import { prepareSignup } from '../../../utils/metaSignupBrowser';
+import { connectionStatus, metaNotice } from '../../../utils/metaCommercial';
+
+const labels = {
+  active: 'Connected', disconnected: 'Disconnected', pending: 'Signup pending',
+  activating: 'Activating', attention: 'Connection needs attention',
+};
+
+export default function MetaConnection({ api, connection, owner, initialSetup, update, refresh }) {
+  const manage = owner && connection.canManage === true;
+  const canStart = manage && connection.canConnect === true;
+  const [step, setStep] = useState(initialSetup && canStart && !connection.connected ? 'review' : '');
+  const [mode, setMode] = useState('');
+  const [history, setHistory] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [error, setError] = useState('');
+  const active = useRef(null);
+  const busy = step === 'preparing' || step === 'saving';
+  const existing = mode === 'coexistence';
+
+  // Never retain a code or lease in browser storage, URLs or React state.
+  // Departed workspaces leave unused server leases to expire.
+  useEffect(() => () => {
+    active.current?.abort();
+    active.current = null;
+  }, [api]);
+
+  function start() {
+    const controller = new AbortController();
+    const task = {
+      signal: controller.signal,
+      abort() { clearTimeout(task.timeout); controller.abort(); },
+    };
+    active.current = task;
+    setError('');
+    return task;
+  }
+
+  async function settle(task, action, data, notice = '') {
+    if (!task || task !== active.current) return;
+    task.abort();
+    const saving = start();
+    setStep('saving');
+    try {
+      const result = connectionStatus(await api('/connection/' + action, data, saving.signal));
+      if (active.current !== saving) return;
+      update(result);
+      setError(notice);
+    } catch (error) {
+      if (active.current !== saving) return;
+      setError(metaNotice(error, 'Could not confirm the connection change. Refresh its status before trying again.'));
+    } finally {
+      if (active.current === saving) {
+        active.current = null;
+        setStep('');
+      }
+    }
+  }
+
+  async function prepare() {
+    if (active.current || !canStart || !mode || !acknowledged) return;
+    const task = start();
+    setStep('preparing');
+    try {
+      const lease = await api('/connection/begin', { mode, acknowledged, history: existing && history }, task.signal);
+      if (task !== active.current) return;
+      if (/^[A-Za-z0-9_-]{43}$/.test(lease.state)) task.state = lease.state;
+      if (lease.mode !== mode) throw new Error();
+      task.launch = await prepareSignup(lease);
+      if (task !== active.current) return;
+      task.timeout = setTimeout(() => settle(task, 'cancel', { state: task.state }, 'Signup expired. Start again.'),
+        Math.max(0, lease.expiresAt - Date.now()));
+      setStep('ready');
+    } catch (error) {
+      if (task !== active.current) return;
+      const message = metaNotice(error, 'Cannot start signup. Check Meta permissions and browser settings, then try again.');
+      if (task.state) return settle(task, 'cancel', { state: task.state }, message);
+      active.current = null;
+      setError(message);
+      setStep('review');
+    }
+  }
+
+  function launch() {
+    const task = active.current;
+    if (!task?.launch || step !== 'ready') return;
+    setStep('waiting');
+    try {
+      task.launch({
+        signal: task.signal,
+        finish: data => settle(task, 'finish', data),
+        stopped: () => settle(task, 'cancel', { state: task.state }, 'Signup was incomplete. Start again and select Finish in Meta.'),
+      });
+    } catch {
+      settle(task, 'cancel', { state: task.state }, 'Could not open or verify the Meta window. Allow popups and try again.');
+    }
+  }
+
+  function close() {
+    if (busy) return;
+    const task = active.current;
+    if (task?.state) return settle(task, 'cancel', { state: task.state });
+    setStep('');
+    setError('');
+  }
+
+  function review() {
+    setMode(''); setHistory(false); setAcknowledged(false); setError(''); setStep('review');
+  }
+
+  return <>
+    <section id="connection" className="studio-card wa-web-entry">
+      <div>
+        <h2>WhatsApp Business</h2>
+        <small>Development only · Use a dedicated test account</small>
+        <p role="status">{labels[connection.state]}{connection.displayPhone && ' · ' + connection.displayPhone}</p>
+        {connection.connected && <p>{connection.mode === 'coexistence' ? 'Business app and Cloud API' : 'Cloud API'}
+          {connection.history ? ' · History requested' : ''}{!connection.canSend && ' · Replies disabled'}</p>}
+        {!connection.connected && !canStart && <p>{manage ? 'Signup is unavailable for this studio.' : 'Your studio owner manages this connection.'}</p>}
+        {!step && error && <p role="alert">{error}</p>}
+      </div>
+      <button className="studio-button" type="button" onClick={refresh}><RefreshCw size={15} />Refresh status</button>
+      {manage && (connection.connected || connection.state === 'attention') &&
+        <button className="studio-button" type="button" onClick={() => { setStep('disconnect'); setError(''); }}>Disconnect</button>}
+      {canStart && <button className="studio-button primary" type="button" onClick={review}>Connect with Meta</button>}
+    </section>
+    {step && <WorkspaceDialog title={step === 'disconnect' ? 'Disconnect WhatsApp Business?' : 'WhatsApp Business'}
+      busy={busy} onClose={close} error={error} onSubmit={event => event.preventDefault()} footer={<>
+        <button className="studio-button" type="button" disabled={busy} onClick={close}>Cancel</button>
+        {step === 'review' && <button className="studio-button primary" type="button" onClick={prepare}
+          disabled={!mode || !acknowledged}>Prepare signup</button>}
+        {step === 'ready' && <button className="studio-button primary" type="button" onClick={launch}>Continue with Meta</button>}
+        {step === 'disconnect' && <button className="studio-button primary" type="button"
+          onClick={() => settle(start(), 'disconnect', {})}>Confirm disconnect</button>}
+      </>}>
+      {step === 'review' && <>
+        <p className="wa-dialog-help">Use a dedicated test business and number. Meta will request account management and messaging permissions. Review billing in Meta. Preparing signup loads Meta’s software in this browser.</p>
+        <label className="wa-form-field">Phone number
+          <select value={mode} onChange={event => { setMode(event.target.value); setAcknowledged(false); setHistory(false); }}>
+            <option value="">Choose a setup</option>
+            {connection.canCoexist === true && <option value="coexistence">Existing WhatsApp Business app number</option>}
+            <option value="new">New Cloud API number</option>
+          </select>
+        </label>
+        {existing && <p className="wa-dialog-help">Keep the Business app open. You may need to relink devices. Existing broadcasts become read-only and you can’t create new lists. Disappearing messages, view-once media and live location are disabled in individual chats. Groups, calls and Status stay in the phone app.</p>}
+        {existing && connection.canHistory === true && <label className="wa-permission-check">
+          <input type="checkbox" checked={history} onChange={event => setHistory(event.target.checked)} />
+          Request contacts and eligible chat history from Meta within 24 hours.
+        </label>}
+        {mode && <label className="wa-permission-check">
+          <input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />
+          {existing ? 'I understand the changes and can approve them for this test account.' : 'I will use an unused test number. My current business number stays separate.'}
+        </label>}
+      </>}
+      {step === 'disconnect' && <p className="wa-dialog-help">This removes the saved credentials and closes the studio inbox. Stored chats remain in this workspace. Review permissions and phone registration in Meta Business Settings.</p>}
+      {busy && <p role="status">{step === 'preparing' ? 'Preparing signup…' : 'Checking the connection…'}</p>}
+      {['ready', 'waiting'].includes(step) && <p role="status" className="wa-dialog-help"><ShieldCheck size={16} />
+        {step === 'ready' ? ' Allow the Meta popup and review the test business and phone number.' : ' Select Finish in Meta, then return here. If the window closed early, cancel and start again.'}
+      </p>}
+    </WorkspaceDialog>}
+  </>;
+}

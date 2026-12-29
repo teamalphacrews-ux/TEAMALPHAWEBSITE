@@ -1,0 +1,32 @@
+#!/bin/sh
+# Run only the offline checks. Never start StudioXOS, cron, migrations or MongoDB.
+set -eu
+cd "$(dirname "$0")"
+if ! command -v node >/dev/null; then PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH"; fi
+run_tests() {
+  ./connect-offline --test --test-isolation=none "$@"
+}
+run_tests backend/tests/connectCampaigns.test.js backend/tests/connectMedia.test.js \
+  backend/tests/connectWorkflow.test.js backend/tests/metaConnect.test.js backend/tests/metaWedding.test.js
+run_tests backend/tests/metaGrant.test.js backend/tests/metaInbox.test.js backend/tests/metaBusiness.test.js \
+  backend/tests/metaTestGuard.test.js backend/tests/metaJourney.test.js \
+  backend/tests/metaProvisionedGrant.test.js backend/tests/metaRoundTrip.test.js
+run_tests backend/tests/saas-tenant-models.test.js backend/tests/module-access.test.js
+run_tests backend/tests/whatsapp-service.test.js backend/tests/whatsapp-routes.test.js
+run_tests frontend/test/meta-commercial.test.mjs frontend/test/meta-inbox.test.mjs frontend/test/meta-signup.test.mjs \
+  frontend/test/whatsapp-data.test.mjs frontend/test/client-automation.test.mjs
+./connect-offline frontend/node_modules/eslint/bin/eslint.js --config frontend/eslint.config.js \
+ frontend/src/utils/metaSignupBrowser.js frontend/src/utils/metaCommercial.js \
+ frontend/src/admin/components/integrations/MetaCommercial.jsx frontend/src/admin/components/integrations/MetaConnection.jsx \
+ frontend/connect-preview.jsx frontend/src/admin/pages/WhatsAppInbox.jsx frontend/src/admin/pages/MetaInbox.jsx \
+ frontend/src/admin/components/integrations/MetaSetup.jsx frontend/src/admin/components/integrations/MetaTools.jsx \
+ frontend/src/admin/components/integrations/WhatsAppConnectionCard.jsx frontend/src/utils/metaInbox.js frontend/src/utils/metaSignupSession.js
+env -i PATH="$PATH" frontend/node_modules/.bin/esbuild frontend/src/admin/pages/MetaInbox.jsx \
+ --bundle --jsx=automatic --platform=node --external:react --define:import.meta.env='{}' \
+ --outfile=frontend/.vite/connect/component.cjs
+env -i PATH="$PATH" frontend/node_modules/.bin/esbuild frontend/src/admin/components/integrations/MetaCommercial.jsx \
+ frontend/src/admin/components/integrations/MetaConnection.jsx --bundle --jsx=automatic --platform=node \
+ --external:react --external:react-dom --define:import.meta.env='{"VITE_API_URL":"https://test.invalid"}' \
+ --outdir=frontend/.vite/connect --out-extension:.js=.cjs
+run_tests frontend/test/connect-render.cjs frontend/test/meta-commercial-render.cjs
+run_tests frontend/test/meta-commercial-actions.cjs

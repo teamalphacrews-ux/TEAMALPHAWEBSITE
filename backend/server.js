@@ -36,6 +36,9 @@ const chatRoutes = require('./routes/chatRoutes');
 const app = express();
 if (/^[12]$/.test(process.env.SAAS_TRUST_PROXY_HOPS || '')) app.set('trust proxy', Number(process.env.SAAS_TRUST_PROXY_HOPS));
 const commercial = process.env.SAAS_ENABLED === 'true';
+// The direct Meta pilot has its own disposable-replica guard and opt-in.
+const studioMeta = commercial && require('./saas/metaRegistry').sandbox(process.env)
+    ? require('./routes/metaBusiness').createMetaBusiness() : null;
 const help = commercial ? require('./saas/platformSupport') : null;
 const registration = commercial ? require('./saas/registrationPolicy') : null;
 const readiness = createRuntimeReadiness({
@@ -71,6 +74,7 @@ app.set('onlineUsers', onlineUsers);
 app.set('io', scopedIO);
 
 // The signed Business callback uses raw bytes and resolves the studio from the sender.
+if (studioMeta) app.use('/api/studio-connect/webhook', readiness.requireReady, studioMeta.webhook);
 if (commercial) app.use('/api/studio-whatsapp/webhook', readiness.requireReady, require('./routes/studioWhatsAppWebhook'));
 
 app.use(express.json({
@@ -82,6 +86,10 @@ app.use(express.json({
             req.rawBody = Buffer.from(buffer);
     }
 }));
+// Do not surface malformed signup bodies (which may include a one-use code).
+if (studioMeta) app.use('/api/studio-connect', (error, _req, res, _next) => {
+    res.set('Cache-Control', 'no-store').status(error.status === 413 ? 413 : 400).end();
+});
 const allowedOrigins = [
     "https://team-alpha-d64k.onrender.com",
     "https://team-alpha-studio.onrender.com",
@@ -334,6 +342,7 @@ authRouter.post('/google/webhook', async (req, res) => {
 
 
 app.use('/api/auth', authRouter);
+if (studioMeta) app.use('/api/studio-connect', studioMeta.management);
 if (commercial) app.use('/api/integrations/muse', muse.management);
 app.use('/api/integrations/assistants', require('./routes/studioAssistantRoutes'));
 app.use('/api/integrations/drive-backups', require('./routes/driveBackupRoutes'));

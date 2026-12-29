@@ -1,0 +1,303 @@
+'use strict';
+
+const test = require('node:test');
+const { randomBytes } = require('node:crypto');
+const assert = require('node:assert/strict');
+const { sandbox, verifySandbox } = require('../saas/metaRegistry');
+const { offlineMongo } = require('./metaInboxFixture');
+const { fixture, configuration, hex, a, b, assets, clockStart, beginPath, finishPath,
+  start, finish, message, payload } = require('./metaWorkflowHarness');
+const { portfolioId, businessAccountId, phoneNumberId } = assets;
+
+test('only the named disposable loopback replica and matching single-host marker are eligible', async () => {
+  const env = configuration();
+  assert.ok(sandbox(env));
+  for (const override of [{ NODE_ENV: 'production' }, { STUDIO_META_ENABLED: 'false' }, { SAAS_ENABLED: 'false' },
+    { STUDIO_CONNECT_SIMULATION: 'true' }, { STUDIO_META_SANDBOX_ID: '' }, { MONGO_URI: '' },
+    { MONGO_URI: env.MONGO_URI.replace('127.0.0.1', 'other.invalid') },
+    { MONGO_URI: env.MONGO_URI + '&tls=false' }, { MONGO_URI: env.MONGO_URI.replace('test_', 'live_') }])
+    assert.equal(sandbox({ ...env, ...override }), null);
+  const { mongoose } = offlineMongo(env);
+  await verifySandbox(mongoose.connection, env);
+  await assert.rejects(verifySandbox(mongoose.connection, { ...env, STUDIO_META_SANDBOX_ID: hex(16) }), { code: 'META_SANDBOX' });
+  mongoose.connection.host = 'foreign.invalid';
+  await assert.rejects(verifySandbox(mongoose.connection, env), { code: 'META_SANDBOX' });
+});
+
+test('commercial JWT, membership, WhatsApp module, studio, account and plan are all required', async () => {
+  const { call, env, accounts, workspaces, stores, changes } = fixture();
+  assert.equal((await call('/connection', undefined, -1)).status, 404);
+  assert.equal((await call('/connection', undefined, 2)).body.canManage, false);
+  assert.equal((await call(beginPath, start, 2)).status, 403);
+  for (const role of [3, 4]) assert.equal((await call('/connection', undefined, role)).status, 403);
+  env.STUDIO_META_WORKSPACES = b._id;
+  assert.equal((await call('/connection')).status, 404);
+  env.STUDIO_META_WORKSPACES = a._id;
+  accounts[0].frozen = true;
+  assert.equal((await call(beginPath, start)).status, 403);
+  accounts[0].frozen = false;
+  workspaces[0].subscriptionStatus = 'expired';
+  assert.equal((await call(beginPath, start)).status, 402);
+  workspaces[0].subscriptionStatus = 'active';
+  changes.paused = true;
+  assert.equal((await call(beginPath, start)).status, 503);
+  assert.deepEqual(stores.platform.Binding, []);
+});
+
+test('lease binds one owner session, studio and mode, expires, cancels and cannot be replayed', async () => {
+  const { begin, call, changes, stores, calls } = fixture();
+  const lease = await begin();
+  assert.equal(lease.version, 'v4');
+  assert.equal(lease.expiresAt, clockStart + 300000);
+  assert.ok(!JSON.stringify(stores).includes(lease.state));
+  assert.equal((await call(beginPath, start)).status, 409);
+  for (const actor of [1, 5]) assert.equal((await call(finishPath, finish(lease.state), actor)).status, 409);
+  assert.equal((await call(finishPath, finish(lease.state, { studioId: b._id }))).status, 400);
+  assert.equal((await call(finishPath, finish(lease.state, { mode: 'new', portfolioId, phoneNumberId }))).status, 409);
+  assert.equal((await call('/connection/cancel', { state: lease.state })).body.state, 'disconnected');
+  assert.equal((await call(finishPath, finish(lease.state))).status, 409);
+  const expired = await begin();
+  changes.now += 300000;
+  assert.equal((await call(finishPath, finish(expired.state))).status, 409);
+  assert.deepEqual(calls, []);
+  const { state } = await begin();
+  const attempts = await Promise.all([call(finishPath, finish(state)), call(finishPath, finish(state))]);
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409]);
+  assert.equal(calls.filter(k => k === 'access_token').length, 1);
+});
+
+test('signup gates, distinct owner acknowledgement, history permission and active sender conflicts fail closed', async () => {
+  const { call, env, calls, begin } = fixture();
+  assert.equal((await call(beginPath, { ...start, acknowledged: false })).status, 400);
+  assert.equal((await call(beginPath, { ...start, mode: 'new', history: true })).status, 400);
+  env.STUDIO_META_HISTORY_ENABLED = 'false';
+  assert.equal((await call(beginPath, { ...start, history: true })).status, 400);
+  env.STUDIO_META_GRAPH_ENABLED = 'false';
+  assert.equal((await call('/connection')).body.canConnect, false);
+  assert.equal((await call(beginPath, start)).status, 503);
+  env.STUDIO_META_GRAPH_ENABLED = 'true';
+  env.SAAS_STUDIO_CHANNELS = '{';
+  assert.equal((await call(beginPath, start)).status, 503);
+  env.SAAS_STUDIO_CHANNELS = JSON.stringify({ [b._id]: { whatsapp: assets } });
+  const { state } = await begin();
+  assert.equal((await call(finishPath, finish(state))).status, 409);
+  assert.ok(!calls.includes('subscribed_apps'));
+});
+
+test('encrypted per-studio grant, unique global reservation, key rollover and local disconnect', async () => {
+  const { connect, stores, begin, calls, call, env, post } = fixture();
+  await connect();
+  const route = stores.platform.Binding[0];
+  assert.equal(route._id, a._id);
+  assert.equal(route.expiresAt, undefined);
+  assert.ok(!JSON.stringify(stores).match(/fake-token-never-disclose|synthetic-once|stateHash|sessionHash/));
+  const credentials = stores[a._id].Credential;
+  assert.equal(credentials.length, 1);
+  assert.match(credentials[0].sealed, /^v1\.first\./);
+  assert.equal(stores[b._id].Credential.length, 0);
+  const { state } = await begin(1);
+  assert.equal((await call(finishPath, finish(state), 1)).status, 409);
+  assert.equal(calls.filter(k => k === 'subscribed_apps').length, 1);
+  assert.equal(stores[b._id].Credential.length, 0);
+  assert.equal((await call('/inbox', undefined, 1)).status, 409);
+  const next = randomBytes(32).toString('base64');
+  env.STUDIO_META_KEYS = JSON.stringify({ ...JSON.parse(env.STUDIO_META_KEYS), next });
+  env.STUDIO_META_KEY_ID = 'next';
+  assert.equal((await call('/connection/rotate', {}, 2)).status, 403);
+  assert.deepEqual((await call('/connection/rotate', {})).body, { ok: true });
+  env.STUDIO_META_KEYS = JSON.stringify({ next });
+  assert.equal((await call('/connection')).body.connected, true);
+  await post(payload([message()]));
+  assert.equal((await call('/connection/disconnect', {})).body.state, 'disconnected');
+  assert.equal(stores[a._id].Credential.length, 0);
+  assert.equal(stores.platform.Binding.length, 0);
+  await post(payload([message('Late arrival', 'late')]));
+  assert.equal(stores[a._id].Message.length, 1);
+  await connect();
+  assert.deepEqual((await call('/inbox')).body.threads, []);
+});
+
+test('new-number verification and registration are separate from coexistence and history', async () => {
+  const { begin, call, changes, calls } = fixture();
+  changes.newNumber = true;
+  const lease = await begin(0, { ...start, mode: 'new' });
+  const result = await call(finishPath, finish(lease.state, { mode: 'new', phoneNumberId, portfolioId }));
+  assert.equal(result.body.state, 'active');
+  assert.deepEqual(calls.slice(-2), ['subscribed_apps', 'register']);
+  assert.ok(!calls.includes('smb_app_data'));
+});
+
+test('uncertain activation is quarantined and cannot silently rerun', async () => {
+  const { begin, call, changes, calls, stores } = fixture();
+  changes.fail = 'smb_app_data';
+  const { state } = await begin(0, { ...start, history: true });
+  assert.equal((await call(finishPath, finish(state))).status, 502);
+  assert.equal(stores.platform.Binding[0].state, 'attention');
+  assert.equal((await call(finishPath, finish(state))).status, 409);
+  assert.equal((await call('/connection')).body.canSend, false);
+  assert.equal((await call('/inbox')).status, 409);
+  assert.equal(calls.filter(k => k === 'smb_app_data').length, 1);
+  assert.ok(!calls.includes('register'));
+});
+
+test('raw bytes and exact asset routing protect the webhook, including revocation events', async () => {
+  const { call, connect, env, post, stores, changes } = fixture();
+  const challenge = '/webhook?hub.mode=subscribe&hub.challenge=199&hub.verify_token=';
+  assert.equal((await call(challenge + 'wrong', undefined, -1)).status, 403);
+  assert.equal((await call(challenge + env.STUDIO_META_VERIFY_TOKEN, undefined, -1)).body, '199');
+  assert.equal((await post(payload([message()]), 'sha256=' + hex(32))).status, 401);
+  assert.equal((await post('{')).status, 400);
+  await connect();
+  const wrongPhone = message();
+  wrongPhone.value.metadata.phone_number_id = '114441';
+  await post(payload([wrongPhone]));
+  await post(payload([message()], '123456'));
+  assert.equal(stores[a._id].Message.length, 0);
+  changes.paused = true;
+  assert.equal((await post(payload([message()]))).status, 503);
+  changes.paused = false;
+  const raw = JSON.stringify(payload([message()]), null, 2);
+  assert.equal((await post(raw)).status, 200);
+  assert.equal((await post(raw)).status, 200);
+  assert.equal(stores[a._id].Message.length, 1);
+  assert.equal(stores[b._id].Message.length, 0);
+  const revoke = { field: 'account_update', value: { event: 'PARTNER_REMOVED', waba_info: { waba_id: businessAccountId } } };
+  await post(payload([revoke], '1344321'));
+  assert.equal((await call('/connection')).body.state, 'attention');
+  assert.equal((await call('/inbox')).status, 409);
+});
+
+test('shared inbox can mark read and reply once, with send switch and STOP enforced on the server', async () => {
+  const { call, connect, calls, post, env } = fixture();
+  await connect();
+  await post(payload([message()]));
+  const inbox = (await call('/inbox', undefined, 2)).body;
+  assert.equal(inbox.studio.id, a._id);
+  assert.equal(inbox.actor.owner, false);
+  const [thread] = inbox.threads;
+  assert.equal(thread.unread, 1);
+  const path = '/threads/' + thread.id;
+  assert.equal((await call(path + '/read', {}, 2)).body.ok, true);
+  const input = { text: 'Is the venue confirmed?', requestId: hex(10), version: thread.version };
+  env.STUDIO_META_SEND_ENABLED = 'false';
+  assert.equal((await call(path + '/send', input, 2)).status, 403);
+  env.STUDIO_META_SEND_ENABLED = 'true';
+  assert.equal((await call(path + '/send', { ...input, to: '12025550123' }, 2)).status, 400);
+  assert.equal((await call(path + '/send', input, 2)).body.status, 'accepted');
+  assert.equal((await call(path + '/send', input, 2)).body.duplicate, true);
+  await post(payload([message('STOP', 'wamid.stop')]));
+  const latest = (await call('/inbox')).body.threads[0];
+  assert.equal(latest.blocked, true);
+  assert.equal((await call(path + '/send', { ...input, version: latest.version, requestId: hex(12) })).status, 409);
+  assert.equal(calls.filter(p => p === 'messages').length, 1);
+});
+
+test('disconnect after claim prevents the outbound call even with a previously valid session', async () => {
+  const { call, connect, calls, post, changes } = fixture();
+  await connect();
+  await post(payload([message()]));
+  const thread = (await call('/inbox')).body.threads[0];
+  changes.beforeEffect = () => call('/connection/disconnect', {});
+  const result = await call('/threads/' + thread.id + '/send',
+    { text: 'Synthetic', version: thread.version, requestId: hex(12) });
+  assert.equal(result.body.status, 'failed');
+  assert.ok(!calls.includes('messages'));
+});
+
+test('a browser session can complete an abbreviated coexistence callback and consume only consented history', async () => {
+  const { signupSession } = await import('../../frontend/src/utils/metaSignupSession.js');
+  const { commercialClient, connectionStatus } = await import('../../frontend/src/utils/metaCommercial.js');
+  const { call, post, calls, stores, env } = fixture();
+  const api = commercialClient({ base: 'https://studio.invalid', token: 'owner', role: 'owner' }, {
+    localStorage: { getItem: () => 'owner' },
+    fetch: async (url, init) => {
+      assert.equal(init.headers.Authorization, 'Bearer owner');
+      const path = new URL(url).pathname.replace(/^\/api\/studio-connect/, '');
+      const response = await call(path, init.body && JSON.parse(init.body));
+      return Response.json(response.body, { status: response.status });
+    },
+  });
+  const lease = await api(beginPath, { ...start, history: true });
+  const popup = {};
+  const flow = signupSession({ ...lease, popup, clock: () => clockStart, finish: data => api(finishPath, data) });
+  flow.login({ authResponse: { code: 'synthetic-once' } });
+  const result = await flow.message({ origin: 'https://www.facebook.com', source: popup, data: JSON.stringify({
+    type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING', data: { waba_id: businessAccountId },
+  }) });
+  assert.equal(connectionStatus(result).connected, true);
+  assert.equal(result.history, true);
+  assert.doesNotMatch(JSON.stringify(result), /fixture-request/);
+  assert.equal(stores.platform.Binding[0].historyRequest, 'fixture-request');
+  assert.deepEqual(calls.slice(-3), ['subscribed_apps', 'smb_app_data', 'smb_app_data']);
+  const imported = message('Older message', 'wamid.history').value.messages[0];
+  imported.timestamp = String(clockStart / 1000 - 7200);
+  const history = payload([{ field: 'history', value: { messaging_product: 'whatsapp',
+    metadata: { phone_number_id: phoneNumberId }, history: [{ threads: [{ id: imported.from, messages: [imported] }] }] } }]);
+  env.STUDIO_META_HISTORY_ENABLED = 'false';
+  await post(history);
+  assert.deepEqual((await api('/inbox')).threads, []);
+  env.STUDIO_META_HISTORY_ENABLED = 'true';
+  await post(history);
+  const [thread] = (await api('/inbox')).threads;
+  assert.equal(thread.messages[0].text, 'Older message');
+  assert.equal(thread.windowUntil, 0);
+  assert.equal(thread.unread, 0);
+});
+
+test('a missing encryption key or a tampered envelope cannot expose the inbox or issue a reply', async () => {
+  const { connect, call, env, stores, calls } = fixture();
+  await connect();
+  const stored = stores[a._id].Credential[0];
+  const original = stored.sealed;
+  stored.sealed += 'z';
+  assert.equal((await call('/connection')).body.state, 'attention');
+  assert.equal((await call('/inbox')).status, 503);
+  stored.sealed = original;
+  env.STUDIO_META_KEYS = JSON.stringify({ second: randomBytes(32).toString('base64') });
+  env.STUDIO_META_KEY_ID = 'second';
+  assert.equal((await call('/connection')).body.canSend, false);
+  assert.equal((await call('/inbox')).status, 503);
+  assert.ok(!calls.includes('messages'));
+  assert.equal((await call('/connection/disconnect', {})).body.state, 'disconnected');
+});
+
+test('an owner disconnect during subscription prevents both sync calls and any stale reactivation', async () => {
+  const { changes, begin, call, stores, calls } = fixture();
+  const { state } = await begin(0, { ...start, history: true });
+  changes.onCall = async path => {
+    if (path === 'subscribed_apps') await call('/connection/disconnect', {});
+  };
+  assert.equal((await call(finishPath, finish(state))).status, 409);
+  assert.equal(stores.platform.Binding.length, 0);
+  assert.equal(stores[a._id].Credential.length, 0);
+  assert.ok(!calls.includes('smb_app_data'));
+});
+
+test('a paused or invalidated workspace cannot receive cross-reset callbacks or reuse its route', async () => {
+  const { workspaces, stores, call, post, connect } = fixture();
+  await connect();
+  const stale = payload([message()]);
+  stale.entry[0].time -= 30;
+  await post(stale);
+  assert.deepEqual(stores[a._id].Thread, []);
+  workspaces[0].resetRevision++;
+  await post(payload([message()]));
+  assert.deepEqual(stores[a._id].Thread, []);
+  assert.equal((await call('/inbox')).status, 409);
+});
+
+test('consent can be withdrawn during send authorization and ambiguous acceptance is never retried', async () => {
+  const { connect, post, call, calls, changes } = fixture();
+  await connect();
+  await post(payload([message()]));
+  const thread = (await call('/inbox')).body.threads[0];
+  const path = '/threads/' + thread.id + '/send';
+  const input = { text: 'Test reply', version: thread.version, requestId: hex(16) };
+  changes.fail = 'messages';
+  assert.equal((await call(path, input)).body.status, 'unknown');
+  delete changes.fail;
+  assert.equal((await call(path, input)).body.duplicate, true);
+  changes.beforeEffect = () => post(payload([message('STOP', 'wamid.latest')]));
+  assert.equal((await call(path, { ...input, requestId: hex(16), version: input.version + 1 })).body.status, 'failed');
+  assert.equal(calls.filter(path => path === 'messages').length, 1);
+});

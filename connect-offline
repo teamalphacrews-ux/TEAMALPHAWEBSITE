@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+NODE="$(command -v node || true)"
+if [ -z "$NODE" ]; then NODE="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"; fi
+[ -x "$NODE" ] || exit 1
+ROOT="$(pwd -P)"
+SCRATCH="$(mktemp -d /tmp/sxconnect.XXXXXXXX)"
+SCRATCH="$(cd "$SCRATCH" && pwd -P)"
+trap 'rm -rf -- "$SCRATCH"' EXIT
+env -i HOME="$SCRATCH" TMPDIR="$SCRATCH" PATH="$(dirname "$NODE"):/bin:/usr/bin" \
+ NODE_ENV=test TZ=Asia/Kolkata STUDIO_CONNECT_SIMULATION=true \
+ "$NODE" --permission --allow-fs-read="$ROOT" --allow-fs-read="$SCRATCH" --allow-fs-write="$SCRATCH" \
+ --require "$ROOT/backend/scripts/connectOffline.cjs" "$@"

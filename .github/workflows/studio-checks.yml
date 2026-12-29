@@ -57,6 +57,7 @@ jobs:
           docker cp studio-test-db:/usr/bin/mongod "$RUNNER_TEMP/mongod"
           "$RUNNER_TEMP/mongod" --version
       - name: Run all backend tests including replica checks
+        shell: bash
         env:
           NODE_ENV: test
           STUDIO_AUDIT_MONGO_PORT: '27017'
@@ -64,8 +65,21 @@ jobs:
         run: |
           set -euo pipefail
           export STUDIO_AUDIT_MONGOD="$RUNNER_TEMP/mongod"
-          node --test --test-concurrency=3 --test-reporter=tap tests/*.test.js integration/*.test.js | tee "$RUNNER_TEMP/studio-tests.tap"
+          # Keep the offline preload and the owned replica in separate processes.
+          regular=()
+          offline=()
+          for suite in tests/*.test.js; do
+            case "$suite" in
+              tests/metaReplica.test.js|tests/metaReplicaWorkflow.test.js) continue ;;
+              tests/connect*.test.js|tests/meta*.test.js) offline+=("backend/$suite") ;;
+              *) regular+=("$suite") ;;
+            esac
+          done
+          node --test --test-concurrency=3 --test-reporter=tap "${regular[@]}" integration/*.test.js | tee "$RUNNER_TEMP/studio-tests.tap"
           grep -qx '# skipped 0' "$RUNNER_TEMP/studio-tests.tap"
+          ../connect-offline --test --test-isolation=none --test-reporter=tap "${offline[@]}" | tee "$RUNNER_TEMP/connect-tests.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/connect-tests.tap"
+          ../connect-replica-check "$STUDIO_AUDIT_MONGOD"
       - name: Remove disposable replica and its volumes
         if: always()
         run: docker rm -fv studio-test-db

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { ArrowLeft, ArrowUpRight, Check, CheckCheck, ChevronLeft, Copy, FileText, Link2, LockKeyhole, MessageCircle, Plus, RefreshCw, Search, Send, ShieldCheck } from 'lucide-react';
@@ -14,7 +14,14 @@ import { useWorkspaceModuleSearch } from '../components/common/WorkspaceModuleSe
 import WhatsAppAutomation from '../components/studio/WhatsAppAutomation';
 import WhatsAppWebHandoff from '../components/integrations/WhatsAppWebHandoff';
 import WabbWorkspace from './WabbWorkspace';
+import { localMetaInbox } from '../../utils/metaInbox';
+import { metaAccess } from '../../utils/metaCommercial';
 import './whatsappInbox.css';
+
+const MetaInbox = import.meta.env.DEV && import.meta.env.VITE_META_CONNECT_SIMULATION === 'true'
+  ? lazy(() => import('./MetaInbox')) : null;
+const MetaCommercial = import.meta.env.DEV && import.meta.env.VITE_STUDIO_META_CONNECT === 'true' && import.meta.env.VITE_META_CONNECT_SIMULATION !== 'true'
+  ? lazy(() => import('../components/integrations/MetaCommercial')) : null;
 
 const base = '/api/integrations/whatsapp';
 const request = async (method, path, data, options = {}) => (await axios({ method, url: API + base + path, data, timeout: 90000, headers: { Authorization: 'Bearer ' + localStorage.getItem('token') }, ...options })).data;
@@ -29,11 +36,18 @@ const sourceName = type => type === 'contact' ? 'client contact' : 'enquiry';
 const safeWebhook = value => { try { const u = new URL(value); return !u.username && !u.password && !u.search && !u.hash && u.pathname === base + '/webhook' && ['https:', 'http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
 
 export default function WhatsAppInbox() {
-  const { user } = useAuth();
+  const { user, token, loading, sessionError } = useAuth();
+  const access = metaAccess(user);
+  if (MetaInbox && localMetaInbox && user?.workspace && !user.isPreview) {
+    return <MetaInbox key={JSON.stringify([user.workspace.id, user._id || user.id])} standalone={false} initialSetup={window.location.hash === '#connection'} />;
+  }
   if (IS_COMMERCIAL_DEPLOYMENT || user?.workspace) return <div className="studio-whatsapp-page">
     <WorkspaceHeader title="WhatsApp" description="Manage client updates and open your chats.">
       <Link className="studio-button" to="/admin/integrations"><ArrowLeft size={15} aria-hidden="true" />Integrations</Link>
     </WorkspaceHeader>
+    {MetaCommercial && access && token && !loading && !sessionError && <MetaCommercial
+      key={JSON.stringify([user.workspace.id || user.workspace._id, user._id || user.id, access])}
+      user={user} token={token} role={access} base={API} initialSetup={window.location.hash === '#connection'} />}
     {(user?.workspaceRole || user?.workspace?.role) === 'owner' && !user?.isPreview && <WhatsAppAutomation />}
     <WhatsAppWebHandoff webOnly />
   </div>;

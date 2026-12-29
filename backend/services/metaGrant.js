@@ -1,0 +1,223 @@
+'use strict';
+
+const { createCipheriv, createDecipheriv, createSecretKey, randomBytes, randomInt } = require('node:crypto');
+const { createGraphAdapter } = require('./metaConnect');
+const { createMetaTestGuard } = require('./metaTestGuard');
+const { sandbox } = require('../saas/metaRegistry');
+
+const VERSION = 'v1';
+const KEY_ID = /^[a-zA-Z0-9_-]{1,40}$/;
+const META_ID = /^\d{5,30}$/;
+const matches = (re, value) => typeof value === 'string' && re.test(value);
+const failure = (code, message, status = 503) => Object.assign(new Error(message), { code, status, ambiguous: false });
+const configError = () => failure('META_CONFIGURATION', 'WhatsApp setup is unavailable. Check server configuration.');
+const credentialError = () => failure('META_CREDENTIALS', 'WhatsApp credentials could not be verified.');
+const inputError = () => failure('META_INPUT', 'Check the selected WhatsApp connection.');
+
+function readKeys(env) {
+  const active = env.STUDIO_META_KEY_ID;
+  try {
+    const parsed = JSON.parse(env.STUDIO_META_KEYS);
+    if (!matches(KEY_ID, active) || !parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw configError();
+    const keys = new Map();
+    for (const [id, value] of Object.entries(parsed)) {
+      if (!matches(KEY_ID, id) || !matches(/^[A-Za-z0-9+/]{43}=$/, value)) throw configError();
+      const raw = Buffer.from(value, 'base64');
+      if (raw.length !== 32 || raw.toString('base64') !== value) throw configError();
+      keys.set(id, createSecretKey(raw));
+      raw.fill(0);
+    }
+    if (!keys.has(active)) throw configError();
+    return { active, keys };
+  } catch {
+    // JSON parser errors can quote the supplied key material.
+    throw configError();
+  }
+}
+
+function validateIdentity({ studioId, generation, mode }, test = false) {
+  if (!matches(/^[a-f0-9]{24}$/, studioId) || !matches(/^[a-f0-9]{32}$/, generation) ||
+      (test ? mode !== 'test' : !['new', 'coexistence'].includes(mode))) throw inputError();
+}
+
+// No shared key with the calendar, other integrations or the signing secret.
+// A valid envelope cannot be reassigned to a different studio, sender, app
+// or connection generation, even when reconnecting the same phone number.
+function createVault(env, appId, test) {
+  const { active, keys } = readKeys(env);
+  function binding(keyId, identity) {
+    validateIdentity(identity, test);
+    const { studioId, generation, mode, portfolioId, businessAccountId, phoneNumberId } = identity;
+    if (![portfolioId, businessAccountId, phoneNumberId].every(value => matches(META_ID, value))) throw credentialError();
+    return Buffer.from(JSON.stringify(['StudioXOS/WhatsApp', VERSION, keyId, appId, studioId,
+      generation, mode, portfolioId, businessAccountId, phoneNumberId,
+      ...(test ? [env.STUDIO_META_SANDBOX_ID, env.STUDIO_META_TEST_RECIPIENT] : [])]));
+  }
+
+  function seal(identity, grant) {
+    try {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', keys.get(active), iv, { authTagLength: 16 });
+      cipher.setAAD(binding(active, identity));
+      const data = Buffer.concat([cipher.update(JSON.stringify(grant), 'utf8'), cipher.final()]);
+      return [VERSION, active, iv.toString('base64url'), cipher.getAuthTag().toString('base64url'),
+        data.toString('base64url')].join('.');
+    } catch {
+      throw credentialError();
+    }
+  }
+
+  function unseal(identity) {
+    try {
+      const { sealed } = identity;
+      if (typeof sealed !== 'string' || sealed.length > 32768) throw credentialError();
+      const [version, id, ...parts] = sealed.split('.');
+      if (version !== VERSION || !keys.has(id) || parts.length !== 3) throw credentialError();
+      const [iv, tag, data] = parts.map(part => {
+        const bytes = Buffer.from(part, 'base64url');
+        if (!bytes.length || bytes.toString('base64url') !== part) throw credentialError();
+        return bytes;
+      });
+      if (iv.length !== 12 || tag.length !== 16) throw credentialError();
+      const decipher = createDecipheriv('aes-256-gcm', keys.get(id), iv, { authTagLength: 16 });
+      decipher.setAAD(binding(id, identity));
+      decipher.setAuthTag(tag);
+      const plaintext = Buffer.concat([decipher.update(data), decipher.final()]);
+      try {
+        return JSON.parse(plaintext.toString('utf8'));
+      } finally {
+        plaintext.fill(0);
+      }
+    } catch {
+      // Treat an unknown key, wrong binding and invalid authentication tag alike.
+      throw credentialError();
+    }
+  }
+  return { seal, unseal };
+}
+
+function developmentTransport(env, guard) {
+  function permitted() {
+    if (env.NODE_ENV !== 'development' || env.STUDIO_META_GRAPH_ENABLED !== 'true' ||
+        env.STUDIO_CONNECT_SIMULATION === 'true' || globalThis[Symbol.for('sx.connect.fixture')] ||
+        typeof globalThis.fetch !== 'function') throw configError();
+  }
+  permitted();
+  return (url, init) => {
+    permitted();
+    guard.request(url, init);
+    return globalThis.fetch(url, init);
+  };
+}
+
+function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
+  const appId = env.STUDIO_META_APP_ID;
+  const appSecret = env.STUDIO_META_APP_SECRET;
+  if (!matches(META_ID, appId) || !matches(/^[\x21-\x7e]{1,512}$/, appSecret)) throw configError();
+  const test = env.STUDIO_META_TEST_RUN === 'true';
+  const vault = createVault(env, appId, test);
+  const direct = transport == null || transport === globalThis.fetch;
+  const guard = direct || test ? createMetaTestGuard(env) : null;
+  const wire = direct ? developmentTransport(env, guard) : transport;
+  const marker = env.STUDIO_META_SANDBOX_ID, uri = env.MONGO_URI;
+  function requireTestRun() {
+    if (!test || env.STUDIO_META_TEST_RUN !== 'true' || !sandbox(env) ||
+        env.STUDIO_META_GRAPH_ENABLED !== 'true' || env.STUDIO_META_APP_ID !== appId ||
+        env.STUDIO_META_APP_SECRET !== appSecret || env.STUDIO_META_SANDBOX_ID !== marker ||
+        env.MONGO_URI !== uri || [env.STUDIO_META_SIGNUP_ENABLED, env.STUDIO_META_HISTORY_ENABLED,
+          env.STUDIO_META_COEXISTENCE_ENABLED].some(flag => flag !== undefined && flag !== 'false')) throw configError();
+  }
+  // The same pins apply to offline fakes and direct Graph calls. A test
+  // grant is sandbox-specific and cannot authorize any onboarding effects.
+  const graph = createGraphAdapter({ appId, appSecret, clock, transport: test ? (url, init) => {
+    requireTestRun();
+    if (!direct) guard.request(url, init); // developmentTransport already checks direct calls
+    return wire(url, init);
+  } : wire });
+
+  function assertCurrent(grant) {
+    if (grant.expiresAt != null && grant.expiresAt <= clock()) {
+      throw failure('META_REVOKED', 'Meta access expired. Reconnect this studio.', 403);
+    }
+  }
+  function current(connection) {
+    if (test) {
+      requireTestRun();
+      if (connection?.mode !== 'test' || connection.history !== false) throw inputError();
+    }
+    guard?.assets(connection);
+    const grant = vault.unseal(connection);
+    assertCurrent(grant);
+    return grant;
+  }
+
+  // The caller must persist a unique reservation for the verified assets
+  // before activation. The plaintext grant never crosses this provider API.
+  return {
+    // Local runner only. No route accepts a token or a client-selected
+    // sender. The runner separately verifies the actual replica and marker.
+    async verifyTestSender(input) {
+      requireTestRun();
+      if (!input || Object.keys(input).some(key => !['studioId', 'generation', 'token'].includes(key))) throw inputError();
+      const { studioId, generation, token } = input;
+      const identity = { studioId, generation, mode: 'test' };
+      validateIdentity(identity, true);
+      const pins = { portfolioId: env.STUDIO_META_TEST_PORTFOLIO_ID,
+        businessAccountId: env.STUDIO_META_TEST_WABA_ID, phoneNumberId: env.STUDIO_META_TEST_PHONE_NUMBER_ID };
+      guard.assets({ ...identity, ...pins });
+      return graph.verifyTestSender({ ...pins, token }, (assets, verified, expiresAt, started) => {
+        requireTestRun();
+        guard.assets({ ...identity, ...assets });
+        return { ...assets, sealed: vault.seal({ ...identity, ...assets }, { token: verified, expiresAt, started }) };
+      });
+    },
+
+    async verify({ studioId, generation, mode, code, portfolioId, businessAccountId, phoneNumberId }) {
+      if (test) throw configError();
+      const identity = { studioId, generation, mode };
+      validateIdentity(identity);
+      const expectedPortfolio = guard?.signup({ ...identity, portfolioId, businessAccountId, phoneNumberId }) ?? portfolioId;
+      return graph.exchange({ mode, code, portfolioId: expectedPortfolio, businessAccountId, phoneNumberId },
+        (assets, token, expiresAt, started) => {
+          guard?.assets({ ...identity, ...assets });
+          const grant = { token, expiresAt, started };
+          if (mode === 'new') grant.registrationPin = String(randomInt(100000, 1000000));
+          return { ...assets, sealed: vault.seal({ ...identity, ...assets }, grant) };
+        });
+    },
+
+    check(connection) {
+      current(connection);
+      return true;
+    },
+
+    async activate(connection, beforeEffect) {
+      if (test) throw configError();
+      const grant = current(connection);
+      const { token, started, registrationPin } = grant;
+      const { mode, history, businessAccountId, phoneNumberId } = connection;
+      const requests = await graph.activate({ mode, history, businessAccountId, phoneNumberId,
+        registrationPin, started }, token, async () => {
+        if (beforeEffect) await beforeEffect();
+        guard?.assets(connection);
+        assertCurrent(grant);
+      });
+      return { requests };
+    },
+
+    async send(connection, input) {
+      if (test && env.STUDIO_META_SEND_ENABLED !== 'true') throw configError();
+      const { token } = current(connection);
+      const { phoneNumberId } = connection;
+      if (input?.phoneNumberId != null && input.phoneNumberId !== phoneNumberId) throw inputError();
+      guard?.destination(input?.to);
+      return graph.send({ ...input, phoneNumberId }, token);
+    },
+
+    rotate(connection) {
+      return vault.seal(connection, test ? current(connection) : vault.unseal(connection));
+    },
+  };
+}
+
+module.exports = { createMetaGrant };

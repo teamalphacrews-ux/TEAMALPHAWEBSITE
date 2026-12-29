@@ -118,6 +118,7 @@ async function deleteTenantIdentity(workspace, member, session) {
   if (owner) {
     await CalendarBinding.deleteMany({ workspaceId: workspace._id }, { session });
     await require('./models').MuseGrant.deleteOne({ _id: workspace._id }, { session });
+    await require('./metaRegistry').forgetSandboxRoute(workspace._id, session);
   }
 }
 

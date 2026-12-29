@@ -1,0 +1,204 @@
+'use strict';
+
+const express = require('express');
+const { timingSafeEqual, createHmac } = require('node:crypto');
+const { currentWorkspace, runInWorkspace } = require('../saas/tenantContext');
+const { readToken, resolveSession } = require('../saas/access');
+const { accessStatus } = require('../saas/plans');
+const { hasModule } = require('../utils/moduleAccess');
+const { createOnboarding, allowed, conflict, sender, webhookReady, id, exact, digest, fail } =
+  require('../services/metaOnboarding');
+
+const errors = {
+  META_ACCESS: [403, 'This action requires studio access.'],
+  META_INPUT: [400, 'Check the WhatsApp setup details and try again.'],
+  META_CONFLICT: [409, 'The connection changed or the assets are already assigned. Refresh the connection.'],
+  META_OWNERSHIP: [409, 'Meta could not confirm these assets belong to the selected business.'],
+  META_INELIGIBLE: [409, 'This number is ineligible. Keep its current registration.'],
+  META_RESTRICTED: [409, 'Review the business account in WhatsApp Manager.'],
+  META_REVOKED: [403, 'Meta access expired or was revoked. The owner must reconnect.'],
+  META_CONFIGURATION: [503, 'WhatsApp signup is unavailable for this studio.'],
+  META_THROTTLED: [429, 'Meta temporarily limited this request. Check connection status before retrying.'],
+  META_UNAVAILABLE: [502, 'Meta could not confirm the request. Refresh the connection before trying again.'],
+  META_INBOX_INPUT: [400, 'Check the conversation and message.'],
+  META_INBOX_SCOPE: [403, 'A verified studio sender is required.'],
+  META_INBOX_MISSING: [404, 'Conversation unavailable.'],
+  META_INBOX_CONFLICT: [409, 'Refresh the conversation before replying.'],
+  META_INBOX_POLICY: [409, 'Check the client’s opt-out, identity and reply window.'],
+};
+function reject(res, error) {
+  // Database errors can contain indexed values. Provider errors can include
+  // credentials, exchange codes or query strings. Return fixed messages only.
+  const key = error?.code === 11000 ? 'META_CONFLICT' : error?.code;
+  const [status, message] = Object.hasOwn(errors, key) ? errors[key] :
+    [503, 'Studio WhatsApp is unavailable. Refresh its status before trying again.'];
+  return res.status(status).json({ message });
+}
+function identify(session, user, token, sessionId) {
+  const workspace = currentWorkspace(), membership = session?.membership;
+  const studioId = workspace?._id;
+  if (!studioId || !sessionId || !token || !membership || !user ||
+      String(session.workspace?._id) !== studioId || String(membership.workspaceId) !== studioId ||
+      session.workspace.state !== 'active' || session.workspace.setupStep != null ||
+      (session.workspace.resetRevision ?? 0) !== (workspace.resetRevision ?? 0) ||
+      session.account?.state !== 'active' || String(session.account._id) !== String(membership.accountId) ||
+      membership.state !== 'active' || !['owner', 'admin'].includes(membership.role) ||
+      String(membership.localUserId) !== user.id || !hasModule(user, 'whatsapp')) fail('META_ACCESS');
+  const owner = membership.role === 'owner' && user.studioOwner === true &&
+    String(session.workspace.ownerAccountId) === String(session.account._id);
+  if (membership.role === 'owner' && !owner) fail('META_ACCESS');
+  return {
+    id: user.id, studioId, owner, name: session.account.firstName, studioName: workspace.name,
+    write: !session.account.frozen && ['trialing', 'active'].includes(accessStatus(session.workspace)),
+    sessionHash: digest(JSON.stringify([studioId, String(session.account._id), user.id, sessionId, token])),
+  };
+}
+
+async function revalidate(req, actor) {
+  const token = readToken(req);
+  const session = await resolveSession(token);
+  const user = await require('../models/User').findById(actor.id).select('role studioOwner moduleAccess accountDisabled +sessionVersion');
+  if (!session || !user || user.role !== 'admin' || user.accountDisabled) fail('META_ACCESS');
+  const verified = await require('../services/studioSecurity').createSessionVerifier()({
+    token, decoded: session.decoded, user, userAgent: req.headers['user-agent'], touch: false,
+  });
+  const current = identify(session, user, token, String(verified._id));
+  if (!current.write || current.sessionHash !== actor.sessionHash || actor.owner !== current.owner) fail('META_ACCESS');
+}
+
+function managementRouter({ env, auth, registry, inbox, onboarding, gate, recheck }) {
+  const router = express.Router();
+  router.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    if (!req.saas || !allowed(env, currentWorkspace()?._id)) return res.status(404).end();
+    next();
+  }, auth, require('../middleware/requireAdmin'));
+  const route = handler => async (req, res) => {
+    try {
+      const actor = identify(req.saas, req.user, readToken(req), req.sessionId);
+      actor.recheck = () => recheck(req, actor);
+      if (req.method === 'POST' && (!actor.write || !req.is('application/json'))) fail('META_ACCESS');
+      if (req.path !== '/inbox' && Object.keys(req.query).length) fail('META_INPUT');
+      const result = await gate.withShared(async () => {
+        await registry.ready();
+        return handler(actor, req);
+      }, { integrations: true, rejectPaused: true });
+      return res.json(result);
+    } catch (error) { return reject(res, error); }
+  };
+  router.get('/connection', route(actor => onboarding.status(actor)));
+  for (const action of ['begin', 'finish', 'cancel', 'disconnect', 'rotate']) {
+    router.post('/connection/' + action, route((actor, req) => onboarding[action](actor, req.body)));
+  }
+  router.get('/inbox', route(async (actor, req) => {
+    exact(req.query, ['cursor']);
+    const binding = await onboarding.active(actor.studioId);
+    const page = await inbox.list(binding, { cursor: req.query.cursor });
+    return { simulation: false, studio: { id: actor.studioId, name: actor.studioName },
+      actor: { id: actor.id, owner: actor.owner, name: actor.name }, threads: page.threads, nextCursor: page.nextCursor };
+  }));
+  router.post('/threads/:id/read', route(async (actor, req) => {
+    exact(req.body, []);
+    return inbox.markRead(await onboarding.active(actor.studioId), req.params.id);
+  }));
+  router.post('/threads/:id/send', route((actor, req) => onboarding.send(actor, req.params.id, req.body)));
+  return router;
+}
+
+const revokeEvents = new Set(['ACCOUNT_DELETED', 'ACCOUNT_RESTRICTION', 'DISABLED_UPDATE',
+  'PARTNER_REMOVED', 'PARTNER_APP_UNINSTALLED']);
+const fields = new Set(['messages', 'smb_message_echoes', 'smb_app_state_sync', 'history']);
+function changes(payload, appId) {
+  if (payload?.object !== 'whatsapp_business_account' || !Array.isArray(payload.entry) ||
+      payload.entry.length > 1000) fail('META_INPUT');
+  const rows = [];
+  let count = 0;
+  for (const entry of payload.entry) {
+    if (!id(entry?.id) || !Array.isArray(entry.changes)) fail('META_INPUT');
+    for (const change of entry.changes) {
+      if (++count > 1000 || typeof change?.field !== 'string' || !change.value ||
+          typeof change.value !== 'object' || Array.isArray(change.value)) fail('META_INPUT');
+      const { field, value } = change;
+      if (field === 'account_update' && revokeEvents.has(value.event)) {
+        const info = value.waba_info;
+        if ((info?.partner_app_id && info.partner_app_id !== appId) ||
+            (info?.waba_id && !id(info.waba_id))) continue;
+        // Partner events can be addressed to the partner's own WABA. In
+        // that case waba_info identifies the affected customer's account.
+        const business = value.event.startsWith('PARTNER_') && info?.waba_id || entry.id;
+        rows.push({ business, revoke: true, portfolio: info?.owner_business_id, at: entry.time });
+      } else if (fields.has(field) && value.messaging_product === 'whatsapp' && id(value.metadata?.phone_number_id)) {
+        rows.push({ business: entry.id, phone: value.metadata.phone_number_id, change, at: entry.time });
+      }
+    }
+  }
+  return rows.sort((a, b) => Number(!!b.revoke) - Number(!!a.revoke));
+}
+
+function webhookRouter({ env, registry, inbox, gate, workspaceFor }) {
+  const router = express.Router();
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    if (!webhookReady(env)) return res.status(503).end();
+    next();
+  });
+  router.get('/', (req, res) => {
+    const { 'hub.mode': mode, 'hub.verify_token': token, 'hub.challenge': challenge } = req.query;
+    if (mode !== 'subscribe' || typeof token !== 'string' || typeof challenge !== 'string' ||
+        !/^\d{1,200}$/.test(challenge) ||
+        !timingSafeEqual(Buffer.from(digest(token)), Buffer.from(digest(env.STUDIO_META_VERIFY_TOKEN))))
+      return res.status(403).end();
+    res.type('text/plain').send(challenge);
+  });
+  async function deliver(row) {
+    const match = await registry.lookup(row.business, row.phone);
+    if (!match || !allowed(env, match._id) || conflict(env, match._id, match) ||
+        (row.portfolio && row.portfolio !== match.portfolioId)) return;
+    const workspace = await workspaceFor(match._id);
+    if (!workspace || String(workspace._id) !== match._id || !['active', 'suspended'].includes(workspace.state) ||
+        String(workspace.ownerAccountId) !== match.ownerId || (workspace.resetRevision ?? 0) !== match.resetRevision) return;
+    await runInWorkspace(workspace, () => gate.withShared(async () => {
+      const current = await registry.get(match._id);
+      if (!current || current.generation !== match.generation || !['active', 'activating'].includes(current.state)) return;
+      if (Number.isSafeInteger(row.at) && row.at * 1000 + 999 < current.connectedAt) return;
+      if (row.revoke) return registry.attention(match._id, match.generation);
+      // History can arrive while activation is still awaiting Graph. Accept
+      // only the exact reserved assets and the server-recorded consent.
+      const binding = sender(current);
+      binding.history = binding.history && env.STUDIO_META_HISTORY_ENABLED === 'true';
+      await inbox.receive(binding, row.change);
+    }, { integrations: true, rejectPaused: true }));
+  }
+  router.post('/', express.raw({ type: 'application/json', limit: '3mb', inflate: false }), async (req, res) => {
+    if (!req.is('application/json') || !Buffer.isBuffer(req.body)) return res.status(415).end();
+    const signature = req.get('x-hub-signature-256');
+    const mac = createHmac('sha256', env.STUDIO_META_APP_SECRET).update(req.body).digest();
+    if (!/^sha256=[a-fA-F0-9]{64}$/.test(signature || '') ||
+        !timingSafeEqual(mac, Buffer.from(signature.slice(7), 'hex'))) return res.status(401).end();
+    let batch;
+    try { batch = changes(JSON.parse(req.body.toString('utf8')), env.STUDIO_META_APP_ID); }
+    catch { return res.status(400).end(); }
+    try { await registry.ready(); } catch { return res.status(503).end(); }
+    let retry = false;
+    for (const row of batch) {
+      try { await deliver(row); } catch { retry = true; }
+    }
+    return res.status(retry ? 503 : 200).end();
+  });
+  router.use((error, _req, res, _next) => res.status([413, 415].includes(error.status) ? error.status : 400).end());
+  return router;
+}
+
+function createMetaBusiness({ env = process.env, registry = require('../saas/metaRegistry').createMetaRegistry({ env }),
+  inbox = require('../services/metaInbox').createMetaInbox(), gate = require('../services/studioArchiveGate'),
+  auth = require('../middleware/auth'), recheck = revalidate, clock = Date.now, transport,
+  workspaceFor = id => require('../saas/models').Workspace.findById(id)
+    .select('name databaseName state resetRevision ownerAccountId').lean() } = {}) {
+  const onboarding = createOnboarding({ registry, inbox, env, clock, transport });
+  return {
+    management: managementRouter({ env, auth, registry, inbox, onboarding, gate, recheck }),
+    webhook: webhookRouter({ env, registry, inbox, gate, workspaceFor }),
+  };
+}
+
+module.exports = { createMetaBusiness };

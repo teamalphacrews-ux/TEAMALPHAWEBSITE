@@ -1,0 +1,49 @@
+#!/bin/sh
+# Run only the three Mongo integration tests. A skipped test is not a pass.
+# Accept an installed, trusted mongod executable, never a database URL.
+set -eu
+cd "$(dirname "$0")"
+NODE="$(command -v node || true)"
+if [ -z "$NODE" ]; then NODE="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"; fi
+[ -x "$NODE" ] || { echo "Node 24 is required." >&2; exit 1; }
+[ "$#" -le 1 ] || { echo "Use ./connect-replica-check [absolute-path-to-mongod]" >&2; exit 1; }
+MONGOD="$(command -v mongod || true)"
+if [ "$#" = 1 ]; then MONGOD="$1"; fi
+SCRATCH="$(mktemp -d /tmp/sx-meta-replica.XXXXXXXX)"
+trap 'rm -rf -- "$SCRATCH"' EXIT
+clean_node() {
+  env -i HOME="$SCRATCH" TMPDIR="$SCRATCH" PATH="$(dirname "$NODE"):/usr/bin:/bin" \
+    NODE_ENV=test STUDIO_META_TEST_REPLICA=true STUDIO_AUDIT_MONGOD="$MONGOD" \
+    "$NODE" "$@"
+}
+# Do both preflight checks before executing any supplied Mongo binary.
+clean_node - <<'CHECK'
+const { isAbsolute } = require('node:path');
+const { accessSync, constants, statSync } = require('node:fs');
+const executable = process.env.STUDIO_AUDIT_MONGOD;
+try {
+  if (!isAbsolute(executable) || !statSync(executable).isFile()) throw new Error();
+  accessSync(executable, constants.X_OK);
+} catch {
+  console.error('BLOCKED: trusted local mongod executable required.');
+  process.exitCode = 1;
+}
+const probe = require('node:net').createServer();
+probe.once('error', err => {
+  console.error('BLOCKED: disposable loopback listener unavailable (' + err.code + ').');
+  process.exitCode = 1;
+});
+probe.listen(0, '127.0.0.1', () => probe.close());
+CHECK
+if [ "$(uname -s)" = Darwin ]; then
+  /usr/bin/codesign --verify --strict "$MONGOD" || { echo "MongoDB signature check failed." >&2; exit 1; }
+fi
+if ! clean_node --test --test-concurrency=1 --test-reporter=tap \
+  backend/tests/metaReplica.test.js backend/tests/metaReplicaWorkflow.test.js >"$SCRATCH/test.tap" 2>&1; then
+  cat "$SCRATCH/test.tap"
+  exit 1
+fi
+cat "$SCRATCH/test.tap"
+grep -qx '# pass 3' "$SCRATCH/test.tap"
+grep -qx '# skipped 0' "$SCRATCH/test.tap"
+grep -qx '# fail 0' "$SCRATCH/test.tap"

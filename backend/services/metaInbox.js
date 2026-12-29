@@ -1,0 +1,267 @@
+'use strict';
+
+const { createHash } = require('node:crypto');
+const { currentWorkspace } = require('../saas/tenantContext');
+const { metaInboxModels } = require('../models/MetaInbox');
+const { DAY, delivery, events, providerId } = require('./metaInboxEvents');
+
+const hash = (...parts) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+const key = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+const graphId = value => typeof value === 'string' && /^\d{5,30}$/.test(value);
+const fail = (status, code, message) => {
+  throw Object.assign(new Error(message), { status, code: 'META_INBOX_' + code, ambiguous: false });
+};
+const denied = () => fail(403, 'SCOPE', 'A verified studio sender is required.');
+const invalid = () => fail(400, 'INPUT', 'Check your message and conversation.');
+const missing = () => fail(404, 'MISSING', 'Conversation unavailable.');
+const conflict = () => fail(409, 'CONFLICT', 'The conversation changed. Refresh before sending.');
+const one = (Model, filter, session) => Model.findOne(filter, null, { session }).lean();
+const save = (Model, row, session) =>
+  Model.replaceOne({ _id: row._id }, row, { upsert: true, runValidators: true, session });
+const nextStatus = (old, incoming) => delivery.indexOf(incoming) > delivery.indexOf(old) ? incoming : old;
+const matches = (event, target) => (!event.participant || event.participant === target.participant) &&
+  (!event.phone || event.phone === target.phone || (!target.phone && event.participant === target.participant));
+const visibleStatus = (row, now) =>
+  row.status === 'sending' && row.at + 120000 <= now ? 'unknown' : row.status;
+
+// A transaction may race another first insert of the same deterministic key.
+// Run the DB work again against the winning row. No Graph call is ever inside.
+async function transaction(db, fn) {
+  const options = { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } };
+  try { return await db.transaction(fn, options); }
+  catch (error) {
+    if (error?.code !== 11000) throw error;
+    return db.transaction(fn, options);
+  }
+}
+
+function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) {
+  const { Thread, Message, Suppression, OptOut = require('../models/WhatsAppOptOut') } = models;
+
+  function workspace() {
+    const studio = currentWorkspace();
+    if (!studio || Thread.db.name !== studio.databaseName ||
+        Message.db !== Thread.db || Suppression.db !== Thread.db || OptOut.db !== Thread.db) denied();
+    return studio;
+  }
+
+  function scopeOf(binding) {
+    if (binding?.studioId !== workspace()._id ||
+        ![binding.phoneNumberId, binding.businessAccountId, binding.portfolioId].every(graphId) ||
+        !Number.isSafeInteger(binding.connectedAt) || binding.connectedAt <= 0 ||
+        typeof binding.generation !== 'string' || !/^[a-f0-9]{32}$/.test(binding.generation)) denied();
+    return hash(binding.studioId, binding.portfolioId, binding.businessAccountId, binding.phoneNumberId, binding.generation);
+  }
+
+  async function ready() {
+    workspace();
+    for (const Model of [Thread, Message, Suppression]) {
+      await Model.createCollection();
+      await Model.createIndexes();
+    }
+  }
+
+  // Phone opt-outs apply to the studio. A BSUID is scoped to its portfolio.
+  const suppressionKeys = (binding, thread) => [...new Set([thread.participant, thread.phone].filter(Boolean))]
+    .map(id => hash(binding.studioId, id === thread.phone ? 'phone' : binding.portfolioId, id));
+
+  async function suppressed(binding, thread, session) {
+    // Match clientDispatch.keyFor without touching legacy dispatches or
+    // initializing the legacy sending service. Read only, never write here.
+    if (thread.phone) {
+      const _id = createHash('sha256').update(binding.studioId + ':' + thread.phone).digest('hex');
+      if (await one(OptOut, { _id }, session)) return true;
+    }
+    return !!await one(Suppression, { _id: { $in: suppressionKeys(binding, thread) } }, session);
+  }
+
+  async function status(scope, id, event, now, session) {
+    const row = await one(Message, { _id: id, scope }, session);
+    const target = { participant: event.recipient, phone: event.phone };
+    if (row?.threadId && (row.direction !== 'out' || !matches(target, row))) return;
+    if (row && nextStatus(row.status, event.status) === row.status) return;
+    // Early delivery receipts cannot create a conversation or expose a client.
+    const pending = { _id: id, scope, ...target, expiresAt: new Date(now + 7 * DAY) };
+    await save(Message, { ...(row?.threadId ? row : pending), status: event.status }, session);
+  }
+
+  async function project(binding, scope, event, now, session) {
+    const id = hash(scope, 'provider', event.providerId);
+    if (event.type === 'status') return status(scope, id, event, now, session);
+    const threadId = hash(scope, 'thread', event.participant);
+    const thread = await one(Thread, { _id: threadId, scope }, session) ||
+      { _id: threadId, scope, participant: event.participant, version: 0, unread: 0, windowUntil: 0 };
+    if (event.type === 'contact') {
+      if (thread.contactAt > event.at || (thread.contactAt === event.at && thread.contactRemoved)) return;
+      return save(Thread, { ...thread, contactAt: event.at, contactRemoved: event.removed, contactName: event.name }, session);
+    }
+    const prior = await one(Message, { _id: id, scope }, session);
+    if (prior?.threadId) return; // atomic with all thread effects below
+    if (event.phone) {
+      if (thread.phone && thread.phone !== event.phone) thread.identityReview = true;
+      thread.phone = event.phone;
+      const aliases = { scope, phone: event.phone, _id: { $ne: threadId } };
+      if (await one(Thread, aliases, session)) {
+        thread.identityReview = true;
+        await Thread.updateMany(aliases, {
+          $set: { identityReview: true }, $inc: { version: 1 },
+        }, { session });
+      }
+    }
+    if (event.name && !thread.name) thread.name = event.name;
+    thread.lastAt = Math.max(thread.lastAt || 0, event.at);
+    thread.version++;
+    if (event.origin === 'live') {
+      thread.unread++;
+      if (event.opensWindow) thread.windowUntil = Math.max(thread.windowUntil, Math.min(event.at, now) + DAY);
+    }
+    if (event.origin === 'echo') thread.handoff = true;
+    if (event.stop) {
+      for (const _id of suppressionKeys(binding, thread)) {
+        await Suppression.updateOne({ _id }, { $setOnInsert: { blockedAt: now } }, { upsert: true, session });
+      }
+      if (thread.phone) await Thread.updateMany({ scope, phone: thread.phone }, { $set: { blocked: true } }, { session });
+    }
+    thread.blocked = !!(thread.blocked || event.stop || await suppressed(binding, thread, session));
+    const { direction, at, origin, kind, text } = event;
+    const outgoing = prior && matches(prior, thread) ? nextStatus('sent', prior.status) : 'sent';
+    await save(Message, { _id: id, scope, threadId, direction, at, origin, kind, text,
+      participant: thread.participant, phone: thread.phone, status: direction === 'in' ? 'received' : outgoing }, session);
+    await save(Thread, thread, session);
+  }
+
+  async function receive(binding, change) {
+    const scope = scopeOf(binding), now = clock();
+    // Commit in small batches so a large history import cannot hold one long
+    // transaction. A failed batch may be retried by replaying the whole change.
+    async function commit(batch) {
+      await transaction(Thread.db, async session => {
+        for (const event of batch) await project(binding, scope, event, now, session);
+      });
+    }
+    let batch = [];
+    for (const event of events(binding, change, now)) {
+      batch.push(event);
+      if (batch.length === 25) { await commit(batch); batch = []; }
+    }
+    if (batch.length) await commit(batch);
+  }
+
+  async function list(binding, { cursor } = {}) {
+    const scope = scopeOf(binding), now = clock();
+    const filter = { scope, lastAt: { $gt: 0 } };
+    if (cursor != null) {
+      if (typeof cursor !== 'string' || !/^\d{1,16}_[a-f0-9]{64}$/.test(cursor)) invalid();
+      const [time, id] = cursor.split('_'), lastAt = Number(time);
+      if (!Number.isSafeInteger(lastAt)) invalid();
+      filter.$or = [{ lastAt: { $lt: lastAt } }, { lastAt, _id: { $lt: id } }];
+    }
+    const rows = await Thread.find(filter).sort({ lastAt: -1, _id: -1 }).limit(21).lean();
+    const page = rows.slice(0, 20);
+    const threads = await Promise.all(page.map(async thread => {
+      const { _id: id, participant, phone, version, windowUntil, unread } = thread;
+      const messages = await Message.find({ scope, threadId: id }).sort({ at: -1, _id: -1 }).limit(50).lean();
+      return {
+        id, name: thread.name || thread.contactName || 'WhatsApp client', participant,
+        phone: phone || '', version, windowUntil, unread, blocked: !!thread.blocked,
+        identityReview: !!thread.identityReview, handoff: !!thread.handoff,
+        messages: messages.reverse().map(row => ({
+          id: row._id, text: row.text, at: row.at, direction: row.direction, status: visibleStatus(row, now),
+          origin: row.origin, kind: row.kind,
+        })),
+      };
+    }));
+    const last = page.at(-1);
+    return { threads, nextCursor: rows.length > page.length ? last.lastAt + '_' + last._id : null };
+  }
+
+  async function markRead(binding, threadId) {
+    const scope = scopeOf(binding);
+    if (!key(threadId)) invalid();
+    const match = await Thread.updateOne({ _id: threadId, scope, lastAt: { $gt: 0 } }, { $set: { unread: 0 } });
+    if (!match.matchedCount) missing();
+    return { ok: true };
+  }
+
+  async function canReply(binding, thread, session) {
+    // Recheck aliases even when two previously unseen identities were
+    // concurrently inserted before either transaction could see the other.
+    if (thread.blocked || thread.identityReview || !(thread.windowUntil > clock()) ||
+        await suppressed(binding, thread, session) ||
+        (thread.phone && await one(Thread, { scope: thread.scope, phone: thread.phone, _id: { $ne: thread._id } }, session))) {
+      fail(409, 'POLICY', 'Check the client’s opt-out, identity and 24-hour reply window.');
+    }
+  }
+
+  async function send(binding, threadId, input, authorizeAndSend) {
+    const scope = scopeOf(binding);
+    const { actorId, requestId, text, version } = input || {};
+    if (!key(threadId) || !Number.isSafeInteger(version) || version < 0 ||
+        typeof actorId !== 'string' || !actorId.trim() || actorId.length > 100 ||
+        typeof requestId !== 'string' || !/^[\w-]{10,90}$/.test(requestId) ||
+        typeof text !== 'string' || !text.trim() || text.length > 4096 ||
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text) || typeof authorizeAndSend !== 'function') invalid();
+    const id = hash(scope, 'request', requestId), fingerprint = hash(actorId, threadId, text);
+    const claim = await transaction(Thread.db, async session => {
+      const prior = await one(Message, { _id: id, scope }, session);
+      if (prior) {
+        if (prior.fingerprint !== fingerprint) conflict();
+        const row = prior.canonicalId ? await one(Message, { _id: prior.canonicalId, scope }, session) : prior;
+        return { id: row?._id || id, status: row ? visibleStatus(row, clock()) : 'unknown', duplicate: true };
+      }
+      const thread = await one(Thread, { _id: threadId, scope }, session);
+      if (!thread?.lastAt) missing();
+      if (thread.version !== version) conflict();
+      await canReply(binding, thread, session);
+      const at = clock();
+      const claimed = await Thread.updateOne({ _id: threadId, scope, version, windowUntil: { $gt: at },
+        blocked: { $ne: true }, identityReview: { $ne: true } },
+      { $inc: { version: 1 }, $max: { lastAt: at } }, { session });
+      if (!claimed.matchedCount) conflict();
+      const row = { _id: id, scope, threadId, fingerprint, actorId, at, direction: 'out',
+        origin: 'api', kind: 'text', text: text.trim(), status: 'sending',
+        participant: thread.participant, phone: thread.phone };
+      await save(Message, row, session);
+      return row;
+    });
+    if (claim.duplicate) return claim;
+
+    async function recheck() {
+      const thread = await one(Thread, { scope: scopeOf(binding), _id: threadId });
+      if (!thread || thread.version !== version + 1) conflict();
+      await canReply(binding, thread);
+    }
+
+    // Never retry a provider call. The committed claim remains visible as
+    // unknown after a lost response or process crash, including on replay.
+    let result, failure = 'unknown';
+    try {
+      // The test grant pins a verified phone. Preserve the BSUID on the stored
+      // thread and receipt, but never address a test reply to a BSUID or alias.
+      const to = binding.mode === 'test' ? claim.phone : claim.participant;
+      result = await authorizeAndSend({ to, type: 'text', text: claim.text }, recheck);
+    } catch (error) {
+      if (error?.ambiguous === false) failure = 'failed';
+    }
+    if (!providerId(result?.id)) {
+      await Message.updateOne({ _id: id, scope, status: 'sending' }, { $set: { status: failure } });
+      return { id, status: failure, duplicate: false };
+    }
+    const canonicalId = hash(scope, 'provider', result.id);
+    return transaction(Thread.db, async session => {
+      const prior = await one(Message, { _id: canonicalId, scope }, session);
+      if (prior?.threadId && (prior.threadId !== threadId || prior.direction !== 'out' || prior.origin === 'api')) {
+        await Message.updateOne({ _id: id, scope }, { $set: { status: 'unknown' } }, { session });
+        return { id, status: 'unknown', duplicate: false };
+      }
+      const status = prior && matches(prior, claim) ? nextStatus('accepted', prior.status) : 'accepted';
+      await save(Message, { ...claim, _id: canonicalId, status }, session);
+      await save(Message, { _id: id, scope, canonicalId, fingerprint }, session);
+      return { id: canonicalId, status, duplicate: false };
+    });
+  }
+
+  return { ready, receive, list, markRead, send };
+}
+
+module.exports = { createMetaInbox };

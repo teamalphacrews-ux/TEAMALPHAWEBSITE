@@ -7,6 +7,8 @@ import { WhatsAppWebLink } from './WhatsAppWebHandoff';
 import { useAuth } from '../../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import API from '../../../utils/apiConfig';
+import { localMetaInbox } from '../../../utils/metaInbox';
+import { metaAccess } from '../../../utils/metaCommercial';
 import { wabbManualTextReady, whatsappConnectionLabel } from '../../../utils/whatsappData';
 
 export default function WhatsAppConnectionCard() {
@@ -23,6 +25,24 @@ export default function WhatsAppConnectionCard() {
     }).catch(() => { if (!controller.signal.aborted) setError('WhatsApp connection status is unavailable.'); });
     return () => controller.abort();
   }, [preview, webOnly]);
+  if (localMetaInbox && user?.workspace && !preview) return <section className="studio-card studio-gmail-card studio-whatsapp-connection">
+    <IntegrationLogo brand="whatsapp-business" size={47} />
+    <div><h2>WhatsApp Business</h2><p>Direct Meta Cloud API · Local simulation</p><small>No real accounts or clients are contacted.</small></div>
+    <div className="studio-gmail-card-actions">
+      {(user.workspaceRole || user.workspace.role) === 'owner' && <Link className="studio-button" to="/admin/whatsapp#connection">Manage connection</Link>}
+      <Link className="studio-button primary" to="/admin/whatsapp">Shared inbox</Link>
+    </div>
+  </section>;
+  const access = metaAccess(user);
+  if (access) return <section className="studio-card studio-gmail-card studio-whatsapp-connection" aria-label="WhatsApp Business">
+    <IntegrationLogo brand="whatsapp-business" size={47} />
+    <div><h2>WhatsApp Business</h2><p>Shared inbox through Meta Cloud API</p><small>WhatsApp Web is still available.</small></div>
+    <div className="studio-gmail-card-actions">
+      {access === 'owner' && <Link className="studio-button" to="/admin/whatsapp#connection">Manage connection</Link>}
+      <Link className="studio-button primary" to="/admin/whatsapp">Open inbox</Link>
+      <WhatsAppWebLink sameTab />
+    </div>
+  </section>;
   if (webOnly) return <section className="studio-card studio-gmail-card studio-whatsapp-connection" aria-label="WhatsApp Web">
     <IntegrationLogo brand="whatsapp-business" size={47} />
     <div><h2>WhatsApp Web</h2><p>Open your chats in a desktop browser.</p><small>Use Linked devices in WhatsApp on your phone to link your computer.</small></div>

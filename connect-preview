@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+if ! command -v node >/dev/null; then PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH"; fi
+[ -x frontend/node_modules/.bin/esbuild ]
+env -i PATH="$PATH" frontend/node_modules/.bin/esbuild frontend/connect-preview.jsx --bundle --minify \
+  --jsx=automatic --define:import.meta.env='{}' --outfile=frontend/.vite/connect/index.js
+if [ "${1:-}" = "--record" ]; then
+  exec ./connect-offline backend/scripts/connectReplay.js
+fi
+exec ./connect-offline backend/scripts/connectDemo.js

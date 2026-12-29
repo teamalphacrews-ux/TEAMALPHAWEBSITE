@@ -47,6 +47,7 @@ function requestAllowed(user,req) {
   if(/\/(?:export|exports|backup|backups|recovery)(?:\/|$)/.test(path))return false;
   if(req.saas && ((path==='/api/saas/account' && ['GET','PATCH'].includes(method)) ||
     (path==='/api/saas/account/delete' && method==='POST')))return true;
+  if (req.saas && under(path, '/api/studio-connect')) return hasModule(user, 'whatsapp');
   if (req.saas && under(path, '/api/team-chat')) return hasModule(user, 'teamChat');
   if(req.saas && require('../saas/supportAccess').memberPath(method,path))return true;
   if(req.saas && path==='/api/saas/workspace/records' && method==='GET')return true;

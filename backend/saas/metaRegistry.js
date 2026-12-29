@@ -1,0 +1,175 @@
+'use strict';
+
+const { currentWorkspace } = require('./tenantContext');
+
+// This branch may only mount the commercial integration on an explicitly
+// marked, disposable, single-member development replica set. Never fall back
+// to an installation's normal database, even if the feature flag is copied.
+function sandbox(env) {
+  if (env.SAAS_ENABLED !== 'true' || env.STUDIO_META_ENABLED !== 'true' ||
+      env.NODE_ENV !== 'development' || env.STUDIO_CONNECT_SIMULATION === 'true' ||
+      env.STUDIO_LOCAL_PREVIEW === 'true' || !/^[a-f0-9]{32}$/.test(env.STUDIO_META_SANDBOX_ID || '')) return null;
+  const match = /^mongodb:\/\/127\.0\.0\.1:([1-9]\d{0,4})\/test_(platform_[a-f0-9]{16})\?replicaSet=\2$/.exec(env.MONGO_URI || '');
+  if (!match || Number(match[1]) > 65535) return null;
+  return { port: Number(match[1]), name: 'test_' + match[2], setName: match[2], marker: env.STUDIO_META_SANDBOX_ID };
+}
+
+function denied() {
+  throw Object.assign(new Error('Isolated studio database required.'), { code: 'META_SANDBOX', status: 503, ambiguous: false });
+}
+
+async function verifySandbox(connection, env) {
+  const expected = sandbox(env);
+  if (!expected || connection.readyState !== 1 || connection.host !== '127.0.0.1' ||
+      connection.port !== expected.port || connection.name !== expected.name ||
+      connection.db?.databaseName !== expected.name) denied();
+  const hello = await connection.db.admin().command({ hello: 1 });
+  if (hello.setName !== expected.setName || !hello.isWritablePrimary || hello.hosts?.length !== 1 ||
+      hello.hosts[0] !== '127.0.0.1:' + expected.port || hello.arbiters?.length || hello.passives?.length) denied();
+  const marker = await connection.db.collection('studio_meta_sandbox').findOne({
+    _id: expected.marker, disposable: true, replica: expected.setName,
+  }, { projection: { _id: 1 } });
+  if (marker?._id !== expected.marker) denied();
+}
+
+function registryModels(mongoose) {
+  const options = { autoCreate: false, autoIndex: false, strict: 'throw', versionKey: false };
+  // This global directory contains routing metadata, never a token or PIN.
+  const directory = new mongoose.Schema({
+    _id: { type: String, match: /^[a-f0-9]{24}$/ },
+    ownerId: { type: String, required: true }, resetRevision: { type: Number, required: true },
+    generation: { type: String, match: /^[a-f0-9]{32}$/, required: true },
+    state: { type: String, enum: ['pending', 'verifying', 'activating', 'active', 'attention'], required: true },
+    mode: { type: String, enum: ['coexistence', 'new', 'test'], required: true },
+    history: Boolean, acknowledgedAt: Number, expiresAt: Date,
+    stateHash: { type: String, select: false }, sessionHash: { type: String, select: false },
+    businessAccountId: String, phoneNumberId: String, portfolioId: String,
+    displayPhone: String, connectedAt: Number, syncRequestedAt: Number,
+    historyRequest: { type: String, maxlength: 256, select: false },
+    contactRequest: { type: String, maxlength: 256, select: false },
+  }, options);
+  for (const field of ['phoneNumberId', 'businessAccountId']) {
+    directory.index({ [field]: 1 }, { unique: true, partialFilterExpression: { [field]: { $type: 'string' } } });
+  }
+  // Only pending/verifying records have this field. Atomic reservation clears it.
+  directory.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  const credential = new mongoose.Schema({
+    _id: { type: String, match: /^[a-f0-9]{32}$/ },
+    sealed: { type: String, select: false, required: true, maxlength: 32768 },
+  }, { ...options, toJSON: { transform(_doc, value) { delete value.sealed; return value; } } });
+  const Binding = mongoose.connection.models.SaaSMetaBinding ||
+    mongoose.connection.model('SaaSMetaBinding', directory, 'saas_meta_bindings');
+  const Credential = mongoose.models.MetaBusinessCredential ||
+    mongoose.model('MetaBusinessCredential', credential, 'meta_business_credentials');
+  return { Binding, Credential };
+}
+
+const conflict = () => Object.assign(new Error('Connection changed.'), { code: 'META_CONFLICT', status: 409, ambiguous: false });
+function createMetaRegistry({ env, mongoose = require('mongoose') }) {
+  const { Binding, Credential } = registryModels(mongoose);
+  const connection = mongoose.connection;
+  let indexes, initialized = false;
+  const tenant = id => {
+    const workspace = currentWorkspace();
+    if (!initialized || !sandbox(env) || !workspace || workspace._id !== id ||
+        Credential.db.name !== workspace.databaseName || !/^[a-f0-9]{24}$/.test(String(workspace.ownerAccountId))) denied();
+    return workspace;
+  };
+  const scoped = id => {
+    const workspace = tenant(id);
+    return { _id: id, ownerId: String(workspace.ownerAccountId), resetRevision: workspace.resetRevision ?? 0 };
+  };
+  const transaction = work => connection.transaction(work, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
+  const check = async () => verifySandbox(connection, env);
+  async function ready() {
+    await check();
+    if (!indexes) indexes = Binding.createIndexes().catch(error => { indexes = undefined; throw error; });
+    await indexes;
+    initialized = true;
+  }
+  async function replace(query, update, options = {}) {
+    const row = await Binding.findOneAndUpdate(query, update, { returnDocument: 'after', runValidators: true, ...options }).lean();
+    if (!row) throw conflict();
+    return row;
+  }
+  return {
+    ready, check,
+    async begin(id, lease, now) {
+      const scope = scoped(id);
+      // A duplicate _id is a concurrent attempt or an existing connection.
+      // Do not invalidate another browser's unexpired session.
+      return replace({ ...scope, expiresAt: { $lte: new Date(now) } },
+        { $set: lease }, { upsert: true, setDefaultsOnInsert: false });
+    },
+    claim(id, proof, now) {
+      return replace({ ...scoped(id), ...proof, state: 'pending', expiresAt: { $gt: new Date(now) } },
+        { $set: { state: 'verifying' }, $unset: { stateHash: 1, sessionHash: 1 } });
+    },
+    async cancel(id, proof) {
+      const result = await Binding.deleteOne({ ...scoped(id), ...proof, state: 'pending' });
+      if (result.deletedCount !== 1) throw conflict();
+    },
+    async abandon(id, generation) {
+      await Binding.deleteOne({ ...scoped(id), generation, state: 'verifying' });
+    },
+    async reserve(id, generation, assets, sealed, now) {
+      const scope = scoped(id);
+      await Credential.createCollection();
+      return transaction(async session => {
+        const row = await replace({ ...scope, generation, state: 'verifying', expiresAt: { $gt: new Date(now) } },
+          { $set: { ...assets, state: 'activating', connectedAt: now }, $unset: { expiresAt: 1 } }, { session });
+        await Credential.create([{ _id: generation, sealed }], { session, ordered: true });
+        return row;
+      });
+    },
+    activate(id, generation, syncRequestedAt, requests) {
+      return replace({ ...scoped(id), generation, state: 'activating' },
+        { $set: { state: 'active', ...(syncRequestedAt && { syncRequestedAt,
+          historyRequest: requests.history, contactRequest: requests.smb_app_state_sync }) } });
+    },
+    async attention(id, generation) {
+      await Binding.updateOne({ ...scoped(id), generation, state: { $in: ['active', 'activating'] } },
+        { $set: { state: 'attention' } });
+    },
+    get(id) { return Binding.findOne(scoped(id)).lean(); },
+    // Only the verified callback dispatcher may look up a tenant by assets.
+    lookup(businessAccountId, phoneNumberId) {
+      if (!initialized || !sandbox(env) || typeof businessAccountId !== 'string' || !/^\d{5,30}$/.test(businessAccountId) ||
+          (phoneNumberId !== undefined && (typeof phoneNumberId !== 'string' || !/^\d{5,30}$/.test(phoneNumberId)))) denied();
+      return Binding.findOne({ businessAccountId, ...(phoneNumberId && { phoneNumberId }),
+        state: { $in: ['active', 'activating'] } }).lean();
+    },
+    async credential(id, generation) {
+      tenant(id);
+      const row = await Credential.findById(generation).select('+sealed').lean();
+      if (!row?.sealed) throw conflict();
+      return row.sealed;
+    },
+    async rewrap(id, generation, sealed, next) {
+      tenant(id);
+      const result = await Credential.updateOne({ _id: generation, sealed }, { $set: { sealed: next } }, { runValidators: true });
+      if (result.matchedCount !== 1) throw conflict();
+    },
+    async disconnect(id, generation) {
+      const scope = scoped(id);
+      return transaction(async session => {
+        const result = await Binding.deleteOne({ ...scope, generation }, { session });
+        if (result.deletedCount !== 1) throw conflict();
+        await Credential.deleteOne({ _id: generation }, { session });
+      });
+    },
+  };
+}
+
+// The existing reset transaction already clears all tenant collections. Retire
+// the matching route as well, even when the UI was disabled since connecting.
+async function forgetSandboxRoute(id, session, env = process.env) {
+  if (!env.STUDIO_META_SANDBOX_ID) return;
+  const config = { ...env, STUDIO_META_ENABLED: 'true' };
+  if (!sandbox(config)) return;
+  const connection = require('mongoose').connection;
+  await verifySandbox(connection, config);
+  await connection.db.collection('saas_meta_bindings').deleteOne({ _id: String(id) }, { session });
+}
+
+module.exports = { sandbox, verifySandbox, registryModels, createMetaRegistry, forgetSandboxRoute };
