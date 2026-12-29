@@ -205,8 +205,15 @@ function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding })
     catch { return res.status(400).end(); }
     try { await registry.ready(); } catch { return res.status(503).end(); }
     let retry = false;
+    // changes() orders revocations first. If one fails, withhold that
+    // account's content until Meta retries. Other accounts remain independent.
+    const pendingRevocations = new Set();
     for (const row of batch) {
-      try { await deliver(row); } catch { retry = true; }
+      if (!row.revoke && pendingRevocations.has(row.business)) continue;
+      try { await deliver(row); } catch {
+        retry = true;
+        if (row.revoke) pendingRevocations.add(row.business);
+      }
     }
     return res.status(retry ? 503 : 200).end();
   });

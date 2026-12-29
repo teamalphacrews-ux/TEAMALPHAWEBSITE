@@ -191,6 +191,28 @@ test('signed revocation survives an allowlist removal, a conflicting sender or p
   }
 });
 
+test('a failed revocation write withholds the affected account’s content until signed redelivery', async () => {
+  const { registry, stores, connect, post } = fixture();
+  await connect();
+  const batch = payload([message('Do not retain'), message('STOP', 'wamid.stop')]);
+  const revoke = { field: 'account_update', value: { event: 'PARTNER_REMOVED',
+    waba_info: { waba_id: businessAccountId } } };
+  batch.entry.push(payload([revoke], '1344321').entry[0]);
+  const persist = registry.attention;
+  registry.attention = async () => { throw new Error('storage unavailable'); };
+  assert.equal((await post(batch)).status, 503);
+  assert.equal(stores.platform.Binding[0].state, 'active');
+  const tenant = stores[a._id];
+  assert.deepEqual(tenant.Thread, []);
+  assert.deepEqual(tenant.Message, []);
+  registry.attention = persist;
+  assert.equal((await post(batch)).status, 200);
+  assert.equal(stores.platform.Binding[0].state, 'attention');
+  assert.deepEqual(tenant.Message, []);
+  assert.deepEqual(tenant.Thread, []);
+  assert.equal(tenant.Suppression.length, 1);
+});
+
 test('suspended, expired and unreadable grants retain only opt-out hashes and reject ordinary intake', async () => {
   for (const scenario of ['suspended', 'expired', 'unreadable']) {
     const { connect, changes, workspaces, stores, call, post, env } = fixture();
