@@ -1,6 +1,6 @@
 # StudioXOS WhatsApp Business · Phase 7
 
-**29 December 2026** · [Previous checks](STUDIO_META_PHASE6.md) · [One-sender device evidence](STUDIO_META_PHASE5.md)
+**29 December 2026** · [Previous checks](STUDIO_META_PHASE6.md) · [One-sender device evidence](STUDIO_META_PHASE5.md) · [Isolated reviewer walkthrough](STUDIO_META_REVIEW.md)
 
 **Release decision — hold.** The direct integration is still restricted to a development UI and a verified disposable MongoDB replica. No production flag, customer data, deployment or main-branch change was needed for these checks. No Meta app was published, no callback was reactivated and no new WhatsApp messages were sent.
 
@@ -8,7 +8,7 @@
 
 | Dashboard check | Observed result | Next evidence |
 | --- | --- | --- |
-| Business verification | Meta received the portfolio verification request. The dedicated Verification page shows **In review**. | Wait for Meta’s decision or a request for information. Keep identity documents and identifiers in Meta’s private flow. |
+| Business verification | The portfolio check still requires action in Meta Security Centre. | The business owner must resolve the outstanding verification step inside Meta. Keep identity documents and identifiers in Meta’s private flow. |
 | Independent Tech Provider | The unpublished QA app has an Embedded Signup login configuration. The builder reports verification is required to onboard users. | Confirm the intended commercial app and portfolio, real OAuth origin and redirect settings. Keep the QA app private. |
 | Testing | The QA Testing page reports both WhatsApp messaging and management checks completed. The dashboard says tests are valid for 30 days. | Recheck validity on the intended app at submission. These test indicators do not confer advanced access. |
 | App settings | Meta marked the unpublished QA app’s settings complete. The primary app icon, Messaging category and public policy links were saved. | Recheck the product disclosures, support channel and deletion process before onboarding external studios. |
@@ -45,7 +45,7 @@ Meta marked the default `public_profile` declaration complete. StudioXOS account
 
 ### App Review recording plan
 
-The owner’s controller and public-authority responses are saved in the private draft. The hosting provider entry is still open. Render acknowledged the request for processing and remote-access locations and applicable subprocessors. An acknowledgement cannot establish the country list. Check the reply against the actual deployment before completing the disclosure.
+The owner’s controller and public-authority responses are saved in the private draft. The hosting provider entry is still open. The support response did not establish a complete country list. Confirm the applicable processors and access locations against the actual deployment before completing the disclosure. The separate [rehearsal site](STUDIO_META_REVIEW.md) uses fictional data and has no Meta login or network messaging.
 
 **Messaging recording** · `whatsapp_business_messaging`
 
