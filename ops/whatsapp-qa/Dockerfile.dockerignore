@@ -6,6 +6,7 @@
 !backend/package.json
 !backend/package-lock.json
 !backend/scripts/metaDirectCheck.cjs
+!backend/scripts/metaDashboardSample.cjs
 !backend/scripts/whatsappQaHost.cjs
 !backend/scripts/connectRequest.js
 !backend/middleware/auth.js

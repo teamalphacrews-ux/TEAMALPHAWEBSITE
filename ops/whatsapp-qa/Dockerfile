@@ -25,7 +25,7 @@ COPY --from=mongo /usr/bin/mongod /usr/bin/mongod
 WORKDIR /app
 COPY --from=dependencies /deps/node_modules ./backend/node_modules/
 COPY --chmod=0755 connect-replica-check connect-meta-check ./
-COPY backend/scripts/metaDirectCheck.cjs backend/scripts/whatsappQaHost.cjs backend/scripts/connectRequest.js ./backend/scripts/
+COPY backend/scripts/metaDashboardSample.cjs backend/scripts/metaDirectCheck.cjs backend/scripts/whatsappQaHost.cjs backend/scripts/connectRequest.js ./backend/scripts/
 COPY backend/routes/metaBusiness.js ./backend/routes/
 COPY backend/middleware/auth.js backend/middleware/requireAdmin.js ./backend/middleware/
 # The adjacent Dockerfile.dockerignore lists the allowed modules in these folders.

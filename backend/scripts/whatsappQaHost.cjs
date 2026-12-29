@@ -4,7 +4,7 @@
 // management API, database URL, or deployment hooks are exposed.
 const { createServer } = require('node:http');
 const { readFileSync } = require('node:fs');
-const { randomBytes, timingSafeEqual } = require('node:crypto');
+const { randomBytes, timingSafeEqual, createHmac } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const hook = '/api/studio-connect/webhook';
@@ -16,8 +16,13 @@ function loadSettings(contents, now = Date.now()) {
   if (!contents || contents.length > 16384) throw new Error('Invalid secret file');
   const { validUntil, ...config } = JSON.parse(contents);
   const expires = Date.parse(validUntil);
-  if (!validKey(config.verifyToken) || typeof validUntil !== 'string' || !validUntil.endsWith('Z') ||
+  if (typeof validUntil !== 'string' || !validUntil.endsWith('Z') ||
       !(expires > now && expires <= now + 60 * 60 * 1000)) throw new Error('Invalid test window');
+  if (config.sampleOnly === true && Object.keys(config).length === 2 &&
+      typeof config.appSecret === 'string' && /^[a-f0-9]{32}$/i.test(config.appSecret)) {
+    return { expires, sampleKey: config.appSecret };
+  }
+  if (!validKey(config.verifyToken)) throw new Error('Missing verification key');
   if (Object.keys(config).length === 1) return { expires, key: config.verifyToken };
   const keys = ['appId', 'appSecret', 'portfolioId', 'wabaId', 'phoneNumberId',
     'recipient', 'verifyToken', 'token', 'allowOneTestReply'];
@@ -56,7 +61,44 @@ function startRunner(config, ready, done) {
   return close;
 }
 
-async function relay(req) {
+function saveDashboardSample(sample, done) {
+  const child = spawn(process.execPath, ['backend/scripts/metaDashboardSample.cjs'], {
+    cwd: '/app', detached: true, stdio: ['pipe', 'ignore', 'ignore'],
+    env: { NODE_ENV: 'test', HOME: '/tmp', TMPDIR: '/tmp', PATH: '/usr/local/bin:/usr/bin:/bin',
+      STUDIO_META_TEST_REPLICA: 'true', STUDIO_AUDIT_MONGOD: '/usr/bin/mongod' },
+  });
+  const close = () => {
+    if (child.pid && child.exitCode === null && child.signalCode === null) {
+      try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already stopped */ }
+    }
+  };
+  const deadline = setTimeout(close, 90000).unref();
+  child.stdin.on('error', close);
+  child.on('error', close);
+  child.once('close', code => { clearTimeout(deadline); done(code === 0); });
+  child.stdin.end(JSON.stringify(sample));
+  return close;
+}
+
+function dashboardSample(bytes, signature, secret) {
+  const mac = createHmac('sha256', secret).update(bytes).digest();
+  if (!timingSafeEqual(mac, Buffer.from(signature.slice(7), 'hex'))) return 401;
+  let payload;
+  try { payload = JSON.parse(bytes.toString('utf8')); } catch { return 400; }
+  if (payload?.object !== 'whatsapp_business_account' || !Array.isArray(payload.entry) ||
+      payload.entry.length !== 1 || !Array.isArray(payload.entry[0]?.changes) ||
+      payload.entry[0].changes.length !== 1) return 422;
+  const change = payload.entry[0].changes[0];
+  const v = change?.value;
+  const message = v?.messages?.[0];
+  if (change?.field !== 'messages' || v?.messaging_product !== 'whatsapp' || v.statuses ||
+      !Array.isArray(v.messages) || v.messages.length !== 1 || message?.id !== 'ABGGFlA5Fpa' ||
+      message.type !== 'text' || message.text?.body !== 'this is a text message' ||
+      !/^[1-9][0-9]{8,10}$/.test(message.timestamp)) return 422;
+  return { id: message.id, timestamp: String(message.timestamp), body: message.text.body };
+}
+
+async function relay(req, sampleKey) {
   const signature = req.headers['x-hub-signature-256'];
   if (!/^sha256=[a-fA-F0-9]{64}$/.test(signature || '')) return 401;
   if (req.headers['content-encoding'] || !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || '')) return 415;
@@ -66,6 +108,7 @@ async function relay(req) {
     if ((size += chunk.length) > limit) return 413;
     chunks.push(chunk);
   }
+  if (sampleKey) return dashboardSample(Buffer.concat(chunks), signature, sampleKey);
   // Only the privately bound webhook gets the exact bytes for its HMAC check.
   const answer = await fetch('http://127.0.0.1:' + localPort + hook, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
@@ -76,10 +119,11 @@ async function relay(req) {
   return answer.status;
 }
 
-function createIngress({ settings, launch = startRunner, forward = relay, log = console.log, clock = Date.now } = {}) {
+function createIngress({ settings, launch = startRunner, forward = relay, save = saveDashboardSample, log = console.log, clock = Date.now } = {}) {
   const suffix = randomBytes(10).toString('hex');
   let used = false, accepting = false, stop;
-  if (settings) log('QA verification suffix ' + suffix);
+  if (settings?.sampleKey) log('QA ready for one signed dashboard fixture. Phone route disabled.');
+  else if (settings) log('QA verification suffix ' + suffix);
   else log('QA dormant. No active private settings.');
   const active = () => settings && clock() < settings.expires;
   const close = () => { used = true; accepting = false; stop?.(); stop = null; settings = null; };
@@ -93,7 +137,7 @@ function createIngress({ settings, launch = startRunner, forward = relay, log = 
       try {
         if (req.method === 'GET' && req.url === '/healthz') return send(200, 'ok');
         if (req.method === 'GET' && req.url.startsWith(hook + '?')) {
-          if (!active() || used) return send(403);
+          if (!active() || used || !settings.key) return send(403);
           const query = new URLSearchParams(req.url.slice(hook.length + 1));
           const challenge = query.get('hub.challenge');
           const supplied = Buffer.from(query.get('hub.verify_token') || '');
@@ -127,6 +171,20 @@ function createIngress({ settings, launch = startRunner, forward = relay, log = 
           return;
         }
         if (req.method !== 'POST' || req.url !== hook) return send(404);
+        if (active() && settings.sampleKey && !used) {
+          const sample = await relay(req, settings.sampleKey);
+          if (typeof sample === 'number') return send(sample);
+          if (!active() || used) return send(403);
+          used = true;
+          settings = null;
+          log('QA sample signature and fixture matched.');
+          stop = save(sample, passed => {
+            stop = null;
+            log(passed ? 'QA dashboard sample stored and read in StudioXOS. Disposable MongoDB closed.' :
+              'QA dashboard sample incomplete. Review database startup and cleanup.');
+          });
+          return send(200);
+        }
         if (!active() || !accepting) return send(403);
         return send(await forward(req));
       } catch {

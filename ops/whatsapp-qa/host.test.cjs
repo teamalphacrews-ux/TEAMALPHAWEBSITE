@@ -121,3 +121,40 @@ test('private callback preserves signed bytes through StudioXOS, one delivery an
     assert.ok(!host.logs.join('').includes(value));
   }
 });
+
+test('dashboard mode accepts a single signed Meta fixture into an isolated inbox with no send route', {
+  timeout: 100000,
+}, async t => {
+  const creds = { sampleOnly: true, appSecret: randomBytes(16).toString('hex'), validUntil: until() };
+  for (const props of [{ token: key() }, { allowOneTestReply: true }, { verifyToken: key() }, { appSecret: 'bad' }]) {
+    assert.throws(() => settings({ ...creds, ...props }));
+  }
+  const { request, logs } = await serve(t, {
+    settings: settings(creds),
+    launch: () => assert.fail('Phone workflow cannot be used'),
+    forward: () => assert.fail('No external or private relay'),
+  });
+  assert.equal((await request(query(key()))).status, 403);
+  const post = (text, tamper) => {
+    const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '0', changes: [
+      { field: 'messages', value: { messaging_product: 'whatsapp',
+        metadata: { phone_number_id: 'test-only' }, contacts: [{ profile: { name: 'Discarded' } }],
+        messages: [{ id: 'ABGGFlA5Fpa', timestamp: '1660000000', from: '12025550100', type: 'text', text: { body: text } }] } },
+    ] }] });
+    const signature = createHmac('sha256', creds.appSecret).update(body).digest('hex');
+    return request(hook, { method: 'POST', body: tamper ? body + ' ' : body, headers: {
+      'content-type': 'application/json', 'x-hub-signature-256': 'sha256=' + signature,
+    } });
+  };
+  const text = 'this is a text message';
+  assert.equal((await post(text, true)).status, 401);
+  assert.equal((await post('unrelated')).status, 422);
+  assert.equal((await post(text)).status, 200);
+  assert.equal((await post(text)).status, 403);
+  const end = Date.now() + 90000;
+  while (logs.length < 3 && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 200));
+  assert.ok(logs.at(-1).includes('Disposable MongoDB closed.'));
+  for (const sensitive of [creds.appSecret, text, '12025550100', 'Discarded']) {
+    assert.ok(!logs.join('').includes(sensitive));
+  }
+});
