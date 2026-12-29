@@ -34,6 +34,7 @@
 !backend/saas/tenantModels.js
 !backend/services/connectStore.js
 !backend/services/metaConnect.js
+!backend/services/metaAssets.js
 !backend/services/metaGrant.js
 !backend/services/metaInbox.js
 !backend/services/metaInboxEvents.js
@@ -55,5 +56,16 @@
 !backend/utils/studioPreferences.js
 !backend/utils/studioSettings.js
 !frontend/package.json
+!frontend/package-lock.json
+!frontend/test/build-meta-live.cjs
+!frontend/test/metaLiveInbox.cjs
+!frontend/test/metaDom.cjs
+!frontend/src/admin/components/integrations/MetaCommercial.jsx
+!frontend/src/admin/components/integrations/MetaConnection.jsx
+!frontend/src/admin/components/integrations/MetaComposer.jsx
+!frontend/src/admin/components/integrations/metaComposer.css
+!frontend/src/utils/whatsappData.js
+!frontend/src/utils/metaSignupBrowser.js
+!frontend/src/utils/metaSignupSession.js
 !frontend/src/utils/metaCommercial.js
 !frontend/src/utils/metaInbox.js

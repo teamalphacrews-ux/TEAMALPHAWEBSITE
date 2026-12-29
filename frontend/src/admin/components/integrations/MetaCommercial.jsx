@@ -1,22 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, RefreshCw, Search, Send } from 'lucide-react';
-import { commercialClient, commercialInbox, connectionStatus, metaNotice, replyBody } from '../../../utils/metaCommercial';
+import { ArrowLeft, RefreshCw, Search } from 'lucide-react';
+import { commercialClient, commercialInbox, connectionStatus, metaNotice } from '../../../utils/metaCommercial';
 import { filterThreads, replyState } from '../../../utils/metaInbox';
 import { whatsappMessageStatus, whatsappRequestId } from '../../../utils/whatsappData';
 import MetaConnection from './MetaConnection';
+import MetaComposer, { DownloadAttachment } from './MetaComposer';
 
 const name = row => row.name || row.phone || row.participant;
 const stamp = at => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export default function MetaCommercial({ user, token, role, base, initialSetup }) {
   const api = useMemo(() => commercialClient({ base, role, token }), [base, role, token]);
-  const [connection, update] = useState(null);
+  const [verified, setVerified] = useState(null);
+  const connection = verified?.api === api ? verified.connection : null;
+  function update(value) { setVerified({ api, connection: value }); }
   const [revision, reload] = useState(0);
   const [error, setError] = useState('');
   useEffect(() => {
     const controller = new AbortController();
     api('/connection', undefined, controller.signal).then(connectionStatus).then(result => {
-      if (!controller.signal.aborted) update(result);
+      if (!controller.signal.aborted) setVerified({ api, connection: result });
     }).catch(error => {
       if (!controller.signal.aborted) setError(metaNotice(error, 'Could not verify WhatsApp Business for this studio.'));
     });
@@ -32,12 +35,14 @@ export default function MetaCommercial({ user, token, role, base, initialSetup }
   return <>
     <MetaConnection api={api} connection={connection} owner={role === 'owner'} initialSetup={!revision && initialSetup}
       update={update} refresh={refresh} />
-    {connection.connected && <Inbox key={JSON.stringify([connection.connectedAt, connection.displayPhone])}
-      api={api} user={user} canSend={connection.canSend === true} />}
+    {connection.connected && <Inbox key={JSON.stringify([user.workspace?.id || user.workspace?._id,
+      user._id || user.id, role, connection.connectedAt, connection.displayPhone])}
+      api={api} user={user} connection={connection} />}
   </>;
 }
 
-function Inbox({ api, user, canSend }) {
+function Inbox({ api, user, connection }) {
+  const canSend = connection.canSend === true;
   const [page, setPage] = useState({ rows: [], more: false });
   const [request, setRequest] = useState({ pages: 1 });
   const [query, setQuery] = useState('');
@@ -84,11 +89,11 @@ function Inbox({ api, user, canSend }) {
     setDrafts(current => ({ ...current, [row.id]: { text, version: row.version } }));
   }
 
-  async function submit(send) {
-    if (locked || action.current || !row) return;
-    const body = send ? replyBody(row, draft, canSend) : {};
-    if (!body || (send && uncertain[row.id])) return;
-    if (send) body.requestId = whatsappRequestId();
+  async function submit(message) {
+    if (locked || action.current || !row || message === null) return;
+    const send = message !== undefined;
+    if (send && (!canSend || uncertain[row.id] || message.version !== row.version)) return;
+    const body = send ? { ...message, requestId: whatsappRequestId() } : {};
     const controller = new AbortController();
     action.current = controller;
     setBusy(true);
@@ -101,8 +106,9 @@ function Inbox({ api, user, canSend }) {
     setBusy(false);
     refresh();
     if (send) {
-      if (outcome?.id && ['accepted', 'sent', 'delivered', 'read'].includes(outcome.status)) edit('');
-      else if (outcome?.status === 'failed') setError('WhatsApp could not send this reply. Review the conversation before retrying.');
+      if (outcome?.id && ['accepted', 'sent', 'delivered', 'read'].includes(outcome.status)) {
+        if (body.text) edit('');
+      } else if (outcome?.status === 'failed') setError('WhatsApp could not send this reply. Review the conversation before retrying.');
       else setUncertain(current => ({ ...current, [row.id]: true }));
     } else if (outcome?.ok !== true) setError('Could not mark this conversation as read.');
   }
@@ -140,31 +146,22 @@ function Inbox({ api, user, canSend }) {
             <button className="studio-button" disabled={locked} onClick={() => refresh()} aria-label="Refresh messages"><RefreshCw size={14} /></button>
           </div>
           <div className="wa-context-bar"><span className="wa-window-status">{canSend ? policy.label : 'Replies disabled'}</span>
-            {row.unread > 0 && <div><button disabled={locked} onClick={() => submit(false)}>Mark as read</button></div>}
+            {row.unread > 0 && <div><button disabled={locked} onClick={() => submit()}>Mark as read</button></div>}
           </div>
           <div className="wa-messages" ref={log} role="log" aria-label="Recent messages">
             {row.messages.map(message => <article key={message.id} className={'wa-message' + (message.direction === 'out' ? ' outbound' : '')}>
+              {message.kind === 'template' && <span className="wa-template-label">Utility template</span>}
               <p>{message.text || 'Non-text message'}</p>
+              {connection.canMedia === true && message.attachment === true && message.direction === 'in' &&
+                <DownloadAttachment api={api} threadId={row.id} messageId={message.id} locked={locked} />}
               <div><time>{stamp(message.at)}</time>
                 <span>{message.direction === 'in' ? 'Received' : whatsappMessageStatus(message)}</span></div>
             </article>)}
           </div>
-          {canSend && policy.allowed && <div className="wa-composer">
-            <div className="wa-composer-heading"><label htmlFor="meta-reply">Reply to {name(row)}</label></div>
-            <textarea id="meta-reply" maxLength={4096} value={draft?.text || ''} disabled={locked || !!uncertain[selected]}
-              onChange={event => edit(event.target.value)} />
-            {uncertain[selected] && <div className="wa-uncertain-action" role="alert">
-              <p>Delivery is unconfirmed. Check WhatsApp before sending another reply.</p>
-              <button className="studio-button" disabled={locked} onClick={() => {
-                edit(''); setUncertain(current => ({ ...current, [selected]: false }));
-              }}>I checked WhatsApp. Clear draft</button>
-            </div>}
-            <div className="wa-composer-footer">
-              <small>{draft?.text && draft.version !== row.version ? 'Conversation changed. Review and edit your reply.' : 'Only send to an authorized test recipient.'}</small>
-              <button className="studio-button primary" disabled={locked || !!uncertain[selected] || !replyBody(row, draft, canSend, now)}
-                onClick={() => submit(true)}><Send size={14} />Send reply</button>
-            </div>
-          </div>}
+          <MetaComposer key={row.id} api={api} row={row} connection={connection} policy={policy} draft={draft}
+            edit={edit} now={now} locked={locked} submit={submit} uncertain={uncertain[selected]} clear={() => {
+              edit(''); setUncertain(current => ({ ...current, [selected]: false }));
+            }} />
         </> : <p className="wa-empty">Choose a conversation to read the latest messages.</p>}
       </div>
     </section>

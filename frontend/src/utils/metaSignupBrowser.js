@@ -3,6 +3,7 @@ import { signupOptions, signupSession } from './metaSignupSession.js';
 // No SDK in the page shell. Only an owner's explicit request with an active
 // server lease reaches this loader. Never reinitialize a different app's SDK.
 const instances = new WeakMap();
+const activePopups = new WeakMap();
 function loadSdk(browser, appId, version) {
   const existing = instances.get(browser);
   if (existing?.appId === appId && existing.version === version) return existing.ready;
@@ -58,23 +59,26 @@ function openSignup(browser, sdk, options, login) {
   } finally {
     browser.open = original;
   }
-  if (count !== 1 || !popup || popup === browser) throw new Error('Could not verify the Meta window.');
+  if (count !== 1 || !popup || popup === browser || popup === browser.top || popup === browser.parent)
+    throw new Error('Could not verify the Meta window.');
   return popup;
 }
 
 export async function prepareSignup({ appId, configId, version, graphVersion, state, expiresAt, mode }, browser = window) {
-  const options = signupOptions(configId, mode);
+  const options = signupOptions(configId, mode, version);
   if (browser.location.protocol !== 'https:' || typeof appId !== 'string' || !/^\d{5,30}$/.test(appId) ||
-      version !== 'v4' || typeof graphVersion !== 'string' || !/^v\d{2}\.\d+$/.test(graphVersion) ||
+      !['v4', 'v5'].includes(version) || typeof graphVersion !== 'string' || !/^v\d{2}\.\d+$/.test(graphVersion) ||
       typeof state !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(state) ||
       !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) throw new Error('Invalid Meta signup.');
   const sdk = await loadSdk(browser, appId, graphVersion);
+  if (expiresAt <= Date.now()) throw new Error('Start a fresh signup.');
   let used = false;
   // Run directly in the next click so the browser permits the popup.
   return function launch({ signal, finish, stopped }) {
-    if (used || signal.aborted || expiresAt <= Date.now()) throw new Error('Start a fresh signup.');
+    if (used || signal.aborted || expiresAt <= Date.now() || activePopups.has(browser) ||
+        typeof finish !== 'function' || typeof stopped !== 'function') throw new Error('Start a fresh signup.');
     used = true;
-    let flow;
+    let flow, timer, closedAt;
     const popup = openSignup(browser, sdk, options, result => {
       // An SDK can call back synchronously, even when the popup is blocked.
       queueMicrotask(() => flow?.login(result));
@@ -87,16 +91,34 @@ export async function prepareSignup({ appId, configId, version, graphVersion, st
       try { popup.close(); } catch { /* The browser owns the popup. */ }
     }
     function cleanup() {
+      if (timer !== undefined) browser.clearInterval(timer);
+      if (activePopups.get(browser) === flow) activePopups.delete(browser);
       browser.removeEventListener('message', message);
       signal.removeEventListener('abort', abort);
       flow.cancel();
     }
     flow = signupSession({
-      state, expiresAt, mode, popup,
+      state, expiresAt, mode, version, popup,
       stopped(reason) { cleanup(); stopped(reason); },
       finish(exchange) { cleanup(); finish(exchange); },
     });
+    activePopups.set(browser, flow);
     browser.addEventListener('message', message);
     signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) return abort();
+    // Meta can emit FINISH on a closed final screen without issuing a
+    // code. Allow in-flight callbacks to arrive, then release the lease.
+    if (typeof browser.setInterval === 'function') {
+      timer = browser.setInterval(() => {
+        if (activePopups.get(browser) !== flow) return;
+        let closed;
+        try { closed = popup.closed; } catch { return; }
+        if (closed !== true) { closedAt = undefined; return; }
+        closedAt ??= Date.now();
+        if (Date.now() - closedAt < 4000) return;
+        cleanup();
+        stopped('incomplete');
+      }, 500);
+    }
   };
 }

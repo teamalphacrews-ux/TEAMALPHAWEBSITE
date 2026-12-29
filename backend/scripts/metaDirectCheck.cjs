@@ -33,6 +33,8 @@ async function run() {
     const replica = await isolatedRegistry(t);
     const { prepare, listen, runInbox } = require('../tests/metaRoundTrip');
     stage = 'private test configuration';
+    const { replyInInbox } = require('../../frontend/.vite/connect/metaLiveInbox.cjs');
+    if (typeof replyInInbox !== 'function') throw new Error();
     const config = await readInput(signal);
     signal.throwIfAborted();
     stage = 'test sender verification';
@@ -47,7 +49,7 @@ async function run() {
       signal.throwIfAborted();
       if (path.endsWith('/send')) stage = 'single submission or delivery receipt';
       return fetch(privateOrigin + path, { ...init, redirect: 'error', signal: AbortSignal.any([signal, init.signal]) });
-    }, { signal, announce(prompt) {
+    }, { signal, replyInInbox, announce(prompt) {
       stage = 'signed test inbound';
       console.log('From the approved recipient, send the following exact test phrase to the test sender.');
       console.log(prompt);

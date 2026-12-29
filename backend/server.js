@@ -77,7 +77,7 @@ app.set('io', scopedIO);
 if (studioMeta) app.use('/api/studio-connect/webhook', readiness.requireReady, studioMeta.webhook);
 if (commercial) app.use('/api/studio-whatsapp/webhook', readiness.requireReady, require('./routes/studioWhatsAppWebhook'));
 
-app.use(express.json({
+const defaultJson = express.json({
     verify: (req, _res, buffer) => {
         // Verify provider signatures against the original bytes on webhook routes only.
         const pathname = req.originalUrl.split('?')[0].replace(/\/$/, '');
@@ -85,7 +85,9 @@ app.use(express.json({
             /^\/api\/invoice-payments\/razorpay\/test\/(?:legacy|[a-f0-9]{24})\/webhook$/.test(pathname)))
             req.rawBody = Buffer.from(buffer);
     }
-}));
+});
+const skipForStudioSend = studioMeta && require('./routes/metaBusiness').isMessageSend;
+app.use(skipForStudioSend ? (req, res, next) => skipForStudioSend(req) ? next() : defaultJson(req, res, next) : defaultJson);
 // Do not surface malformed signup bodies (which may include a one-use code).
 if (studioMeta) app.use('/api/studio-connect', (error, _req, res, _next) => {
     res.set('Cache-Control', 'no-store').status(error.status === 413 ? 413 : 400).end();

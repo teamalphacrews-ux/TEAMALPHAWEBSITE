@@ -46,12 +46,18 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
   const graph = () => env.STUDIO_META_GRAPH_ENABLED === 'true';
   const canHistory = () => env.STUDIO_META_HISTORY_ENABLED === 'true';
   const canCoexist = () => env.STUDIO_META_COEXISTENCE_ENABLED === 'true';
-  const provider = () => createMetaGrant({ env, clock, transport: graph() ? transport :
+  const signupVersion = () => env.STUDIO_META_SIGNUP_VERSION ?? SIGNUP_VERSION;
+  // A worker cannot consume a pending lease with a different Login for
+  // Business configuration, app, Graph version or expected callback format.
+  const setupHash = () => digest(JSON.stringify([env.STUDIO_META_APP_ID, env.STUDIO_META_CONFIG_ID,
+    GRAPH_VERSION, signupVersion()]));
+  const provider = studioId => createMetaGrant({ env, studioId, clock, transport: graph() ? transport :
     async () => fail('META_CONFIGURATION') });
   function canConnect(studioId) {
     if (!allowed(env, studioId) || !graph() || !webhookReady(env) || conflict(env, studioId) ||
-        env.STUDIO_META_SIGNUP_ENABLED !== 'true' || !id(env.STUDIO_META_CONFIG_ID)) return false;
-    try { provider(); return true; } catch { return false; }
+        env.STUDIO_META_SIGNUP_ENABLED !== 'true' || env.STUDIO_META_TEST_RUN === 'true' ||
+        !['v4', 'v5'].includes(signupVersion()) || !id(env.STUDIO_META_CONFIG_ID)) return false;
+    try { provider(studioId); return true; } catch { return false; }
   }
   function checkOwner(actor) {
     if (!actor.owner || !actor.write || !actor.sessionHash || actor.studioId !== currentWorkspace()?._id ||
@@ -76,15 +82,19 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
     if (state === 'active') {
       if (conflict(env, studioId, row)) state = 'attention';
       else {
-        try { provider().check({ ...sender(row), sealed: await registry.credential(studioId, row.generation) }); }
+        try { provider(studioId).check({ ...sender(row), sealed: await registry.credential(studioId, row.generation) }); }
         catch { state = 'attention'; }
       }
     }
     const canManage = actor.owner && actor.write;
+    const canSend = actor.write && state === 'active' && graph() && env.STUDIO_META_SEND_ENABLED === 'true';
+    const expanded = canSend && row?.mode !== 'test' && env.STUDIO_META_TEST_RUN !== 'true';
     return { enabled: true, connected: state === 'active', state,
       canManage, canConnect: canManage && state === 'disconnected' && canConnect(studioId),
       canHistory: canHistory(), canCoexist: canCoexist(),
-      canSend: actor.write && state === 'active' && graph() && env.STUDIO_META_SEND_ENABLED === 'true',
+      canSend, canMedia: expanded && env.STUDIO_META_MEDIA_ENABLED === 'true',
+      canTemplates: expanded && env.STUDIO_META_TEMPLATES_ENABLED === 'true',
+      ...(canManage && state === 'pending' && row.expiresAt && { pendingExpiresAt: +row.expiresAt }),
       ...(state !== 'disconnected' && { mode: row.mode, displayPhone: row.displayPhone, history: row.history,
         connectedAt: row.connectedAt }) };
   }
@@ -98,10 +108,11 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
     if (!canConnect(actor.studioId)) fail('META_CONFIGURATION');
     const state = randomBytes(32).toString('base64url'), now = clock(), expiresAt = now + 300000;
     await inbox.ready();
-    await registry.begin(actor.studioId, { ...proof(actor, state), mode, history, acknowledgedAt: now,
-      state: 'pending', generation: randomBytes(16).toString('hex'), expiresAt: new Date(expiresAt) }, now);
-    return { mode, state, expiresAt, appId: env.STUDIO_META_APP_ID, configId: env.STUDIO_META_CONFIG_ID,
-      graphVersion: GRAPH_VERSION, version: SIGNUP_VERSION };
+    const setup = { appId: env.STUDIO_META_APP_ID, configId: env.STUDIO_META_CONFIG_ID,
+      graphVersion: GRAPH_VERSION, version: signupVersion() };
+    await registry.begin(actor.studioId, { ...proof(actor, state), setupHash: setupHash(), mode, history,
+      acknowledgedAt: now, state: 'pending', generation: randomBytes(16).toString('hex'), expiresAt: new Date(expiresAt) }, now);
+    return { mode, state, expiresAt, ...setup };
   }
 
   async function finish(actor, body) {
@@ -113,26 +124,40 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
     if (!['new', 'coexistence'].includes(mode) || !id(businessAccountId) || !optional(phoneNumberId) ||
         !optional(portfolioId) || typeof code !== 'string' || !/^[\x21-\x7e]{1,2048}$/.test(code)) fail('META_INPUT');
     if (!canConnect(studioId)) fail('META_CONFIGURATION');
-    const lease = await registry.claim(studioId, { ...proof(actor, state), mode }, clock());
+    const expectedSetup = setupHash();
+    const lease = await registry.claim(studioId, { ...proof(actor, state), setupHash: expectedSetup, mode }, clock());
     const { generation, history } = lease;
     let reserved = false;
     try {
-      permittedMode(mode, history);
-      const grant = provider();
+      async function recheckSignup() {
+        await actor.recheck();
+        await registry.check();
+        permittedMode(mode, history);
+        if (!canConnect(studioId) || setupHash() !== expectedSetup) fail('META_CONFLICT');
+      }
+      // v5 always supplies both IDs. Only the v4 Business app flow can
+      // legitimately complete with the Messaging account ID alone.
+      if (signupVersion() === 'v5' && (!id(portfolioId) || !id(phoneNumberId))) fail('META_INPUT');
+      await recheckSignup();
+      if (+lease.expiresAt <= clock()) fail('META_CONFLICT');
+      const grant = provider(studioId);
       const { sealed, ...assets } = await grant.verify({ studioId, generation, mode, code, portfolioId,
         businessAccountId, phoneNumberId });
+      await recheckSignup();
       if (conflict(env, studioId, assets)) fail('META_CONFLICT');
       const row = await registry.reserve(studioId, generation, assets, sealed, clock());
       reserved = true;
       // A transaction may retry. External effects must always happen outside it.
-      const { requests } = await grant.activate({ ...sender(row), sealed }, async () => {
-        await actor.recheck();
-        await registry.check();
+      async function recheckReservation() {
+        await recheckSignup();
         const fresh = await registry.get(studioId);
-        permittedMode(mode, history);
-        if (!canConnect(studioId) || fresh?.generation !== generation || fresh.state !== 'activating' ||
+        if (fresh?.generation !== generation || fresh.state !== 'activating' ||
             conflict(env, studioId, fresh)) fail('META_CONFLICT');
-      });
+      }
+      const { requests } = await grant.activate({ ...sender(row), sealed }, recheckReservation);
+      // An owner may leave or the app may be reconfigured during the final
+      // network request. Retain the reservation for review if this happens.
+      await recheckReservation();
       await registry.activate(studioId, generation, history ? clock() : undefined, requests);
     } catch (error) {
       // Never auto-repeat subscription, PIN registration or history requests
@@ -161,7 +186,7 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
     const row = await registry.get(studioId);
     if (!allowed(env, studioId) || row?.state !== 'active' || conflict(env, studioId, row)) fail('META_CONFLICT');
     const binding = sender(row);
-    provider().check({ ...binding, sealed: await registry.credential(studioId, binding.generation) });
+    provider(studioId).check({ ...binding, sealed: await registry.credential(studioId, binding.generation) });
     return binding;
   }
   async function rotate(actor, body) {
@@ -170,39 +195,82 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
     const { studioId } = actor;
     const binding = await active(studioId);
     const sealed = await registry.credential(studioId, binding.generation);
-    await registry.rewrap(studioId, binding.generation, sealed, provider().rotate({ ...binding, sealed }));
+    await registry.rewrap(studioId, binding.generation, sealed, provider(studioId).rotate({ ...binding, sealed }));
     return { ok: true };
   }
-  async function send(actor, threadId, body) {
-    exact(body, ['text', 'requestId', 'version']);
-    const { studioId } = actor;
-    const canSend = () => actor.write && graph() && env.STUDIO_META_SEND_ENABLED === 'true';
-    if (!canSend()) fail('META_ACCESS');
-    const binding = await active(studioId);
-    return inbox.send(binding, threadId, { ...body, actorId: actor.id }, async (input, recheck) => {
-      let grant, sealed;
-      try {
-        await actor.recheck();
-        await registry.check();
-        sealed = await registry.credential(studioId, binding.generation);
-        grant = provider();
-        grant.check({ ...binding, sealed });
-        const current = await registry.get(studioId);
-        if (!canSend() || !allowed(env, studioId) || current?.state !== 'active' ||
-            current.generation !== binding.generation || conflict(env, studioId, current)) fail('META_CONFLICT');
-        await recheck();
-      } catch (error) {
-        if (error?.code === 'META_REVOKED') await registry.attention(studioId, binding.generation);
-        fail('META_CONFLICT');
+  function checkFeature(actor, binding, feature) {
+    if (!actor.write || actor.studioId !== currentWorkspace()?._id || !graph() ||
+        env.STUDIO_META_SEND_ENABLED !== 'true' || (feature && (env[feature] !== 'true' ||
+          env.STUDIO_META_TEST_RUN === 'true' || binding.mode === 'test'))) fail('META_ACCESS');
+  }
+
+  // Every network boundary must still belong to the same account and
+  // connection generation. A media upload alone never authorizes a send.
+  async function withGrant(actor, binding, feature, policy, operation) {
+    const { studioId, generation } = binding;
+    const grant = provider(studioId);
+    const sealed = await registry.credential(studioId, generation);
+    const connection = { ...binding, sealed };
+    async function recheck() {
+      try { await validateAccess(); } catch (error) {
+        if (error?.code === 'META_REVOKED') throw error;
+        fail('META_ACCESS');
       }
-      try { return await grant.send({ ...binding, sealed }, input, recheck); }
-      catch (error) {
-        if (error?.code === 'META_REVOKED') await registry.attention(studioId, binding.generation);
-        throw error;
-      }
+    }
+    async function validateAccess() {
+      await actor.recheck();
+      await registry.check();
+      const fresh = await registry.get(studioId);
+      checkFeature(actor, binding, feature);
+      if (!allowed(env, studioId) || fresh?.state !== 'active' || fresh.generation !== generation ||
+          fresh.businessAccountId !== binding.businessAccountId || fresh.phoneNumberId !== binding.phoneNumberId ||
+          fresh.portfolioId !== binding.portfolioId || conflict(env, studioId, fresh) ||
+          await registry.credential(studioId, generation) !== sealed) fail('META_CONFLICT');
+      grant.check(connection);
+      if (policy) await policy();
+    }
+    try {
+      await recheck();
+      return await operation(grant, connection, recheck);
+    } catch (error) {
+      if (error?.code === 'META_REVOKED') await registry.attention(studioId, generation);
+      throw error;
+    }
+  }
+
+  async function templates(actor) {
+    const binding = await active(actor.studioId);
+    const feature = 'STUDIO_META_TEMPLATES_ENABLED';
+    checkFeature(actor, binding, feature);
+    return withGrant(actor, binding, feature, null, async (grant, connection, check) => {
+      const items = await grant.templates(connection, check);
+      await check();
+      return { templates: items };
     });
   }
-  return { begin, finish, cancel, disconnect, rotate, status, active, send };
+  async function attachment(actor, threadId, messageId) {
+    const binding = await active(actor.studioId);
+    const feature = 'STUDIO_META_MEDIA_ENABLED';
+    checkFeature(actor, binding, feature);
+    return inbox.attachment(binding, threadId, messageId, mediaId =>
+      withGrant(actor, binding, feature, null, async (grant, connection, check) => {
+        const media = await grant.download(connection, mediaId, check);
+        await check();
+        return media;
+      }));
+  }
+  async function send(actor, threadId, body) {
+    exact(body, ['text', 'attachment', 'template', 'requestId', 'version']);
+    const feature = Object.hasOwn(body, 'attachment') ? 'STUDIO_META_MEDIA_ENABLED' :
+      Object.hasOwn(body, 'template') ? 'STUDIO_META_TEMPLATES_ENABLED' : null;
+    if (!actor.write || !graph() || env.STUDIO_META_SEND_ENABLED !== 'true') fail('META_ACCESS');
+    const binding = await active(actor.studioId);
+    checkFeature(actor, binding, feature);
+    if (env.STUDIO_META_TEST_STUDIOS !== undefined || env.STUDIO_META_TEST_RECIPIENT) binding.useVerifiedPhone = true;
+    return inbox.send(binding, threadId, { ...body, actorId: actor.id }, (input, policy) =>
+      withGrant(actor, binding, feature, policy, (grant, connection, check) => grant.send(connection, input, check)));
+  }
+  return { begin, finish, cancel, disconnect, rotate, status, active, send, templates, attachment };
 }
 
 module.exports = { createOnboarding, allowed, conflict, id, sender, webhookReady, exact, fail, digest };

@@ -1,0 +1,84 @@
+.wa-meta-composer,
+.wa-meta-composer .wa-composer-heading,
+.wa-meta-composer .wa-composer-footer {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.wa-meta-composer .wa-composer-heading > :is(label, strong) {
+  flex: 1 1 130px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.wa-meta-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wa-meta-tools [hidden] { display: none; }
+.wa-meta-tools button,
+.wa-message .wa-media-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--studio-text);
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 38px;
+}
+.wa-meta-tools button:enabled:hover, .wa-message .wa-media-download:enabled:hover {
+  background: var(--appearance-subtle);
+  border-color: var(--studio-muted);
+}
+.wa-meta-tools button:disabled, .wa-message .wa-media-download:disabled { opacity: .65; }
+.wa-message .wa-media-download { margin-bottom: 9px; overflow-wrap: anywhere; }
+.wa-meta-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--appearance-subtle);
+  font-size: 13px;
+}
+.wa-meta-file bdi { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wa-meta-file small { white-space: nowrap; }
+.wa-meta-composer > p,
+.wa-meta-composer .wa-template-preview,
+.wa-meta-composer .wa-composer-footer > small { font-size: 12px; line-height: 1.6; }
+.wa-meta-composer > p { margin: 0; color: var(--studio-muted); }
+.wa-meta-composer [role="alert"] { color: var(--studio-text); }
+.wa-meta-composer .wa-composer-footer > button { margin-left: auto; }
+.wa-meta-composer .wa-permission-check {
+  flex: 1 1 210px;
+  align-items: center;
+  margin: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.wa-meta-composer .wa-permission-check input {
+  appearance: auto;
+  margin: 0;
+  width: 18px;
+  height: 18px;
+}
+@media (min-width: 761px) {
+  .wa-meta-composer .wa-meta-template > label { grid-template-columns: 96px minmax(0, 1fr); font-size: 12px; }
+}
+@media (max-width: 760px) {
+  .wa-meta-composer .wa-composer-heading > button,
+  .wa-meta-tools button, .wa-message .wa-media-download { min-height: 44px; font-size: 13px; }
+  .wa-meta-composer .wa-composer-footer { align-items: center; }
+  .wa-meta-composer .wa-permission-check { flex-basis: 100%; }
+  .wa-meta-composer .wa-composer-footer > small { font-size: 11px; }
+}

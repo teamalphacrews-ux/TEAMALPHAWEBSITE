@@ -9,6 +9,14 @@ const labels = {
   activating: 'Activating', attention: 'Connection needs attention',
 };
 
+const signupNotices = {
+  cancelled: 'Meta signup was cancelled. No connection was saved.',
+  provider: 'Meta reported a signup error. Check the test account and its permissions in Meta.',
+  expired: 'Signup expired. Start again.',
+  conflict: 'Meta returned different signup details. Start again and select just one messaging account.',
+  incomplete: 'Signup was incomplete. Start again and select Finish in Meta.',
+};
+
 export default function MetaConnection({ api, connection, owner, initialSetup, update, refresh }) {
   const manage = owner && connection.canManage === true;
   const canStart = manage && connection.canConnect === true;
@@ -20,6 +28,7 @@ export default function MetaConnection({ api, connection, owner, initialSetup, u
   const active = useRef(null);
   const busy = step === 'preparing' || step === 'saving';
   const existing = mode === 'coexistence';
+  const pending = connection.state === 'pending' && manage && Number.isSafeInteger(connection.pendingExpiresAt);
 
   // Never retain a code or lease in browser storage, URLs or React state.
   // Departed workspaces leave unused server leases to expire.
@@ -67,8 +76,8 @@ export default function MetaConnection({ api, connection, owner, initialSetup, u
     try {
       const lease = await api('/connection/begin', { mode, acknowledged, history: existing && history }, task.signal);
       if (task !== active.current) return;
-      if (/^[A-Za-z0-9_-]{43}$/.test(lease.state)) task.state = lease.state;
-      if (lease.mode !== mode) throw new Error();
+      if (typeof lease.state === 'string' && /^[A-Za-z0-9_-]{43}$/.test(lease.state)) task.state = lease.state;
+      if (!task.state || lease.mode !== mode) throw new Error();
       task.launch = await prepareSignup(lease);
       if (task !== active.current) return;
       task.timeout = setTimeout(() => settle(task, 'cancel', { state: task.state }, 'Signup expired. Start again.'),
@@ -92,7 +101,7 @@ export default function MetaConnection({ api, connection, owner, initialSetup, u
       task.launch({
         signal: task.signal,
         finish: data => settle(task, 'finish', data),
-        stopped: () => settle(task, 'cancel', { state: task.state }, 'Signup was incomplete. Start again and select Finish in Meta.'),
+        stopped: reason => settle(task, 'cancel', { state: task.state }, signupNotices[reason] || signupNotices.incomplete),
       });
     } catch {
       settle(task, 'cancel', { state: task.state }, 'Could not open or verify the Meta window. Allow popups and try again.');
@@ -119,13 +128,18 @@ export default function MetaConnection({ api, connection, owner, initialSetup, u
         <p role="status">{labels[connection.state]}{connection.displayPhone && ' · ' + connection.displayPhone}</p>
         {connection.connected && <p>{connection.mode === 'coexistence' ? 'Business app and Cloud API' : 'Cloud API'}
           {connection.history ? ' · History requested' : ''}{!connection.canSend && ' · Replies disabled'}</p>}
-        {!connection.connected && !canStart && <p>{manage ? 'Signup is unavailable for this studio.' : 'Your studio owner manages this connection.'}</p>}
+        {pending && <p>Finish signup in the original window or refresh after {new Date(connection.pendingExpiresAt)
+          .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })} to start again.</p>}
+        {manage && connection.state === 'activating' && <p>Meta is activating this connection. Refresh its status before trying again.</p>}
+        {manage && connection.state === 'attention' && <p>Check the number and permissions in Meta before reconnecting. Replies are paused.</p>}
+        {!connection.connected && !canStart && !manage && <p>Your studio owner manages this connection.</p>}
+        {connection.state === 'disconnected' && !canStart && manage && <p>Signup is unavailable for this studio.</p>}
         {!step && error && <p role="alert">{error}</p>}
       </div>
-      <button className="studio-button" type="button" onClick={refresh}><RefreshCw size={15} />Refresh status</button>
+      <button className="studio-button" type="button" disabled={!!step} onClick={refresh}><RefreshCw size={15} />Refresh status</button>
       {manage && (connection.connected || connection.state === 'attention') &&
-        <button className="studio-button" type="button" onClick={() => { setStep('disconnect'); setError(''); }}>Disconnect</button>}
-      {canStart && <button className="studio-button primary" type="button" onClick={review}>Connect with Meta</button>}
+        <button className="studio-button" type="button" disabled={!!step} onClick={() => { setStep('disconnect'); setError(''); }}>Disconnect</button>}
+      {canStart && <button className="studio-button primary" type="button" disabled={!!step} onClick={review}>Connect with Meta</button>}
     </section>
     {step && <WorkspaceDialog title={step === 'disconnect' ? 'Disconnect WhatsApp Business?' : 'WhatsApp Business'}
       busy={busy} onClose={close} error={error} onSubmit={event => event.preventDefault()} footer={<>
@@ -134,10 +148,10 @@ export default function MetaConnection({ api, connection, owner, initialSetup, u
           disabled={!mode || !acknowledged}>Prepare signup</button>}
         {step === 'ready' && <button className="studio-button primary" type="button" onClick={launch}>Continue with Meta</button>}
         {step === 'disconnect' && <button className="studio-button primary" type="button"
-          onClick={() => settle(start(), 'disconnect', {})}>Confirm disconnect</button>}
+          onClick={() => { if (!active.current) settle(start(), 'disconnect', {}); }}>Confirm disconnect</button>}
       </>}>
       {step === 'review' && <>
-        <p className="wa-dialog-help">Use a dedicated test business and number. Meta will request account management and messaging permissions. Review billing in Meta. Preparing signup loads Meta’s software in this browser.</p>
+        <p className="wa-dialog-help">Use a dedicated test business and number. Select one messaging account for this studio. Meta will request account management and messaging permissions. Review billing in Meta. Preparing signup loads Meta’s software in this browser.</p>
         <label className="wa-form-field">Phone number
           <select value={mode} onChange={event => { setMode(event.target.value); setAcknowledged(false); setHistory(false); }}>
             <option value="">Choose a setup</option>

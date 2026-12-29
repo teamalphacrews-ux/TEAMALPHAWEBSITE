@@ -182,7 +182,7 @@ async function listen(app, port, t) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
-async function runInbox(session, recipient, request, { announce, signal, pollMs = 1500 }) {
+async function runInbox(session, recipient, request, { announce, signal, pollMs = 1500, replyInInbox }) {
   const { commercialClient, connectionStatus, commercialInbox, replyBody } =
     await import('../../frontend/src/utils/metaCommercial.js');
   // This origin is private to the test client. The adapter may only forward
@@ -218,11 +218,42 @@ async function runInbox(session, recipient, request, { announce, signal, pollMs 
       row.messages[0].text === session.prompt);
     return row;
   });
-  await api('/threads/' + thread.id + '/read', {}, signal);
+  const path = '/threads/' + thread.id;
   const body = replyBody(thread, { text: reply, version: thread.version }, status.canSend);
   ensure(body);
   signal.throwIfAborted();
-  const result = await api('/threads/' + thread.id + '/send', { ...body, requestId: hex(16) }, signal);
+  let result;
+  if (replyInInbox) {
+    // The component sees an inert session. Forward only reads of this inbox
+    // and a single read acknowledgement and fixed reply on this thread.
+    let marked = false, submitted = false;
+    result = await replyInInbox({
+      user: session.user, prompt: session.prompt, threadId: thread.id, reply, signal,
+      async request(route, init) {
+        signal.throwIfAborted();
+        ensure(init.headers.Authorization === 'Bearer inbox-component');
+        if (init.method === 'GET') {
+          ensure([base + '/connection', base + '/inbox'].includes(route) && !init.body);
+        } else {
+          ensure(init.method === 'POST' && !submitted);
+          if (route === base + path + '/read') {
+            ensure(!marked && init.body === '{}');
+            marked = true;
+          } else {
+            const data = JSON.parse(init.body);
+            ensure(marked && route === base + path + '/send' && data.text === reply &&
+              data.version === body.version && Object.keys(data).sort().join() === 'requestId,text,version');
+            submitted = true;
+          }
+        }
+        return request(route, { ...init, headers: { ...init.headers, Authorization: 'Bearer ' + session.jwt } });
+      },
+    });
+    ensure(marked && submitted);
+  } else {
+    await api(path + '/read', {}, signal);
+    result = await api(path + '/send', { ...body, requestId: hex(16) }, signal);
+  }
   ensure(!result.duplicate && ['accepted', 'sent', 'delivered', 'read'].includes(result.status));
   const receipt = await waitFor(async () => {
     const [row] = await read();

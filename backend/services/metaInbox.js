@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { metaInboxModels } = require('../models/MetaInbox');
 const { DAY, delivery, events, providerId } = require('./metaInboxEvents');
+const { validateFile, MAX_BYTES, selection } = require('./metaAssets');
 
 const hash = (...parts) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 const key = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
@@ -33,6 +34,46 @@ async function transaction(db, fn) {
     if (error?.code !== 11000) throw error;
     return db.transaction(fn, options);
   }
+}
+
+// Accept one typed draft. Derive the wire recipient from the stored thread,
+// and derive media IDs only from a signed webhook or an authenticated upload.
+const formats = new Map([
+  ['image/jpeg', ['image', 'jpg']], ['image/png', ['image', 'png']],
+  ['application/pdf', ['document', 'pdf']], ['audio/mpeg', ['audio', 'mp3']], ['video/mp4', ['video', 'mp4']],
+]);
+function draft(input) {
+  const present = ['text', 'attachment', 'template'].filter(k => Object.hasOwn(input, k));
+  if (present.length !== 1) invalid();
+  if (present[0] === 'text') {
+    const text = input.text;
+    if (typeof text !== 'string' || !text.trim() || text.length > 4096 ||
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) invalid();
+    return { text: text.trim(), wire: { type: 'text', text: text.trim() }, fingerprint: text };
+  }
+  if (present[0] === 'template') {
+    if (input.template?.consent !== true) invalid();
+    const { consent, ...fields } = input.template;
+    const template = selection(fields);
+    const text = template.body.replace(/\{\{(\d+)\}\}/g, (_, i) => template.parameters[Number(i) - 1]);
+    if (text.length > 4096) invalid();
+    return { wire: { type: 'template', template }, text, fingerprint: ['template', template, consent] };
+  }
+  const file = input.attachment;
+  if (!file || Object.getPrototypeOf(file) !== Object.prototype ||
+      Object.keys(file).some(k => !['data', 'mime', 'filename', 'caption'].includes(k))) invalid();
+  const { mime, filename, data, caption } = file;
+  const kind = formats.get(mime)?.[0];
+  if (!kind || typeof data !== 'string' || !data.length || data.length > Math.ceil(MAX_BYTES / 3) * 4 ||
+      (caption !== undefined && (kind === 'audio' || typeof caption !== 'string' ||
+        !caption.trim() || caption.length > 1024 || /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/u.test(caption)))) invalid();
+  const bytes = Buffer.from(data, 'base64');
+  if (bytes.toString('base64') !== data) invalid();
+  const upload = { mime, filename, bytes };
+  validateFile(upload, kind);
+  const wire = { type: kind, file: upload, ...(caption && { caption }) };
+  const text = '[' + filename + ']' + (caption ? '\n' + caption : '');
+  return { wire, text, fingerprint: [mime, filename, caption, createHash('sha256').update(bytes).digest('hex')] };
 }
 
 function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) {
@@ -126,6 +167,7 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     const { direction, at, origin, kind, text } = event;
     const outgoing = prior && matches(prior, thread) ? nextStatus('sent', prior.status) : 'sent';
     await save(Message, { _id: id, scope, threadId, direction, at, origin, kind, text,
+      ...(event.mediaId && { mediaId: event.mediaId, mediaMime: event.mediaMime, mediaHash: event.mediaHash }),
       participant: thread.participant, phone: thread.phone, status: direction === 'in' ? 'received' : outgoing }, session);
     await save(Thread, thread, session);
   }
@@ -167,7 +209,7 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
         identityReview: !!thread.identityReview, handoff: !!thread.handoff,
         messages: messages.reverse().map(row => ({
           id: row._id, text: row.text, at: row.at, direction: row.direction, status: visibleStatus(row, now),
-          origin: row.origin, kind: row.kind,
+          origin: row.origin, kind: row.kind, ...(row.mediaId && { attachment: true }),
         })),
       };
     }));
@@ -183,10 +225,28 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     return { ok: true };
   }
 
-  async function canReply(binding, thread, session) {
+  async function attachment(binding, threadId, messageId, fetchMedia) {
+    const scope = scopeOf(binding);
+    if (!key(threadId) || !key(messageId)) invalid();
+    const row = await one(Message, { scope, threadId, _id: messageId, direction: 'in', origin: 'live' });
+    const format = formats.get(row?.mediaMime);
+    if (!graphId(row?.mediaId) || !format || format[0] !== row.kind) missing();
+    const { bytes, mime } = await fetchMedia(row.mediaId);
+    if (mime !== row.mediaMime) invalid();
+    // Never return a provider-controlled file name, URL or ID.
+    const filename = 'whatsapp-' + messageId.slice(0, 12) + '.' + format[1];
+    validateFile({ bytes, mime, filename }, row.kind);
+    if (row.mediaHash) {
+      const checksum = createHash('sha256').update(bytes).digest();
+      if (row.mediaHash !== checksum.toString('base64') && row.mediaHash.toLowerCase() !== checksum.toString('hex')) invalid();
+    }
+    return { data: bytes.toString('base64'), mime, filename };
+  }
+
+  async function canReply(binding, thread, session, template = false) {
     // Recheck aliases even when two previously unseen identities were
     // concurrently inserted before either transaction could see the other.
-    if (thread.blocked || thread.identityReview || !(thread.windowUntil > clock()) ||
+    if (thread.blocked || thread.identityReview || (!template && !(thread.windowUntil > clock())) ||
         await suppressed(binding, thread, session) ||
         (thread.phone && await one(Thread, { scope: thread.scope, phone: thread.phone, _id: { $ne: thread._id } }, session))) {
       fail(409, 'POLICY', 'Check the client’s opt-out, identity and 24-hour reply window.');
@@ -195,13 +255,16 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
 
   async function send(binding, threadId, input, authorizeAndSend) {
     const scope = scopeOf(binding);
-    const { actorId, requestId, text, version } = input || {};
+    const { actorId, requestId, version } = input || {};
     if (!key(threadId) || !Number.isSafeInteger(version) || version < 0 ||
         typeof actorId !== 'string' || !actorId.trim() || actorId.length > 100 ||
         typeof requestId !== 'string' || !/^[\w-]{10,90}$/.test(requestId) ||
-        typeof text !== 'string' || !text.trim() || text.length > 4096 ||
-        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text) || typeof authorizeAndSend !== 'function') invalid();
-    const id = hash(scope, 'request', requestId), fingerprint = hash(actorId, threadId, text);
+        typeof authorizeAndSend !== 'function') invalid();
+    const outgoing = draft(input);
+    const { wire, text } = outgoing;
+    const template = wire.type === 'template';
+    if (binding.mode === 'test' && wire.type !== 'text') denied();
+    const id = hash(scope, 'request', requestId), fingerprint = hash(actorId, threadId, outgoing.fingerprint);
     const claim = await transaction(Thread.db, async session => {
       const prior = await one(Message, { _id: id, scope }, session);
       if (prior) {
@@ -212,14 +275,16 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
       const thread = await one(Thread, { _id: threadId, scope }, session);
       if (!thread?.lastAt) missing();
       if (thread.version !== version) conflict();
-      await canReply(binding, thread, session);
+      await canReply(binding, thread, session, template);
       const at = clock();
-      const claimed = await Thread.updateOne({ _id: threadId, scope, version, windowUntil: { $gt: at },
+      const claimed = await Thread.updateOne({ _id: threadId, scope, version, ...(!template && { windowUntil: { $gt: at } }),
         blocked: { $ne: true }, identityReview: { $ne: true } },
       { $inc: { version: 1 }, $max: { lastAt: at } }, { session });
       if (!claimed.matchedCount) conflict();
       const row = { _id: id, scope, threadId, fingerprint, actorId, at, direction: 'out',
-        origin: 'api', kind: 'text', text: text.trim(), status: 'sending',
+        origin: 'api', kind: wire.type, text, status: 'sending',
+        ...(template && { templateName: wire.template.name, templateLanguage: wire.template.language,
+          consentAttestedAt: at }),
         participant: thread.participant, phone: thread.phone };
       await save(Message, row, session);
       return row;
@@ -229,7 +294,7 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     async function recheck() {
       const thread = await one(Thread, { scope: scopeOf(binding), _id: threadId });
       if (!thread || thread.version !== version + 1) conflict();
-      await canReply(binding, thread);
+      await canReply(binding, thread, undefined, template);
     }
 
     // Never retry a provider call. The committed claim remains visible as
@@ -238,8 +303,8 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     try {
       // The test grant pins a verified phone. Preserve the BSUID on the stored
       // thread and receipt, but never address a test reply to a BSUID or alias.
-      const to = binding.mode === 'test' ? claim.phone : claim.participant;
-      result = await authorizeAndSend({ to, type: 'text', text: claim.text }, recheck);
+      const to = binding.mode === 'test' || binding.useVerifiedPhone ? claim.phone : claim.participant;
+      result = await authorizeAndSend({ to, ...wire }, recheck);
     } catch (error) {
       if (error?.ambiguous === false) failure = 'failed';
     }
@@ -261,7 +326,7 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     });
   }
 
-  return { ready, receive, list, markRead, send };
+  return { ready, receive, list, markRead, attachment, send };
 }
 
 module.exports = { createMetaInbox };

@@ -104,14 +104,14 @@ function developmentTransport(env, guard) {
         typeof globalThis.fetch !== 'function') throw configError();
   }
   permitted();
-  return (url, init) => {
+  return (url, init, mediaId) => {
     permitted();
-    guard.request(url, init);
+    guard.request(url, init, mediaId);
     return globalThis.fetch(url, init);
   };
 }
 
-function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
+function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: selectedStudio } = {}) {
   const appId = env.STUDIO_META_APP_ID;
   const appSecret = env.STUDIO_META_APP_SECRET;
   if (!matches(META_ID, appId) || !matches(/^[\x21-\x7e]{1,512}$/, appSecret)) throw configError();
@@ -121,7 +121,8 @@ function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
   if (proof !== undefined && !dashboard) throw configError();
   const vault = createVault(env, appId, test, dashboard);
   const direct = transport == null || transport === globalThis.fetch;
-  const guard = direct || test ? createMetaTestGuard(env) : null;
+  const multi = env.STUDIO_META_TEST_STUDIOS !== undefined;
+  const guard = direct || test || multi ? createMetaTestGuard(env, selectedStudio) : null;
   const wire = direct ? developmentTransport(env, guard) : transport;
   const marker = env.STUDIO_META_SANDBOX_ID, uri = env.MONGO_URI;
   function requireTestRun() {
@@ -133,11 +134,15 @@ function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
   }
   // The same pins apply to offline fakes and direct Graph calls. A test
   // grant is sandbox-specific and cannot authorize any onboarding effects.
-  const graph = createGraphAdapter({ appId, appSecret, clock, dashboardEnv: dashboard ? env : undefined, transport: test ? (url, init) => {
-    requireTestRun();
-    if (!direct) guard.request(url, init); // developmentTransport already checks direct calls
-    return wire(url, init);
-  } : wire });
+  const graph = createGraphAdapter({ appId, appSecret, clock, dashboardEnv: dashboard ? env : undefined,
+    transport: test || multi ? (url, init, mediaId) => {
+      if (test) requireTestRun();
+      if (multi && (!sandbox(env) || env.STUDIO_META_GRAPH_ENABLED !== 'true' ||
+          env.MONGO_URI !== uri || env.STUDIO_META_SANDBOX_ID !== marker || env.STUDIO_META_APP_ID !== appId ||
+          env.STUDIO_META_APP_SECRET !== appSecret)) throw configError();
+      if (!direct) guard.request(url, init, mediaId); // developmentTransport already checks direct calls
+      return wire(url, init, mediaId);
+    } : wire });
 
   function assertCurrent(grant) {
     if (grant.expiresAt != null && grant.expiresAt <= clock()) {
@@ -153,6 +158,26 @@ function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
     const grant = vault.unseal(connection);
     assertCurrent(grant);
     return grant;
+  }
+
+  function assets(connection, feature, recheck, sending = false) {
+    const binding = Object.freeze({ ...connection });
+    function enabled() {
+      if (test || binding.mode === 'test' || env.STUDIO_META_TEST_RUN === 'true' ||
+          env.STUDIO_META_GRAPH_ENABLED !== 'true' || env[feature] !== 'true' ||
+          env.STUDIO_META_APP_ID !== appId || env.STUDIO_META_APP_SECRET !== appSecret ||
+          (sending && (env.STUDIO_META_SEND_ENABLED !== 'true' || typeof recheck !== 'function')) ||
+          (direct && (!sandbox(env) || env.STUDIO_META_SANDBOX_ID !== marker || env.MONGO_URI !== uri))) throw configError();
+      guard?.assets(binding);
+    }
+    enabled();
+    const grant = current(binding);
+    const check = async () => {
+      if (recheck) await recheck();
+      enabled();
+      assertCurrent(grant);
+    };
+    return { binding, token: grant.token, check };
   }
 
   // The caller must persist a unique reservation for the verified assets
@@ -209,7 +234,24 @@ function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
       return { requests };
     },
 
+    async templates(connection, recheck) {
+      const { binding, token, check } = assets(connection, 'STUDIO_META_TEMPLATES_ENABLED', recheck);
+      return graph.assets.templates(binding, token, check);
+    },
+
+    async download(connection, mediaId, recheck) {
+      const { binding, token, check } = assets(connection, 'STUDIO_META_MEDIA_ENABLED', recheck);
+      return graph.assets.download(binding, token, mediaId, check);
+    },
+
     async send(connection, input, recheck) {
+      if (input?.type !== 'text') {
+        if (!['template', 'image', 'document', 'video', 'audio'].includes(input?.type)) throw inputError();
+        const feature = input.type === 'template' ? 'STUDIO_META_TEMPLATES_ENABLED' : 'STUDIO_META_MEDIA_ENABLED';
+        const { binding, token, check } = assets(connection, feature, recheck, true);
+        guard?.destination(input.to);
+        return graph.assets.dispatch(binding, token, input, check);
+      }
       if (test && env.STUDIO_META_SEND_ENABLED !== 'true') throw configError();
       const grant = current(connection);
       const { phoneNumberId } = connection;
@@ -235,6 +277,7 @@ function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
     },
 
     rotate(connection) {
+      guard?.assets(connection);
       return vault.seal(connection, test ? current(connection) : vault.unseal(connection));
     },
   };

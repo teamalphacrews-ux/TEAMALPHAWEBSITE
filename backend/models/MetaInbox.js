@@ -27,6 +27,9 @@ function metaInboxModels(mongoose = require('mongoose')) {
     kind: String, text: { type: String, maxlength: 4096 },
     participant: String, phone: String, expiresAt: Date,
     fingerprint: String, actorId: String, canonicalId: String,
+    // Reference only. Raw file bytes, download URLs and tokens never enter the inbox.
+    mediaId: { type: String, match: /^\d{5,30}$/ }, mediaMime: String, mediaHash: String,
+    templateName: String, templateLanguage: String, consentAttestedAt: Number,
   }, options);
   message.index({ scope: 1, threadId: 1, at: -1, _id: -1 });
   message.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });

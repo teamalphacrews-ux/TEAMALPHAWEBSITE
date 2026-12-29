@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { commercialClient, commercialInbox, connectionStatus, metaAccess, metaNotice, replyBody } from '../src/utils/metaCommercial.js';
+import {
+  commercialClient, commercialInbox, connectionStatus, downloadAttachment, fileBody, metaAccess,
+  metaNotice, prepareAttachment, replyBody, templateBody, templateCatalog, templatePreview,
+} from '../src/utils/metaCommercial.js';
 import { prepareSignup } from '../src/utils/metaSignupBrowser.js';
 
 const env = { DEV: true, VITE_STUDIO_META_CONNECT: 'true', VITE_STUDIO_DEPLOYMENT: 'commercial' };
@@ -54,7 +57,7 @@ function fakeBrowser() {
 
 test('invalid, expired or unrecognized leases cannot load the SDK', async () => {
   const { browser, scripts } = fakeBrowser();
-  for (const fields of [{ appId: 'bad' }, { configId: '' }, { mode: 'wrong' }, { version: 'v5' }, { state: '' },
+  for (const fields of [{ appId: 'bad' }, { configId: '' }, { mode: 'wrong' }, { version: 'v6' }, { state: '' },
     { graphVersion: 'bad' }, { expiresAt: 0 }]) await assert.rejects(prepareSignup({ ...lease(), ...fields }, browser));
   browser.location.protocol = 'http:';
   await assert.rejects(prepareSignup(lease(), browser));
@@ -209,7 +212,7 @@ test('inbox pagination discards simulations, stale actors and cross-studio pages
     await assert.rejects(commercialInbox(api(change), user, 2));
 });
 
-test('real replies are text only and require a current, unblocked conversation and open reply window', () => {
+test('text replies require a current, unblocked conversation and open reply window', () => {
   const thread = { version: 5, blocked: false, identityReview: false, windowUntil: 50 };
   const draft = { version: 5, text: ' Hello ', media: {}, note: 'private' };
   assert.deepEqual(replyBody(thread, draft, true, 1), { version: 5, text: 'Hello' });
@@ -227,4 +230,131 @@ test('server notices are displayed without exposing raw exceptions or account fi
   const api = commercialClient({ base: 'https://test.invalid', role: 'owner', token: 'fixture' }, host);
   await assert.rejects(api('/connection'), error => metaNotice(error, 'fallback') === 'Check the phone.');
   assert.equal(metaNotice(new Error('test-code'), 'fallback'), 'fallback');
+});
+
+const thread = { version: 9, blocked: false, identityReview: false, windowUntil: 200 };
+const flags = { canSend: true, canTemplates: true, canMedia: true };
+const approved = { name: 'booking_update', language: 'en_US', body: 'Hello {{1}}, your appointment is on {{2}}.', parameters: 2 };
+
+test('catalog and attachments use authenticated read-only endpoints, never IDs or links supplied by Meta', async () => {
+  const paths = ['/templates', '/threads/' + 'a'.repeat(64) + '/media/' + 'b'.repeat(64)];
+  const calls = [];
+  let active = 'session';
+  const host = {
+    localStorage: { getItem: () => active },
+    async fetch(url, init) {
+      calls.push(url);
+      assert.equal(init.headers.Authorization, 'Bearer session');
+      assert.equal(init.redirect, 'error');
+      assert.equal(init.method, 'GET');
+      assert.equal(init.cache, 'no-store');
+      assert.equal(init.referrerPolicy, 'no-referrer');
+      if (calls.length === 3) active = 'another-session';
+      return Response.json({ templates: [] });
+    },
+  };
+  const api = commercialClient({ base: 'https://studio.invalid', role: 'admin', token: active }, host);
+  for (const path of paths) {
+    await api(path);
+    await assert.rejects(api(path, {}));
+    await assert.rejects(api(path + '?workspace=other'));
+  }
+  await assert.rejects(api('/threads/' + 'a'.repeat(64) + '/media/1234567890'));
+  await assert.rejects(api('https://studio.invalid/templates'));
+  await assert.rejects(api(paths[1]));
+  assert.equal(calls.length, 3);
+});
+
+test('files are validated before encoding, captioned in an open window and never mixed with templates or text', async () => {
+  const tooBig = { size: 5242881, name: 'oversize.png', type: 'image/png', arrayBuffer: assert.fail };
+  await assert.rejects(prepareAttachment(tooBig));
+  const file = (name, type, content) => new File([content], name, { type });
+  for (const item of [
+    file('image.png', 'image/png', '<svg/>'), file('../invoice.pdf', 'application/pdf', '%PDF-1'),
+    file('.hidden.pdf', 'application/pdf', '%PDF-1'), file('a\u202e.pdf', 'application/pdf', '%PDF-1'),
+    file('clip.mp4', 'audio/mpeg', 'ID3'), file('wrong.mp4', 'video/mp4', 'xxxxftypavif'),
+    file('photo.jpg', 'image/jpeg', ''), file('x.svg', 'image/svg+xml', '<svg/>'),
+  ]) await assert.rejects(prepareAttachment(item));
+
+  for (const sample of [
+    file('sound.mp3', 'audio/mpeg', 'ID3 sample'),
+    file('image.JPG', 'image/jpeg', Uint8Array.of(255, 216, 255, 224)),
+    file('image.png', 'image/png', Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10)),
+    file('film.mp4', 'video/mp4', 'xxxxftypmp42'),
+    file('quote.pdf', 'application/pdf', '%PDF-' + 'x'.repeat(55000)),
+  ]) {
+    const attachment = await prepareAttachment(sample);
+    assert.equal(attachment.data, Buffer.from(await sample.arrayBuffer()).toString('base64'));
+    const build = (changes = {}, caption = '', now = 100) => fileBody({ ...thread, ...changes }, flags, 9, attachment, caption, now);
+    assert.deepEqual(build(), { version: 9, attachment });
+    if (sample.type === 'audio/mpeg') assert.equal(build({}, 'caption'), null);
+    else assert.deepEqual(build({}, '  Album '), { version: 9, attachment: { ...attachment, caption: 'Album' } });
+    for (const change of [{ identityReview: true }, { blocked: true }, { version: 10 }, { windowUntil: 99 }])
+      assert.equal(build(change), null);
+    assert.equal(build({}, 'x'.repeat(1025)), null);
+    assert.equal(build({}, 'x\ty'), null);
+    assert.equal(build({}, '', 200), null);
+    for (const f of [{ canMedia: false }, { canSend: false }])
+      assert.equal(fileBody(thread, { ...flags, ...f }, 9, attachment, '', 100), null);
+    assert.equal(replyBody(thread, { version: 9, text: 'body', attachment }, true, 100), null);
+  }
+});
+
+test('incoming media is downloaded as a file, never embedded, and its temporary URL is released', async t => {
+  let link, clicks = 0, revocations = 0;
+  const doc = {
+    createElement(tag) {
+      assert.equal(tag, 'a');
+      link = { click() { clicks++; }, remove() { this.removed = true; } };
+      return link;
+    },
+    body: { appendChild(node) { assert.equal(node, link); } },
+  };
+  const urls = {
+    createObjectURL(blob) { assert.equal(blob.type, 'application/octet-stream'); return 'blob:local'; },
+    revokeObjectURL(value) { assert.equal(value, 'blob:local'); revocations++; },
+  };
+  const file = { filename: 'album.pdf', mime: 'application/pdf', data: btoa('%PDF-1.4'), url: 'https://invalid.test' };
+  for (const extra of [{ filename: 'x.html' }, { filename: '../photo.pdf' }, { data: 'data:application/pdf;base64,a' },
+    { mime: 'text/html' }, { data: btoa('<html>') }, { data: 'xyz' }])
+    assert.throws(() => downloadAttachment({ ...file, ...extra }, doc, urls));
+  assert.equal(clicks, 0);
+  const timers = [];
+  t.mock.method(globalThis, 'setTimeout', fn => timers.push(fn));
+  downloadAttachment(file, doc, urls);
+  assert.equal(clicks, 1);
+  assert.equal(link.download, 'album.pdf');
+  assert.equal(link.href, 'blob:local');
+  assert.ok(link.removed);
+  timers.forEach(fn => fn());
+  assert.equal(revocations, 1);
+});
+
+test('only unique utility templates with ordered positional fields reach the picker', () => {
+  const catalog = (...templates) => templateCatalog({ templates });
+  assert.deepEqual(catalog({ ...approved, status: 'APPROVED', category: 'UTILITY' }), [approved]);
+  for (const change of [{ body: '{{1}}{{1}}' }, { body: '{{2}}{{1}}' }, { body: '{{name}}' },
+    { language: 'en US' }, { status: 'PAUSED' }, { category: 'MARKETING' },
+    { body: 'x'.repeat(1025), parameters: 0 }, { body: '{{1}}' }, { parameters: -1 }])
+    assert.throws(() => catalog({ ...approved, ...change }));
+  assert.throws(() => catalog(approved, approved));
+  assert.equal(catalog(approved, { ...approved, language: 'kn' }).length, 2);
+  assert.deepEqual(catalog(), []);
+});
+
+test('a template requires reviewed opt-in and the exact current thread even outside the reply window', () => {
+  const values = [' Team ', 'Monday'];
+  const build = (changes, args = values, consent = true) => templateBody({ ...thread, ...changes }, flags, 9, approved, args, consent);
+  assert.equal(templatePreview(approved.body, values), 'Hello Team, your appointment is on Monday.');
+  assert.deepEqual(build({ windowUntil: 0 }), { version: 9, template: {
+    ...approved, parameters: ['Team', 'Monday'], consent: true,
+  } });
+  for (const change of [{ identityReview: true }, { blocked: true }, { blocked: undefined }, { status: 'resolved' },
+    { version: 10 }, { windowUntil: NaN }]) assert.equal(build(change), null);
+  for (const args of [[''], ['Team'], ['Team', ' \t '], ['a    b', 'Mon'], ['a\nb', 'Mon'], ['a', '{{2}}'],
+    ['a', 'x'.repeat(257)], Array(2)]) assert.equal(build({}, args), null);
+  assert.equal(build({}, values, false), null);
+  for (const f of [{ canTemplates: false }, { canSend: false }])
+    assert.equal(templateBody(thread, { ...flags, ...f }, 9, approved, values, true), null);
+  assert.equal(replyBody(thread, { version: 9, text: 'hello', template: approved }, true, 100), null);
 });

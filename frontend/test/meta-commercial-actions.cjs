@@ -7,61 +7,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { act, createElement } = require('react');
 const { a, assets, fixture, message, payload } = require('../../backend/tests/metaWorkflowHarness');
-
-class Element {
-  childNodes = [];
-  attributes = new Map();
-  listeners = new Map();
-  style = {};
-  constructor(ownerDocument, tag, namespaceURI = 'http://www.w3.org/1999/xhtml') {
-    Object.assign(this, { ownerDocument, namespaceURI, nodeType: 1,
-      nodeName: tag.toUpperCase(), tagName: tag.toUpperCase() });
-  }
-  get firstChild() { return this.childNodes[0] || null; }
-  get lastChild() { return this.childNodes.at(-1) || null; }
-  get textContent() { return this.childNodes.map(n => n.textContent).join(''); }
-  set textContent(s) {
-    this.childNodes = [];
-    if (s) this.appendChild(this.ownerDocument.createTextNode(s));
-  }
-  appendChild(node) { this.insertBefore(node, null); }
-  insertBefore(node, before) {
-    node.parentNode?.removeChild(node);
-    node.parentNode = this;
-    const at = before ? this.childNodes.indexOf(before) : this.childNodes.length;
-    assert.ok(at >= 0);
-    this.childNodes.splice(at, 0, node);
-  }
-  removeChild(node) {
-    const at = this.childNodes.indexOf(node);
-    assert.ok(at >= 0);
-    this.childNodes.splice(at, 1);
-    node.parentNode = null;
-  }
-  setAttribute(name, value) { this.attributes.set(name, String(value)); }
-  getAttribute(name) { return this.attributes.get(name) ?? null; }
-  removeAttribute(name) { this.attributes.delete(name); }
-  addEventListener(type, fn, capture) {
-    if (!capture) this.listeners.set(type, fn);
-  }
-  *elements() {
-    yield this;
-    for (const child of this.childNodes) if (child.nodeType === 1) yield* child.elements();
-  }
-}
-
-function documentDouble() {
-  const doc = {
-    nodeType: 9, oninput: null, addEventListener() {},
-    createElement: tag => new Element(doc, tag),
-    createElementNS: (ns, tag) => new Element(doc, tag, ns),
-    createTextNode: nodeValue => ({ nodeType: 3, nodeValue, get textContent() { return this.nodeValue; } }),
-  };
-  doc.documentElement = doc.createElement('html');
-  doc.body = doc.createElement('body');
-  doc.documentElement.appendChild(doc.body);
-  return doc;
-}
+const { documentDouble, controls } = require('./metaDom.cjs');
 
 test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh delivery and honor STOP', async t => {
   assert.ok(globalThis[Symbol.for('sx.connect.fixture')], 'Use ./connect-offline');
@@ -95,20 +41,7 @@ test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh 
   const MetaCommercial = require('../.vite/connect/MetaCommercial.cjs').default;
   const root = createRoot(host);
   try {
-    const all = tag => [...host.elements()].filter(el => el.tagName === tag);
-    const button = label => {
-      const buttons = all('BUTTON').filter(el => {
-        const name = el.getAttribute('aria-label') || el.textContent;
-        return typeof label === 'string' ? name === label : label.test(name);
-      });
-      assert.equal(buttons.length, 1, 'Expected one button for ' + label);
-      return buttons[0];
-    };
-    const fire = (target, type) => {
-      assert.equal(target.getAttribute('disabled'), null);
-      host.listeners.get(type)({ target, type, bubbles: true, button: 0 });
-    };
-    const click = async label => act(async () => fire(button(label), 'click'));
+    const { all, button, fire, click } = controls(host);
     const inbound = async (body, id) => assert.equal((await h.post(payload([message(body, id)]))).status, 200);
     await act(async () => root.render(createElement(MetaCommercial, { user, base, token, role: 'admin' })));
     assert.match(host.textContent, /No conversations yet/);
@@ -147,6 +80,108 @@ test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh 
     assert.match(host.textContent, /Client opted out/);
     assert.equal(all('TEXTAREA').length, 0);
     assert.doesNotMatch(host.textContent, /Send reply|synthetic-session|fake-token/);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('React controls scope attachments, reset template consent, and keep unsupported or stale replies off the wire', async t => {
+  assert.ok(globalThis[Symbol.for('sx.connect.fixture')], 'Use ./connect-offline');
+  const doc = documentDouble(), host = doc.createElement('div');
+  doc.body.appendChild(host);
+  const user = { id: 'member', workspace: { id: a._id, role: 'admin' } };
+  const row = {
+    id: 'a'.repeat(64), name: 'Test recipient', participant: 'fixture', version: 1,
+    identityReview: false, blocked: false, windowUntil: Date.now() + 3600000,
+    messages: [{ id: 'b'.repeat(64), direction: 'in', attachment: true, kind: 'document', at: Date.now() }],
+  };
+  const entry = { name: 'reminder', language: 'en', body: 'See you on {{1}}.', parameters: 1 };
+  const sent = [];
+  const base = 'https://studio.invalid', token = 'synthetic';
+  const browser = {
+    document: doc, location: new URL(base), HTMLIFrameElement: class {}, localStorage: { getItem: () => token },
+    async fetch(url, init) {
+      const path = url.slice((base + '/api/studio-connect').length);
+      if (path === '/connection') return Response.json({ enabled: true, connected: true, state: 'active',
+        canSend: true, canMedia: true, canTemplates: true });
+      if (path === '/inbox') return Response.json({ simulation: false, threads: [row], studio: user.workspace,
+        actor: { id: user.id, owner: false } });
+      if (path === '/templates') return Response.json({ templates: [entry] });
+      if (path === '/threads/' + row.id + '/send') {
+        sent.push(JSON.parse(init.body));
+        row.version++;
+        return Response.json({ id: 'accepted', status: 'accepted' });
+      }
+      throw new Error('Unexpected path');
+    },
+  };
+  doc.defaultView = browser;
+  Object.assign(globalThis, { window: browser, document: doc, IS_REACT_ACT_ENVIRONMENT: true });
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  });
+  const { createRoot } = require('react-dom/client');
+  const MetaCommercial = require('../.vite/connect/MetaCommercial.cjs').default;
+  const root = createRoot(host);
+  const { all, button, fire, click } = controls(host);
+  const change = async (el, value, action = 'input') => act(async () => {
+    Object.assign(el, value);
+    fire(el, action);
+  });
+  const field = type => all('INPUT').find(item => item.type === type || item.getAttribute('type') === type);
+  const physicalFile = new File(['%PDF-1.7'], 'quote.pdf', { type: 'application/pdf' });
+  try {
+    await act(async () => root.render(createElement(MetaCommercial, { user, base, token, role: 'admin' })));
+    await click(/Test recipient/);
+    assert.ok(button('Download attachment'));
+    assert.ok(button('Attach file'));
+    await change(field('file'), { files: [physicalFile] }, 'change');
+    assert.match(host.textContent, /quote.pdf/);
+    row.version++;
+    await click('Refresh messages');
+    assert.doesNotMatch(host.textContent, /Send file|quote.pdf/);
+    await change(field('file'), { files: [physicalFile] }, 'change');
+    await change(all('TEXTAREA')[0], { value: 'Pricing' });
+    await act(async () => {
+      const send = button('Send file');
+      fire(send, 'click');
+      fire(send, 'click');
+    });
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].attachment, { filename: 'quote.pdf', mime: 'application/pdf',
+      data: btoa('%PDF-1.7'), caption: 'Pricing' });
+    assert.equal(sent[0].text, undefined);
+
+    row.windowUntil = 0;
+    await click('Refresh messages');
+    assert.doesNotMatch(host.textContent, /Attach file|Send reply/);
+    await click('Template');
+    await change(all('SELECT')[0], { value: '0' }, 'change');
+    assert.notEqual(button('Send template').getAttribute('disabled'), null);
+    await change(field('text'), { value: 'Monday' });
+    assert.match(host.textContent, /See you on Monday/);
+    await change(field('checkbox'), { checked: true }, 'click');
+    assert.equal(button('Send template').getAttribute('disabled'), null);
+    await change(field('text'), { value: 'Tuesday' });
+    assert.notEqual(button('Send template').getAttribute('disabled'), null);
+    await change(field('checkbox'), { checked: true }, 'click');
+    await click('Send template');
+    assert.equal(sent.length, 2);
+    assert.deepEqual(sent[1].template, { ...entry, parameters: ['Tuesday'], consent: true });
+    assert.ok(sent[1].requestId);
+    assert.notEqual(sent[1].requestId, sent[0].requestId);
+
+    await click('Template');
+    await change(all('SELECT')[0], { value: '0' }, 'change');
+    await change(field('text'), { value: 'Wednesday' });
+    await change(field('checkbox'), { checked: true }, 'click');
+    row.blocked = true;
+    row.version++;
+    await click('Refresh messages');
+    assert.doesNotMatch(host.textContent, /Wednesday|Send template|The client opted in/);
+    assert.equal(sent.length, 2);
   } finally {
     await act(async () => root.unmount());
   }

@@ -11,6 +11,18 @@ RUN node -e 'const {name, version, dependencies} = require("./package.json"); \
     && npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && node -e 'for (const m of ["express", "jsonwebtoken", "mongoose", "sift"]) require.resolve(m)'
 
+FROM node:24-bookworm-slim AS private-inbox
+WORKDIR /ui
+COPY frontend/package.json frontend/package-lock.json ./
+RUN node -e 'const {name, version, dependencies} = require("./package.json"); \
+    const esbuild = require("./package-lock.json").packages["node_modules/esbuild"].version; \
+    const deps = {react: dependencies.react, "react-dom": dependencies["react-dom"], "lucide-react": dependencies["lucide-react"], esbuild}; \
+    require("node:fs").writeFileSync("package.json", JSON.stringify({name, version, private: true, dependencies: deps}))' \
+    && npm ci --ignore-scripts --no-audit --no-fund
+COPY frontend/src/ ./src/
+COPY frontend/test/ ./test/
+RUN node test/build-meta-live.cjs && test -s .vite/connect/metaLiveInbox.cjs
+
 # The Render builder cannot expose the CPU topology required by MongoDB
 # 8's allocator. The isolated GitHub host still exercises 8.0 separately.
 FROM mongo:7.0.50-jammy AS mongo
@@ -34,6 +46,10 @@ COPY backend/saas/*.js ./backend/saas/
 COPY backend/services/*.js ./backend/services/
 COPY backend/utils/*.js ./backend/utils/
 COPY backend/tests/*.js ./backend/tests/
+COPY --from=private-inbox /ui/node_modules/react ./frontend/node_modules/react/
+COPY --from=private-inbox /ui/node_modules/react-dom ./frontend/node_modules/react-dom/
+COPY --from=private-inbox /ui/node_modules/scheduler ./frontend/node_modules/scheduler/
+COPY --from=private-inbox /ui/.vite/connect/metaLiveInbox.cjs ./frontend/.vite/connect/
 COPY frontend/package.json ./frontend/
 COPY frontend/src/utils/metaCommercial.js frontend/src/utils/metaInbox.js ./frontend/src/utils/
 

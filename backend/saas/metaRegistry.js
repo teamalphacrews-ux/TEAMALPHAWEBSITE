@@ -43,6 +43,7 @@ function registryModels(mongoose) {
     mode: { type: String, enum: ['coexistence', 'new', 'test'], required: true },
     history: Boolean, acknowledgedAt: Number, expiresAt: Date,
     stateHash: { type: String, select: false }, sessionHash: { type: String, select: false },
+    setupHash: { type: String, select: false, match: /^[a-f0-9]{64}$/ },
     businessAccountId: String, phoneNumberId: String, portfolioId: String,
     displayPhone: String, connectedAt: Number, syncRequestedAt: Number,
     historyRequest: { type: String, maxlength: 256, select: false },
@@ -103,7 +104,7 @@ function createMetaRegistry({ env, mongoose = require('mongoose') }) {
     },
     claim(id, proof, now) {
       return replace({ ...scoped(id), ...proof, state: 'pending', expiresAt: { $gt: new Date(now) } },
-        { $set: { state: 'verifying' }, $unset: { stateHash: 1, sessionHash: 1 } });
+        { $set: { state: 'verifying' }, $unset: { stateHash: 1, sessionHash: 1, setupHash: 1 } });
     },
     async cancel(id, proof) {
       const result = await Binding.deleteOne({ ...scoped(id), ...proof, state: 'pending' });

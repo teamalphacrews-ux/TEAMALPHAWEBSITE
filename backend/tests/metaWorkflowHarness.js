@@ -119,6 +119,10 @@ function workflow({ env, mongoose, models, registry, stores, indexes, request })
   const directory = { Workspace: lookup(workspaces), Account: lookup(accounts), Membership: lookup(memberships) };
   const transport = async (href, options) => {
     const url = new URL(href);
+    if (changes.assetsResponse) {
+      const synthetic = await changes.assetsResponse(url, options);
+      if (synthetic !== undefined) return synthetic;
+    }
     assert.equal(url.origin, 'https://graph.facebook.com');
     const path = url.pathname.split('/').at(-1);
     calls.push(path);
@@ -151,7 +155,9 @@ function workflow({ env, mongoose, models, registry, stores, indexes, request })
     workspaceFor: async id => workspaces.find(w => w._id === id) });
   const app = express();
   app.use('/api/studio-connect/webhook', api.webhook);
-  app.use(express.json());
+  const body = express.json();
+  const { isMessageSend } = require('../routes/metaBusiness');
+  app.use((req, res, next) => isMessageSend(req) ? next() : body(req, res, next));
   app.use('/api', createWorkspaceMiddleware({ models: directory, env }));
   app.use('/api/studio-connect', api.management);
   const call = async (path, body, actor = 0, extra = {}) => {

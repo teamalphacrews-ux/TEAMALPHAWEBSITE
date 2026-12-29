@@ -1,6 +1,7 @@
 'use strict';
 
 const { randomBytes, createHash, randomInt } = require('node:crypto');
+const { graphAssets } = require('./metaAssets');
 
 // Verified against the Graph versions and Embedded Signup v4 references on
 // 2026-12-29. Supply a transport explicitly. There is NO global fetch fallback.
@@ -61,7 +62,7 @@ function outbound({ to, type, text, template, replyTo, mediaId, filename, captio
   } else if (['audio', 'video', 'image', 'document'].includes(type)) {
     // Existing authorized Meta media IDs only. Never forward arbitrary links.
     if (!id(mediaId) || (caption != null && (type === 'audio' || !clean(caption, 1024))) ||
-        (filename != null && (type !== 'document' || !clean(filename, 100) || /[\\/]/.test(filename)))) throw invalid();
+        (filename != null && (type !== 'document' || !clean(filename, 120) || /[\\/]/.test(filename)))) throw invalid();
     body[type] = { id: mediaId, ...(caption && { caption }), ...(filename && { filename }) };
   } else if (type === 'interactive') {
     if (!clean(text, 1024) || !Array.isArray(buttons) || buttons.length < 1 || buttons.length > 3 ||
@@ -81,7 +82,7 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now, das
   if (dashboardEnv && (dashboardEnv.STUDIO_META_TEST_RUN !== 'true' ||
       dashboardEnv.STUDIO_META_DASHBOARD_PROOF !== 'confirmed' || dashboardEnv.STUDIO_META_APP_ID !== appId)) throw invalid();
   const version = dashboardEnv ? DASHBOARD_GRAPH_VERSION : GRAPH_VERSION;
-  async function request(path, { token, query, body } = {}) {
+  async function request(path, { token, query, body, form, mediaId } = {}) {
     const url = new URL('https://graph.facebook.com/' + version + '/' + path);
     if (query) url.search = new URLSearchParams(query).toString();
     const headers = {};
@@ -90,10 +91,11 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now, das
     let response, result;
     try {
       response = await transport(url.href, {
-        method: body ? 'POST' : 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(15000),
+        method: body || form ? 'POST' : 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(15000),
         cache: 'no-store', credentials: 'omit',
         ...(body && { body: JSON.stringify(body) }),
-      });
+        ...(form && { body: form }),
+      }, mediaId);
       const chunks = [];
       let total = 0;
       for await (const chunk of response.body) {
@@ -285,7 +287,8 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now, das
       return { ...assets, requests };
     });
   }
-  return { send, onboard, exchange, activate, verifyTestSender, assertTestSubscription };
+  return { send, onboard, exchange, activate, verifyTestSender, assertTestSubscription,
+    assets: dashboardEnv ? undefined : graphAssets({ request, transport, send }) };
 }
 
 // IDs are stable across reconnects. Server-side synthetic assets are the only

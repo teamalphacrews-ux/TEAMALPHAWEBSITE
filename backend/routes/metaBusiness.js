@@ -101,11 +101,27 @@ function managementRouter({ env, auth, registry, inbox, onboarding, gate, rechec
     exact(req.body, []);
     return inbox.markRead(await onboarding.active(actor.studioId), req.params.id);
   }));
-  router.post('/threads/:id/send', route((actor, req) => onboarding.send(actor, req.params.id, req.body)));
+  router.get('/templates', route(actor => onboarding.templates(actor)));
+  router.get('/threads/:id/media/:messageId', route((actor, req) =>
+    onboarding.attachment(actor, req.params.id, req.params.messageId)));
+  // Only authenticated admins of an allowed studio can reach the larger
+  // parser. Keep signup, callbacks and the global JSON limit unchanged.
+  router.post('/threads/:id/send', (req, res, next) => {
+    if (!/^[a-f0-9]{64}$/.test(req.params.id)) return res.status(400).end();
+    try {
+      const actor = identify(req.saas, req.user, readToken(req), req.sessionId);
+      if (!actor.write || !req.is('application/json')) fail('META_ACCESS');
+    } catch (error) { return reject(res, error); }
+    const media = env.STUDIO_META_MEDIA_ENABLED === 'true' && env.STUDIO_META_TEST_RUN !== 'true';
+    express.json({ limit: media ? '7mb' : '16kb', inflate: false })(req, res, error => {
+      if (error) return res.status(error.status === 413 ? 413 : 400).json({ message: 'Check the file and request size.' });
+      next();
+    });
+  }, route((actor, req) => onboarding.send(actor, req.params.id, req.body)));
   return router;
 }
 
-const revokeEvents = new Set(['ACCOUNT_DELETED', 'ACCOUNT_RESTRICTION', 'DISABLED_UPDATE',
+const revokeEvents = new Set(['ACCOUNT_OFFBOARDED', 'ACCOUNT_DELETED', 'ACCOUNT_RESTRICTION', 'DISABLED_UPDATE',
   'PARTNER_REMOVED', 'PARTNER_APP_UNINSTALLED']);
 const fields = new Set(['messages', 'smb_message_echoes', 'smb_app_state_sync', 'history']);
 function changes(payload, appId) {
@@ -201,4 +217,7 @@ function createMetaBusiness({ env = process.env, registry = require('../saas/met
   };
 }
 
-module.exports = { createMetaBusiness };
+function isMessageSend(req) {
+  return req.method === 'POST' && /^\/api\/studio-connect\/threads\/[a-f0-9]{64}\/send\/?$/i.test(req.path);
+}
+module.exports = { createMetaBusiness, isMessageSend };

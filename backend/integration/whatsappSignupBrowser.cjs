@@ -1,0 +1,201 @@
+'use strict';
+
+// Branch-only browser check. Real React, Express auth and disposable MongoDB.
+// Context-wide interception includes the popup's very first navigation.
+// Neither the Meta SDK nor Graph contacts an external service.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { createRequire } = require('node:module');
+const { isolatedRegistry } = require('../tests/metaReplicaFixture');
+
+const origin = 'https://studio.invalid';
+const sdkUrl = 'https://connect.facebook.net/en_US/sdk.js';
+const popupUrl = 'https://www.facebook.com/fixture/signup';
+
+async function commercialBundle() {
+  const frontend = path.resolve(__dirname, '../../frontend');
+  const esbuild = createRequire(path.join(frontend, 'package.json'))('esbuild');
+  const bundle = await esbuild.build({
+    absWorkingDir: frontend, write: false, bundle: true, jsx: 'automatic', platform: 'browser',
+    outdir: 'dist', define: { 'import.meta.env': JSON.stringify({
+      DEV: true, VITE_STUDIO_META_CONNECT: 'true', VITE_STUDIO_DEPLOYMENT: 'commercial',
+    }) },
+    stdin: { resolveDir: frontend, loader: 'jsx', contents: [
+      'import {createRoot} from "react-dom/client";',
+      'import MetaCommercial from "./src/admin/components/integrations/MetaCommercial";',
+      'import {MemoryRouter} from "react-router-dom";',
+      'import {AuthProvider, useAuth} from "./src/context/AuthContext";',
+      'import {StudioPreferencesProvider} from "./src/admin/components/common/StudioPreferences";',
+      'import {metaAccess} from "./src/utils/metaCommercial";',
+      'function Signup() {',
+      '  const {user, token, loading, sessionError} = useAuth();',
+      '  if (loading || sessionError || !metaAccess(user)) return null;',
+      '  return <MetaCommercial role={metaAccess(user)} base={location.origin} user={user} token={token}/>;',
+      '}',
+      'createRoot(document.querySelector("main")).render(<MemoryRouter><AuthProvider>',
+      '  <StudioPreferencesProvider><Signup/></StudioPreferencesProvider>',
+      '</AuthProvider></MemoryRouter>);',
+    ].join('\n') },
+  });
+  return bundle.outputFiles.find(file => file.path.endsWith('.js')).text;
+}
+
+// The SDK supplies the code separately. The asset event must arrive via
+// postMessage from the exact cross-origin WindowProxy opened during login.
+function fakeSdk(appId, configId, url) {
+  window.FB = {
+    init(options) {
+      if (options.appId !== appId || options.autoLogAppEvents !== false || options.cookie !== false)
+        throw new Error('Unexpected SDK setup');
+    },
+    login(callback, options) {
+      if (options.config_id !== configId || options.response_type !== 'code' ||
+          options.override_default_response_type !== true || options.extras.version !== 'v5')
+        throw new Error('Unexpected login setup');
+      window.open(url, '_blank', 'popup,width=640,height=680');
+      callback({ authResponse: { code: 'synthetic-once' } });
+    },
+  };
+  window.fbAsyncInit();
+}
+
+function popupHtml(assets) {
+  const data = { business_id: assets.portfolioId, phone_number_id: assets.phoneNumberId,
+    messaging_account_ids: [assets.businessAccountId], is_on_biz_app: true };
+  return `<!doctype html><link rel="icon" href="data:,"><button id="cancel">Cancel signup</button><button id="finish">Finish signup</button>
+    <script>
+      function emit(event) {
+        window.opener.postMessage(JSON.stringify({type:'WA_EMBEDDED_SIGNUP', event, data:${JSON.stringify(data)}}),
+          ${JSON.stringify(origin)});
+        window.close();
+      }
+      document.querySelector('#cancel').onclick = () => emit('CANCEL');
+      document.querySelector('#finish').onclick = () => emit('FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING');
+    </script>`;
+}
+
+test('Chrome + disposable MongoDB: cancel, connect via simulated Meta signup, isolate, reload and disconnect', {
+  timeout: 90000,
+}, async t => {
+  const db = await isolatedRegistry(t);
+  const { createHarness, a, b, assets, hex } = require('../tests/metaWorkflowHarness');
+  const { simulatedAssets } = require('../services/metaConnect');
+  const { runInWorkspace } = require('../saas/tenantContext');
+  const { Credential } = require('../saas/metaRegistry').registryModels(db.mongoose);
+  const h = await createHarness({ ...db, t });
+  h.env.STUDIO_META_SIGNUP_VERSION = 'v5';
+  h.env.STUDIO_META_TEST_STUDIOS = JSON.stringify(Object.fromEntries([a, b].map(studio => {
+    const { portfolioId, businessAccountId, phoneNumberId } = simulatedAssets(studio._id);
+    return [studio._id, { portfolioId, businessAccountId, phoneNumberId, recipient: '12025550100' }];
+  })));
+
+  // Keep the harness JWT on the server. Only this opaque synthetic session
+  // maps to actor zero. No route parameter or request body selects a studio.
+  const actor = 0, token = hex(24);
+  const user = { _id: h.actorId(actor), role: 'admin', studioOwner: true, workspaceRole: 'owner',
+    workspace: { id: a._id, setupRequired: false, state: 'active' } };
+  const source = await commercialBundle();
+  const sdk = '(' + fakeSdk.toString() + ')(...' +
+    JSON.stringify([h.env.STUDIO_META_APP_ID, h.env.STUDIO_META_CONFIG_ID, popupUrl]) + ');';
+  const { chromium } = require('playwright-core');
+  const browser = await chromium.launch({ executablePath: process.env.STUDIO_CONTRACT_CHROMIUM,
+    args: ['--host-resolver-rules=MAP * ~NOTFOUND'] });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  context.setDefaultTimeout(12000);
+  const errors = [], mutations = [], leases = [];
+  let sdkLoads = 0;
+  context.on('page', page => page.on('pageerror', error => errors.push(error.name)));
+  await context.routeWebSocket('**/*', socket => socket.close());
+  await context.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const auth = req.headers().authorization;
+    if (req.method() === 'GET' && !auth) {
+      if (url.href === sdkUrl && !req.headers().referer) {
+        sdkLoads++;
+        return route.fulfill({ contentType: 'application/javascript', headers: { 'access-control-allow-origin': origin }, body: sdk });
+      }
+      if (url.href === popupUrl) return route.fulfill({ contentType: 'text/html', body: popupHtml(assets) });
+      if (url.href === origin + '/') return route.fulfill({ contentType: 'text/html',
+        body: '<!doctype html><link rel="icon" href="data:,"><main></main><script src="/app.js"></script>' });
+      if (url.href === origin + '/app.js') return route.fulfill({ contentType: 'application/javascript', body: source });
+    }
+    // Synthetic app shell services. WhatsApp calls below always go to the
+    // authenticated Express routes in the isolated replica harness.
+    if (url.origin === origin && !url.search && auth === 'Bearer ' + token) {
+      if (req.method() === 'GET' && url.pathname === '/api/auth/me') return route.fulfill({ json: user });
+      if (req.method() === 'GET' && url.pathname === '/api/studio/preferences') return route.fulfill({ json: { preferences: {} } });
+      if (req.method() === 'POST' && url.pathname === '/api/studio/security/activity') return route.fulfill({ json: { ok: true } });
+    }
+    const api = url.pathname.match(/^\/api\/studio-connect(\/(?:connection|inbox))(\/(?:begin|cancel|finish|disconnect))?$/);
+    if (url.origin !== origin || url.search || auth !== 'Bearer ' + token || !api ||
+        req.method() !== (api[2] ? 'POST' : 'GET') || (api[2] && api[1] !== '/connection')) {
+      errors.push('Unexpected browser request');
+      return route.abort();
+    }
+    if (api[2]) mutations.push(api[2]);
+    const response = await h.call(api[1] + (api[2] || ''), api[2] ? req.postDataJSON() : undefined, actor);
+    if (api[2] === '/begin') leases.push(response.body.state);
+    return route.fulfill({ status: response.status, contentType: 'application/json', body: JSON.stringify(response.body) });
+  });
+  const page = await context.newPage();
+  await page.addInitScript(({ token, user, origin }) => {
+    if (location.origin !== origin || localStorage.getItem('token')) return;
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(user));
+  }, { token, user, origin });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const visible = text => page.getByText(text, { exact: true }).waitFor({ state: 'visible' });
+  async function signup(action) {
+    await button('Connect with Meta').click();
+    await page.getByRole('combobox', { name: /Phone number/ }).selectOption('coexistence');
+    assert.equal(await button('Prepare signup').isDisabled(), true);
+    await page.getByRole('checkbox', { name: /I understand the changes/ }).check();
+    await button('Prepare signup').click();
+    const popupOpened = page.waitForEvent('popup');
+    await button('Continue with Meta').click();
+    const popup = await popupOpened;
+    await popup.getByRole('button', { name: action }).click();
+  }
+
+  await page.goto(origin);
+  await visible('Disconnected');
+  assert.equal(sdkLoads, 0);
+  await signup('Cancel signup');
+  await visible('Meta signup was cancelled. No connection was saved.');
+  assert.deepEqual(h.calls, []);
+  assert.equal((await h.call('/connection')).body.state, 'disconnected');
+  await signup('Finish signup');
+  await visible('Connected · ' + assets.displayPhone);
+  await visible('No conversations yet');
+  assert.equal(h.calls.filter(call => call === 'access_token').length, 1);
+  assert.equal(h.calls.filter(call => call === 'subscribed_apps').length, 1);
+  assert.equal(h.calls.includes('register'), false);
+  assert.equal(h.calls.includes('smb_app_data'), false);
+  assert.equal((await h.call('/connection', undefined, 1)).body.state, 'disconnected');
+  assert.equal((await h.call('/inbox', undefined, 1)).status, 409);
+  const binding = await db.registry.lookup(assets.businessAccountId, assets.phoneNumberId);
+  assert.equal(binding._id, a._id);
+  await runInWorkspace(a, async () => {
+    const sealed = await db.registry.credential(a._id, binding.generation);
+    assert.match(sealed, /^v1\.first\./);
+    assert.ok(!sealed.includes('fake-token-never-disclose'));
+  });
+  await runInWorkspace(b, async () => assert.equal(await Credential.countDocuments(), 0));
+  const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href]));
+  assert.equal(new Set(leases).size, 2);
+  assert.ok(![...leases, 'synthetic-once', 'fake-token-never-disclose'].some(value => stored.includes(value)));
+  await page.reload();
+  await visible('Connected · ' + assets.displayPhone);
+  await visible('No conversations yet');
+  await button('Disconnect').click();
+  await button('Confirm disconnect').click();
+  await visible('Disconnected');
+  assert.equal(await db.registry.lookup(assets.businessAccountId, assets.phoneNumberId), null);
+  await runInWorkspace(a, async () => assert.equal(await Credential.countDocuments(), 0));
+  assert.equal(sdkLoads, 1);
+  assert.deepEqual(mutations, ['/begin', '/cancel', '/begin', '/finish', '/disconnect']);
+  assert.deepEqual(errors, []);
+});

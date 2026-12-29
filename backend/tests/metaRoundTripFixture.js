@@ -9,7 +9,7 @@ function syntheticConfig() {
     recipient: '12025550100', token: 'synthetic-temporary-access', webhookPort: 19443, allowOneTestReply: true };
 }
 
-async function harness(t, database, fixedId) {
+async function harness(t, database, fixedId, replyInInbox) {
   const config = syntheticConfig();
   const { appId, portfolioId, wabaId, phoneNumberId, recipient } = config;
   const scopes = ['whatsapp_business_management', 'whatsapp_business_messaging'];
@@ -76,7 +76,7 @@ async function harness(t, database, fixedId) {
   };
   const run = (announce, behavior, signal = AbortSignal.timeout(15000)) => {
     onSend = behavior;
-    return runInbox(session, recipient, request, { announce, signal, pollMs: 5 });
+    return runInbox(session, recipient, request, { announce, signal, pollMs: 5, replyInInbox });
   };
   return { session, config, post, run, request, callback, inbound, status, sent,
     onSubscriptionRecheck(fn) { onSubscriptionCheck = fn; } };

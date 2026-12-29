@@ -301,3 +301,102 @@ test('consent can be withdrawn during send authorization and ambiguous acceptanc
   assert.equal((await call(path, { ...input, requestId: hex(16), version: input.version + 1 })).body.status, 'failed');
   assert.equal(calls.filter(path => path === 'messages').length, 1);
 });
+
+test('a lease is pinned to the original signup version, app and Login for Business configuration', async () => {
+  for (const edit of [{ STUDIO_META_SIGNUP_VERSION: 'v5' }, { STUDIO_META_APP_ID: '232323' }, { STUDIO_META_CONFIG_ID: '424242' }]) {
+    const { begin, call, env, calls, stores } = fixture();
+    const lease = await begin();
+    const current = await call('/connection');
+    assert.equal(current.body.pendingExpiresAt, lease.expiresAt);
+    assert.equal((await call('/connection', undefined, 2)).body.pendingExpiresAt, undefined);
+    assert.doesNotMatch(JSON.stringify(current.body), /setupHash|stateHash|sessionHash/);
+    Object.assign(env, edit);
+    assert.equal((await call(finishPath, finish(lease.state))).status, 409);
+    assert.deepEqual(calls, []);
+    assert.equal((await call('/connection/cancel', { state: lease.state })).body.state, 'disconnected');
+    assert.equal(stores.platform.Binding.length, 0);
+  }
+  for (const invalid of [{ STUDIO_META_SIGNUP_VERSION: 'v5-public-preview' }, { STUDIO_META_SIGNUP_VERSION: 'v3' },
+    { STUDIO_META_TEST_RUN: 'true' }]) {
+    const { call, env, stores } = fixture();
+    Object.assign(env, invalid);
+    assert.equal((await call('/connection')).body.canConnect, false);
+    assert.equal((await call(beginPath, start)).status, 503);
+    assert.deepEqual(stores.platform.Binding, []);
+  }
+});
+
+test('a revoked owner, expired verification or changed setup cannot commit a sender after the final provider call', async () => {
+  for (const scenario of ['revoked', 'expired', 'changed']) {
+    const { begin, changes, calls, call, stores, env } = fixture();
+    const lease = await begin();
+    if (scenario === 'revoked') changes.beforeEffect = () => { throw Object.assign(new Error(), { code: 'META_ACCESS' }); };
+    if (scenario === 'expired') changes.beforeEffect = () => { changes.now += 300001; };
+    if (scenario === 'changed') changes.onCall = path => {
+      if (path === 'subscribed_apps') env.STUDIO_META_CONFIG_ID = '424242';
+    };
+    const result = await call(finishPath, finish(lease.state));
+    assert.equal(result.status, scenario === 'revoked' ? 403 : 409);
+    assert.equal((await call('/connection')).body.canSend, false);
+    if (scenario === 'changed') {
+      assert.equal(stores.platform.Binding[0].state, 'attention');
+      assert.equal(stores.platform.Binding[0].setupHash, undefined);
+      assert.equal(calls.filter(p => p === 'subscribed_apps').length, 1);
+    } else {
+      assert.deepEqual(calls, []);
+      assert.deepEqual(stores.platform.Binding, []);
+      assert.deepEqual(stores[a._id].Credential, []);
+    }
+  }
+});
+
+test('v5 signup routes two different studios independently and disconnecting one leaves the other connected', async () => {
+  const { signupSession } = await import('../../frontend/src/utils/metaSignupSession.js');
+  const { simulatedAssets } = require('../services/metaConnect');
+  const { env, call, changes, begin, stores, post, calls } = fixture();
+  env.STUDIO_META_SIGNUP_VERSION = 'v5';
+  env.STUDIO_META_TEST_STUDIOS = JSON.stringify(Object.fromEntries([a, b].map(studio => {
+    const { portfolioId, businessAccountId, phoneNumberId } = simulatedAssets(studio._id);
+    return [studio._id, { portfolioId, businessAccountId, phoneNumberId, recipient: '12025550100' }];
+  })));
+  const abbreviated = await begin();
+  assert.equal((await call(finishPath, finish(abbreviated.state))).status, 400);
+  const wrong = await begin(1);
+  assert.equal((await call(finishPath, finish(wrong.state, { phoneNumberId, portfolioId }), 1)).status, 503);
+  assert.deepEqual(calls, []);
+  for (const [actor, studio] of [a, b].entries()) {
+    const ids = simulatedAssets(studio._id);
+    changes.assets = ids;
+    changes.newNumber = actor === 1;
+    const lease = await begin(actor, { ...start, mode: actor ? 'new' : 'coexistence' });
+    assert.equal(lease.version, 'v5');
+    const popup = {};
+    const flow = signupSession({ ...lease, popup, clock: () => changes.now,
+      finish: data => call(finishPath, data, actor), stopped: assert.fail });
+    flow.login({ authResponse: { code: 'synthetic-once' } });
+    const result = await flow.message({ origin: 'https://www.facebook.com', source: popup, data: JSON.stringify({
+      type: 'WA_EMBEDDED_SIGNUP', event: actor ? 'FINISH' : 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+      data: { business_id: ids.portfolioId, phone_number_id: ids.phoneNumberId, messaging_account_ids: [ids.businessAccountId],
+        is_on_biz_app: !actor, primary_waac_ids: [] },
+    }) });
+    assert.equal(result.body.state, 'active');
+    assert.equal(result.body.displayPhone, ids.displayPhone);
+    assert.equal(stores[studio._id].Credential.length, 1);
+    const inbound = message('Synthetic for studio ' + actor);
+    inbound.value.metadata.phone_number_id = ids.phoneNumberId;
+    assert.equal((await post(payload([inbound], ids.businessAccountId))).status, 200);
+  }
+  assert.equal(calls.filter(path => path === 'subscribed_apps').length, 2);
+  assert.equal(calls.filter(path => path === 'register').length, 1);
+  assert.notEqual(stores[a._id].Credential[0].sealed, stores[b._id].Credential[0].sealed);
+  const first = (await call('/inbox')).body.threads;
+  const second = (await call('/inbox', undefined, 1)).body.threads;
+  assert.deepEqual(first.flatMap(thread => thread.messages.map(m => m.text)), ['Synthetic for studio 0']);
+  assert.deepEqual(second.flatMap(thread => thread.messages.map(m => m.text)), ['Synthetic for studio 1']);
+  assert.equal((await call('/threads/' + first[0].id + '/read', {}, 1)).status, 404);
+  assert.equal((await call('/connection/disconnect', {})).body.state, 'disconnected');
+  assert.equal((await call('/connection', undefined, 1)).body.connected, true);
+  assert.deepEqual((await call('/inbox', undefined, 1)).body.threads, second);
+  assert.equal(stores[a._id].Credential.length, 0);
+  assert.equal(stores[b._id].Credential.length, 1);
+});

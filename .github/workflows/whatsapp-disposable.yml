@@ -19,6 +19,7 @@ on:
       - 'frontend/eslint.config.js'
       - 'frontend/src/utils/*.js'
       - 'frontend/src/admin/components/integrations/*.jsx'
+      - 'frontend/src/admin/components/integrations/*.css'
       - 'frontend/src/admin/pages/MetaInbox.jsx'
       - 'frontend/src/admin/pages/WhatsAppInbox.jsx'
       - 'frontend/test/*.cjs'
@@ -69,8 +70,8 @@ jobs:
           env -i PATH="$PATH" HOME="$scratch" TMPDIR="$scratch" \
             NODE_ENV=test STUDIO_META_TEST_REPLICA=true STUDIO_AUDIT_MONGOD="$RUNNER_TEMP/mongod" \
             NODE_PATH="$RUNNER_TEMP/browser/node_modules" STUDIO_CONTRACT_CHROMIUM="$(command -v google-chrome)" \
-            node --test --test-reporter=tap backend/integration/whatsappTestBrowser.cjs | tee "$scratch/browser.tap"
-          grep -qx '# pass 1' "$scratch/browser.tap"
+            node --test --test-concurrency=1 --test-reporter=tap backend/integration/whatsappTestBrowser.cjs backend/integration/whatsappSignupBrowser.cjs | tee "$scratch/browser.tap"
+          grep -qx '# pass 3' "$scratch/browser.tap"
           grep -qx '# skipped 0' "$scratch/browser.tap"
       - name: Check the isolated callback image without network access or secrets
         shell: bash

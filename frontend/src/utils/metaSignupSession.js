@@ -1,23 +1,48 @@
-// Embedded Signup v4 delivers an authorization code and a window message
-// independently. This boundary has no SDK loader, persistence or HTTP client.
-// Bind both callbacks to a specific server-issued lease and popup.
+// Embedded Signup returns an authorization code and a window message
+// independently. Neither callback can select the studio or Graph endpoint.
 const validId = value => typeof value === 'string' && /^\d{5,30}$/.test(value);
 const origins = new Set(['https://www.facebook.com', 'https://web.facebook.com']);
-export function signupOptions(configId, mode) {
-  if (!validId(configId) || !['coexistence','new'].includes(mode)) throw new Error('Invalid signup configuration.');
+const businessApp = 'whatsapp_business_app_onboarding';
+const supported = (version, mode) => ['v4', 'v5'].includes(version) && ['new', 'coexistence'].includes(mode);
+
+export function signupOptions(configId, mode, version = 'v4') {
+  if (!validId(configId) || !supported(version, mode)) throw new Error('Invalid signup configuration.');
   const extras = { setup: {} };
-  if (mode === 'coexistence') {
-    extras.featureType = 'whatsapp_business_app_onboarding';
-    // The event data format is independent of the Embedded Signup version.
+  if (version === 'v5') {
+    // In v5 Business app onboarding is enabled by default. Never offer it
+    // to an owner who acknowledged only the new-number flow.
+    extras.version = version;
+    if (mode === 'new') extras.features = [{ name: businessApp, enabled: false }];
+  } else if (mode === 'coexistence') {
+    extras.featureType = businessApp;
     extras.sessionInfoVersion = '3';
   }
   return { config_id: configId, response_type: 'code', override_default_response_type: true, extras };
 }
 
-export function signupSession({state, expiresAt, mode, popup, clock = Date.now, finish, stopped = () => {}}) {
+function readAssets(data, version, mode) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.waba_ids !== undefined) return null;
+  const { business_id: portfolioId, phone_number_id: phoneNumberId } = data;
+  if (version === 'v5') {
+    // The Messaging account holds templates and webhook subscriptions.
+    // A primary WhatsApp account ID is a different asset and cannot replace it.
+    const ids = data.messaging_account_ids;
+    if (data.waba_id !== undefined || !Array.isArray(ids) || ids.length !== 1 || !validId(ids[0]) ||
+        data.is_on_biz_app !== (mode === 'coexistence') || !validId(portfolioId) || !validId(phoneNumberId)) return null;
+    return { businessAccountId: ids[0], portfolioId, phoneNumberId };
+  }
+  // v4 coexistence can return just the Messaging account. The server must
+  // resolve the portfolio and a unique phone directly from Meta in that case.
+  const optional = value => (mode === 'coexistence' && value === undefined) || validId(value);
+  if (data.messaging_account_ids !== undefined || !validId(data.waba_id) ||
+      !optional(portfolioId) || !optional(phoneNumberId)) return null;
+  return { businessAccountId: data.waba_id, ...(portfolioId && { portfolioId }), ...(phoneNumberId && { phoneNumberId }) };
+}
+
+export function signupSession({ state, expiresAt, mode, version = 'v4', popup, clock = Date.now, finish, stopped = () => {} }) {
   if (typeof state !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(state) || !popup ||
-    typeof finish !== 'function' || !Number.isSafeInteger(expiresAt) || expiresAt <= clock() ||
-    !['coexistence', 'new'].includes(mode)) throw new Error('Start a fresh signup session.');
+      typeof finish !== 'function' || !Number.isSafeInteger(expiresAt) || expiresAt <= clock() ||
+      !supported(version, mode)) throw new Error('Start a fresh signup session.');
   let selected, code, closed = false;
   const close = () => { closed = true; selected = code = undefined; };
   const stop = reason => { close(); stopped(reason); return false; };
@@ -34,28 +59,28 @@ export function signupSession({state, expiresAt, mode, popup, clock = Date.now, 
   return {
     cancel: close,
     login(response) {
-      if (!ready() || code) return false;
+      if (!ready()) return false;
       const value = response?.authResponse?.code;
       if (typeof value !== 'string' || !/^[\x21-\x7e]{1,2048}$/.test(value)) return stop('incomplete');
+      if (code && code !== value) return stop('conflict');
       code = value;
       return complete();
     },
     message(event) {
       if (!ready() || event?.source !== popup || !origins.has(event.origin) ||
-          typeof event.data !== 'string' || event.data.length>16000) return false;
+          typeof event.data !== 'string' || event.data.length > 16000) return false;
       let payload;
       try { payload = JSON.parse(event.data); } catch { return false; }
       if (payload?.type !== 'WA_EMBEDDED_SIGNUP') return false;
-      if (['CANCEL','ERROR'].includes(payload.event)) return stop('incomplete');
+      if (payload.event === 'CANCEL') return stop('cancelled');
+      if (payload.event === 'ERROR') return stop('provider');
       const kind = mode === 'new' ? 'FINISH' : 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING';
-      if (selected || payload.event !== kind) return false;
-      const {business_id: portfolioId, waba_id: businessAccountId, phone_number_id: phoneNumberId} = payload.data || {};
-      // Coexistence may return only the WABA. The server must resolve the
-      // portfolio and a unique phone from Meta, never from a user-entered ID.
-      const optional = id => (mode === 'coexistence' && id === undefined) || validId(id);
-      if (!validId(businessAccountId) || !optional(portfolioId) || !optional(phoneNumberId) ||
-          payload.data.waba_ids !== undefined) return stop('incomplete');
-      selected = {businessAccountId, ...(portfolioId && {portfolioId}), ...(phoneNumberId && {phoneNumberId})};
+      if (payload.event !== kind) return false;
+      const next = readAssets(payload.data, version, mode);
+      if (!next) return stop('incomplete');
+      if (selected && (selected.businessAccountId !== next.businessAccountId ||
+          selected.portfolioId !== next.portfolioId || selected.phoneNumberId !== next.phoneNumberId)) return stop('conflict');
+      selected = next;
       return complete();
     },
   };

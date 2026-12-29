@@ -34,12 +34,18 @@ function message(value, item, origin, since, now, thread) {
   const kind = typeof item.type === 'string' && /^[a-z_]{1,25}$/.test(item.type) ? item.type : 'unsupported';
   const body = clean(item.text?.body || item.button?.text || item.interactive?.button_reply?.title ||
     item.interactive?.list_reply?.title || item[kind]?.caption, 4096);
+  const media = inbound && origin === 'live' && ['image', 'audio', 'video', 'document'].includes(kind)
+    ? item[kind] : null;
+  const reference = media && typeof media.id === 'string' && /^\d{5,30}$/.test(media.id) &&
+    typeof media.mime_type === 'string' && /^(?:image\/(?:jpeg|png)|application\/pdf|audio\/mpeg|video\/mp4)$/.test(media.mime_type) &&
+    (media.sha256 == null || (typeof media.sha256 === 'string' && /^(?:[a-fA-F0-9]{64}|[A-Za-z0-9+/]{43}=)$/.test(media.sha256)))
+    ? { mediaId: media.id, mediaMime: media.mime_type, ...(media.sha256 && { mediaHash: media.sha256 }) } : {};
   const stop = inbound && [body, item.button?.payload, item.interactive?.button_reply?.id,
     item.interactive?.list_reply?.id].some(value => STOP.test(clean(value)));
   return {
     type: 'message', providerId: item.id, at, origin, participant, direction: inbound ? 'in' : 'out',
     phone: phone(number) ? number : phone(contact?.wa_id) ? contact.wa_id : '', name: clean(contact?.profile?.name),
-    kind, text: body || '[' + kind + ']', stop, opensWindow: windowTypes.has(kind),
+    ...reference, kind, text: body || '[' + kind + ']', stop, opensWindow: windowTypes.has(kind),
   };
 }
 

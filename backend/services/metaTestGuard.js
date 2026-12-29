@@ -1,6 +1,9 @@
 'use strict';
 
 const { GRAPH_VERSION, DASHBOARD_GRAPH_VERSION } = require('./metaConnect');
+const { validMediaURL, validTemplateQuery } = require('./metaAssets');
+const { currentWorkspace } = require('../saas/tenantContext');
+const { sandbox } = require('../saas/metaRegistry');
 
 const matches = (value, pattern) => typeof value === 'string' && pattern.test(value);
 function deny() {
@@ -9,24 +12,68 @@ function deny() {
   });
 }
 
+const studioPattern = /^[a-f0-9]{24}$/;
+const assetPattern = /^\d{5,30}$/;
+const recipientPattern = /^[1-9]\d{6,14}$/;
+const hasSinglePins = env => ['STUDIO_ID', 'PORTFOLIO_ID', 'WABA_ID', 'PHONE_NUMBER_ID', 'RECIPIENT']
+  .some(field => env['STUDIO_META_TEST_' + field] !== undefined);
+
+// The map is server-owned. Parse it once per grant and fail closed on partial
+// configuration, duplicate JSON keys, duplicate account/phone IDs or drift.
+function studioPins(env, selectedStudio) {
+  const raw = env.STUDIO_META_TEST_STUDIOS, allowed = env.STUDIO_META_WORKSPACES;
+  if (typeof raw !== 'string' || raw.length > 65536 || typeof allowed !== 'string' ||
+      !matches(selectedStudio, studioPattern) || hasSinglePins(env) || env.STUDIO_META_TEST_RUN === 'true' ||
+      env.STUDIO_META_DASHBOARD_PROOF !== undefined || !sandbox(env)) deny();
+  let map;
+  try { map = JSON.parse(raw); } catch { deny(); }
+  const studios = allowed.split(',');
+  if (!map || Object.getPrototypeOf(map) !== Object.prototype ||
+      JSON.stringify(map) !== raw.replace(/[ \n\r\t]/g, '') ||
+      Object.keys(map).length !== studios.length || new Set(studios).size !== studios.length ||
+      !studios.includes(selectedStudio)) deny();
+  const seen = new Set();
+  for (const studio of studios) {
+    if (!matches(studio, studioPattern) || !Object.hasOwn(map, studio)) deny();
+    const pins = map[studio];
+    if (!pins || Object.getPrototypeOf(pins) !== Object.prototype || Object.keys(pins).length !== 4 ||
+        !['portfolioId', 'businessAccountId', 'phoneNumberId'].every(k =>
+          Object.hasOwn(pins, k) && matches(pins[k], assetPattern)) ||
+        !Object.hasOwn(pins, 'recipient') || !matches(pins.recipient, recipientPattern)) deny();
+    for (const value of [pins.businessAccountId, pins.phoneNumberId]) {
+      if (seen.has(value)) deny();
+      seen.add(value);
+    }
+  }
+  return map[selectedStudio];
+}
+
 // A pilot operator must verify these particular assets and recipient in Meta
 // first. No client-selected ID or incoming contact can expand the allowlist.
-function createMetaTestGuard(env) {
-  const studioId = env.STUDIO_META_TEST_STUDIO_ID;
-  const portfolioId = env.STUDIO_META_TEST_PORTFOLIO_ID;
-  const businessAccountId = env.STUDIO_META_TEST_WABA_ID;
-  const phoneNumberId = env.STUDIO_META_TEST_PHONE_NUMBER_ID;
-  const recipient = env.STUDIO_META_TEST_RECIPIENT;
+function createMetaTestGuard(env, selectedStudio) {
+  const raw = env.STUDIO_META_TEST_STUDIOS, workspaces = env.STUDIO_META_WORKSPACES;
+  const multi = raw !== undefined;
+  const studioId = multi ? selectedStudio : env.STUDIO_META_TEST_STUDIO_ID;
+  const { portfolioId, businessAccountId, phoneNumberId, recipient } = multi ? studioPins(env, studioId) : {
+    portfolioId: env.STUDIO_META_TEST_PORTFOLIO_ID, businessAccountId: env.STUDIO_META_TEST_WABA_ID,
+    phoneNumberId: env.STUDIO_META_TEST_PHONE_NUMBER_ID, recipient: env.STUDIO_META_TEST_RECIPIENT,
+  };
   const proof = env.STUDIO_META_DASHBOARD_PROOF;
   const dashboard = proof === 'confirmed';
-  if (!matches(studioId, /^[a-f0-9]{24}$/) ||
-      ![portfolioId, businessAccountId, phoneNumberId].every(value => matches(value, /^[0-9]{5,30}$/)) ||
-      !matches(recipient, /^[1-9][0-9]{6,14}$/)) deny();
+  if (!matches(studioId, studioPattern) || (selectedStudio !== undefined && selectedStudio !== studioId) ||
+      ![portfolioId, businessAccountId, phoneNumberId].every(value => matches(value, assetPattern)) ||
+      !matches(recipient, recipientPattern)) deny();
 
   function configured() {
     if (env.STUDIO_META_DASHBOARD_PROOF !== proof || (proof !== undefined && (!dashboard ||
         env.STUDIO_META_TEST_RUN !== 'true' || env.STUDIO_META_SIGNUP_ENABLED !== 'false' ||
         env.STUDIO_META_COEXISTENCE_ENABLED !== 'false' || env.STUDIO_META_HISTORY_ENABLED !== 'false'))) deny();
+    if (env.STUDIO_META_TEST_STUDIOS !== raw || env.STUDIO_META_WORKSPACES !== workspaces) deny();
+    if (multi) {
+      if (hasSinglePins(env) || env.STUDIO_META_TEST_RUN === 'true' || !sandbox(env) ||
+          currentWorkspace()?._id !== studioId) deny();
+      return;
+    }
     if (env.STUDIO_META_WORKSPACES !== studioId || env.STUDIO_META_TEST_STUDIO_ID !== studioId ||
         env.STUDIO_META_TEST_PORTFOLIO_ID !== portfolioId || env.STUDIO_META_TEST_WABA_ID !== businessAccountId ||
         env.STUDIO_META_TEST_PHONE_NUMBER_ID !== phoneNumberId || env.STUDIO_META_TEST_RECIPIENT !== recipient) deny();
@@ -62,8 +109,13 @@ function createMetaTestGuard(env) {
 
   // Bind the final wire request too. An unexpected number in a provider
   // response must never cause a request to another Graph asset.
-  function request(href, init) {
+  function request(href, init, mediaId) {
     configured();
+    const features = !dashboard && env.STUDIO_META_TEST_RUN !== 'true' && env.STUDIO_META_GRAPH_ENABLED === 'true';
+    const media = features && env.STUDIO_META_MEDIA_ENABLED === 'true';
+    const templates = features && env.STUDIO_META_TEMPLATES_ENABLED === 'true';
+    if (media && init?.method === 'GET' && init.redirect === 'error' && init.body === undefined &&
+        validMediaURL(href, mediaId)) return;
     let url;
     try { url = new URL(href); } catch { deny(); }
     const prefix = '/' + (dashboard ? DASHBOARD_GRAPH_VERSION : GRAPH_VERSION) + '/';
@@ -71,7 +123,16 @@ function createMetaTestGuard(env) {
         !url.pathname.startsWith(prefix) || init?.redirect !== 'error') deny();
     const path = url.pathname.slice(prefix.length);
     if (init.method === 'GET') {
-      if (dashboard && (path === 'oauth/access_token' || init.body !== undefined)) deny();
+      if (init.body !== undefined || (dashboard && path === 'oauth/access_token')) deny();
+      if (mediaId !== undefined) {
+        if (!media || !matches(mediaId, assetPattern) || path !== mediaId ||
+            url.search !== '?phone_number_id=' + phoneNumberId) deny();
+        return;
+      }
+      if (path === businessAccountId + '/message_templates') {
+        if (!templates || !validTemplateQuery(url.searchParams)) deny();
+        return;
+      }
       if (path === businessAccountId + '/subscribed_apps') {
         if (env.STUDIO_META_TEST_RUN !== 'true' || env.STUDIO_META_SIGNUP_ENABLED === 'true' ||
             url.search || init.body !== undefined) deny();
@@ -82,11 +143,23 @@ function createMetaTestGuard(env) {
       return;
     }
     if (init.method !== 'POST' || url.search) deny();
+    if (path === phoneNumberId + '/media') {
+      if (!media || env.STUDIO_META_SEND_ENABLED !== 'true' || !(init.body instanceof FormData) ||
+          init.body.get('messaging_product') !== 'whatsapp' || !(init.body.get('file') instanceof Blob) ||
+          init.body.get('type') !== init.body.get('file').type || [...init.body.keys()].length !== 3) deny();
+      return;
+    }
     if (path === phoneNumberId + '/messages') {
       let body;
       try { body = JSON.parse(init.body); } catch { deny(); }
       if (env.STUDIO_META_SEND_ENABLED !== 'true' || body?.recipient_type !== 'individual' ||
           body.messaging_product !== 'whatsapp' || body.recipient !== undefined || body.to !== recipient) deny();
+      if (body.type !== 'text') {
+        if (body.type === 'template') {
+          if (!templates) deny();
+        } else if (!media || !['audio', 'document', 'image', 'video'].includes(body.type) ||
+            !matches(body[body.type]?.id, assetPattern) || Object.hasOwn(body[body.type], 'link')) deny();
+      }
       if (dashboard && (body.type !== 'text' || body.text?.preview_url !== false ||
           body.text.body !== 'StudioXOS test reply. Your WhatsApp message reached the test inbox.' ||
           Object.keys(body).length !== 5 || Object.keys(body.text).length !== 2)) deny();

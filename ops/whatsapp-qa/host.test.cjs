@@ -83,7 +83,9 @@ test('private callback preserves signed bytes through StudioXOS, one delivery an
   const { harness } = require('../../backend/tests/metaRoundTripFixture');
   const { listen } = require('../../backend/tests/metaRoundTrip');
   const db = await isolatedRegistry(t);
-  const h = await harness(t, db);
+  const { replyInInbox } = require('../../frontend/.vite/connect/metaLiveInbox.cjs');
+  assert.equal(typeof replyInInbox, 'function');
+  const h = await harness(t, db, undefined, replyInInbox);
   const { webhookPort, ...testConfig } = h.config;
   await listen(h.session.webhook, webhookPort, t);
   let launches = 0, finish;
