@@ -12,6 +12,7 @@ on:
       - 'backend/package*.json'
       - 'backend/**/*.js'
       - 'backend/**/*.cjs'
+      - 'connect-meta-check'
       - 'frontend/package*.json'
       - 'frontend/connect-preview.jsx'
       - 'frontend/eslint.config.js'
@@ -55,3 +56,18 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run offline API and React checks
         run: ./connect-check
+      - name: Drive the StudioXOS inbox in Chrome with disposable MongoDB
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check backend/scripts/metaDirectCheck.cjs
+          sh -n connect-meta-check
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.56.1
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          env -i PATH="$PATH" HOME="$scratch" TMPDIR="$scratch" \
+            NODE_ENV=test STUDIO_META_TEST_REPLICA=true STUDIO_AUDIT_MONGOD="$RUNNER_TEMP/mongod" \
+            NODE_PATH="$RUNNER_TEMP/browser/node_modules" STUDIO_CONTRACT_CHROMIUM="$(command -v google-chrome)" \
+            node --test --test-reporter=tap backend/integration/whatsappTestBrowser.cjs | tee "$scratch/browser.tap"
+          grep -qx '# pass 1' "$scratch/browser.tap"
+          grep -qx '# skipped 0' "$scratch/browser.tap"

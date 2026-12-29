@@ -1,0 +1,19 @@
+#!/bin/sh
+# Dedicated test runner only. No environment credentials, app startup or deployment.
+set -eu
+cd "$(dirname "$0")"
+test "$#" = 2 && test "$1" = --one-test-reply || {
+  echo 'Usage: ./connect-meta-check --one-test-reply /absolute/path/to/trusted/mongod' >&2
+  exit 1
+}
+case "$2" in /*) ;; *) echo 'Supply a trusted absolute mongod path.' >&2; exit 1 ;; esac
+test ! -t 0 || { echo 'Supply private test settings via a secret manager pipe, never interactively.' >&2; exit 1; }
+# Require the same strict three-test MongoDB gate. Do not pass it the secret input.
+./connect-replica-check "$2" </dev/null
+NODE="$(command -v node || true)"
+if [ -z "$NODE" ]; then NODE="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"; fi
+SCRATCH="$(mktemp -d /tmp/sx-meta-direct.XXXXXXXX)"
+trap 'rm -rf -- "$SCRATCH"' EXIT
+env -i HOME="$SCRATCH" TMPDIR="$SCRATCH" PATH="$(dirname "$NODE"):/usr/bin:/bin" \
+  NODE_ENV=test STUDIO_META_TEST_REPLICA=true STUDIO_AUDIT_MONGOD="$2" \
+  "$NODE" backend/scripts/metaDirectCheck.cjs --one-test-reply
