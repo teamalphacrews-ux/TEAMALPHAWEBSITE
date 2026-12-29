@@ -42,6 +42,48 @@ test('pinned signup refuses history and strips foreign inbound, profile, receipt
   assert.ok(!h.calls.includes('smb_app_data'));
 });
 
+test('pinned receipt matches a unique business-scoped ID carried only by the verified contact', async () => {
+  const h = fixture();
+  pins(h);
+  await h.connect();
+  const inbound = message('Enquiry');
+  const user = 'IN.ENT.testclient';
+  inbound.value.contacts = [
+    { wa_id: other, user_id: 'IN.other', profile: { name: 'Foreign' } },
+    { wa_id: tester, user_id: user, profile: { name: 'Unnecessary' } },
+  ];
+  assert.equal((await h.post(payload([inbound]))).status, 200);
+  const db = h.stores[a._id];
+  assert.equal(db.Thread[0].participant, user);
+  assert.doesNotMatch(JSON.stringify(db.Thread), /Unnecessary|Foreign|IN\.other|12025550101/);
+  const [thread] = (await h.call('/inbox')).body.threads;
+  h.changes.now += 2000;
+  const result = await h.call('/threads/' + thread.id + '/send',
+    { text: 'Confirmed', requestId: 'pinned-contact-send', version: thread.version });
+  assert.equal(result.body.status, 'accepted');
+  const outgoing = () => db.Message.find(row => row.direction === 'out');
+  for (const [identity, expected] of [['IN.other', 'accepted'], [user, 'delivered']]) {
+    const event = message();
+    delete event.value.messages;
+    event.value.statuses = [{ id: 'wamid.sent', status: 'delivered', recipient_id: tester,
+      recipient_user_id: identity, timestamp: String(h.changes.now / 1000) }];
+    assert.equal((await h.post(payload([event]))).status, 200);
+    assert.equal(outgoing().status, expected);
+  }
+});
+
+test('ambiguous contact mappings cannot assign a business-scoped identity to the pinned phone', async () => {
+  for (const second of [{ wa_id: tester, user_id: 'IN.second' }, { wa_id: other, user_id: 'IN.first' }]) {
+    const h = fixture();
+    pins(h);
+    await h.connect();
+    const inbound = message();
+    inbound.value.contacts = [{ wa_id: tester, user_id: 'IN.first' }, second];
+    assert.equal((await h.post(payload([inbound]))).status, 200);
+    assert.equal(h.stores[a._id].Thread[0].participant, tester);
+  }
+});
+
 test('lapsed or unfinished workspaces withhold incoming content but honor authorized STOP across renewal', async () => {
   for (const state of [{ subscriptionStatus: 'expired' }, { subscriptionStatus: 'cancelled' },
     { subscriptionStatus: 'past_due' }, { subscriptionStatus: 'trialing', trialEndsAt: new Date(1) },

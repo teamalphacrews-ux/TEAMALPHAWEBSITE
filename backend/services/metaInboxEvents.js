@@ -99,4 +99,4 @@ function* events(connection, change, now) {
   }
 }
 
-module.exports = { DAY, delivery, events, providerId };
+module.exports = { DAY, delivery, events, providerId, validBusinessUser: user };

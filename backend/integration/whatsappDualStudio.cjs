@@ -116,9 +116,11 @@ async function exercise(h) {
   function event(s, kind, status) {
     const change = message(s.label + ' enquiry', 'wamid.same.inbound');
     change.value.metadata.phone_number_id = s.assets.phoneNumberId;
+    const user = 'IN.ENT.' + s.label;
+    if (!kind) change.value.contacts = [{ wa_id: recipient, user_id: user, profile: { name: 'Unused profile' } }];
     if (kind) {
       delete change.value.messages;
-      change.value.statuses = [{ id: 'wamid.out.' + kind, status, recipient_id: recipient,
+      change.value.statuses = [{ id: 'wamid.out.' + kind, status, recipient_id: recipient, recipient_user_id: user,
         timestamp: String(h.changes.now / 1000) }];
     }
     return payload([change], s.assets.businessAccountId).entry[0];
@@ -179,6 +181,7 @@ async function exercise(h) {
     const status = async s => (await inbox(s)).messages.at(-1).status;
     const missing = event(first, kind, 'read'), wrong = event(second, kind, 'read');
     delete missing.changes[0].value.statuses[0].recipient_id;
+    delete missing.changes[0].value.statuses[0].recipient_user_id;
     wrong.changes[0].value.statuses[0].recipient_id = '12025550101';
     await deliver(missing, wrong);
     assert.deepEqual(await both(status), ['accepted', 'accepted']);
@@ -238,6 +241,7 @@ async function verifyDatabases(db, studios) {
     assert.doesNotMatch(stored, /synthetic-(grant|code)-/);
     assert.ok(!studios.some(item => stored.includes(item.file.data)));
     assert.ok(!stored.includes(studios[1 - s.actor].label));
+    assert.ok(!stored.includes('Unused profile'));
   }
 }
 
@@ -254,6 +258,7 @@ async function disconnectOne(h, db, [left, right]) {
   }
   const duringExpiry = message('Expired studio must drop this', 'wamid.after-expiry');
   duringExpiry.value.metadata.phone_number_id = left.assets.phoneNumberId;
+  duringExpiry.value.messages[0].from_user_id = 'IN.ENT.' + left.label;
   assert.equal((await h.post(payload([duringExpiry], left.assets.businessAccountId))).status, 200);
   const { threads: whileExpired } = (await h.call('/inbox', undefined, left.actor)).body;
   assert.equal(whileExpired[0].messages.length, 3);
@@ -278,6 +283,7 @@ async function disconnectOne(h, db, [left, right]) {
     const change = message(s.label + ' after disconnect', 'wamid.after');
     change.value.metadata.phone_number_id = s.assets.phoneNumberId;
     change.value.messages[0].timestamp = String(h.changes.now / 1000);
+    change.value.messages[0].from_user_id = 'IN.ENT.' + s.label;
     return payload([change], s.assets.businessAccountId).entry[0];
   });
   assert.equal((await h.post({ object: 'whatsapp_business_account', entry })).status, 200);

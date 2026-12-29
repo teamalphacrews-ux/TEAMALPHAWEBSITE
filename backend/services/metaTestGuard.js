@@ -5,6 +5,7 @@ const { GRAPH_VERSION, DASHBOARD_GRAPH_VERSION } = require('./metaConnect');
 const { validMediaURL, validTemplateQuery } = require('./metaAssets');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { sandbox } = require('../saas/metaRegistry');
+const { validBusinessUser } = require('./metaInboxEvents');
 
 const matches = (value, pattern) => typeof value === 'string' && pattern.test(value);
 function deny() {
@@ -112,6 +113,17 @@ function createMetaTestGuard(env, selectedStudio) {
     if (value.metadata?.phone_number_id !== phoneNumberId) return null;
     const only = (items, field) => Array.isArray(items) ? items.filter(item => item?.[field] === recipient) : [];
     const base = { messaging_product: 'whatsapp', metadata: { phone_number_id: phoneNumberId } };
+    // Some messages carry the business-scoped ID only in contacts. Preserve
+    // a single unambiguous identity for matching later receipts, never names
+    // or addresses. A contact alone cannot admit a message or a receipt.
+    const contacts = Array.isArray(value.contacts) ? value.contacts : [];
+    const identities = new Set(only(contacts, 'wa_id').map(c => c.user_id).filter(validBusinessUser));
+    if (identities.size === 1) {
+      const [user_id] = identities;
+      if (!contacts.some(c => c?.user_id === user_id && c.wa_id !== recipient)) {
+        base.contacts = [{ wa_id: recipient, user_id }];
+      }
+    }
     if (change.field === 'messages') {
       const messages = only(value.messages, 'from'), statuses = only(value.statuses, 'recipient_id');
       if (messages.length || statuses.length) return { field: change.field, value: { ...base, messages, statuses } };
