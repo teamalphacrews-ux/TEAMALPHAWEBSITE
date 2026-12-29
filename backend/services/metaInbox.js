@@ -20,8 +20,26 @@ const one = (Model, filter, session) => Model.findOne(filter, null, { session })
 const save = (Model, row, session) =>
   Model.replaceOne({ _id: row._id }, row, { upsert: true, runValidators: true, session });
 const nextStatus = (old, incoming) => delivery.indexOf(incoming) > delivery.indexOf(old) ? incoming : old;
-const matches = (event, target) => (!event.participant || event.participant === target.participant) &&
+const matches = (event, target) => !!(event.participant || event.phone) &&
+  (!event.participant || event.participant === target.participant) &&
   (!event.phone || event.phone === target.phone || (!target.phone && event.participant === target.participant));
+const receiptKeys = (scope, target) => ({
+  participant: target.participant ? hash(scope, 'receipt-user', target.participant) : undefined,
+  phone: target.phone ? hash(scope, 'receipt-phone', target.phone) : undefined,
+});
+const maxPendingReceipts = 16;
+const receiptLifetime = 7 * DAY;
+function initialStatus(scope, prior, target, fallback, now) {
+  if (!prior) return fallback;
+  if (prior.threadId) return nextStatus(fallback, prior.status); // matched echo, checked when confirming the claim
+  // TTL deletion is asynchronous. Do not consume expired rows or legacy
+  // orphans without independently checkable identity and time evidence.
+  if (!(prior.expiresAt > now) || !prior.pendingReceipts) return fallback;
+  const keys = receiptKeys(scope, target);
+  return prior.pendingReceipts.reduce((best, receipt) =>
+    receipt.at + receiptLifetime > now && receipt.at + 999 >= target.at && matches(receipt, keys)
+      ? nextStatus(best, receipt.status) : best, fallback);
+}
 const visibleStatus = (row, now) =>
   row.status === 'sending' && row.at + 120000 <= now ? 'unknown' : row.status;
 
@@ -119,11 +137,29 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
   async function status(scope, id, event, now, session) {
     const row = await one(Message, { _id: id, scope }, session);
     const target = { participant: event.recipient, phone: event.phone };
-    if (row?.threadId && (row.direction !== 'out' || !matches(target, row))) return;
-    if (row && nextStatus(row.status, event.status) === row.status) return;
-    // Early delivery receipts cannot create a conversation or expose a client.
-    const pending = { _id: id, scope, ...target, expiresAt: new Date(now + 7 * DAY) };
-    await save(Message, { ...(row?.threadId ? row : pending), status: event.status }, session);
+    if (row?.threadId) {
+      if (row.direction !== 'out' || event.at + 999 < row.at || !matches(target, row) ||
+          nextStatus(row.status, event.status) === row.status) return;
+      return save(Message, { ...row, status: event.status }, session);
+    }
+    // A wrong recipient's early 'read' must not displace a matching
+    // 'delivered'. Keep one timestamp per identity and status. Replays
+    // cannot renew the expiry or grow the pending provider record forever.
+    const expiry = Math.min(now, event.at) + receiptLifetime;
+    if (expiry <= now) return; // A replay cannot recreate already-expired evidence.
+    const pending = row?.expiresAt > now && row.pendingReceipts ? row :
+      { _id: id, scope, pendingReceipts: [], expiresAt: new Date(expiry) };
+    const keys = receiptKeys(scope, target);
+    const existing = pending.pendingReceipts.find(receipt => receipt.status === event.status &&
+      receipt.participant === keys.participant && receipt.phone === keys.phone);
+    if (existing) {
+      if (existing.at >= event.at) return;
+      existing.at = event.at;
+    } else {
+      if (pending.pendingReceipts.length >= maxPendingReceipts) return;
+      pending.pendingReceipts.push({ ...keys, status: event.status, at: event.at });
+    }
+    await save(Message, pending, session);
   }
 
   async function suppress(binding, subject, now, session) {
@@ -169,7 +205,7 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     }
     thread.blocked = !!(thread.blocked || event.stop || await suppressed(binding, thread, session));
     const { direction, at, origin, kind, text } = event;
-    const outgoing = prior && matches(prior, thread) ? nextStatus('sent', prior.status) : 'sent';
+    const outgoing = initialStatus(scope, prior, { ...thread, at }, 'sent', now);
     await save(Message, { _id: id, scope, threadId, direction, at, origin, kind, text,
       ...(event.mediaId && { mediaId: event.mediaId, mediaMime: event.mediaMime, mediaHash: event.mediaHash }),
       participant: thread.participant, phone: thread.phone, status: direction === 'in' ? 'received' : outgoing }, session);
@@ -332,11 +368,12 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     const canonicalId = hash(scope, 'provider', result.id);
     return transaction(Thread.db, async session => {
       const prior = await one(Message, { _id: canonicalId, scope }, session);
-      if (prior?.threadId && (prior.threadId !== threadId || prior.direction !== 'out' || prior.origin === 'api')) {
+      if (prior?.threadId && (prior.threadId !== threadId || prior.direction !== 'out' || prior.origin !== 'echo' ||
+          prior.at + 999 < claim.at || !matches(prior, claim))) {
         await Message.updateOne({ _id: id, scope }, { $set: { status: 'unknown' } }, { session });
         return { id, status: 'unknown', duplicate: false };
       }
-      const status = prior && matches(prior, claim) ? nextStatus('accepted', prior.status) : 'accepted';
+      const status = initialStatus(scope, prior, claim, 'accepted', clock());
       await save(Message, { ...claim, _id: canonicalId, status }, session);
       await save(Message, { _id: id, scope, canonicalId, fingerprint }, session);
       return { id: canonicalId, status, duplicate: false };

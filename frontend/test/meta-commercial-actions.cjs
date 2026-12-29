@@ -9,12 +9,10 @@ const { act, createElement } = require('react');
 const { a, assets, fixture, message, payload } = require('../../backend/tests/metaWorkflowHarness');
 const { documentDouble, controls } = require('./metaDom.cjs');
 
-test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh delivery and honor STOP', async t => {
-  assert.ok(globalThis[Symbol.for('sx.connect.fixture')], 'Use ./connect-offline');
-  const h = fixture();
-  await h.connect();
+function studioSession(t, h, actor, role) {
   const base = 'https://studio.invalid', token = 'synthetic-session';
-  const user = { id: h.actorId(2), workspace: { id: a._id, role: 'admin' } };
+  const user = { id: h.actorId(actor), workspace: { id: a._id, role } };
+  const writes = [];
   const doc = documentDouble();
   const host = doc.createElement('div');
   doc.body.appendChild(host);
@@ -26,7 +24,8 @@ test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh 
       assert.ok(url.startsWith(prefix + '/'));
       assert.equal(init.headers.Authorization, 'Bearer ' + token);
       assert.equal(init.method, init.body ? 'POST' : 'GET');
-      const reply = await h.call(url.slice(prefix.length), init.body && JSON.parse(init.body), 2);
+      if (init.method === 'POST') writes.push(url.slice(prefix.length));
+      const reply = await h.call(url.slice(prefix.length), init.body && JSON.parse(init.body), actor);
       return Response.json(reply.body, { status: reply.status });
     },
   };
@@ -40,10 +39,18 @@ test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh 
   const { createRoot } = require('react-dom/client');
   const MetaCommercial = require('../.vite/connect/MetaCommercial.cjs').default;
   const root = createRoot(host);
+  return { host, root, writes, view: createElement(MetaCommercial, { user, base, token, role }) };
+}
+
+test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh delivery and honor STOP', async t => {
+  assert.ok(globalThis[Symbol.for('sx.connect.fixture')], 'Use ./connect-offline');
+  const h = fixture();
+  await h.connect();
+  const { host, root, view } = studioSession(t, h, 2, 'admin');
   try {
     const { all, button, fire, click } = controls(host);
     const inbound = async (body, id) => assert.equal((await h.post(payload([message(body, id)]))).status, 200);
-    await act(async () => root.render(createElement(MetaCommercial, { user, base, token, role: 'admin' })));
+    await act(async () => root.render(view));
     assert.match(host.textContent, /No conversations yet/);
     await inbound('Wedding date enquiry', 'wamid.in');
     await click('Refresh');
@@ -70,7 +77,8 @@ test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh 
     assert.match(all('ARTICLE')[1].textContent, /Which venue should we check\?.*Accepted by WhatsApp/);
     const delivered = payload([{ field: 'messages', value: {
       messaging_product: 'whatsapp', metadata: { phone_number_id: assets.phoneNumberId },
-      statuses: [{ id: 'wamid.sent', status: 'delivered', recipient_id: '12025550100' }],
+      statuses: [{ id: 'wamid.sent', status: 'delivered', recipient_id: '12025550100',
+        timestamp: String(h.changes.now / 1000) }],
     } }]);
     assert.equal((await h.post(delivered)).status, 200);
     await click('Refresh messages');
@@ -80,6 +88,34 @@ test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh 
     assert.match(host.textContent, /Client opted out/);
     assert.equal(all('TEXTAREA').length, 0);
     assert.doesNotMatch(host.textContent, /Send reply|synthetic-session|fake-token/);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('after plan expiry the owner keeps unread chats and Disconnect but loses Mark as read', async t => {
+  assert.ok(globalThis[Symbol.for('sx.connect.fixture')], 'Use ./connect-offline');
+  const h = fixture();
+  await h.connect();
+  assert.equal((await h.post(payload([message('Wedding date enquiry')]))).status, 200);
+  h.env.STUDIO_META_SEND_ENABLED = 'false';
+  const { host, root, view, writes } = studioSession(t, h, 0, 'owner');
+  try {
+    const { all, button, click } = controls(host);
+    await act(async () => root.render(view));
+    await click(/Wedding date enquiry/);
+    assert.match(host.textContent, /Replies disabled/);
+    assert.equal(button('Mark as read').getAttribute('disabled'), null);
+    h.workspaces[0].subscriptionStatus = 'expired';
+    await click('Refresh status');
+    assert.equal(button('Disconnect').getAttribute('disabled'), null);
+    assert.match(host.textContent, /You can still disconnect WhatsApp/);
+    await click(/Wedding date enquiry/);
+    assert.match(all('ARTICLE')[0].textContent, /Wedding date enquiry/);
+    assert.match(host.textContent, /1 unread/);
+    assert.equal(all('TEXTAREA').length, 0);
+    assert.doesNotMatch(host.textContent, /Mark as read|Send reply|Attach file|Template|Connect with Meta/);
+    assert.deepEqual(writes, []);
   } finally {
     await act(async () => root.unmount());
   }

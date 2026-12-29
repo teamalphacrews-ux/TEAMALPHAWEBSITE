@@ -16,9 +16,14 @@ function metaInboxModels(mongoose = require('mongoose')) {
   thread.index({ scope: 1, lastAt: -1, _id: -1 });
   thread.index({ scope: 1, phone: 1 });
 
-  // A provider ID maps to one deterministic document. Early status callbacks
-  // are stored without a thread until the matching message arrives. A send
-  // starts with a request-scoped key and keeps a receipt after confirmation.
+  // Preserve early receipts for the same provider ID in one transactional
+  // document. Only scoped hashes are retained until the send or echo arrives.
+  const pendingReceipt = new mongoose.Schema({
+    participant: { type: String, match: /^[a-f0-9]{64}$/ },
+    phone: { type: String, match: /^[a-f0-9]{64}$/ },
+    at: { type: Number, required: true },
+    status: { type: String, enum: ['sent', 'failed', 'delivered', 'read'], required: true },
+  }, { _id: false, strict: 'throw' });
   const message = new mongoose.Schema({
     _id: key, scope: key, threadId: String, at: Number,
     origin: { type: String, enum: ['live', 'history', 'echo', 'api'] },
@@ -26,6 +31,7 @@ function metaInboxModels(mongoose = require('mongoose')) {
     status: { type: String, enum: ['received', 'sending', 'unknown', 'accepted', 'sent', 'failed', 'delivered', 'read'] },
     kind: String, text: { type: String, maxlength: 4096 },
     participant: String, phone: String, expiresAt: Date,
+    pendingReceipts: { type: [pendingReceipt], default: undefined },
     fingerprint: String, actorId: String, canonicalId: String,
     // Reference only. Raw file bytes, download URLs and tokens never enter the inbox.
     mediaId: { type: String, match: /^\d{5,30}$/ }, mediaMime: String, mediaHash: String,

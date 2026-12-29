@@ -47,19 +47,22 @@ async function runScenario(h, { beforeDisconnect } = {}) {
   assert.equal((await call(path + '/read', {}, 2)).status, 200);
   assert.equal((await inbox()).unread, 0);
 
-  // Reproduce a provider receipt that reaches the server before Graph returns
-  // the outbound message ID. Later and repeated statuses may never downgrade it.
+  // Race two independently signed callbacks for one ID while Graph is
+  // unresolved. The winner must not suppress a higher status from its peer.
   const receipt = status => payload([{ field: 'messages', value: {
     messaging_product: 'whatsapp', metadata: { phone_number_id: assets.phoneNumberId },
-    statuses: [{ id: 'wamid.sent', status, recipient_id: thread.phone }],
+    statuses: [{ id: 'wamid.sent', status, recipient_id: thread.phone, timestamp: String(Math.floor(changes.now / 1000)) }],
   } }]);
+  let early = [];
   changes.onCall = async action => {
-    if (action === 'messages') assert.equal((await post(receipt('delivered'))).status, 200);
+    if (action === 'messages') early = await Promise.all([post(receipt('sent')), post(receipt('delivered'))]);
   };
   changes.now += 1000;
   const reply = { text: 'Synthetic reply', version: thread.version, requestId: randomBytes(16).toString('hex') };
   const send = () => call(path + '/send', reply, 2);
   const sends = await Promise.all([send(), send()]);
+  assert.deepEqual(early.map(r => r.status), [200, 200]);
+  assert.equal(calls.filter(action => action === 'messages').length, 1);
   assert.deepEqual(sends.map(r => r.status), [200, 200]);
   assert.equal(sends.filter(r => r.body.duplicate === true).length, 1);
   assert.equal(sends.find(r => !r.body.duplicate).body.status, 'delivered');
@@ -84,7 +87,11 @@ async function runScenario(h, { beforeDisconnect } = {}) {
   assert.equal(calls.filter(action => action === 'messages').length, 1);
 
   await beforeDisconnect?.(thread.id);
-  assert.equal((await call('/connection/disconnect', {})).body.state, 'disconnected');
+  h.workspaces[0].subscriptionStatus = 'expired';
+  const { disconnectRevision: revision, canDisconnect } = (await call('/connection')).body;
+  assert.equal(canDisconnect, true);
+  assert.match(revision, /^[a-f0-9]{64}$/);
+  assert.equal((await call('/connection/disconnect', { revision })).body.state, 'disconnected');
   assert.equal((await post(payload([message('Late callback', 'wamid.late')]))).status, 200);
   assert.equal((await call('/inbox')).status, 409);
   return thread.id;

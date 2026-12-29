@@ -75,9 +75,13 @@ function popupHtml(assets) {
     </script>`;
 }
 
-test('Chrome + disposable MongoDB: cancel, connect via simulated Meta signup, isolate, reload and disconnect', {
-  timeout: 90000,
-}, async t => {
+test('Chrome + disposable MongoDB: cancel, connect via simulated Meta signup, isolate, reload and disconnect',
+  { timeout: 90000 }, t => exerciseSignup(t, false));
+
+test('Chrome + disposable MongoDB: an expired owner can disconnect but cannot reconnect or send',
+  { timeout: 90000 }, t => exerciseSignup(t, true));
+
+async function exerciseSignup(t, expired) {
   const db = await isolatedRegistry(t);
   const { createHarness, a, b, assets, hex } = require('../tests/metaWorkflowHarness');
   const { simulatedAssets } = require('../services/metaConnect');
@@ -104,7 +108,7 @@ test('Chrome + disposable MongoDB: cancel, connect via simulated Meta signup, is
   t.after(() => browser.close());
   const context = await browser.newContext({ serviceWorkers: 'block' });
   context.setDefaultTimeout(12000);
-  const errors = [], mutations = [], leases = [];
+  const errors = [], mutations = [], leases = [], removals = [];
   let sdkLoads = 0;
   context.on('page', page => page.on('pageerror', error => errors.push(error.name)));
   await context.routeWebSocket('**/*', socket => socket.close());
@@ -136,6 +140,7 @@ test('Chrome + disposable MongoDB: cancel, connect via simulated Meta signup, is
       return route.abort();
     }
     if (api[2]) mutations.push(api[2]);
+    if (api[2] === '/disconnect') removals.push(req.postDataJSON());
     const response = await h.call(api[1] + (api[2] || ''), api[2] ? req.postDataJSON() : undefined, actor);
     if (api[2] === '/begin') leases.push(response.body.state);
     return route.fulfill({ status: response.status, contentType: 'application/json', body: JSON.stringify(response.body) });
@@ -187,15 +192,50 @@ test('Chrome + disposable MongoDB: cancel, connect via simulated Meta signup, is
   const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href]));
   assert.equal(new Set(leases).size, 2);
   assert.ok(![...leases, 'synthetic-once', 'fake-token-never-disclose'].some(value => stored.includes(value)));
+  if (expired) {
+    const { message, payload } = require('../tests/metaWorkflowHarness');
+    assert.equal((await h.post(payload([message('Test enquiry before expiry')]))).status, 200);
+    h.workspaces[0].subscriptionStatus = 'expired';
+    const { body } = await h.call('/connection');
+    assert.equal(body.canDisconnect, true);
+    for (const key of ['canConnect', 'canManage', 'canMarkRead', 'canSend', 'canMedia', 'canTemplates']) {
+      assert.equal(body[key], false, key);
+    }
+  }
   await page.reload();
   await visible('Connected · ' + assets.displayPhone);
-  await visible('No conversations yet');
+  if (expired) {
+    await visible('This workspace is read-only. You can still disconnect WhatsApp.');
+    await page.getByRole('button', { name: /Test enquiry before expiry/ }).click();
+    await visible('Replies disabled');
+    await visible('1 unread');
+    assert.equal(await button('Mark as read').count(), 0);
+    assert.equal(await page.getByRole('textbox').count(), 0);
+    assert.equal(await button('Connect with Meta').count(), 0);
+    await button('Disconnect').click();
+    await page.getByText(/Stored chats remain in this workspace/).waitFor();
+    await button('Cancel').click();
+    assert.equal((await h.call('/connection')).body.state, 'active');
+  } else await visible('No conversations yet');
+  const graphCalls = h.calls.slice();
+  const { disconnectRevision: revision } = (await h.call('/connection')).body;
+  assert.match(revision, /^[a-f0-9]{64}$/);
+  assert.deepEqual(removals, []);
   await button('Disconnect').click();
   await button('Confirm disconnect').click();
   await visible('Disconnected');
+  assert.deepEqual(h.calls, graphCalls);
+  assert.deepEqual(removals, [{ revision }]);
+  if (expired) {
+    await page.reload();
+    await visible('Disconnected');
+    assert.equal(await button('Disconnect').count(), 0);
+    assert.equal(await button('Connect with Meta').count(), 0);
+    assert.equal((await h.call('/connection')).body.canDisconnect, false);
+  }
   assert.equal(await db.registry.lookup(assets.businessAccountId, assets.phoneNumberId), null);
   await runInWorkspace(a, async () => assert.equal(await Credential.countDocuments(), 0));
   assert.equal(sdkLoads, 1);
   assert.deepEqual(mutations, ['/begin', '/cancel', '/begin', '/finish', '/disconnect']);
   assert.deepEqual(errors, []);
-});
+}

@@ -43,6 +43,7 @@ export default function MetaCommercial({ user, token, role, base, initialSetup }
 
 function Inbox({ api, user, connection }) {
   const canSend = connection.canSend === true;
+  const canMarkRead = connection.canMarkRead === true;
   const [page, setPage] = useState({ rows: [], more: false });
   const [request, setRequest] = useState({ pages: 1 });
   const [query, setQuery] = useState('');
@@ -92,6 +93,7 @@ function Inbox({ api, user, connection }) {
   async function submit(message) {
     if (locked || action.current || !row || message === null) return;
     const send = message !== undefined;
+    if (!send && !canMarkRead) return;
     if (send && (!canSend || uncertain[row.id] || message.version !== row.version)) return;
     const body = send ? { ...message, requestId: whatsappRequestId() } : {};
     const controller = new AbortController();
@@ -146,7 +148,7 @@ function Inbox({ api, user, connection }) {
             <button className="studio-button" disabled={locked} onClick={() => refresh()} aria-label="Refresh messages"><RefreshCw size={14} /></button>
           </div>
           <div className="wa-context-bar"><span className="wa-window-status">{canSend ? policy.label : 'Replies disabled'}</span>
-            {row.unread > 0 && <div><button disabled={locked} onClick={() => submit()}>Mark as read</button></div>}
+            {canMarkRead && row.unread > 0 && <div><button disabled={locked} onClick={() => submit()}>Mark as read</button></div>}
           </div>
           <div className="wa-messages" ref={log} role="log" aria-label="Recent messages">
             {row.messages.map(message => <article key={message.id} className={'wa-message' + (message.direction === 'out' ? ' outbound' : '')}>

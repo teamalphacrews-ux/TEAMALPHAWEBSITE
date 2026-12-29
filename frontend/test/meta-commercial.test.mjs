@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  commercialClient, commercialInbox, connectionStatus, downloadAttachment, fileBody, metaAccess,
+  commercialClient, commercialInbox, connectionStatus, disconnectBody, downloadAttachment, fileBody, metaAccess,
   metaNotice, prepareAttachment, replyBody, templateBody, templateCatalog, templatePreview,
 } from '../src/utils/metaCommercial.js';
 import { prepareSignup } from '../src/utils/metaSignupBrowser.js';
@@ -200,6 +200,28 @@ test('commercial requests use the active studio token, allowlisted paths, HTTPS 
   await assert.rejects(api('/connection'));
   assert.throws(() => connectionStatus({ connected: true, enabled: true, state: 'pending' }));
   assert.throws(() => connectionStatus({ connected: true, state: 'active' }));
+});
+
+test('disconnect requires the owner and the exact connection revision reviewed in the dialog', async () => {
+  const connection = { state: 'active', canDisconnect: true, disconnectRevision: 'a'.repeat(64) };
+  const reviewed = connection.disconnectRevision;
+  const replacement = { ...connection, disconnectRevision: 'b'.repeat(64) };
+  assert.equal(disconnectBody(replacement, true, reviewed), null);
+  assert.equal(disconnectBody(connection, false, reviewed), null);
+  assert.equal(disconnectBody(connection, true, undefined), null);
+  assert.equal(disconnectBody({ ...connection, canDisconnect: false }, true, reviewed), null);
+  assert.equal(disconnectBody({ ...connection, state: 'pending' }, true, reviewed), null);
+  const sent = [];
+  const api = commercialClient({ base: 'https://studio.invalid', token: 'session', role: 'owner' }, {
+    localStorage: { getItem: () => 'session' },
+    async fetch(url, init) {
+      sent.push({ url, method: init.method, body: JSON.parse(init.body) });
+      return Response.json({ enabled: true, connected: false, state: 'disconnected' });
+    },
+  });
+  await api('/connection/disconnect', disconnectBody(connection, true, reviewed));
+  assert.deepEqual(sent, [{ url: 'https://studio.invalid/api/studio-connect/connection/disconnect',
+    method: 'POST', body: { revision: reviewed } }]);
 });
 
 test('inbox pagination discards simulations, stale actors and cross-studio pages, and deduplicates rows', async () => {

@@ -8,7 +8,8 @@ const { verifySandbox, createMetaRegistry, registryModels } = require('../saas/m
 const { createWorkspaceMiddleware } = require('../saas/access');
 const { runInWorkspace, currentWorkspace, workspaceDatabase } = require('../saas/tenantContext');
 const { createMetaInbox } = require('../services/metaInbox');
-const { createMetaBusiness } = require('../routes/metaBusiness');
+const { createMetaBusiness, revalidate } = require('../routes/metaBusiness');
+const { tokenHash, createSessionVerifier } = require('../services/studioSecurity');
 const { simulatedAssets } = require('../services/metaConnect');
 const { createAuth } = require('../middleware/auth');
 const { once } = require('node:events');
@@ -105,15 +106,28 @@ function workflow({ env, mongoose, models, registry, stores, indexes, request })
     const localUserId = hex(12);
     accounts.push({ _id: accountId, firstName: role, state: 'active' });
     memberships.push({ accountId, workspaceId: studio._id, localUserId, state: 'active', role });
-    users.push({ _id: localUserId, role: 'admin', studioOwner: owner, moduleAccess });
+    users.push({ _id: localUserId, id: localUserId, role: 'admin', studioOwner: owner, moduleAccess });
     return () => jwt.sign({ workspaceId: studio._id, accountId, user: { id: localUserId, role: 'admin' },
       sid: hex(12) }, env.JWT_SECRET);
   }
   const owner = login(a, 'owner', null, true);
   const sessions = [owner(), login(b, 'owner', null, true)(), login(a, 'admin', ['whatsapp'])(),
     login(a, 'admin', ['finance'])(), login(a, 'staff', null)(), owner()];
-  const auth = createAuth({ env, User: { findById: id => ({ select: async () => users.find(u => u._id === id) }) },
-    verifySession: async ({ decoded }) => ({ _id: decoded.sid }) });
+  // Exercise the same signed-session and role checks at entry and immediately
+  // before a side effect. Only the records are synthetic. Session lifetime is
+  // independent of the messaging clock used for reply-window tests.
+  const sessionRows = sessions.map(token => {
+    const decoded = jwt.verify(token, env.JWT_SECRET);
+    const now = Date.now();
+    return { _id: decoded.sid, user: decoded.user.id, tokenHash: tokenHash(token),
+      createdAt: new Date(now), lastSeenAt: new Date(now), expiresAt: new Date(now + 3600000) };
+  });
+  const User = { findById: id => ({ select: async () => users.find(u => u._id === id) }) };
+  const verifySession = createSessionVerifier({
+    Session: { findOne: async filter => sessionRows.find(row => row.tokenHash === filter.tokenHash) },
+    getConfig: async () => ({ absoluteSessionHours: 1, idleTimeoutMinutes: 30 }),
+  });
+  const auth = createAuth({ env, User, verifySession });
   const lookup = rows => ({ findOne: async filter => rows.find(row =>
     Object.entries(filter).every(([key, value]) => value === row[key])) });
   const directory = { Workspace: lookup(workspaces), Account: lookup(accounts), Membership: lookup(memberships) };
@@ -151,7 +165,10 @@ function workflow({ env, mongoose, models, registry, stores, indexes, request })
     return work();
   } };
   const api = createMetaBusiness({ env, auth, registry, inbox, transport, clock, gate,
-    recheck: async () => { if (changes.beforeEffect) await changes.beforeEffect(); },
+    recheck: async (req, actor, disconnect) => {
+      if (changes.beforeEffect) await changes.beforeEffect();
+      await revalidate(req, actor, disconnect, { env, models: directory, User, verifySession });
+    },
     workspaceFor: async id => workspaces.find(w => w._id === id) });
   const app = express();
   app.use('/api/studio-connect/webhook', api.webhook);
@@ -185,7 +202,7 @@ function workflow({ env, mongoose, models, registry, stores, indexes, request })
     assert.equal(result.status, 200, JSON.stringify(result.body));
     assert.equal(result.body.state, 'active');
   };
-  return { app, env, stores, changes, calls, call, post, connect, begin, workspaces, accounts, registry, indexes, mongoose,
+  return { app, env, stores, changes, calls, call, post, connect, begin, workspaces, accounts, registry, indexes, mongoose, sessionRows,
     actorId: index => jwt.verify(sessions[index], env.JWT_SECRET).user.id };
 }
 

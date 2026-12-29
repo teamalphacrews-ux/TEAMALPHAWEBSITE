@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           # Extract the server without starting a container or publishing any port.
-          container=$(docker create --network none mongo:8.0.11)
+          container=$(docker create --network none mongo:8.0.11@sha256:dca8d11fe4673f4409e27361e9c5717bd35103c9c15b5b50fc6b2913b2407fed)
           trap 'docker rm -v "$container" >/dev/null' EXIT
           docker cp "$container:/usr/bin/mongod" "$RUNNER_TEMP/mongod"
           "$RUNNER_TEMP/mongod" --version | grep -Fx 'db version v8.0.11'
@@ -71,7 +71,7 @@ jobs:
             NODE_ENV=test STUDIO_META_TEST_REPLICA=true STUDIO_AUDIT_MONGOD="$RUNNER_TEMP/mongod" \
             NODE_PATH="$RUNNER_TEMP/browser/node_modules" STUDIO_CONTRACT_CHROMIUM="$(command -v google-chrome)" \
             node --test --test-concurrency=1 --test-reporter=tap backend/integration/whatsappTestBrowser.cjs backend/integration/whatsappSignupBrowser.cjs backend/integration/whatsappDualStudio.cjs | tee "$scratch/browser.tap"
-          grep -qx '# pass 4' "$scratch/browser.tap"
+          grep -qx '# pass 5' "$scratch/browser.tap"
           grep -qx '# skipped 0' "$scratch/browser.tap"
       - name: Check the isolated callback image without network access or secrets
         shell: bash

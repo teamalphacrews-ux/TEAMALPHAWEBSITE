@@ -44,6 +44,150 @@ test('commercial JWT, membership, WhatsApp module, studio, account and plan are 
   assert.deepEqual(stores.platform.Binding, []);
 });
 
+const disconnectPath = '/connection/disconnect';
+async function disconnectBody(call, actor = 0) {
+  const status = await call('/connection', undefined, actor);
+  assert.equal(status.status, 200);
+  assert.match(status.body.disconnectRevision, /^[a-f0-9]{64}$/);
+  return { revision: status.body.disconnectRevision };
+}
+
+test('disconnect confirmation is scoped to the displayed binding and cannot remove a replacement', async () => {
+  const { call, connect, stores, calls } = fixture();
+  await connect();
+  const original = await disconnectBody(call);
+  const view = (await call('/connection')).body;
+  assert.ok(!JSON.stringify(view).includes(stores.platform.Binding[0].generation));
+  assert.equal(view.disconnectRevision, original.revision);
+  assert.ok(!Object.hasOwn((await call('/connection', undefined, 2)).body, 'disconnectRevision'));
+  assert.equal((await call(disconnectPath, original, 2)).status, 403);
+  assert.equal((await call(disconnectPath, original, 5)).status, 200);
+  assert.equal((await call(disconnectPath, original)).status, 409);
+  await connect();
+  const current = await disconnectBody(call);
+  assert.notEqual(current.revision, original.revision);
+  const before = [...calls];
+  assert.equal((await call(disconnectPath, original)).status, 409);
+  assert.deepEqual(await disconnectBody(call), current);
+  assert.equal(stores[a._id].Credential.length, 1);
+  assert.equal((await call('/connection')).body.connected, true);
+  assert.deepEqual(calls, before);
+});
+
+test('expired owners can remove only the local binding, with no provider calls or inbox deletion', async () => {
+  const { connect, call, calls, post, stores, workspaces } = fixture();
+  await connect();
+  await post(payload([message()]));
+  const thread = (await call('/inbox')).body.threads[0];
+  const priorCalls = [...calls];
+  const active = (await call('/connection')).body;
+  const request = { revision: active.disconnectRevision };
+  assert.equal(active.canDisconnect, true);
+  assert.equal(active.canMarkRead, true);
+  assert.equal((await call(disconnectPath + '?ignored=1', request)).status, 400);
+  workspaces[0].subscriptionStatus = 'expired';
+  const expired = (await call('/connection')).body;
+  assert.equal(expired.canDisconnect, true);
+  assert.equal(expired.disconnectRevision, request.revision);
+  for (const key of ['canManage', 'canConnect', 'canMarkRead', 'canSend', 'canMedia', 'canTemplates'])
+    assert.equal(expired[key], false, key);
+  for (const path of [beginPath, finishPath, '/connection/cancel', '/connection/rotate',
+    '/threads/' + thread.id + '/send', '/threads/' + thread.id + '/read', disconnectPath + '?studio=' + b._id,
+    disconnectPath + '/', disconnectPath + '?']) assert.equal((await call(path, request)).status, 402, path);
+  for (const body of [{}, { ...request, studioId: b._id }, { generation: hex(16) }, [],
+    { revision: null }, { revision: {} }, { revision: 'A'.repeat(64) }, { revision: 'a'.repeat(63) }])
+    assert.equal((await call(disconnectPath, body)).status, 400);
+  assert.equal(stores[a._id].Credential.length, 1);
+  const result = await call(disconnectPath, request);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.state, 'disconnected');
+  assert.equal(result.body.canDisconnect, false);
+  assert.ok(!Object.hasOwn(result.body, 'disconnectRevision'));
+  assert.equal(result.body.canManage, false);
+  assert.equal(stores[a._id].Credential.length, 0);
+  assert.equal(stores.platform.Binding.length, 0);
+  assert.equal(stores[a._id].Message.length, 1);
+  assert.deepEqual(calls, priorCalls);
+});
+
+test('read-only removal requires the active unfrozen owner, a lapsed plan and all pilot gates', async () => {
+  const { call, connect, stores, accounts, workspaces, changes, env } = fixture();
+  await connect();
+  const request = await disconnectBody(call);
+  const studio = workspaces[0];
+  for (const subscription of ['pending', 'past_due', 'invalid', 'trialing']) {
+    studio.subscriptionStatus = subscription;
+    const view = (await call('/connection')).body;
+    assert.equal(view.canDisconnect, false);
+    assert.ok(!Object.hasOwn(view, 'disconnectRevision'));
+    assert.equal((await call(disconnectPath, request)).status, 402);
+  }
+  studio.trialEndsAt = new Date(1);
+  assert.equal((await call('/connection')).body.canDisconnect, true);
+  studio.subscriptionStatus = 'cancelled';
+  assert.equal((await call('/connection')).body.canDisconnect, true);
+  assert.equal((await call('/connection', undefined, 2)).body.canDisconnect, false);
+  for (const [actor, status] of [[-1, 404], [2, 402], [3, 402], [4, 403]])
+    assert.equal((await call(disconnectPath, request, actor)).status, status);
+  for (const [target, key, value, status] of [
+    [accounts[0], 'frozen', true, 403], [accounts[0], 'state', 'inactive', 401],
+    [studio, 'state', 'suspended', 401], [studio, 'ownerAccountId', b.ownerAccountId, 402],
+    [studio, 'setupStep', 1, 409], [env, 'STUDIO_META_WORKSPACES', b._id, 404],
+    [env, 'STUDIO_META_ENABLED', 'false', 402], [env, 'NODE_ENV', 'production', 402],
+    [env, 'STUDIO_META_SANDBOX_ID', hex(16), 503], [changes, 'paused', true, 503],
+  ]) {
+    const previous = target[key];
+    target[key] = value;
+    assert.equal((await call(disconnectPath, request)).status, status, key);
+    target[key] = previous;
+  }
+  assert.equal(stores[a._id].Credential.length, 1);
+  stores.platform.Binding[0].state = 'attention';
+  assert.equal((await call('/connection')).body.canDisconnect, true);
+  assert.equal((await call(disconnectPath, request)).body.state, 'disconnected');
+});
+
+test('an elapsed trial cannot cancel a signup lease or an activation in progress', async () => {
+  const { call, begin, workspaces, stores, changes } = fixture();
+  await begin();
+  const request = await disconnectBody(call);
+  Object.assign(workspaces[0], { subscriptionStatus: 'trialing', trialEndsAt: new Date(1) });
+  const row = stores.platform.Binding[0];
+  for (const state of ['pending', 'verifying', 'activating']) {
+    row.state = state;
+    row.connectedAt = changes.now;
+    const view = (await call('/connection')).body;
+    assert.equal(view.canDisconnect, false);
+    assert.ok(!Object.hasOwn(view, 'disconnectRevision'));
+    assert.equal((await call(disconnectPath, request)).status, 403);
+  }
+  delete row.expiresAt;
+  changes.now += 180000;
+  assert.equal((await call('/connection')).body.canDisconnect, true);
+  assert.equal((await call(disconnectPath, await disconnectBody(call))).body.state, 'disconnected');
+});
+
+test('disconnect rechecks session, sandbox, allowlist and generation before removing a credential', async () => {
+  const { connect, call, workspaces, changes, stores, env } = fixture();
+  await connect();
+  workspaces[0].subscriptionStatus = 'expired';
+  const request = await disconnectBody(call);
+  changes.beforeEffect = () => { throw Object.assign(new Error(), { code: 'META_ACCESS' }); };
+  assert.equal((await call(disconnectPath, request)).status, 403);
+  const marker = env.STUDIO_META_SANDBOX_ID;
+  changes.beforeEffect = () => { env.STUDIO_META_SANDBOX_ID = hex(16); };
+  assert.equal((await call(disconnectPath, request)).status, 503);
+  env.STUDIO_META_SANDBOX_ID = marker;
+  changes.beforeEffect = () => { env.STUDIO_META_WORKSPACES = b._id; };
+  assert.equal((await call(disconnectPath, request)).status, 403);
+  env.STUDIO_META_WORKSPACES = a._id;
+  const replacement = hex(16);
+  changes.beforeEffect = () => { stores.platform.Binding[0].generation = replacement; };
+  assert.equal((await call(disconnectPath, request)).status, 409);
+  assert.equal(stores.platform.Binding[0].generation, replacement);
+  assert.equal(stores[a._id].Credential.length, 1);
+});
+
 test('lease binds one owner session, studio and mode, expires, cancels and cannot be replayed', async () => {
   const { begin, call, changes, stores, calls } = fixture();
   const lease = await begin();
@@ -108,7 +252,7 @@ test('encrypted per-studio grant, unique global reservation, key rollover and lo
   env.STUDIO_META_KEYS = JSON.stringify({ next });
   assert.equal((await call('/connection')).body.connected, true);
   await post(payload([message()]));
-  assert.equal((await call('/connection/disconnect', {})).body.state, 'disconnected');
+  assert.equal((await call(disconnectPath, await disconnectBody(call))).body.state, 'disconnected');
   assert.equal(stores[a._id].Credential.length, 0);
   assert.equal(stores.platform.Binding.length, 0);
   await post(payload([message('Late arrival', 'late')]));
@@ -238,7 +382,7 @@ test('suspended, expired and unreadable grants retain only opt-out hashes and re
     assert.deepEqual(stores[b._id].Suppression, []);
     if (scenario === 'expired') {
       assert.equal(stores.platform.Binding[0].state, 'attention');
-      assert.equal((await call('/connection/disconnect', {})).status, 200);
+      assert.equal((await call(disconnectPath, await disconnectBody(call))).status, 200);
       await connect();
     }
     workspaces[0].state = 'active';
@@ -293,6 +437,10 @@ test('shared inbox can mark read and reply once, with send switch and STOP enfor
   assert.equal((await call(path + '/read', {}, 2)).body.ok, true);
   const input = { text: 'Is the venue confirmed?', requestId: hex(10), version: thread.version };
   env.STUDIO_META_SEND_ENABLED = 'false';
+  const status = (await call('/connection', undefined, 2)).body;
+  assert.equal(status.canMarkRead, true);
+  assert.equal(status.canSend, false);
+  assert.equal(status.canDisconnect, false);
   assert.equal((await call(path + '/send', input, 2)).status, 403);
   env.STUDIO_META_SEND_ENABLED = 'true';
   assert.equal((await call(path + '/send', { ...input, to: '12025550123' }, 2)).status, 400);
@@ -310,7 +458,8 @@ test('disconnect after claim prevents the outbound call even with a previously v
   await connect();
   await post(payload([message()]));
   const thread = (await call('/inbox')).body.threads[0];
-  changes.beforeEffect = () => call('/connection/disconnect', {});
+  const request = await disconnectBody(call);
+  changes.beforeEffect = () => { delete changes.beforeEffect; return call(disconnectPath, request); };
   const result = await call('/threads/' + thread.id + '/send',
     { text: 'Synthetic', version: thread.version, requestId: hex(12) });
   assert.equal(result.body.status, 'failed');
@@ -371,14 +520,14 @@ test('a missing encryption key or a tampered envelope cannot expose the inbox or
   assert.equal((await call('/connection')).body.canSend, false);
   assert.equal((await call('/inbox')).status, 503);
   assert.ok(!calls.includes('messages'));
-  assert.equal((await call('/connection/disconnect', {})).body.state, 'disconnected');
+  assert.equal((await call(disconnectPath, await disconnectBody(call))).body.state, 'disconnected');
 });
 
 test('an owner disconnect during subscription prevents both sync calls and any stale reactivation', async () => {
   const { changes, begin, call, stores, calls } = fixture();
   const { state } = await begin(0, { ...start, history: true });
   changes.onCall = async path => {
-    if (path === 'subscribed_apps') await call('/connection/disconnect', {});
+    if (path === 'subscribed_apps') assert.equal((await call(disconnectPath, await disconnectBody(call))).status, 200);
   };
   assert.equal((await call(finishPath, finish(state))).status, 409);
   assert.equal(stores.platform.Binding.length, 0);
@@ -466,7 +615,7 @@ test('a revoked owner, expired verification or changed setup cannot commit a sen
 test('v5 signup routes two different studios independently and disconnecting one leaves the other connected', async () => {
   const { signupSession } = await import('../../frontend/src/utils/metaSignupSession.js');
   const { simulatedAssets } = require('../services/metaConnect');
-  const { env, call, changes, begin, stores, post, calls } = fixture();
+  const { env, call, changes, begin, stores, post, calls, workspaces } = fixture();
   env.STUDIO_META_SIGNUP_VERSION = 'v5';
   env.STUDIO_META_TEST_STUDIOS = JSON.stringify(Object.fromEntries([a, b].map(studio => {
     const { portfolioId, businessAccountId, phoneNumberId } = simulatedAssets(studio._id);
@@ -507,9 +656,37 @@ test('v5 signup routes two different studios independently and disconnecting one
   assert.deepEqual(first.flatMap(thread => thread.messages.map(m => m.text)), ['Synthetic for studio 0']);
   assert.deepEqual(second.flatMap(thread => thread.messages.map(m => m.text)), ['Synthetic for studio 1']);
   assert.equal((await call('/threads/' + first[0].id + '/read', {}, 1)).status, 404);
-  assert.equal((await call('/connection/disconnect', {})).body.state, 'disconnected');
+  workspaces[0].subscriptionStatus = 'expired';
+  assert.equal((await call(disconnectPath, await disconnectBody(call, 1))).status, 409);
+  assert.equal((await call(disconnectPath, await disconnectBody(call))).body.state, 'disconnected');
   assert.equal((await call('/connection', undefined, 1)).body.connected, true);
   assert.deepEqual((await call('/inbox', undefined, 1)).body.threads, second);
   assert.equal(stores[a._id].Credential.length, 0);
   assert.equal(stores[b._id].Credential.length, 1);
+});
+
+test('a plan change, freeze or revoked owner session during confirmation cannot remove the credential', async () => {
+  const revoke = {
+    frozen: h => { h.accounts[0].frozen = true; },
+    revoked: h => { h.sessionRows[0].revokedAt = new Date(); },
+    timedOut: h => { h.sessionRows[0].expiresAt = new Date(1); },
+    passwordReset: h => { h.accounts[0].credentialVersion = 1; },
+    suspended: h => { h.workspaces[0].state = 'suspended'; },
+    changedOwner: h => { h.workspaces[0].ownerAccountId = b.ownerAccountId; },
+    pastDue: h => { h.workspaces[0].subscriptionStatus = 'past_due'; },
+  };
+  for (const [name, change] of Object.entries(revoke)) {
+    const h = fixture();
+    await h.connect();
+    h.workspaces[0].subscriptionStatus = 'expired';
+    const { disconnectRevision: revision } = (await h.call('/connection')).body;
+    assert.match(revision, /^[a-f0-9]{64}$/);
+    let checked = false;
+    h.changes.beforeEffect = () => { checked = true; change(h); };
+    const saved = h.stores[a._id].Credential[0]._id;
+    assert.equal((await h.call(disconnectPath, { revision })).status, 403, name);
+    assert.ok(checked, name);
+    assert.equal(h.stores.platform.Binding[0].generation, saved, name);
+    assert.equal(h.stores[a._id].Credential[0]._id, saved, name);
+  }
 });

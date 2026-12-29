@@ -25,9 +25,35 @@ test('both the server and the workspace owner must permit account management', (
   assert.doesNotMatch(render(false), /Connect with Meta|>Disconnect</);
   assert.doesNotMatch(render(true, { canManage: false }), /Connect with Meta/);
   assert.doesNotMatch(render(true, { canConnect: false }), /Connect with Meta/);
-  const active = { state: 'active', connected: true, canConnect: false, canSend: false, displayPhone: 'test sender' };
+  const active = { state: 'active', connected: true, canConnect: false, canSend: false, displayPhone: 'test sender',
+    canDisconnect: true, disconnectRevision: '1'.repeat(64) };
   assert.match(render(true, active), />Disconnect</);
   assert.match(render(false, active), /Replies disabled/);
   assert.doesNotMatch(render(false, active), />Disconnect</);
   assert.match(render(true, { state: 'attention', canConnect: false }), /Connection needs attention/);
+});
+
+test('disconnect is a separate, explicit owner permission for active or attention connections', () => {
+  const render = (state, owner = true, changes = {}) => renderToStaticMarkup(createElement(MetaConnection, {
+    owner, api: assert.fail, initialSetup: true, connection: {
+      state, connected: state === 'active', canManage: false, canDisconnect: true, canConnect: false,
+      disconnectRevision: 'a'.repeat(64), ...changes,
+    },
+  }));
+  for (const state of ['active', 'attention']) {
+    const html = render(state);
+    assert.match(html, />Disconnect</);
+    assert.match(html, /You can still disconnect WhatsApp/);
+    assert.doesNotMatch(html, /Connect with Meta|Prepare signup|Your studio owner|a{64}/);
+    assert.doesNotMatch(render(state, false), />Disconnect<|You can still disconnect/);
+    for (const canDisconnect of [undefined, false, 'true']) {
+      assert.doesNotMatch(render(state, true, { canManage: true, canDisconnect }), />Disconnect</);
+    }
+    for (const disconnectRevision of [undefined, 'A'.repeat(64), 'a'.repeat(63), ['a'.repeat(64)]]) {
+      assert.doesNotMatch(render(state, true, { disconnectRevision }), />Disconnect<|You can still disconnect/);
+    }
+  }
+  for (const state of ['pending', 'activating', 'disconnected']) {
+    assert.doesNotMatch(render(state), />Disconnect<|Connect with Meta|Your studio owner/);
+  }
 });

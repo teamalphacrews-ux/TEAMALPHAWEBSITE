@@ -31,6 +31,15 @@ async function resolveWorkspaceIdentity(decoded, { models = require('./models'),
   return { account, workspace, membership, decoded };
 }
 const isRead = method => ['GET', 'HEAD', 'OPTIONS'].includes(method);
+function canDisconnectExpiredWhatsApp({ account, workspace, membership }) {
+  if (account.state !== 'active' || account.frozen || workspace.state !== 'active' || requiresSetup(workspace) ||
+      membership.state !== 'active' || membership.role !== 'owner' ||
+      String(workspace.ownerAccountId) !== String(account._id) || String(membership.accountId) !== String(account._id) ||
+      String(membership.workspaceId) !== String(workspace._id)) return false;
+  return ['expired', 'cancelled'].includes(workspace.subscriptionStatus) ||
+    (workspace.subscriptionStatus === 'trialing' && workspace.trialEndsAt != null &&
+      new Date(workspace.trialEndsAt).getTime() <= Date.now());
+}
 function allowedWhileFrozen(method, path) {
   // The legacy calendar sync endpoint mutates events, including on HEAD via Express.
   if (method === 'DELETE' && path === '/api/integrations/muse') return true;
@@ -77,12 +86,12 @@ function createWorkspaceMiddleware({ models, env = process.env, onWorkspace = ()
     try {
       const session = await resolveSession(token, { models, env });
       if (!session) return next();
-      return enterWorkspace(session, req, res, next, onWorkspace);
+      return enterWorkspace(session, req, res, next, onWorkspace, env);
     } catch (error) { return res.status(error.status || 503).json({ msg: error.status ? error.message : 'Workspace access is temporarily unavailable.' }); }
   };
 }
 // Delegated actions pass through the same plan, setup, freeze and workspace checks.
-function enterWorkspace(session, req, res, next, onWorkspace = () => {}) {
+function enterWorkspace(session, req, res, next, onWorkspace = () => {}, env) {
   const { account, workspace, membership } = session;
   const path = req.originalUrl.split('?')[0];
   if (account.frozen && !allowedWhileFrozen(req.method, path))
@@ -95,7 +104,12 @@ function enterWorkspace(session, req, res, next, onWorkspace = () => {}) {
   if (/^\/api\/admin-users/i.test(path)) return res.status(409).json({ msg: 'Manage studio members and invitations from Workspace & plan.' });
   if (!requestAllowed(membership.role, req.method, path)) return res.status(403).json({ msg: 'Your studio role does not allow this action.' });
   const status = accessStatus(workspace);
-  if (status === 'read_only' && !isRead(req.method) && !(req.method === 'DELETE' && path === '/api/integrations/muse') && !/^\/api\/(?:saas|auth|studio\/(?:devices|preferences|security\/(?:activity|logout)))(?:\/|$)/.test(path))
+  // Permit only removal of the owner's local credential in the disposable pilot.
+  // Delegated requests never receive this exception.
+  const disconnect = status === 'read_only' && req.method === 'POST' &&
+    req.originalUrl === '/api/studio-connect/connection/disconnect' && env &&
+    require('./metaRegistry').sandbox(env) && canDisconnectExpiredWhatsApp(session);
+  if (status === 'read_only' && !isRead(req.method) && !disconnect && !(req.method === 'DELETE' && path === '/api/integrations/muse') && !/^\/api\/(?:saas|auth|studio\/(?:devices|preferences|security\/(?:activity|logout)))(?:\/|$)/.test(path))
     return res.status(402).json({ msg: 'Your studio is read-only. Ask the owner to renew the monthly subscription.', code: 'SUBSCRIPTION_REQUIRED' });
   const feature = requiredFeature(req.method, path);
   if (feature && !hasFeature(workspace, feature))
@@ -104,4 +118,5 @@ function enterWorkspace(session, req, res, next, onWorkspace = () => {}) {
   req.workspaceRole = membership.role;
   return runInWorkspace(workspace, () => { onWorkspace(workspace); return next(); });
 }
-module.exports = { createWorkspaceMiddleware, resolveSession, resolveWorkspaceIdentity, enterWorkspace, requestAllowed, readToken, validId, failure };
+module.exports = { createWorkspaceMiddleware, resolveSession, resolveWorkspaceIdentity, enterWorkspace, requestAllowed, readToken, validId, failure,
+  canDisconnectExpiredWhatsApp };

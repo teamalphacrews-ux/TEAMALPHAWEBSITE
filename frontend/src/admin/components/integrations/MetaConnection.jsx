@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { WorkspaceDialog } from '../operations/WorkspaceUI';
 import { prepareSignup } from '../../../utils/metaSignupBrowser';
-import { connectionStatus, metaNotice } from '../../../utils/metaCommercial';
+import { connectionStatus, disconnectBody, metaNotice } from '../../../utils/metaCommercial';
 
 const labels = {
   active: 'Connected', disconnected: 'Disconnected', pending: 'Signup pending',
@@ -18,9 +18,12 @@ const signupNotices = {
 };
 
 export default function MetaConnection({ api, connection, owner, initialSetup, update, refresh }) {
-  const manage = owner && connection.canManage === true;
-  const canStart = manage && connection.canConnect === true;
+  const manage = owner === true && connection.canManage === true;
+  const canStart = manage && connection.state === 'disconnected' && connection.canConnect === true;
+  const canDisconnect = !!disconnectBody(connection, owner, connection.disconnectRevision);
   const [step, setStep] = useState(initialSetup && canStart && !connection.connected ? 'review' : '');
+  const [disconnectSnapshot, setDisconnectSnapshot] = useState(null);
+  const confirmation = step === 'disconnect' && disconnectBody(connection, owner, disconnectSnapshot);
   const [mode, setMode] = useState('');
   const [history, setHistory] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -120,6 +123,13 @@ export default function MetaConnection({ api, connection, owner, initialSetup, u
     setMode(''); setHistory(false); setAcknowledged(false); setError(''); setStep('review');
   }
 
+  function reviewDisconnect() {
+    if (!canDisconnect || step) return;
+    setDisconnectSnapshot(connection.disconnectRevision);
+    setStep('disconnect');
+    setError('');
+  }
+
   return <>
     <section id="connection" className="studio-card wa-web-entry">
       <div>
@@ -132,23 +142,26 @@ export default function MetaConnection({ api, connection, owner, initialSetup, u
           .toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })} to start again.</p>}
         {manage && connection.state === 'activating' && <p>Meta is activating this connection. Refresh its status before trying again.</p>}
         {manage && connection.state === 'attention' && <p>Check the number and permissions in Meta before reconnecting. Replies are paused.</p>}
-        {!connection.connected && !canStart && !manage && <p>Your studio owner manages this connection.</p>}
-        {connection.state === 'disconnected' && !canStart && manage && <p>Signup is unavailable for this studio.</p>}
+        {canDisconnect && !manage && <p>This workspace is read-only. You can still disconnect WhatsApp.</p>}
+        {!connection.connected && !owner && <p>Your studio owner manages this connection.</p>}
+        {connection.state === 'disconnected' && !canStart && owner && <p>Signup is unavailable for this studio.</p>}
         {!step && error && <p role="alert">{error}</p>}
       </div>
       <button className="studio-button" type="button" disabled={!!step} onClick={refresh}><RefreshCw size={15} />Refresh status</button>
-      {manage && (connection.connected || connection.state === 'attention') &&
-        <button className="studio-button" type="button" disabled={!!step} onClick={() => { setStep('disconnect'); setError(''); }}>Disconnect</button>}
+      {canDisconnect &&
+        <button className="studio-button" type="button" disabled={!!step} onClick={reviewDisconnect}>Disconnect</button>}
       {canStart && <button className="studio-button primary" type="button" disabled={!!step} onClick={review}>Connect with Meta</button>}
     </section>
     {step && <WorkspaceDialog title={step === 'disconnect' ? 'Disconnect WhatsApp Business?' : 'WhatsApp Business'}
-      busy={busy} onClose={close} error={error} onSubmit={event => event.preventDefault()} footer={<>
+      busy={busy} onClose={close} error={step === 'disconnect' && !confirmation
+        ? 'The connection changed. Cancel and review the current connection.' : error}
+      onSubmit={event => event.preventDefault()} footer={<>
         <button className="studio-button" type="button" disabled={busy} onClick={close}>Cancel</button>
         {step === 'review' && <button className="studio-button primary" type="button" onClick={prepare}
           disabled={!mode || !acknowledged}>Prepare signup</button>}
         {step === 'ready' && <button className="studio-button primary" type="button" onClick={launch}>Continue with Meta</button>}
-        {step === 'disconnect' && <button className="studio-button primary" type="button"
-          onClick={() => { if (!active.current) settle(start(), 'disconnect', {}); }}>Confirm disconnect</button>}
+        {confirmation && <button className="studio-button primary" type="button"
+          onClick={() => { if (!active.current) settle(start(), 'disconnect', confirmation); }}>Confirm disconnect</button>}
       </>}>
       {step === 'review' && <>
         <p className="wa-dialog-help">Use a dedicated test business and number. Select one messaging account for this studio. Meta will request account management and messaging permissions. Review billing in Meta. Preparing signup loads Meta’s software in this browser.</p>
@@ -169,7 +182,7 @@ export default function MetaConnection({ api, connection, owner, initialSetup, u
           {existing ? 'I understand the changes and can approve them for this test account.' : 'I will use an unused test number. My current business number stays separate.'}
         </label>}
       </>}
-      {step === 'disconnect' && <p className="wa-dialog-help">This removes the saved credentials and closes the studio inbox. Stored chats remain in this workspace. Review permissions and phone registration in Meta Business Settings.</p>}
+      {step === 'disconnect' && <p className="wa-dialog-help">Disconnecting removes this studio’s saved WhatsApp credentials and closes its inbox. Stored chats remain in this workspace. Meta permissions and phone registration stay unchanged.</p>}
       {busy && <p role="status">{step === 'preparing' ? 'Preparing signup…' : 'Checking the connection…'}</p>}
       {['ready', 'waiting'].includes(step) && <p role="status" className="wa-dialog-help"><ShieldCheck size={16} />
         {step === 'ready' ? ' Allow the Meta popup and review the test business and phone number.' : ' Select Finish in Meta, then return here. If the window closed early, cancel and start again.'}

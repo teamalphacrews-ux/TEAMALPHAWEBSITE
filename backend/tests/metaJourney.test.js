@@ -91,7 +91,9 @@ test('owner starts Embedded Signup, administrator answers a wedding enquiry, the
   const [after] = await inbox();
   assert.equal(after.blocked, true);
   assert.equal(replyBody(after, { ...draft, version: after.version }, true, h.changes.now), null);
-  await owner.api('/connection/disconnect', {});
+  const { disconnectRevision } = await owner.api('/connection');
+  assert.match(disconnectRevision, /^[a-f0-9]{64}$/);
+  await owner.api('/connection/disconnect', { revision: disconnectRevision });
   await h.connect();
   await h.post(payload([message('Please check a date', 'wamid.new')]));
   const [replacement] = await inbox();

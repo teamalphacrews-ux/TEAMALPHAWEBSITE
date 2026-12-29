@@ -50,6 +50,14 @@ export function connectionStatus(data) {
   return data;
 }
 
+// The revision comes from the connection the owner reviewed, never a later replacement.
+export function disconnectBody(connection, owner, revision) {
+  if (owner !== true || connection.canDisconnect !== true || !['active', 'attention'].includes(connection.state) ||
+      typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision) || revision !== connection.disconnectRevision)
+    return null;
+  return { revision };
+}
+
 export async function commercialInbox(api, user, pages, signal) {
   const threads = new Map(), seen = new Set();
   let cursor;

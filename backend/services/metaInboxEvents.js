@@ -62,9 +62,14 @@ function* events(connection, change, now) {
     }
     for (const item of array(value.statuses)) {
       if (!providerId(item?.id) || delivery.indexOf(item.status) < 1) continue;
-      if ((item.recipient_user_id != null && !user(item.recipient_user_id)) ||
+      // Cloud API reports whole seconds. The initial partial second can
+      // legitimately overlap both activation and the first send.
+      const at = time(item.timestamp);
+      if (!at || at + 999 < since || at > now + 60000 ||
+          (item.recipient_user_id == null && item.recipient_id == null) ||
+          (item.recipient_user_id != null && !user(item.recipient_user_id)) ||
           (item.recipient_id != null && !phone(item.recipient_id))) continue;
-      yield { type: 'status', providerId: item.id, status: item.status,
+      yield { type: 'status', providerId: item.id, status: item.status, at,
         recipient: item.recipient_user_id, phone: item.recipient_id };
     }
   } else if (change.field === 'smb_message_echoes' && connection.mode === 'coexistence') {

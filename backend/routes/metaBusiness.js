@@ -3,7 +3,7 @@
 const express = require('express');
 const { timingSafeEqual, createHmac } = require('node:crypto');
 const { currentWorkspace, runInWorkspace } = require('../saas/tenantContext');
-const { readToken, resolveSession } = require('../saas/access');
+const { readToken, resolveSession, canDisconnectExpiredWhatsApp } = require('../saas/access');
 const { accessStatus } = require('../saas/plans');
 const { hasModule } = require('../utils/moduleAccess');
 const { createOnboarding, allowed, conflict, sender, webhookReady, id, exact, digest, fail } =
@@ -47,23 +47,36 @@ function identify(session, user, token, sessionId) {
   const owner = membership.role === 'owner' && user.studioOwner === true &&
     String(session.workspace.ownerAccountId) === String(session.account._id);
   if (membership.role === 'owner' && !owner) fail('META_ACCESS');
+  const plan = accessStatus(session.workspace);
+  const write = !session.account.frozen && ['trialing', 'active'].includes(plan);
   return {
     id: user.id, studioId, owner, name: session.account.firstName, studioName: workspace.name,
-    write: !session.account.frozen && ['trialing', 'active'].includes(accessStatus(session.workspace)),
+    write, canDisconnect: owner && (write || (plan === 'read_only' && canDisconnectExpiredWhatsApp(session))),
     sessionHash: digest(JSON.stringify([studioId, String(session.account._id), user.id, sessionId, token])),
   };
 }
 
-async function revalidate(req, actor) {
+async function revalidate(req, actor, disconnect, {
+  models, env = process.env, User = require('../models/User'),
+  verifySession = require('../services/studioSecurity').createSessionVerifier(),
+} = {}) {
   const token = readToken(req);
-  const session = await resolveSession(token);
-  const user = await require('../models/User').findById(actor.id).select('role studioOwner moduleAccess accountDisabled +sessionVersion');
-  if (!session || !user || user.role !== 'admin' || user.accountDisabled) fail('META_ACCESS');
-  const verified = await require('../services/studioSecurity').createSessionVerifier()({
-    token, decoded: session.decoded, user, userAgent: req.headers['user-agent'], touch: false,
-  });
+  let session, user, verified;
+  try {
+    session = await resolveSession(token, { models, env });
+    user = await User.findById(actor.id).select('role studioOwner moduleAccess accountDisabled +sessionVersion');
+    if (!session || !user || user.role !== 'admin' || user.accountDisabled) fail('META_ACCESS');
+    verified = await verifySession({
+      token, decoded: session.decoded, user, userAgent: req.headers['user-agent'], touch: false,
+    });
+  } catch (error) {
+    if (error?.status === 401 || error?.status === 403) fail('META_ACCESS');
+    throw error;
+  }
+  if (!verified?._id) fail('META_ACCESS');
   const current = identify(session, user, token, String(verified._id));
-  if (!current.write || current.sessionHash !== actor.sessionHash || actor.owner !== current.owner) fail('META_ACCESS');
+  const authorized = disconnect && !actor.write ? current.canDisconnect : current.write;
+  if (!authorized || current.sessionHash !== actor.sessionHash || actor.owner !== current.owner) fail('META_ACCESS');
 }
 
 function managementRouter({ env, auth, registry, inbox, onboarding, gate, recheck }) {
@@ -73,11 +86,12 @@ function managementRouter({ env, auth, registry, inbox, onboarding, gate, rechec
     if (!req.saas || !allowed(env, currentWorkspace()?._id)) return res.status(404).end();
     next();
   }, auth, require('../middleware/requireAdmin'));
-  const route = handler => async (req, res) => {
+  const route = (handler, { disconnect = false } = {}) => async (req, res) => {
     try {
       const actor = identify(req.saas, req.user, readToken(req), req.sessionId);
-      actor.recheck = () => recheck(req, actor);
-      if (req.method === 'POST' && (!actor.write || !req.is('application/json'))) fail('META_ACCESS');
+      actor.recheck = () => recheck(req, actor, disconnect);
+      if (req.method === 'POST' && (!(disconnect ? actor.canDisconnect : actor.write) || !req.is('application/json'))) fail('META_ACCESS');
+      if (disconnect && req.originalUrl.includes('?')) fail('META_INPUT');
       if (req.path !== '/inbox' && Object.keys(req.query).length) fail('META_INPUT');
       const result = await gate.withShared(async () => {
         await registry.ready();
@@ -87,7 +101,8 @@ function managementRouter({ env, auth, registry, inbox, onboarding, gate, rechec
     } catch (error) { return reject(res, error); }
   };
   router.get('/connection', route(actor => onboarding.status(actor)));
-  for (const action of ['begin', 'finish', 'cancel', 'disconnect', 'rotate']) {
+  router.post('/connection/disconnect', route((actor, req) => onboarding.disconnect(actor, req.body), { disconnect: true }));
+  for (const action of ['begin', 'finish', 'cancel', 'rotate']) {
     router.post('/connection/' + action, route((actor, req) => onboarding[action](actor, req.body)));
   }
   router.get('/inbox', route(async (actor, req) => {
@@ -236,4 +251,4 @@ function createMetaBusiness({ env = process.env, registry = require('../saas/met
 function isMessageSend(req) {
   return req.method === 'POST' && /^\/api\/studio-connect\/threads\/[a-f0-9]{64}\/send\/?$/i.test(req.path);
 }
-module.exports = { createMetaBusiness, isMessageSend };
+module.exports = { createMetaBusiness, isMessageSend, revalidate };

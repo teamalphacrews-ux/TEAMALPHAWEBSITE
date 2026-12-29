@@ -26,7 +26,7 @@ function fixture() {
   for (const workspace of [A, B]) runInWorkspace(workspace, () => attach(models));
   let at = now;
   const service = createMetaInbox({ models, clock: () => at });
-  return { service, stores, created, indexes, tick: ms => { at += ms; },
+  return { service, models, stores, created, indexes, tick: ms => { at += ms; },
     first: async (b = binding) => (await service.list(b)).threads[0],
     accept: (...messages) => service.receive(binding, change({ messages })) };
 }
@@ -148,7 +148,7 @@ test('claims once, resolves early receipts, coalesces echoes and rejects stale o
   await accept(live('in'));
   const thread = await first();
   const receipt = (status, recipient = phone) => service.receive(binding,
-    change({ statuses: [{ id: 'out', recipient_id: recipient, status }] }));
+    change({ statuses: [{ id: 'out', recipient_id: recipient, status, timestamp: now / 1000 }] }));
   let calls = 0;
   const send = (extra = {}) => service.send(binding, thread.id, input(thread, extra), async args => {
     calls++;
@@ -173,6 +173,163 @@ test('claims once, resolves early receipts, coalesces echoes and rejects stale o
   await assert.rejects(send({ requestId: 'new_request_10' }), { status: 409 });
   assert.equal(calls, 1);
   assert.doesNotMatch(JSON.stringify(await first()), /fingerprint|actorId|request_1234|canonicalId/);
+}));
+
+const receipt = extra => ({ id: 'wamid.out', status: 'delivered', timestamp: String(now / 1000),
+  recipient_id: phone, ...extra });
+
+test('unbound, malformed and stale receipts never create pending evidence or advance a known send', () => runInWorkspace(A, async () => {
+  const { service, first, accept, stores } = fixture();
+  const invalid = [
+    { recipient_id: undefined }, { recipient_id: null, recipient_user_id: null },
+    { recipient_user_id: 'invalid' }, { recipient_id: {}, recipient_user_id: 'IN.client' },
+    { timestamp: undefined }, { timestamp: 'not-a-time' }, { timestamp: now / 1000 - 61 },
+    { timestamp: now / 1000 + 61 }, { status: 'invalid' }, { id: '' },
+  ].map(receipt);
+  const receive = statuses => service.receive(binding, change({ statuses }));
+  await receive(invalid);
+  assert.deepEqual(stores[A._id].Message, []);
+  await accept(live('in', 'Inquiry', { from_user_id: 'IN.client' }));
+  const thread = await first();
+  const sent = await service.send(binding, thread.id, input(thread), async () => ({ id: 'wamid.out' }));
+  await receive([...invalid, receipt({ timestamp: now / 1000 - 1 }), receipt({ id: 'in' }),
+    receipt({ recipient_user_id: 'IN.other' }), receipt({ recipient_id: '12025550102', recipient_user_id: 'IN.client' })]);
+  await service.receive({ ...binding, generation: '2'.repeat(32) }, change({ statuses: [receipt()] }));
+  const messages = (await first()).messages;
+  assert.equal(messages.find(m => m.id === sent.id).status, 'accepted');
+  assert.equal(messages.find(m => m.direction === 'in').status, 'received');
+  await receive([receipt({ recipient_user_id: 'IN.client' })]);
+  assert.equal((await first()).messages.find(m => m.id === sent.id).status, 'delivered');
+}));
+
+test('early receipts correlate per identity, deduplicate and cannot mask a valid lower status', () => runInWorkspace(A, async () => {
+  for (const wrongFirst of [true, false]) {
+    const { service, first, accept, stores, tick } = fixture();
+    await accept(live('in', 'Hi', { from_user_id: 'IN.client' }));
+    const thread = await first();
+    const receive = statuses => service.receive(binding, change({ statuses }));
+    const bad = [
+      receipt({ status: 'read', recipient_id: '12025550102' }),
+      receipt({ status: 'read', recipient_user_id: 'IN.other' }),
+      receipt({ status: 'read', timestamp: now / 1000 - 1 }),
+    ];
+    const good = [receipt(), receipt(), receipt({ status: 'sent' })];
+    tick(999);
+    let calls = 0;
+    const send = () => service.send(binding, thread.id, input(thread), async () => {
+      calls++;
+      await receive(wrongFirst ? [...bad, ...good] : [...good, ...bad]);
+      const pending = stores[A._id].Message.filter(m => m.pendingReceipts);
+      assert.equal(pending.length, 1);
+      assert.equal(pending[0].pendingReceipts.length, 5);
+      assert.doesNotMatch(JSON.stringify(pending), /1202555010|IN\.other|wamid\.out/);
+      return { id: 'wamid.out' };
+    });
+    assert.equal((await send()).status, 'delivered');
+    assert.ok(stores[A._id].Message.every(m => !m.pendingReceipts && !m.expiresAt));
+    tick(3 * DAY);
+    await receive([receipt({ status: 'failed' }), receipt({ status: 'sent' })]);
+    assert.equal((await send()).status, 'delivered');
+    await receive([receipt({ status: 'read', recipient_id: undefined, recipient_user_id: 'IN.client' }), receipt()]);
+    assert.equal((await send()).status, 'read');
+    assert.equal(calls, 1);
+  }
+}));
+
+test('a duplicate key on competing early receipts retries only the database transaction', () => runInWorkspace(A, async () => {
+  const { service, first, accept, models } = fixture();
+  await accept(live('in'));
+  const thread = await first();
+  // The offline double serializes transactions. Inject the first-insert
+  // conflict so the delivered callback has to reconcile with the sent row.
+  const collection = models.Message.find().model.collection;
+  const replace = collection.replaceOne;
+  let attempts = 0, calls = 0;
+  collection.replaceOne = async (filter, row, options) => {
+    if (row.pendingReceipts?.some(r => r.status === 'delivered') && ++attempts === 1) {
+      throw Object.assign(new Error('Concurrent provider ID'), { code: 11000 });
+    }
+    return replace(filter, row, options);
+  };
+  const post = status => service.receive(binding, change({ statuses: [receipt({ status })] }));
+  const send = () => service.send(binding, thread.id, input(thread), async () => {
+    calls++;
+    await Promise.all([post('delivered'), post('sent')]);
+    return { id: 'wamid.out' };
+  });
+  assert.equal((await send()).status, 'delivered');
+  assert.equal((await send()).duplicate, true);
+  assert.equal(attempts, 2);
+  assert.equal(calls, 1);
+  assert.equal((await first()).messages.length, 2);
+}));
+
+test('BSUID-only replies require the same user, including receipts arriving before Graph returns', () => runInWorkspace(A, async () => {
+  const { service, first, accept } = fixture();
+  const userId = 'IN.ENT.abc123';
+  await accept(live('in', 'Hi', { from: undefined, from_user_id: userId }));
+  const thread = await first();
+  assert.equal(thread.phone, '');
+  const receive = statuses => service.receive(binding, change({ statuses }));
+  const value = await service.send(binding, thread.id, input(thread), async ({ to }) => {
+    assert.equal(to, userId);
+    await receive([receipt({ status: 'read' }), receipt({ recipient_id: undefined, recipient_user_id: userId })]);
+    return { id: 'wamid.out' };
+  });
+  assert.equal(value.status, 'delivered');
+  await receive([receipt({ status: 'read', recipient_user_id: userId })]);
+  const result = await first();
+  assert.equal(result.phone, '');
+  assert.equal(result.messages.find(m => m.id === value.id).status, 'read');
+}));
+
+test('early echo evidence is bounded, expires before TTL cleanup and cannot recreate a conversation', () => runInWorkspace(A, async () => {
+  const { service, first, stores, tick } = fixture();
+  const pending = () => stores[A._id].Message[0];
+  const receive = statuses => service.receive(binding, change({ statuses }));
+  await receive([receipt({ status: 'read' })]);
+  const expiry = +pending().expiresAt;
+  tick(DAY);
+  await receive([receipt({ status: 'read' }), ...Array.from({ length: 30 }, (_, n) =>
+    receipt({ recipient_id: String(12025550200 + n) }))]);
+  assert.equal(+pending().expiresAt, expiry);
+  assert.equal(stores[A._id].Message.length, 1);
+  assert.equal(pending().pendingReceipts.length, 16);
+  assert.equal(await first(), undefined);
+  tick(6 * DAY);
+  await receive([receipt({ status: 'read' }), receipt({ id: 'other' })]);
+  assert.equal(+pending().expiresAt, expiry);
+  assert.equal(stores[A._id].Message.length, 1);
+  const echo = live('wamid.out', 'Hi', { to: phone });
+  await service.receive(binding, change({ message_echoes: [echo] }, 'smb_message_echoes'));
+  assert.equal((await first()).messages[0].status, 'sent');
+  await receive([receipt()]);
+  assert.equal((await first()).messages[0].status, 'delivered');
+  assert.ok(!pending().pendingReceipts && !pending().expiresAt);
+}));
+
+test('a matching early echo coalesces but a stale provider ID cannot overwrite the echo or transfer its receipt', () => runInWorkspace(A, async () => {
+  for (const stale of [true, false]) {
+    const { service, first, accept, tick } = fixture();
+    await accept(live('in'));
+    const thread = await first();
+    tick(stale ? 1000 : 999);
+    let calls = 0;
+    const send = () => service.send(binding, thread.id, input(thread), async () => {
+      calls++;
+      await service.receive(binding, change({ statuses: [receipt()] }));
+      const echo = live('wamid.out', stale ? 'Earlier reply' : 'Hi!', { to: phone });
+      await service.receive(binding, change({ message_echoes: [echo] }, 'smb_message_echoes'));
+      return { id: 'wamid.out' };
+    });
+    const result = await send();
+    assert.equal(result.status, stale ? 'unknown' : 'delivered');
+    assert.equal((await send()).status, result.status);
+    assert.equal(calls, 1);
+    const replies = (await first()).messages.filter(m => m.direction === 'out');
+    assert.equal(replies.length, stale ? 2 : 1);
+    assert.equal(replies.find(m => m.status === 'delivered').text, stale ? 'Earlier reply' : 'Hi!');
+  }
 }));
 
 test('uncertain claims never auto-retry, expired pending sends display unknown, definite errors stay failed', () => runInWorkspace(A, async () => {

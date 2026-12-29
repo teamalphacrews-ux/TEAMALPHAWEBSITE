@@ -172,6 +172,11 @@ async function exercise(h) {
     // under the other account untouched. Reverse the order on the second send.
     const [first, second] = kind === 'image' ? studios : [right, left];
     const status = async s => (await inbox(s)).messages.at(-1).status;
+    const missing = event(first, kind, 'read'), wrong = event(second, kind, 'read');
+    delete missing.changes[0].value.statuses[0].recipient_id;
+    wrong.changes[0].value.statuses[0].recipient_id = '12025550101';
+    await deliver(missing, wrong);
+    assert.deepEqual(await both(status), ['accepted', 'accepted']);
     await deliver(event(first, kind, 'delivered'));
     assert.equal(await status(first), 'delivered');
     assert.equal(await status(second), 'accepted');
@@ -227,7 +232,60 @@ async function verifyDatabases(db, studios) {
   }
 }
 
-test('Two studios, one contact: concurrent uploads, templates, replays and scoped delivery receipts', {
+async function disconnectOne(h, db, [left, right]) {
+  const { message, payload } = require('../tests/metaWorkflowHarness');
+  const lookup = s => h.registry.lookup(s.assets.businessAccountId, s.assets.phoneNumberId);
+  const remaining = await lookup(right);
+  const path = '/connection/disconnect';
+  h.workspaces[left.actor].subscriptionStatus = 'expired';
+  const { body } = await h.call('/connection', undefined, left.actor);
+  assert.equal(body.canDisconnect, true);
+  for (const key of ['canManage', 'canConnect', 'canSend', 'canMedia', 'canTemplates', 'canMarkRead']) {
+    assert.equal(body[key], false, key);
+  }
+  const revision = body.disconnectRevision;
+  assert.match(revision, /^[a-f0-9]{64}$/);
+  assert.equal((await h.call(path, { revision }, 2)).status, 402);
+  assert.equal((await h.call(path, { revision, studioId: right.studio._id }, left.actor)).status, 400);
+  assert.equal((await h.call('/threads/' + left.thread + '/read', {}, left.actor)).status, 402);
+  assert.equal((await lookup(left))._id, left.studio._id);
+  const result = await h.call(path, { revision }, left.actor);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.state, 'disconnected');
+  assert.equal(await lookup(left), null);
+  assert.equal((await lookup(right)).generation, remaining.generation);
+  assert.equal((await h.call('/inbox', undefined, left.actor)).status, 409);
+  assert.equal((await h.call('/connection', undefined, right.actor)).body.canSend, true);
+
+  // A single signed batch may contain events for both the detached sender
+  // and the surviving studio. Only the latter can accept new content.
+  h.changes.now += 2000;
+  const entry = [left, right].map(s => {
+    const change = message(s.label + ' after disconnect', 'wamid.after');
+    change.value.metadata.phone_number_id = s.assets.phoneNumberId;
+    change.value.messages[0].timestamp = String(h.changes.now / 1000);
+    return payload([change], s.assets.businessAccountId).entry[0];
+  });
+  assert.equal((await h.post({ object: 'whatsapp_business_account', entry })).status, 200);
+  const { threads } = (await h.call('/inbox', undefined, right.actor)).body;
+  assert.equal(threads.length, 1);
+  assert.equal(threads[0].id, right.thread);
+  assert.equal(threads[0].messages.length, 4);
+  assert.equal(threads[0].messages.at(-1).text, right.label + ' after disconnect');
+  if (!db) return;
+  const { connection } = db.mongoose;
+  const { Message } = require('../models/MetaInbox').metaInboxModels(db.mongoose);
+  assert.equal(await connection.db.collection('saas_meta_bindings').countDocuments(), 1);
+  for (const s of [left, right]) {
+    const tenant = connection.getClient().db(s.studio.databaseName);
+    const messages = tenant.collection(Message.collection.name);
+    assert.equal(await tenant.collection('meta_business_credentials').countDocuments(), s === left ? 0 : 1);
+    assert.equal(await messages.countDocuments({ threadId: s.thread }), s === left ? 3 : 4);
+    assert.equal(await messages.countDocuments({ _id: { $in: s.ids } }), 3);
+  }
+}
+
+test('Two studios, one contact: uploads, templates, scoped receipts and independent disconnect', {
   skip: !optedIn && !offline && 'Requires a disposable replica or ./connect-offline', timeout: 90000,
 }, async t => {
   const db = optedIn && await isolatedRegistry(t);
@@ -235,4 +293,5 @@ test('Two studios, one contact: concurrent uploads, templates, replays and scope
   const h = db ? await createHarness({ ...db, t }) : fixture();
   const studios = await exercise(h);
   if (db) await verifyDatabases(db, studios);
+  await disconnectOne(h, db, studios);
 });

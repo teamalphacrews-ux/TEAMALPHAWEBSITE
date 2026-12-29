@@ -6,6 +6,11 @@ const { createMetaGrant } = require('./metaGrant');
 const { currentWorkspace } = require('../saas/tenantContext');
 
 const digest = s => createHash('sha256').update(s).digest('hex');
+// Bind the owner's confirmation to the connection that was visible to them.
+// This is a precondition only. It never grants access or exposes a sender key.
+const disconnectRevision = (studioId, generation) => typeof generation === 'string' &&
+  /^[a-f0-9]{32}$/.test(generation) &&
+  digest(JSON.stringify(['studioxos:whatsapp:disconnect:v1', studioId, generation]));
 const id = s => typeof s === 'string' && /^\d{5,30}$/.test(s);
 const secret = s => typeof s === 'string' && /^[\x21-\x7e]{16,512}$/.test(s);
 const fail = code => { throw Object.assign(new Error('WhatsApp request rejected.'), { code, ambiguous: false }); };
@@ -59,8 +64,9 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
         !['v4', 'v5'].includes(signupVersion()) || !id(env.STUDIO_META_CONFIG_ID)) return false;
     try { provider(studioId); return true; } catch { return false; }
   }
-  function checkOwner(actor) {
-    if (!actor.owner || !actor.write || !actor.sessionHash || actor.studioId !== currentWorkspace()?._id ||
+  function checkOwner(actor, { disconnect = false } = {}) {
+    if (!actor.owner || !(disconnect ? actor.canDisconnect : actor.write) ||
+        !actor.sessionHash || actor.studioId !== currentWorkspace()?._id ||
         !allowed(env, actor.studioId)) fail('META_ACCESS');
   }
   function proof(actor, state) {
@@ -76,6 +82,8 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
   // provider has a separate three-minute activation budget.
   const staleActivation = row => row.state === 'activating' &&
     (!Number.isSafeInteger(row.connectedAt) || clock() - row.connectedAt >= 180000);
+  const removable = row => row && (!row.expiresAt || +row.expiresAt > clock()) &&
+    (['active', 'attention'].includes(row.state) || staleActivation(row));
   async function validateIntake(row) {
     if (!['active', 'activating'].includes(row.state)) return false;
     if (staleActivation(row)) {
@@ -110,10 +118,14 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
       }
     }
     const canManage = actor.owner && actor.write;
+    const revision = actor.owner && actor.canDisconnect && state !== 'disconnected' &&
+      (actor.write || removable(row)) && disconnectRevision(studioId, row.generation);
     const canSend = actor.write && state === 'active' && graph() && env.STUDIO_META_SEND_ENABLED === 'true';
     const expanded = canSend && row?.mode !== 'test' && env.STUDIO_META_TEST_RUN !== 'true';
     return { enabled: true, connected: state === 'active', state,
       canManage, canConnect: canManage && state === 'disconnected' && canConnect(studioId),
+      canDisconnect: Boolean(revision && removable(row)), ...(revision && { disconnectRevision: revision }),
+      canMarkRead: actor.write && state === 'active',
       canHistory: canHistory(), canCoexist: canCoexist(),
       canSend, canMedia: expanded && env.STUDIO_META_MEDIA_ENABLED === 'true',
       canTemplates: expanded && env.STUDIO_META_TEMPLATES_ENABLED === 'true',
@@ -200,10 +212,21 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
     return status(actor);
   }
   async function disconnect(actor, body) {
-    checkOwner(actor);
-    exact(body, []);
+    checkOwner(actor, { disconnect: true });
+    exact(body, ['revision']);
+    if (!Object.hasOwn(body, 'revision') || typeof body.revision !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(body.revision)) fail('META_INPUT');
     const row = await registry.get(actor.studioId);
-    if (row) await registry.disconnect(actor.studioId, row.generation);
+    if (!row || (row.expiresAt && +row.expiresAt <= clock())) fail('META_CONFLICT');
+    if (!actor.write && !removable(row)) fail('META_ACCESS');
+    // Compare the view before revalidation. The registry compares this same
+    // generation atomically on deletion in case another owner reconnected.
+    const { generation } = row;
+    if (body.revision !== disconnectRevision(actor.studioId, generation)) fail('META_CONFLICT');
+    await actor.recheck();
+    await registry.check();
+    checkOwner(actor, { disconnect: true });
+    await registry.disconnect(actor.studioId, generation);
     return status(actor);
   }
   async function active(studioId) {
