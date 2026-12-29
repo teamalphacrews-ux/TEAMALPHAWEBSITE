@@ -35,6 +35,20 @@ test('Studio X OS help and policies link to public product pages on the same sit
   }
 });
 
+test('the direct WhatsApp pilot explains opt-out, local disconnect and deletion separately', () => {
+  const html = render('privacy');
+  for (const id of ['whatsapp', 'whatsapp-deletion']) {
+    assert.ok(html.includes('href="#' + id + '"'));
+    assert.ok(html.includes('id="' + id + '"'));
+  }
+  assert.match(html, /reply STOP/);
+  assert.match(html, /Stored chats remain/);
+  assert.match(html, /Disconnection leaves Meta permissions and phone registration unchanged/);
+  assert.match(html, /WhatsApp data deletion/);
+  assert.ok(html.includes(links.PRODUCT_SUPPORT.email));
+  assert.doesNotMatch(html, /STUDIO_META_|developers\.facebook\.com\/apps\/|Bearer /);
+});
+
 test('support displays the office location and policy contents have working section targets', () => {
   const contact = render('support');
   assert.match(contact, /Team Alpha Photography/);

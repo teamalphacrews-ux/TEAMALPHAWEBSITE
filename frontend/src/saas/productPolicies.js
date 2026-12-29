@@ -1,7 +1,7 @@
 export const productPolicies = {
   privacy: {
     title: 'Privacy Policy',
-    updated: '17 December 2026',
+    updated: '29 December 2026',
     intro: 'This policy explains how Studio X OS handles information about studio owners, team members and clients who open shared links.',
     sections: [
       {
@@ -28,6 +28,25 @@ export const productPolicies = {
           'Signing in with Google does not connect Gmail, Calendar or Drive. Where available, these features require separate permission. We use the authorised access to display mail, synchronise calendar events or manage studio backups, depending on the connection. You can revoke access in your Google Account.',
           'Hosting and email providers process data needed to run the service and deliver messages. When you use subscription checkout, Razorpay handles payment and we use transaction references and status updates to manage your plan.',
           'When you use a connected writing assistant, the selected provider processes your prompt and the context included with it to produce a draft. If AI support is enabled, OpenAI may receive a redacted question and relevant guide excerpts to help select an answer.',
+        ],
+      },
+      {
+        id: 'whatsapp',
+        title: 'WhatsApp Business pilot',
+        paragraphs: [
+          'The direct WhatsApp Business pilot is limited to approved test studios and numbers. If you participate, Studio X OS uses Meta’s WhatsApp Cloud API to connect the studio’s sender, receive messages and show authorised staff the conversation and delivery status.',
+          'We store the studio’s business and sender identifiers, encrypted connection credentials, contact identifiers, messages, media references, timestamps and delivery information. When staff send a template they record the source, time and purpose of your permission. They may link the message where you gave that permission.',
+          'Meta processes messages and attachments for delivery. Studio X OS checks uploaded and downloaded pilot files before releasing them. The inbox stores file references and descriptions. Files that someone saves on a device remain on that device.',
+          'You can reply STOP to the connected studio or tell the studio directly that you no longer want updates. A record of an opt-out may remain so that the studio can respect your choice.',
+        ],
+      },
+      {
+        id: 'whatsapp-deletion',
+        title: 'Request deletion of WhatsApp data',
+        paragraphs: [
+          'If you are a client, contact the studio you messaged. You can also email support@studioxos.com with the subject “WhatsApp data deletion”. Give the studio name and tell us which records you want removed. We may ask you to confirm your identity. Please keep passwords, verification codes, identity documents and chat screenshots out of the email.',
+          'If you manage the studio, email us from your account email address and identify the workspace. To stop the connection, open WhatsApp Business in the workspace, choose Disconnect and confirm. This removes the saved connection credentials and closes the inbox. Stored chats remain until they are removed separately.',
+          'Disconnection leaves Meta permissions and phone registration unchanged. You can review access in Meta Business Settings. Deleting records in Studio X OS does not erase copies held by Meta, recipients or anyone who downloaded a file.',
         ],
       },
       {

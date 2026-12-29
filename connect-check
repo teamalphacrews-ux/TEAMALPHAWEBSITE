@@ -31,5 +31,6 @@ env -i PATH="$PATH" frontend/node_modules/.bin/esbuild frontend/src/admin/compon
  --outdir=frontend/.vite/connect --out-extension:.js=.cjs
 run_tests frontend/test/connect-render.cjs frontend/test/meta-commercial-render.cjs
 run_tests frontend/test/meta-commercial-actions.cjs
+env -i PATH="$PATH" node --test --test-reporter=tap frontend/test/saas-product-help.test.mjs
 env -i PATH="$PATH" node frontend/test/build-meta-live.cjs
 run_tests frontend/test/meta-live-inbox.test.cjs

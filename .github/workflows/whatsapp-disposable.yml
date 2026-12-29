@@ -24,6 +24,9 @@ on:
       - 'frontend/src/admin/pages/WhatsAppInbox.jsx'
       - 'frontend/test/*.cjs'
       - 'frontend/test/*.test.mjs'
+      - 'frontend/src/saas/productPolicies.js'
+      - 'frontend/src/saas/ProductHelpPage.jsx'
+      - 'frontend/src/saas/productLinks.js'
 
 permissions:
   contents: read
