@@ -4,7 +4,7 @@
 
 ## Release decision
 
-Keep production disabled. Independent Tech Provider onboarding has started in the unpublished QA app. Business verification and App Review are still open. A second distinct Meta test account and sender are required before claiming real multi-studio coverage. Work is confined to `feature/studioxos-whatsapp-cloud-api`. Main remained at `f6dfd63f029443fc685d2c286fb6ab69f6f8d631` during the checks. No deployment to production, merge or access to customer data.
+Keep production disabled. One real sandbox exchange passed for image and template delivery. Independent Tech Provider onboarding has started in the unpublished QA app. Business verification and App Review are still open. A second distinct Meta test account and sender are required before claiming real multi-studio coverage. Work is confined to `feature/studioxos-whatsapp-cloud-api`. Main remained at `f6dfd63f029443fc685d2c286fb6ab69f6f8d631` during the checks. No deployment to production, merge or access to the live StudioXOS database.
 
 ## What was exercised
 
@@ -15,9 +15,22 @@ Keep production disabled. Independent Tech Provider onboarding has started in th
 | Two studios | [The concurrent test](../backend/integration/whatsappDualStudio.cjs) uses separate disposable studio databases, different business accounts, phones and encrypted credentials. Both studios handle the same synthetic contact and overlapping provider identifiers. It checks separate messages, media, template content, status updates and an empty global message collection. |
 | Meta test account | Both available app views referred to one test sender. Counting the same account twice would miss routing errors between businesses. No client account, production sender, number registration or additional business portfolio was used. |
 | [Follow-up revision](https://github.com/teamalphacrews-ux/TEAMALPHAWEBSITE/commit/242401fedd25068e808848a090710182f4ad1a12) | [Run 52475246931](https://github.com/teamalphacrews-ux/TEAMALPHAWEBSITE/actions/runs/52475246931) passed 263 checks with no failures or skips. This includes the extra offline revocation storage failure test. The phone callback ran the earlier build. |
-| Real inbound | At 1:07:16 PM IST the dedicated QA endpoint returned HTTP 200 to Meta. The matching event in the Meta test dashboard came from the authorized phone, but one character was missing from the run code. The runner closed that attempt before any outbound submission. An HTTP success alone does not prove inbox persistence or delivery. |
-| Real outbound | Unverified. After the initial callback was removed, a replacement verification was initiated. The workstation connection dropped before a fresh code could be issued to the tester. No outbound image or template delivery was confirmed. |
-| Access removal | Pending confirmation. The test runner has a 12-minute timeout and the settings stop being accepted at 1:37:58 PM IST on 29 December. Neither limit clears stored credentials or revokes permissions. Remove the QA callback, remove only the QA subscription, confirm the pre-existing listener, revoke the QA grant and empty the QA secret file. Verify a dormant replacement instance. |
+| Earlier attempts | An incomplete phrase was rejected. The second runner expired during a workstation outage. The next session was closed when the Mac was found to have a different WhatsApp account. Each stopped before any API message submission. No message was sent from the Mac. |
+| Real phone | **Passed for one developer test sender.** The tester used the verified phone to scan a temporary QR and send the exact phrase. The StudioXOS inbox client received it through the signed webhook and sent a generated PNG followed by the approved `hello_world` sample in `en_US`. Both received matching delivery statuses. No retries. |
+| Access removal | **Confirmed.** Removed the QA callback and checked its URL was blank and no fields remained subscribed. Meta confirmed detachment and a readback listed only the pre-existing listener. Meta also confirmed revocation of the QA grant. The saved Render file was re-opened and verified as `{}`. A replacement service instance reported dormant at 3:36:07 PM IST. The temporary QR file was removed. The QA app remains unpublished. |
+
+### Real phone evidence on 29 December 2026
+
+All times are IST. The separate QA service ran the tested `1ead26c` image. The later security change passed CI separately. Neither the disposable runner nor its application logs replace the required Meta review recordings.
+
+| Evidence | Time | Observed result |
+| --- | --- | --- |
+| Inbound | 3:34:18 PM | Meta recorded the exact phrase from the approved tester. The runner read one matching live inbound in the verified studio's thread before it proceeded. |
+| PNG | 3:34:29–32 PM | The runner recorded API acceptance at 3:34:29. Meta reported sent at 3:34:30 and delivered at 3:34:31. The inbox confirmed delivery at 3:34:32. |
+| Template | 3:34:32–3:35:30 PM | Submission started after the image receipt. API acceptance was recorded at 3:34:36. Meta reported sent at 3:35:27 and delivered at 3:35:29. The inbox confirmed delivery at 3:35:30. |
+| MongoDB | 3:35:32 PM | The private runner passed database readback and exited successfully. The test thread contained one received message and two distinct outgoing records with matching delivery receipts. The global message collection was empty. |
+
+The interval between template acceptance and delivery was 53 seconds. An accepted response must remain distinct from delivery. This report omits phone numbers, message IDs, test phrases and credentials.
 
 ### Boundaries of the phone test
 
