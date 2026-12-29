@@ -27,6 +27,7 @@ function senders(env) {
   catch { return result; }
   if (!records || typeof records !== 'object' || Array.isArray(records)) return result;
   for (const [studio, channels] of Object.entries(records)) {
+    if (channels?.whatsapp?.provider === 'telnyx') continue;
     const { phoneNumberId, businessAccountId } = channels?.whatsapp || {};
     if (!metaId(phoneNumberId)) continue;
     result.set(phoneNumberId, !result.has(phoneNumberId) && /^[a-f0-9]{24}$/.test(studio) &&
@@ -151,6 +152,12 @@ router.post('/', express.raw({ type: 'application/json', limit: '100kb', inflate
   try { groups = batches(JSON.parse(req.body.toString('utf8')), senders(process.env)); }
   catch { return res.status(400).end(); }
   if (!groups) return res.status(400).end();
+  return processGroups(groups, res);
+});
+
+// Both providers must authenticate the request and resolve any sender to its
+// workspace before calling here. Only normalized STOP and status data cross over.
+async function processGroups(groups, res) {
   if (!groups.size) return res.status(200).end();
   try {
     // Include suspended accounts so a STOP remains effective on resumption.
@@ -169,10 +176,10 @@ router.post('/', express.raw({ type: 'application/json', limit: '100kb', inflate
     }
     res.status(retry ? 503 : 200).end();
   } catch {
-    // Meta can safely retry partial batches. Never log webhook bodies or errors.
+    // Providers can safely retry partial batches. Never log webhook bodies or errors.
     res.status(503).end();
   }
-});
+}
 
 router.use((err, _req, res, _next) => res.status([413, 415].includes(err.status) ? err.status : 400).end());
-module.exports = Object.assign(router, { configured, mapped });
+module.exports = Object.assign(router, { configured, mapped, processGroups, stop });

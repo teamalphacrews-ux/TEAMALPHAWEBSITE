@@ -159,10 +159,10 @@ article('email','email','email','email','email#connect',
   'Check whether Connect Gmail appears.|Ask the authorized member to review the connection if the expected inbox is missing.',
   'The correct mailbox appears in Email.', { roles: managers });
 article('whatsapp','whatsapp','whatsapp','whatsapp','whatsapp#automatic-updates',
-  'Automate WhatsApp client updates','whatsapp message unavailable send template opt in automatic automation reminders receipts deliverables',
+  'Automate WhatsApp client updates','whatsapp telnyx coexistence message unavailable send template opt in automatic automation reminders receipts deliverables',
   'Automatic messages require a studio sender, approved templates and the client’s permission.',
   'Open Communication → WhatsApp. The owner can select available automations under Client automation, then save. Use WhatsApp Web for manual chats.',
-  'Ask the administrator to configure the Cloud API sender and webhook. Choose Verify sender & templates.|Check permission and the linked enquiry’s phone and email. On Plus or Pro enable reminders on the specific quote or invoice.|Check Activity. Confirm uncertain results with the provider before sending again. A STOP reply stops messages to that number.',
+  'Ask the administrator to configure the sender and webhook. For Telnyx, choose Add Account with WhatsApp Business App coexistence and wait for active status. Choose Verify sender & templates in Studio X OS.|Check permission and the linked enquiry’s phone and email. On Plus or Pro enable reminders on the specific quote or invoice.|Check Activity. Confirm uncertain results with the provider before sending again. A STOP reply stops messages to that number.',
   'The relevant automation is enabled. Activity shows whether the provider has reported delivery.');
 article('team-chat','team-chat','team-chat','teamChat','team-access#team-chat',
   'Find a conversation or schedule a meeting in Team chat','internal channel general direct message teammate meeting invite schedule reply search messages pin emoji reaction attachment file star archive',

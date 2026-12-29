@@ -1,0 +1,202 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { generateKeyPairSync, randomUUID, sign } = require('node:crypto');
+const express = require('express');
+
+const settings = '/api/studio/settings/enquiry-form';
+const callback = '/api/studio-whatsapp/telnyx';
+const apiOrigin = 'https://api.example.test';
+const origin = 'https://studio.example.test';
+const templates = {
+  acknowledgment: 'studio_enquiry_received', quote: 'studio_quote', quoteReminder: 'studio_quote_review',
+  invoice: 'studio_invoice', invoiceReminder: 'studio_invoice_review', payment: 'studio_payment_due',
+  receipt: 'studio_payment_recorded', delivery: 'studio_delivery', deliveryReminder: 'studio_album_review',
+};
+
+// Exercise the real provider adapter, including sender preflight on owner enable
+// and each submission. The support fixture's network fence stays in place.
+function mockProvider(t, config) {
+  const { messagingProfileId: profile, from, businessAccountId } = config;
+  const { rules } = require('../utils/whatsappRules');
+  const localFetch = global.fetch;
+  const posts = [];
+  const state = { posts, blocked: templates.quote };
+  const reply = data => Response.json({ data });
+  t.mock.method(global, 'fetch', async (url, options) => {
+    const { origin, pathname, searchParams } = new URL(url);
+    if (origin !== 'https://api.telnyx.com') return localFetch(url, options);
+    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer ' + config.apiKey);
+    if (state.offline) return Response.json({}, { status: 503 });
+    const phone = '/v2/whatsapp/phone_numbers/' + encodeURIComponent(from);
+    if (pathname === phone) return reply({ phone_number: from, waba_id: businessAccountId, enabled: true,
+      is_on_biz_app: true, coexistence_state: 'active', status: 'CONNECTED' });
+    if (pathname === phone + '/profile') return reply({ profile_id: profile });
+    if (pathname === '/v2/messaging_profiles/' + profile) return reply({ id: profile,
+      enabled: true, webhook_api_version: '2', webhook_url: apiOrigin + callback });
+    if (pathname === '/v2/whatsapp/message_templates') {
+      const name = searchParams.get('filter[search]');
+      const { count } = Object.values(rules).find(rule => config[rule.template] === name);
+      const text = Array.from({ length: count }, (_, i) => 'Item {{' + (i + 1) + '}}.').join(' ');
+      return reply([{ name, language: config.language, category: 'UTILITY',
+        status: name === state.blocked ? 'PENDING' : 'APPROVED',
+        whatsapp_business_account: { id: businessAccountId }, components: [{ type: 'BODY', text }] }]);
+    }
+    assert.equal(pathname, '/v2/messages/whatsapp');
+    assert.equal(options.method, 'POST');
+    const id = randomUUID();
+    posts.push({ id, ...JSON.parse(options.body) });
+    return reply({ id });
+  });
+  return state;
+}
+
+test('Telnyx sends all nine authorized events once and records signed receipts and STOP', {
+  skip: !process.env.STUDIO_AUDIT_MONGOD && 'Requires a disposable local Mongo replica set',
+}, async t => {
+  const server = await require('../integration/supportFixture.cjs').fixture(t, ({ app }) => {
+    const intake = require('../routes/enquiryForms');
+    const access = require('../saas/access').createWorkspaceMiddleware();
+    const gate = require('../services/studioArchiveGate').middleware();
+    const workspace = require('../saas/publicTokens').createPublicWorkspaceMiddleware();
+    app.use(callback, require('../routes/studioTelnyxWebhook'));
+    app.use(settings, express.json(), access, gate, intake.manage);
+    app.use('/api/enquiry-forms', express.json(), access, workspace, gate, intake.publicForm);
+    app.use('/api/quotes', express.json(), workspace, gate, require('../routes/publicQuoteRoutes'));
+    app.use('/api/tasks', express.json(), access, gate, require('../routes/taskRoutes'));
+  });
+  const owner = await server.studio('Fictional Studio', 'Tara');
+  const { Workspace } = require('../saas/models');
+  const studio = await Workspace.findByIdAndUpdate(owner.scope.workspaceId, { $set: { planId: 'scale' } },
+    { returnDocument: 'after' });
+  const { runInWorkspace } = require('../saas/tenantContext');
+  const { withShared } = require('../services/studioArchiveGate');
+  const run = fn => runInWorkspace(studio, () => withShared(fn, { integrations: true }));
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const config = { provider: 'telnyx', from: '+12025550101', messagingProfileId: randomUUID(),
+    businessAccountId: '123456789012345', apiKey: 'KEY' + randomUUID(), language: 'en_US',
+    publicKey: Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64'), ...templates };
+  Object.assign(process.env, { API_PUBLIC_URL: apiOrigin, FRONTEND_URL: origin,
+    SAAS_STUDIO_CHANNELS: JSON.stringify({ [studio.id]: { whatsapp: config } }) });
+  const provider = mockProvider(t, config), { posts } = provider;
+  const dispatch = require('../services/clientDispatch');
+  const { runInvoiceDeliveryJobs } = require('../services/invoiceDelivery');
+  const Lead = require('../models/Lead'), Quote = require('../models/Quotation'), Invoice = require('../models/Invoice');
+  const call = async (path, body, status = 200, method = body ? 'POST' : 'GET') => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (!/^\/api\/(quotes|enquiry-forms)\//.test(path)) headers.Authorization = 'Bearer ' + owner.session.token;
+    const res = await fetch(server.base + path, { headers, method, body: body && JSON.stringify(body) });
+    const data = await res.json();
+    assert.equal(res.status, status, method + ' ' + path + ': ' + (data.error || data.msg || res.statusText));
+    return data;
+  };
+  const switches = Object.keys(require('../utils/whatsappRules').rules);
+  const prefs = { ...(await call(settings)).form, enabled: true, ...Object.fromEntries(switches.map(k => [k, true])) };
+  await call(settings, prefs, 409, 'PUT');
+  const rejected = await call(settings);
+  assert.ok(switches.every(k => !rejected.form[k]), 'a pending template cannot partially enable automation');
+  provider.blocked = null;
+  const check = await call(settings + '/verify-whatsapp', {});
+  assert.ok(switches.every(k => check.templates[k] === 'approved'));
+  const { form } = await call(settings, prefs, 200, 'PUT');
+  assert.ok(switches.every(k => form[k]));
+  assert.equal(posts.length, 0, 'verifying and enabling are read-only at the provider');
+
+  const intake = '/api/enquiry-forms/' + form.path.split('/').pop();
+  const input = { name: 'Fictional Couple', email: 'couple@example.test', phone: '+12025550102',
+    eventType: 'Wedding', contactConsent: true, whatsapp: true, whatsappScope: 'booking-v2', requestId: 'a'.repeat(32) };
+  await call(intake, { ...input, requestId: 'b'.repeat(32), email: 'private@example.test',
+    phone: '+12025550103', whatsapp: false }, 202);
+  await call(intake, input, 202);
+  await call(intake, input, 202);
+  const twice = fn => Promise.all([run(fn), run(fn)]);
+  const issueAndFollowUp = async () => {
+    await twice(() => dispatch.runClientUpdates());
+    const after48h = new Date(Date.now() + 48 * 3600000);
+    await twice(() => dispatch.runClientUpdates(after48h));
+  };
+  await twice(dispatch.runReplies);
+  assert.equal(posts.length, 1);
+  const lead = await run(() => Lead.findOne({ email: input.email }));
+  const items = ['Photo', 'Film', 'Album'].map((title, i) =>
+    ({ title, quantity: 1, unitPricePaise: [7000000, 6000000, 2000000][i] }));
+  const quote = await run(() => Quote.create({ title: 'Wedding', lead: lead.id, clientName: lead.name,
+    email: lead.email, items, totalPaise: 15000000, subtotalPaise: 15000000, documentNumber: 'Q-100',
+    discountValue: 0, taxPaise: 0, autoCreateInvoice: true, expiryEnabled: false, remindersEnabled: true }));
+  const { token } = await call('/api/studio/quotations/' + quote.id + '/share', {});
+  await issueAndFollowUp();
+  await call('/api/quotes/' + token + '/accept', { consent: true, acceptedBy: input.name, revision: 1 });
+  const invoice = await run(() => Invoice.findOne({ leadId: lead.id }));
+  assert.equal(invoice.clientPhone, input.phone);
+  assert.equal(invoice.total, 150000);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const invoicePath = '/api/invoices/' + invoice.id;
+  const edited = await call(invoicePath, { editVersion: invoice.editVersion, invoiceDate: today, dueDate: today,
+    paymentReminders: true, reminderOffsets: [0] }, 200, 'PUT');
+  await call(invoicePath + '/approve', { editVersion: edited.editVersion });
+  const { url } = await call(invoicePath + '/share', {});
+  await issueAndFollowUp();
+  const summary = await call('/api/studio/finance');
+  await call('/api/studio/booking-payments/' + lead.id + '/reconcile', {
+    invoiceId: invoice.id, version: summary.matches[0].version, paidPaise: 4500000,
+    verified: true, ledger: 'post', newReceipt: true, date: today,
+  });
+  await twice(() => dispatch.runClientUpdates());
+  await twice(runInvoiceDeliveryJobs);
+  const album = { lead: lead.id, title: 'Private album', deliveryType: 'Album', productionStage: 'Ready',
+    deliveryUrl: 'https://files.example.test/private-gallery', clientVisible: true };
+  await call('/api/tasks', album, 201);
+  await issueAndFollowUp();
+
+  assert.deepEqual(posts.map(p => p.whatsapp_message.template.name), [
+    templates.acknowledgment, templates.quote, templates.quoteReminder, templates.invoice, templates.invoiceReminder,
+    templates.receipt, templates.payment, templates.delivery, templates.deliveryReminder,
+  ]);
+  for (const post of posts) {
+    assert.equal(post.from, config.from);
+    assert.equal(post.to, input.phone);
+    assert.equal(post.messaging_profile_id, config.messagingProfileId);
+    assert.equal(post.whatsapp_message.type, 'template');
+  }
+  const parameters = i => posts[i].whatsapp_message.template.components[0].parameters.slice(1).map(p => p.text);
+  const quoteUrl = origin + '/quote/' + token;
+  for (const index of [1, 2]) assert.deepEqual(parameters(index), ['Q-100', quoteUrl]);
+  for (const index of [3, 4]) assert.deepEqual(parameters(index), [invoice.documentNumber, url]);
+  assert.deepEqual(parameters(5), [invoice.documentNumber, 'INR 45000.00', url]);
+  assert.deepEqual(parameters(6), ['INR 105000.00', today]);
+  assert.deepEqual(parameters(7), ['Album', 'Review requested', quoteUrl + '#project-delivery']);
+  assert.deepEqual(parameters(8), ['Album', 'Review pending', quoteUrl + '#project-delivery']);
+  const history = await call(settings);
+  assert.equal(history.recent.length, 9);
+  assert.ok(history.recent.every(row => row.state === 'submitted'));
+  for (const secret of [config.apiKey, posts[0].id, input.email, input.phone, token]) {
+    assert.ok(!JSON.stringify(history).includes(secret));
+  }
+
+  async function webhook(event_type, payload) {
+    const body = JSON.stringify({ data: { id: randomUUID(), event_type, occurred_at: new Date().toISOString(),
+      payload: { type: 'WHATSAPP', messaging_profile_id: config.messagingProfileId, ...payload } } });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = sign(null, Buffer.from(timestamp + '|' + body), privateKey).toString('base64');
+    const res = await fetch(server.base + callback, { method: 'POST', body, headers: {
+      'Content-Type': 'application/json', 'Telnyx-Timestamp': timestamp, 'Telnyx-Signature-Ed25519': signature,
+    } });
+    assert.ok(res.ok, 'Webhook HTTP ' + res.status);
+  }
+  await webhook('message.finalized', { id: posts[1].id, direction: 'outbound',
+    from: { phone_number: config.from }, to: [{ phone_number: input.phone, status: 'delivered' }] });
+  const activity = (await call(settings)).recent;
+  assert.deepEqual(activity.filter(row => row.state === 'delivered').map(row => row.kind), ['whatsappQuote']);
+  await webhook('message.received', { id: randomUUID(), direction: 'inbound', from: { phone_number: input.phone },
+    to: config.from, body: { type: 'text', text: { body: 'STOP' } } });
+  assert.ok((await run(() => Lead.findById(lead.id))).whatsappRevokedAt);
+  await call('/api/tasks', { ...album, title: 'Second album' }, 201);
+  await issueAndFollowUp();
+  assert.equal(posts.length, 9, 'STOP blocks future deliveries and follow-ups');
+
+  // An outage must never lock the owner into continuing paid notifications.
+  provider.offline = true;
+  const off = await call(settings, { ...form, ...Object.fromEntries(switches.map(k => [k, false])) }, 200, 'PUT');
+  assert.ok(switches.every(k => !off.form[k]));
+  await call(settings, { ...off.form, whatsappQuote: true }, 503, 'PUT');
+  assert.equal((await call(settings)).form.whatsappQuote, false);
+});

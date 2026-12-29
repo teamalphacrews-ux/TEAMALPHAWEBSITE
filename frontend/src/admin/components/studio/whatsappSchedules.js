@@ -30,10 +30,15 @@ export function activityPath(row) {
   return '/admin/crm?lead=' + row.lead;
 }
 
+export function canEnable(channels, form, key, templates) {
+  if (!channels[key] || (key === 'whatsappReply' && !form.enabled)) return false;
+  return templates ? templates[key] === 'approved' : channels.whatsappProvider !== 'telnyx';
+}
+
 export function scheduleKeys(channels, form, enabled, templates = null) {
   const next = { ...form };
   for (const [,items] of schedules) for (const [key] of items) {
-    if (!enabled || (channels[key] && (!templates || templates[key] === 'approved') && (key !== 'whatsappReply' || form.enabled))) next[key] = enabled;
+    if (!enabled || canEnable(channels, form, key, templates)) next[key] = enabled;
   }
   return next;
 }

@@ -3,12 +3,29 @@ import { ArrowUpRight, BellRing, CalendarCheck2, Check, FileText, Images, Receip
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { studioApi, studioAuth } from './leadUtils';
-import { schedules, scheduleKeys, messageLabels, messageStates, activityPath } from './whatsappSchedules';
+import { schedules, scheduleKeys, canEnable, messageLabels, messageStates, activityPath } from './whatsappSchedules';
 import './whatsappAutomation.css';
 
 const endpoint = studioApi + '/api/studio/settings/enquiry-form';
 const icons = [CalendarCheck2, FileText, ReceiptText, Images];
 const keys = schedules.flatMap(([,items]) => items.map(([key]) => key));
+
+function TelnyxSetup() {
+  return <details className="sx-wa-connect">
+    <summary>Keep using the WhatsApp Business app with Telnyx</summary>
+    <p>In Telnyx, open WhatsApp Messaging → Business Accounts → Add Account. Choose
+      <strong> Enable WhatsApp Business App coexistence</strong> to keep your number on your phone.
+      Avoid Add Number and keep your current registration.</p>
+    <p>Confirm the connection in WhatsApp Business. You can decline to import past chats.
+      New individual messages sync with the provider. You’ll need to pair linked devices again,
+      and existing broadcast lists become read-only.</p>
+    <p>Your administrator must connect the sender and signed webhook on the server.
+      Once sync finishes, refresh here to verify your templates.</p>
+    <a href="https://portal.telnyx.com/" target="_blank" rel="noopener noreferrer">
+      Open Telnyx <ArrowUpRight size={15} aria-hidden />
+    </a>
+  </details>;
+}
 
 export default function WhatsAppAutomation() {
   const [data, setData] = useState(null);
@@ -56,7 +73,7 @@ export default function WhatsAppAutomation() {
     if (busy || !changed) return;
     setSaving(true); setError(''); setSaved(false);
     try {
-      const result = await axios.put(endpoint, draft, { ...studioAuth(), timeout: 15000 });
+      const result = await axios.put(endpoint, draft, { ...studioAuth(), timeout: data.channels.whatsappProvider === 'telnyx' ? 90000 : 15000 });
       setData(result.data); setDraft(result.data.form); setSaved(true);
     } catch (e) {
       setError(e.response?.data?.error || 'Save could not be confirmed. Refresh to check the current settings.');
@@ -66,6 +83,7 @@ export default function WhatsAppAutomation() {
     <div role="alert">{error} <button className="studio-button" onClick={reload}>Retry</button></div>;
 
   const { form, channels } = data;
+  const telnyx = channels.whatsappProvider === 'telnyx';
   const count = keys.filter(key => form[key] && channels[key] && (key !== 'whatsappReply' || form.enabled)).length;
   const recent = data.recent.filter(row => row.kind.startsWith('whatsapp'));
   const setup = !channels.whatsappSender || !channels.whatsappCallback || !channels.httpsLinks;
@@ -93,16 +111,22 @@ export default function WhatsAppAutomation() {
       </div>)}
     </div> : <>
       {setup && <div className="sx-wa-setup"><strong>Connect WhatsApp Business</strong>
-        <p>Ask your administrator to configure the studio’s Cloud API number, signed webhook, HTTPS website and approved utility templates. WhatsApp Web is for manual chats.</p>
+        <p>Connect a studio sender, signed webhook and HTTPS website. Automated messages need approved utility templates. WhatsApp Web is for manual chats.</p>
         <ul>{[['whatsappSender','Studio sender'],['whatsappCallback','Webhook credentials'],['httpsLinks','HTTPS website']].map(([key,label]) =>
           <li key={key}>{channels[key] ? <Check size={15} aria-label="Configured"/> : <span aria-hidden>○</span>}{label}{!channels[key] && ' needed'}</li>)}</ul>
+        {(telnyx || !channels.whatsappSender) && <TelnyxSetup />}
+      </div>}
+      {telnyx && !setup && <div className="sx-wa-provider">
+        <strong>Telnyx · WhatsApp Business</strong>
+        <p>{templates ? 'Coexistence was active at the last check.' :
+          'Verify your number and templates before enabling new automations. You can turn them off at any time.'}</p>
       </div>}
       <p>Messages go to clients who opt in on your <Link to="/admin/crm">enquiry form</Link> or whose permission you record in Enquiries. They can reply STOP at any time.</p>
       {templates && <p role="status">The number belongs to this business. {Object.values(templates).filter(state=>state==='approved').length} of {keys.length} templates passed. This check does not test delivery.</p>}
       <div className="sx-wa-bulk">
         {channels.whatsappSender && channels.whatsappCallback &&
           <button className="studio-button small" disabled={busy} onClick={verify}>{checking ? 'Checking…' : 'Verify sender & templates'}</button>}
-        <button type="button" className="studio-button small" disabled={busy || !keys.some(key => channels[key] && !draft[key] && (!templates || templates[key]==='approved') && (key !== 'whatsappReply' || draft.enabled))}
+        <button type="button" className="studio-button small" disabled={busy || !keys.some(key => !draft[key] && canEnable(channels, draft, key, templates))}
           onClick={() => change(scheduleKeys(channels, draft, true, templates))}>Select available</button>
         <button type="button" className="studio-button small" disabled={busy || !keys.some(key => draft[key])}
           onClick={() => change(scheduleKeys(channels, draft, false))}>Turn all off</button>
@@ -116,11 +140,11 @@ export default function WhatsAppAutomation() {
               const reason = !channels.payment && ['whatsappPayment','whatsappQuoteReminder','whatsappInvoiceReminder'].includes(key)
                 ? 'Requires Plus or Pro.' : key === 'whatsappReply' && !draft.enabled ? 'Open the enquiry form first.' :
                 !channels[key] && !setup ? 'Sender or template missing.' : status === 'ineligible' ? 'Check template approval, language and fields.' :
-                status === 'unavailable' ? 'Template could not be verified.' : '';
+                status === 'unavailable' ? 'Template could not be verified.' : status === 'missing' ? 'Template missing.' : '';
               return <label key={key} className="sx-wa-row">
                 <span><strong>{label}</strong><small>{description}</small>{reason && <small>{reason}</small>}</span>
                 <input type="checkbox" role="switch" aria-label={label} checked={!!draft[key]}
-                  disabled={busy || ((!channels[key] || !!reason) && !draft[key])}
+                  disabled={busy || ((!canEnable(channels, draft, key, templates) || !!reason) && !draft[key])}
                   onChange={e => change({ ...draft, [key]: e.target.checked })} />
               </label>;
             })}

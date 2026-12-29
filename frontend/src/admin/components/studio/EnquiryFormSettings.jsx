@@ -37,7 +37,7 @@ function FormSettings({ onClose }) {
     if (!draft || busy) return;
     setBusy(true); setMessage('');
     try {
-      const { data } = await axios.put(endpoint, { ...draft, rotate }, { ...studioAuth(), timeout: 15000 });
+      const { data } = await axios.put(endpoint, { ...draft, rotate }, { ...studioAuth(), timeout: 90000 });
       setData(data); setDraft(data.form); setRotate(false); setCopyFailed(false);
       toast.success(data.form.enabled ? 'Enquiry form saved' : 'Enquiry form closed');
     } catch (e) {

@@ -1,6 +1,7 @@
 const { byTemplate } = require('../utils/whatsappRules');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { createGraphRequest, templateProjection } = require('./whatsappService');
+const telnyx = require('./telnyxWhatsApp');
 
 // The operator supplies a secret map keyed by the real workspace id. No user
 // input or account-recovery credentials are accepted as a provider fallback.
@@ -35,12 +36,16 @@ function studioSmtp(config = channelConfig().smtp) {
 
 function whatsAppConfig(kind, config = channelConfig().whatsapp) {
   const template = config?.[kind];
-  if (!byTemplate.has(kind) ||
-      ![template, config?.version, config?.language, config?.phoneNumberId, config?.businessAccountId].every(v => typeof v === 'string') ||
+  if (!byTemplate.has(kind) || typeof template !== 'string' || !/^[a-z0-9_]{1,512}$/.test(template) ||
+      typeof config.language !== 'string' || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(config.language)) return null;
+  if (config.provider === 'telnyx') {
+    return telnyx.validConfig(config) ? { ...config, template } : null;
+  }
+  if ((config.provider !== undefined && config.provider !== 'meta') ||
+      ![config.version, config.phoneNumberId, config.businessAccountId].every(v => typeof v === 'string') ||
       !/^\d{5,30}$/.test(config?.phoneNumberId) || !/^\d{5,30}$/.test(config?.businessAccountId) ||
       typeof config?.token !== 'string' || !/^\S{20,10000}$/.test(config.token) ||
-      !/^v\d{1,3}\.\d{1,2}$/.test(config.version) || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(config.language || '') ||
-      !/^[a-z0-9_]{1,512}$/.test(template || '')) return null;
+      !/^v\d{1,3}\.\d{1,2}$/.test(config.version)) return null;
   return { ...config, template };
 }
 
@@ -65,18 +70,37 @@ async function approvedTemplate(config, count, graph) {
     item.category === 'UTILITY' && item.language === language && item.parameterCount === count);
 }
 
+async function send(config, to, parameters, graph) {
+  const { token, version, language, phoneNumberId, template: name } = config;
+  const result = await graph({ method: 'POST', token, version, path: phoneNumberId + '/messages',
+    body: { messaging_product: 'whatsapp', to, type: 'template',
+      template: { name, language: { code: language }, components: [{ type: 'body',
+        parameters: parameters.map(text => ({ type: 'text', text })) }] } } });
+  return result?.messages?.[0]?.id;
+}
+
+const meta = { checkSender, approvedTemplate, send };
+function transport(config, request) {
+  if (config.provider === 'telnyx') return { provider: telnyx, request };
+  if (config.provider === undefined || config.provider === 'meta') {
+    return { provider: meta, request: request || createGraphRequest() };
+  }
+  throw new Error('Unsupported WhatsApp provider');
+}
+
 // Owner-initiated verification. Fetch provider metadata only. Never accept a
 // recipient, credential or template name from the request, or send a message.
-async function inspectTemplates(graph = createGraphRequest()) {
+async function inspectTemplates(client) {
   const config = channelConfig().whatsapp;
   const items = [...byTemplate].map(([kind, rule]) => [rule, whatsAppConfig(kind, config)]);
   if (!items.some(([, value]) => value)) throw new Error('No sender configured');
-  await checkSender(config, graph);
+  const { provider, request } = transport(config, client);
+  await provider.checkSender(config, request);
   const templates = {};
   for (let i = 0; i < items.length; i += 3) {
     await Promise.all(items.slice(i, i + 3).map(async ([rule, value]) => {
       if (!value) { templates[rule.key] = 'missing'; return; }
-      try { templates[rule.key] = await approvedTemplate(value, rule.count, graph) ? 'approved' : 'ineligible'; }
+      try { templates[rule.key] = await provider.approvedTemplate(value, rule.count, request) ? 'approved' : 'ineligible'; }
       catch { templates[rule.key] = 'unavailable'; }
     }));
   }
@@ -84,27 +108,24 @@ async function inspectTemplates(graph = createGraphRequest()) {
 }
 
 // Only operator-mapped, approved utility templates. No arbitrary body or URL.
-async function submitTemplate(kind, to, parameters, graph = createGraphRequest(), config = whatsAppConfig(kind), hooks = {}) {
-  if (!config || !byTemplate.has(kind) || !Array.isArray(parameters) || parameters.length !== byTemplate.get(kind).count ||
+async function submitTemplate(kind, to, parameters, client, config = whatsAppConfig(kind), hooks = {}) {
+  if (!config || !whatsAppConfig(kind, config) || config.template !== config[kind] ||
+      !Array.isArray(parameters) || parameters.length !== byTemplate.get(kind).count ||
       typeof to !== 'string' || !/^[1-9]\d{6,14}$/.test(to) ||
       !parameters.every(value => typeof value === 'string' && value.trim() && value.length <= 200 && !/[\x00-\x1f]/.test(value))) {
     throw new Error('Template or destination unavailable');
   }
-  const { token, version, language, phoneNumberId, template: name } = config;
+  const { provider, request } = transport(config, client);
   try {
-    await checkSender(config, graph);
-    if (!await approvedTemplate(config, parameters.length, graph)) throw new Error('Approved WhatsApp utility template unavailable');
+    await provider.checkSender(config, request);
+    if (!await provider.approvedTemplate(config, parameters.length, request)) throw new Error('Approved WhatsApp utility template unavailable');
     // Checking a template can take seconds. Recheck consent and the live document
     // after that network call, immediately before handing it to the provider.
     if (hooks.authorize && !await hooks.authorize()) return { skipped: true };
   } catch (error) {
     throw Object.assign(error, { beforeSubmission: true });
   }
-  const result = await graph({ method: 'POST', token, version, path: phoneNumberId + '/messages',
-    body: { messaging_product: 'whatsapp', to, type: 'template',
-      template: { name, language: { code: language }, components: [{ type: 'body',
-        parameters: parameters.map(text => ({ type: 'text', text })) }] } } });
-  const messageId = result?.messages?.[0]?.id;
+  const messageId = await provider.send(config, to, parameters, request);
   if (typeof messageId !== 'string' || !messageId || messageId.length > 300) throw Object.assign(new Error('Submission could not be confirmed'), { ambiguous: true });
   if (hooks.accepted) await hooks.accepted(messageId);
   return { submitted: true };

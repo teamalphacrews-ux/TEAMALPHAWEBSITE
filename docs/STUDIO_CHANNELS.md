@@ -43,6 +43,31 @@ Configure SAAS_STUDIO_CHANNELS in the backend secrets manager as one JSON object
 
 ## Configure WhatsApp Business
 
+Choose one provider per workspace. Omit `provider` or set it to `meta` for direct Cloud API access. To continue using the phone app with Telnyx, follow the coexistence instructions below.
+
+### Telnyx with the WhatsApp Business app
+
+1. Confirm the business owns the number, check for any prior partner credit line, and review the [Meta feature changes](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users). In [Telnyx](https://developers.telnyx.com/docs/messaging/whatsapp/coexistence), use **Add Account** with **Enable WhatsApp Business App coexistence**. Keep the existing registration. Avoid **Add Number**. Confirm on the primary phone. Sharing old chat history is optional. Start synchronization within 24 hours of Meta signup. Re-pair supported linked devices.
+2. Use a dedicated WhatsApp messaging profile for the number. Enable V2 delivery to `<API_PUBLIC_URL origin>/api/studio-whatsapp/telnyx` over HTTPS. Preserve the exact request bytes and both Telnyx signature headers. Handle inbound messages, sent, finalized and read events through the messaging profile. [Business account callbacks](https://developers.telnyx.com/docs/messaging/whatsapp/coexistence/webhooks) are separate. Avoid subscribing to duplicate inbound messages at the account level. The application rechecks active coexistence and profile assignment before sending.
+3. In the server's `SAAS_STUDIO_CHANNELS` map, replace only that workspace’s `whatsapp` object. Retain its template aliases and language above. Replace the Meta token, version and number ID with the following Telnyx settings. Use the numeric Meta WhatsApp business account ID. Store credentials in the server secret manager only.
+
+```json
+{
+  "provider": "telnyx",
+  "businessAccountId": "<numeric Meta WABA ID>",
+  "from": "<registered number in +E.164 format>",
+  "messagingProfileId": "<Telnyx profile UUID>",
+  "publicKey": "<Telnyx Ed25519 public key, raw 32 bytes as padded base64>",
+  "apiKey": "<Telnyx API key>",
+  "language": "en_US"
+}
+```
+
+4. Submit the nine drafts below for review in the correct [Telnyx business account](https://developers.telnyx.com/docs/messaging/whatsapp/manage-templates). Verify the business, display name, billing and approved utility category. An existing Meta restriction must be resolved before activation. Never relax the category check to accommodate a marketing template.
+5. As owner, open Communication → WhatsApp → **Verify sender & templates**. Check the number has reached **active**. The check reads metadata only. Enable the enquiry form separately for confirmations. Review existing unpaid schedules and permission, select available automations and save. Reopen and check the saved switches. Verify actual delivery, read receipts when available, STOP and duplicate prevention with an authorized test recipient before relying on delivery. This integration uses international phone numbers for opt-outs. A hidden user ID alone cannot identify a stored phone number.
+
+### Direct Meta Cloud API
+
 1. Use an operator-controlled Meta Cloud API app. Assign a different phone number ID to every studio. Set SAAS_WHATSAPP_APP_SECRET and SAAS_WHATSAPP_VERIFY_TOKEN in the backend secrets manager. Use the Meta app secret and a different random verification token, each between 16 and 512 non-space characters. The webhook secrets belong to the commercial app. Every business account and number mapping is studio-specific.
 2. Serve the API over HTTPS. Register GET and POST at /api/studio-whatsapp/webhook, use the same verification token in Meta, and subscribe the app to messages on the mapped business account. Preserve the raw uncompressed JSON body for signature checks. Use the [Meta webhook setup guide](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/). Verify the callback, STOP handling and delivery statuses with a controlled test number before enabling a live studio. Configuration presence alone cannot establish that Meta is subscribed.
 3. Map each desired template under its exact key in SAAS_STUDIO_CHANNELS. Approve each for the configured language as UTILITY, with one positional text body and no other components. The server checks approval, language, category and parameter count before each send. Use the exact order below and include plain directions to reply STOP. Templates must describe an actual booking or transaction. An administrator must review the wording because the server cannot determine the intent of the copy. Follow the [WhatsApp Business Messaging Policy](https://business.whatsapp.com/policy).

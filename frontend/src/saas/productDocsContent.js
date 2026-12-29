@@ -1427,7 +1427,8 @@ export const DOC_GUIDES = [
         "id": "automatic-updates",
         "title": "Set up automatic client messages",
         "paragraphs": [
-          "Open Communication → WhatsApp as the studio owner. Your administrator must configure a dedicated WhatsApp Business Cloud API sender, secure callbacks and approved templates. WhatsApp Web is separate. Provider fees may apply."
+          "Open Communication → WhatsApp as the studio owner. Your administrator must configure a studio sender through Meta Cloud API or Telnyx, secure callbacks and approved templates. WhatsApp Web is separate. Provider fees may apply.",
+          "To keep using the WhatsApp Business app with Telnyx, choose Add Account and enable WhatsApp Business App coexistence. Keep your phone number registered. You can decline to share old chats. Linked devices will need pairing again, and broadcast lists become read-only. Wait for active status, then choose Verify sender & templates in Studio X OS."
         ],
         "steps": [
           { "title": "Choose your updates", "body": "Under Client automation, select the messages you want and save. Quotes and invoices go out on first share. A draft stays private. Payment receipts cover new money posted during reconciliation. Publish a client-visible delivery link to notify the couple." },

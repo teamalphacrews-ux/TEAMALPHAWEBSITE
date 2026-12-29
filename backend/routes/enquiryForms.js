@@ -57,14 +57,22 @@ manage.get('/', handle(async (_req, res) => {
   res.json(await ownerView(await Form.findById('studio').select('+token').lean()));
 }));
 
-manage.post('/verify-whatsapp', handle(async (_req, res) => {
-  const ready = capabilities();
+async function verifyWhatsApp(ready) {
   if (!ready.whatsappSender || !ready.whatsappCallback || !await activeOwner())
     fail(409, 'Configure a unique studio sender and signed webhook first.');
-  const templates = await require('../services/studioArchiveGate').withShared(
-    () => require('../services/workspaceChannels').inspectTemplates(), { integrations: true, rejectPaused: true });
-  res.json({ templates });
-}, 'Could not verify the sender. Check the number, business account and Meta permissions.'));
+  try {
+    return await require('../services/studioArchiveGate').withShared(
+      () => require('../services/workspaceChannels').inspectTemplates(), { integrations: true, rejectPaused: true });
+  } catch {
+    fail(503, ready.whatsappProvider === 'telnyx'
+      ? 'Could not verify Telnyx. Check that coexistence is active, the number belongs to this business and the messaging profile webhook is configured.'
+      : 'Could not verify the sender. Check the number, business account and Meta permissions.');
+  }
+}
+
+manage.post('/verify-whatsapp', handle(async (_req, res) => {
+  res.json({ templates: await verifyWhatsApp(capabilities()) });
+}));
 
 manage.put('/', handle(async (req, res) => {
   const input = req.body;
@@ -80,6 +88,19 @@ manage.put('/', handle(async (req, res) => {
   if ((previous?.version || 0) !== input.version) conflict();
   for (const key of fields.slice(1)) {
     if (input[key] && !support[key] && !previous?.[key]) fail(409, 'Connect the required channel before enabling messages.');
+  }
+  // Revalidate on the server even for changes from the enquiry form or an old
+  // client. A provider outage must never prevent turning an automation off.
+  if (support.whatsappProvider === 'telnyx') {
+    const enabling = Object.keys(rules).filter(key => input[key] && !previous?.[key]);
+    if (input.enabled && !previous?.enabled && input.whatsappReply && previous?.whatsappReply) enabling.push('whatsappReply');
+    if (enabling.includes('whatsappReply') && !input.enabled) fail(409, 'Open the enquiry form before enabling confirmations.');
+    if (enabling.length) {
+      const templates = await verifyWhatsApp(support);
+      if (enabling.some(key => templates[key] !== 'approved')) {
+        fail(409, 'Confirm template approval in WhatsApp before enabling the selected automations.');
+      }
+    }
   }
   const values = { followUpDays: input.followUpDays, token: input.rotate || !previous?.token ? createShareToken() : previous.token };
   for (const key of fields) {
