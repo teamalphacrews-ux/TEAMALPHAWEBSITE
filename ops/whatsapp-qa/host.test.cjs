@@ -52,6 +52,19 @@ test('no management access, no restart replay and verification alone cannot star
   assert.ok(!initial.logs.join('').includes(config.verifyToken));
 });
 
+test('Meta mirrored challenge fields must be complete, unique and identical', async t => {
+  const host = await serve(t, { settings: settings(config), launch: () => assert.fail('verification only') });
+  const token = config.verifyToken + '.' + host.suffix;
+  const mirrored = query(token) + '&hub_mode=subscribe&hub_challenge=7813&hub_verify_token=' + token;
+  for (const bad of [mirrored.replace('hub_challenge=7813', 'hub_challenge=123'),
+    mirrored.replace('hub_mode=', 'other='), mirrored.replace('hub_verify_token=', 'hub_verify_token=bad'),
+    mirrored + '&extra=1', query(token) + '&hub_mode=subscribe', mirrored.replace('hub_mode=', 'hub.mode=')]) {
+    assert.equal((await host.request(bad)).status, 403);
+  }
+  assert.equal(await (await host.request(mirrored)).text(), '7813');
+  assert.equal((await host.request(mirrored)).status, 403);
+});
+
 test('private callback preserves signed bytes through StudioXOS, one delivery and MongoDB readback', {
   timeout: 90000,
 }, async t => {

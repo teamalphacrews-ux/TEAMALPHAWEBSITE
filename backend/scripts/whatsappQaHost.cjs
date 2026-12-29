@@ -98,7 +98,13 @@ function createIngress({ settings, launch = startRunner, forward = relay, log = 
           const challenge = query.get('hub.challenge');
           const supplied = Buffer.from(query.get('hub.verify_token') || '');
           const expected = Buffer.from(settings.key + '.' + suffix);
-          if (query.size !== 3 || query.get('hub.mode') !== 'subscribe' ||
+          // Meta can send all three underscore aliases alongside the dotted keys.
+          // Reject missing, conflicting, unknown or repeated parameters.
+          const names = ['mode', 'challenge', 'verify_token'];
+          const canonical = names.every(key => query.getAll('hub.' + key).length === 1);
+          const mirrored = query.size === 6 && names.every(key =>
+            query.getAll('hub_' + key).length === 1 && query.get('hub_' + key) === query.get('hub.' + key));
+          if (!canonical || (query.size !== 3 && !mirrored) || query.get('hub.mode') !== 'subscribe' ||
               !/^\d{1,200}$/.test(challenge || '') || supplied.length !== expected.length ||
               !timingSafeEqual(supplied, expected)) return send(403);
           used = true;

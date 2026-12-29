@@ -83,5 +83,5 @@ jobs:
             -e NODE_ENV=test -e STUDIO_META_TEST_REPLICA=true -e STUDIO_AUDIT_MONGOD=/usr/bin/mongod \
             --mount "type=bind,src=$PWD/ops/whatsapp-qa/host.test.cjs,dst=/app/ops/whatsapp-qa/host.test.cjs,readonly" \
             "$image" --test --test-reporter=tap ops/whatsapp-qa/host.test.cjs | tee "$RUNNER_TEMP/host.tap"
-          grep -qx '# pass 3' "$RUNNER_TEMP/host.tap"
+          grep -qx '# pass 4' "$RUNNER_TEMP/host.tap"
           grep -qx '# skipped 0' "$RUNNER_TEMP/host.tap"
