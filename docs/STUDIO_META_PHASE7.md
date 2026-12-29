@@ -8,15 +8,16 @@
 
 | Dashboard check | Observed result | Next evidence |
 | --- | --- | --- |
-| Business verification | The portfolio attached to the unpublished QA app is unverified. The administrator must confirm the official registration status in the private verification flow. | An administrator with full control must complete Meta's process and obtain the verification decision. |
+| Business verification | Meta received the portfolio verification request. The dedicated Verification page shows **In review**. | Wait for Meta’s decision or a request for information. Keep identity documents and identifiers in Meta’s private flow. |
 | Independent Tech Provider | The unpublished QA app has an Embedded Signup login configuration. The builder reports verification is required to onboard users. | Confirm the intended commercial app and portfolio, real OAuth origin and redirect settings. Keep the QA app private. |
 | Testing | The QA Testing page reports both WhatsApp messaging and management checks completed. The dashboard says tests are valid for 30 days. | Recheck validity on the intended app at submission. These test indicators do not confer advanced access. |
-| App Review | The submissions page shows **Not submitted**. The final button is disabled. The draft lists messaging, management and public profile. | Complete app settings, permitted-use declarations, recordings, data handling and reviewer instructions. Obtain a decision for each required permission. |
+| App settings | Meta marked the unpublished QA app’s settings complete. The primary app icon, Messaging category and public policy links were saved. | Recheck the product disclosures, support channel and deletion process before onboarding external studios. |
+| App Review | The dedicated submissions page shows **Not submitted** and the final control is disabled. Both WhatsApp descriptions and API tests have checkmarks. The owner approved all three allowed-use agreements and they are saved. | Complete the separate recordings, confirm data-handling answers and provide an isolated reviewer website and access instructions. Obtain the required decisions. |
 | Real participants | The two developer apps expose the same test sender. WhatsApp Manager listed one test-labelled account with one connected test number. The other account was not labelled for testing and was left untouched. No separate sandbox claim was found in the available partner overview, tools or builder. | Obtain a second independent test business account and sender before a two-studio phone trial. A second application pointing to the same number is insufficient. |
 
 ### Review preparation
 
-The following text is a working draft for the app owner. It has not been submitted to Meta. Use the business name and role, actual host, policies and processing arrangements of the app that will serve customers. Do not reuse a temporary test URL as a public policy.
+The QA draft is saved in Meta. The onboarding overview also displayed an App Review badge while the separate submission record was still **Not submitted**. Track the portfolio decision under Verification and the permission decision under App Review submissions. Approval on the QA app would not establish approval on another app.
 
 **One-line business description**
 
@@ -24,23 +25,23 @@ StudioXOS helps photography studios manage client enquiries, bookings, projects 
 
 **WhatsApp messaging — `whatsapp_business_messaging`**
 
-Authorised studio staff read incoming messages and reply to clients through the studio’s own WhatsApp Business number. Staff can send a permitted attachment or select an approved Utility template and record when, where and for what purpose the client opted in. The inbox separates submitted messages from delivered and read messages. StudioXOS checks the reply window and recorded opt-outs before dispatch.
+StudioXOS gives photography studios a shared inbox for client enquiries and booking updates. A studio owner connects the studio’s WhatsApp Business number. In the WhatsApp inbox, authorised staff can open an incoming enquiry, reply from that number and attach a file such as a sample image. For an opted-in client, staff can select an approved utility template, record the consent details and confirm the preview before sending. The inbox shows delivery and read updates when Meta provides them. StudioXOS checks the reply window and recorded opt-outs before dispatch. This permission lets the studio send replies and approved updates and exchange media within the correct client conversation, so staff can follow up without using personal WhatsApp accounts.
 
 **WhatsApp management — `whatsapp_business_management`**
 
-A studio owner connects a WhatsApp Business account and its phone using Embedded Signup. StudioXOS verifies the chosen assets, subscribes the app to account events and fetches approved templates for the studio. Staff can preview a template. The server checks its current approval and content before sending. The owner can remove the stored connection from the workspace.
+StudioXOS uses WhatsApp Business Management when a photography studio owner connects a WhatsApp Business Account through Meta Embedded Signup. StudioXOS verifies that the selected phone belongs to the authorised account and subscribes the app to the account’s webhook events. This lets StudioXOS route incoming messages and delivery updates to the correct studio inbox. Authorised staff can view and preview the studio’s approved utility templates. Before sending, StudioXOS checks that the chosen template is still approved and matches the preview. The studio manages template creation in WhatsApp Manager. The owner can disconnect the account in StudioXOS. This permission is needed to verify the sender, set up event delivery and keep each studio’s available templates current.
 
 **Public profile**
 
-The request list also shows `public_profile`. Review its actual use in the login configuration. The direct inbox uses StudioXOS accounts for workspace access. Do not claim general Facebook profile import or certify an unverified purpose.
+Meta marked the default `public_profile` declaration complete. StudioXOS accounts provide workspace access. Facebook Login for Business is used for WhatsApp Embedded Signup. The direct integration does not import Facebook profiles into the workspace.
 
 **Reviewer demonstration**
 
-1. Provide a private, isolated reviewer sign-in and HTTPS origin through Meta's secure review fields. Verify that the review build works without production access. Never put a password, one-time code, grant or legal document in a repository, recording or support ticket.
-2. Use the owner role to open **WhatsApp** at `/admin/whatsapp`, choose **Connect with Meta** and select the dedicated test assets. Demonstrate the selected sender and an empty inbox before sending. Record the real flow once it is available. A simulated popup cannot serve as evidence.
+1. Add the Website platform only with a working, isolated HTTPS build. Meta requires a URL before web testing instructions can be saved. Use its secure reviewer fields to provide private test access. Verify that no production service or database is reachable from this build. Keep credentials, verification codes and documents out of the repository and recordings.
+2. Sign in with a StudioXOS test owner account and open **WhatsApp** at `/admin/whatsapp`. Choose **Connect with Meta**. Select the setup for the authorised test number, read the notice, then choose **Prepare signup** and **Continue with Meta**. Facebook Login for Business authorises access to the selected WhatsApp assets. Finish in Meta and use **Refresh status** to verify the sender. Record the real flow once available. A simulated popup cannot serve as evidence.
 3. For messaging, record a new, authorised test conversation. Show the studio receiving the test enquiry, sending a permitted reply and the device receiving it. Redact unrelated conversations and credentials. Pause on any uncertain result and reconcile the message before attempting another send.
-4. For management, record real template management using an accepted route such as WhatsApp Manager. Demonstrate selecting and validating an approved Utility template in StudioXOS. The StudioXOS pilot does not create or submit templates. Prepare a separate recording and matching explanation for each required permission.
-5. Verify who handles data, the actual service providers and regions, retention periods, access controls, incident contacts and the deletion process before completing Meta’s declarations. The QA basic settings contained empty privacy, terms and deletion URL fields. The branch draft uses the existing [product privacy page](../frontend/src/saas/productPolicies.js) and a section at `/studio-os/privacy#whatsapp-deletion`. Verify anonymous access, support mailbox ownership and the full request process before publishing any URL. The draft is not a legal approval.
+4. For management, record creating a template in WhatsApp Manager on an authorised test account. Show the selection and validation of an approved Utility template in StudioXOS. The pilot does not create or submit templates. Keep each demonstration in its own recording, as described in [Meta’s Tech Provider guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/get-started-for-tech-providers).
+5. Keep legal attestations in the private Meta form. Confirm processors, locations, retention, access controls, incident contacts and the deletion process for any future production deployment separately. The public [privacy policy](https://studioxos.com/studio-os/privacy), [terms](https://studioxos.com/studio-os/terms) and [general deletion instructions](https://studioxos.com/studio-os/privacy#choices) were accessible without login. The [WhatsApp-specific draft](../frontend/src/saas/productPolicies.js) remains on this branch. Recheck it, the support mailbox and actual deletion handling before release.
 
 ## Engineering evidence
 
