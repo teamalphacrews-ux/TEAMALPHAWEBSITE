@@ -11,12 +11,14 @@ RUN node -e 'const {name, version, dependencies} = require("./package.json"); \
     && npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && node -e 'for (const m of ["express", "jsonwebtoken", "mongoose", "sift"]) require.resolve(m)'
 
-FROM mongo:8.0.11 AS mongo
+# The Render builder cannot expose the CPU topology required by MongoDB
+# 8's allocator. The isolated GitHub host still exercises 8.0 separately.
+FROM mongo:7.0.50-jammy AS mongo
 
 # Use MongoDB's Ubuntu base without inheriting its entrypoint, volumes or ports.
-FROM ubuntu:24.04
+FROM ubuntu:22.04
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates libatomic1 libcurl4t64 liblzma5 libssl3t64 libstdc++6 \
+    && apt-get install -y --no-install-recommends ca-certificates libatomic1 libcurl4 liblzma5 libssl3 libstdc++6 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=dependencies /usr/local/bin/node /usr/local/bin/node
 COPY --from=mongo /usr/bin/mongod /usr/bin/mongod
@@ -41,6 +43,6 @@ ENV HOME=/tmp
 RUN node --check backend/scripts/whatsappQaHost.cjs \
     && node --check backend/scripts/metaDirectCheck.cjs \
     && node -e 'require("./backend/tests/metaRoundTrip"); require("./backend/tests/metaWorkflowHarness")' \
-    && mongod --version | grep -Fx 'db version v8.0.11'
+    && mongod --version | grep -Fx 'db version v7.0.50'
 EXPOSE 10000
 ENTRYPOINT ["/usr/local/bin/node", "backend/scripts/whatsappQaHost.cjs"]
