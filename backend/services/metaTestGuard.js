@@ -66,6 +66,11 @@ function createMetaTestGuard(env) {
         !url.pathname.startsWith(prefix) || init?.redirect !== 'error') deny();
     const path = url.pathname.slice(prefix.length);
     if (init.method === 'GET') {
+      if (path === businessAccountId + '/subscribed_apps') {
+        if (env.STUDIO_META_TEST_RUN !== 'true' || env.STUDIO_META_SIGNUP_ENABLED === 'true' ||
+            url.search || init.body !== undefined) deny();
+        return;
+      }
       if (!['oauth/access_token', 'debug_token', businessAccountId, businessAccountId + '/phone_numbers',
         phoneNumberId].includes(path)) deny();
       return;
@@ -78,7 +83,7 @@ function createMetaTestGuard(env) {
           body.messaging_product !== 'whatsapp' || body.recipient !== undefined || body.to !== recipient) deny();
       return;
     }
-    if (env.STUDIO_META_SIGNUP_ENABLED !== 'true' ||
+    if (env.STUDIO_META_TEST_RUN === 'true' || env.STUDIO_META_SIGNUP_ENABLED !== 'true' ||
         ![businessAccountId + '/subscribed_apps', phoneNumberId + '/register',
           phoneNumberId + '/smb_app_data'].includes(path)) deny();
     if (path === phoneNumberId + '/smb_app_data' && (env.STUDIO_META_HISTORY_ENABLED !== 'true' ||

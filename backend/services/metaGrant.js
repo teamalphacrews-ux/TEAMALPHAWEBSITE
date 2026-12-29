@@ -205,13 +205,23 @@ function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
       return { requests };
     },
 
-    async send(connection, input) {
+    async send(connection, input, recheck) {
       if (test && env.STUDIO_META_SEND_ENABLED !== 'true') throw configError();
-      const { token } = current(connection);
+      const grant = current(connection);
       const { phoneNumberId } = connection;
       if (input?.phoneNumberId != null && input.phoneNumberId !== phoneNumberId) throw inputError();
       guard?.destination(input?.to);
-      return graph.send({ ...input, phoneNumberId }, token);
+      if (test) {
+        // Never rely on the subscriber list observed when the grant was sealed.
+        // STOP, the reply window or the grant may change during the GET.
+        await graph.assertTestSubscription(connection.businessAccountId, grant.token);
+        if (recheck) await recheck();
+        requireTestRun();
+        if (env.STUDIO_META_SEND_ENABLED !== 'true') throw configError();
+        guard.assets(connection);
+        assertCurrent(grant);
+      }
+      return graph.send({ ...input, phoneNumberId }, grant.token);
     },
 
     rotate(connection) {

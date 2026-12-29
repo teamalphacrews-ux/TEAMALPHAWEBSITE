@@ -1,0 +1,46 @@
+# Build from the repository root with -f ops/whatsapp-qa/Dockerfile.
+# No build arguments, secret mounts, application startup or external database.
+FROM node:24-bookworm-slim AS dependencies
+WORKDIR /deps
+COPY backend/package.json backend/package-lock.json ./
+# Narrow the temporary manifest to the test runtime. npm ci still checks the
+# original lockfile. Mongoose supplies sift, also used by the fixture.
+RUN node -e 'const {name, version, dependencies} = require("./package.json"); \
+    const {express, jsonwebtoken, mongoose} = dependencies; \
+    require("node:fs").writeFileSync("package.json", JSON.stringify({name, version, private: true, dependencies: {express, jsonwebtoken, mongoose}}))' \
+    && npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
+    && node -e 'for (const m of ["express", "jsonwebtoken", "mongoose", "sift"]) require.resolve(m)'
+
+FROM mongo:8.0.11 AS mongo
+
+# Use MongoDB's Ubuntu base without inheriting its entrypoint, volumes or ports.
+FROM ubuntu:24.04
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates libatomic1 libcurl4t64 liblzma5 libssl3t64 libstdc++6 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=dependencies /usr/local/bin/node /usr/local/bin/node
+COPY --from=mongo /usr/bin/mongod /usr/bin/mongod
+WORKDIR /app
+COPY --from=dependencies /deps/node_modules ./backend/node_modules/
+COPY --chmod=0755 connect-replica-check connect-meta-check ./
+COPY backend/scripts/metaDirectCheck.cjs backend/scripts/whatsappQaHost.cjs backend/scripts/connectRequest.js ./backend/scripts/
+COPY backend/routes/metaBusiness.js ./backend/routes/
+COPY backend/middleware/auth.js backend/middleware/requireAdmin.js ./backend/middleware/
+# The adjacent Dockerfile.dockerignore lists the allowed modules in these folders.
+COPY backend/models/*.js ./backend/models/
+COPY backend/saas/*.js ./backend/saas/
+COPY backend/services/*.js ./backend/services/
+COPY backend/utils/*.js ./backend/utils/
+COPY backend/tests/*.js ./backend/tests/
+COPY frontend/package.json ./frontend/
+COPY frontend/src/utils/metaCommercial.js frontend/src/utils/metaInbox.js ./frontend/src/utils/
+
+# Group 1000 can read Render's runtime secret file. All code stays root-owned.
+USER 1000:1000
+ENV HOME=/tmp
+RUN node --check backend/scripts/whatsappQaHost.cjs \
+    && node --check backend/scripts/metaDirectCheck.cjs \
+    && node -e 'require("./backend/tests/metaRoundTrip"); require("./backend/tests/metaWorkflowHarness")' \
+    && mongod --version | grep -Fx 'db version v8.0.11'
+EXPOSE 10000
+ENTRYPOINT ["/usr/local/bin/node", "backend/scripts/whatsappQaHost.cjs"]

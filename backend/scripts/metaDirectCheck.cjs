@@ -5,11 +5,11 @@
 const { setTimeout: delay } = require('node:timers/promises');
 const { isolatedRegistry, optedIn } = require('../tests/metaReplicaFixture');
 
-async function readInput() {
+async function readInput(signal) {
   const chunks = [];
   let total = 0;
   try {
-    for await (const chunk of process.stdin) {
+    for await (const chunk of require('node:stream').addAbortSignal(signal, process.stdin)) {
       if ((total += chunk.length) > 16384) throw new Error();
       chunks.push(chunk);
     }
@@ -33,7 +33,7 @@ async function run() {
     const replica = await isolatedRegistry(t);
     const { prepare, listen, runInbox } = require('../tests/metaRoundTrip');
     stage = 'private test configuration';
-    const config = await readInput();
+    const config = await readInput(signal);
     signal.throwIfAborted();
     stage = 'test sender verification';
     const session = await prepare(replica, config);

@@ -41,6 +41,17 @@ test('a different inbound text or STOP prevents an automatic test reply', async 
   }
 });
 
+test('a signed STOP during the last subscription check cancels the pending test reply', async t => {
+  const db = database();
+  const h = await harness(t, db, a._id);
+  h.onSubscriptionRecheck(() => h.post({ messages: [h.inbound('STOP', h.config.recipient, 'wamid.stop')] }));
+  await assert.rejects(h.run(prompt => h.post({ messages: [h.inbound(prompt)] })));
+  const tenant = db.stores[a._id];
+  assert.equal(tenant.Thread[0].blocked, true);
+  assert.equal(tenant.Message.find(m => m.direction === 'out').status, 'failed');
+  assert.equal(h.sent.length, 0);
+});
+
 test('an ambiguous reply outcome never triggers a second submission', async t => {
   const h = await harness(t, database(), a._id);
   await assert.rejects(h.run(prompt => h.post({ messages: [h.inbound(prompt)] }),

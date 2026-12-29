@@ -21,7 +21,7 @@ async function harness(t, database, fixedId) {
     recipient_id: number, recipient_user_id: 'US.testSubject', id, status: value, timestamp: timestamp(),
   });
   const sent = [];
-  let onSend;
+  let onSend, onSubscriptionCheck;
   const transport = async (href, options) => {
     const url = new URL(href);
     const path = url.pathname.split('/').at(-1);
@@ -36,6 +36,7 @@ async function harness(t, database, fixedId) {
       return Response.json({ messaging_product: 'whatsapp', contacts: [{ input: recipient }], messages: [{ id: 'wamid.out' }] });
     }
     assert.equal(options.method, 'GET');
+    if (path === 'subscribed_apps') await onSubscriptionCheck?.();
     const responses = {
       debug_token: { data: { app_id: appId, scopes, is_valid: true, expires_at: +timestamp() + 1800,
         granular_scopes: scopes.map(scope => ({ scope, target_ids: [wabaId] })) } },
@@ -43,6 +44,7 @@ async function harness(t, database, fixedId) {
         account_review_status: 'APPROVED' },
       phone_numbers: { data: url.searchParams.get('filtering')?.includes('SANDBOX') ? [{ id: phoneNumberId }] : [] },
       [phoneNumberId]: { id: phoneNumberId, is_on_biz_app: false, platform_type: 'CLOUD_API', display_phone_number: '+1 202 555 0199' },
+      subscribed_apps: { data: [{ whatsapp_business_api_data: { id: appId } }] },
     };
     return Response.json(responses[path]);
   };
@@ -76,7 +78,8 @@ async function harness(t, database, fixedId) {
     onSend = behavior;
     return runInbox(session, recipient, request, { announce, signal, pollMs: 5 });
   };
-  return { session, config, post, run, request, callback, inbound, status, sent };
+  return { session, config, post, run, request, callback, inbound, status, sent,
+    onSubscriptionRecheck(fn) { onSubscriptionCheck = fn; } };
 }
 
 async function scenario(t, database, fixedId) {

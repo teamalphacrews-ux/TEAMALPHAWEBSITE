@@ -13,6 +13,7 @@ const identity = { studioId: '1'.repeat(24), generation: '2'.repeat(32), mode: '
 const input = { studioId: identity.studioId, generation: identity.generation, token: 'synthetic-dashboard-token' };
 const reply = { to: recipient, type: 'text', text: 'Offline test reply' };
 const blocked = { code: 'META_CONFIGURATION', ambiguous: false };
+const subscription = { whatsapp_business_api_data: { id: appId, name: 'StudioXOS QA' } };
 
 function fixture() {
   let now = 1800000000000;
@@ -37,6 +38,7 @@ function fixture() {
     SANDBOX: { data: [{ id: phoneNumberId }] }, LIVE: { data: [] },
     [phoneNumberId]: { id: phoneNumberId, display_phone_number: displayPhone,
       is_on_biz_app: false, platform_type: 'CLOUD_API' },
+    subscribed_apps: { data: [subscription] },
     messages: { messaging_product: 'whatsapp', contacts: [{ input: recipient }], messages: [{ id: 'wamid.offline' }] },
   };
   const calls = [];
@@ -56,7 +58,7 @@ function fixture() {
   return { env, calls, grant, responses, create, provider, verify, connection, tick: ms => { now += ms; } };
 }
 
-test('developer test grant performs five read-only checks and never registers or subscribes the sender', async () => {
+test('developer test grant performs six read-only checks and never registers or subscribes the sender', async () => {
   const { provider, connection, calls, env } = fixture();
   const active = await connection();
   const { sealed, ...binding } = active;
@@ -67,7 +69,10 @@ test('developer test grant performs five read-only checks and never registers or
   await assert.rejects(provider.activate(active), blocked);
   await assert.rejects(provider.verify({ ...identity, mode: 'new', code: 'synthetic', portfolioId,
     businessAccountId, phoneNumberId }), blocked);
-  assert.deepEqual(calls.map(c => c.path), ['debug_token', businessAccountId, 'phone_numbers', 'phone_numbers', phoneNumberId]);
+  assert.deepEqual(calls.map(c => c.path), ['debug_token', businessAccountId, 'phone_numbers', 'phone_numbers',
+    phoneNumberId, 'subscribed_apps']);
+  assert.equal(calls.at(-1).url.href, 'https://graph.facebook.com/' + GRAPH_VERSION + '/' + businessAccountId + '/subscribed_apps');
+  assert.equal(calls.at(-1).body, undefined);
   for (const call of calls) {
     assert.equal(call.method, 'GET');
     assert.equal(call.redirect, 'error');
@@ -140,6 +145,53 @@ test('a test account name alone cannot qualify a live, unverified, mixed or ambi
   }
 });
 
+test('test sender rejects ambiguous or overridden app subscriptions both at setup and before sending', async () => {
+  const other = { whatsapp_business_api_data: { id: '999999' } };
+  for (const data of [
+    {}, { data: {} }, { data: [] }, { data: [null] }, { data: [{ id: appId }] },
+    { data: [other] }, { data: [subscription, other] }, { data: [subscription, subscription] },
+    { data: [{ ...subscription, override_callback_uri: 'https://other.invalid/hook' }] },
+    { data: [{ ...subscription, override_callback_uri: '' }] },
+    { data: [subscription], paging: { next: 'https://other.invalid/next' } },
+    { data: [subscription], paging: { previous: 'https://other.invalid/previous' } },
+  ]) {
+    const first = fixture();
+    first.responses.subscribed_apps = data;
+    await assert.rejects(first.verify(), { code: 'META_OWNERSHIP' });
+    assert.equal(first.calls.length, 6);
+    assert.ok(first.calls.every(call => call.method === 'GET'));
+    const second = fixture();
+    const active = await second.connection();
+    second.responses.subscribed_apps = data;
+    await assert.rejects(second.provider.send(active, reply), { code: 'META_OWNERSHIP' });
+    assert.equal(second.calls.length, 7);
+    assert.ok(second.calls.every(call => call.method === 'GET'));
+  }
+});
+
+test('test sender stops on a failed subscription read, expired grant or changed consent during the final GET', async () => {
+  for (const reason of ['network', 'expired', 'disabled', 'policy']) {
+    const { connection, provider, responses, calls, tick, env } = fixture();
+    const active = await connection();
+    let fetched = false;
+    responses.subscribed_apps = () => {
+      if (reason === 'network') throw new Error(input.token);
+      if (reason === 'expired') tick(120000);
+      if (reason === 'disabled') env.STUDIO_META_SEND_ENABLED = 'false';
+      fetched = true;
+      return Response.json({ data: [subscription] });
+    };
+    const codes = { network: 'META_UNAVAILABLE', expired: 'META_REVOKED', disabled: 'META_CONFIGURATION',
+      policy: 'META_INBOX_POLICY' };
+    await assert.rejects(provider.send(active, reply, async () => {
+      assert.ok(fetched);
+      if (reason === 'policy') throw Object.assign(new Error('Blocked'), { code: 'META_INBOX_POLICY' });
+    }), error => error.code === codes[reason] && !error.message.includes(input.token));
+    assert.equal(calls.length, 7);
+    assert.ok(calls.every(call => call.method === 'GET'));
+  }
+});
+
 test('verified grant stays bound to one disposable marker and recipient across rotation and restart', async () => {
   const { connection, env, calls, provider, create, responses, tick, grant } = fixture();
   responses[businessAccountId].name = 'Test WhatsApp Business Account';
@@ -163,7 +215,10 @@ test('verified grant stays bound to one disposable marker and recipient across r
   env.STUDIO_META_TEST_RUN = 'true';
   tick(30000);
   await assert.rejects(provider.send(active, reply), { code: 'META_REVOKED' });
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 8);
+  assert.equal(calls.at(-2).url.href, calls[5].url.href);
+  assert.equal(calls.at(-2).method, 'GET');
+  assert.equal(calls.at(-1).method, 'POST');
   assert.equal(calls.at(-1).url.pathname, '/' + GRAPH_VERSION + '/' + phoneNumberId + '/messages');
   assert.equal(JSON.parse(calls.at(-1).body).to, recipient);
 });

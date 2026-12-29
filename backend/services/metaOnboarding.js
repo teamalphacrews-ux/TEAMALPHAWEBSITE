@@ -195,7 +195,7 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
         if (error?.code === 'META_REVOKED') await registry.attention(studioId, binding.generation);
         fail('META_CONFLICT');
       }
-      try { return await grant.send({ ...binding, sealed }, input); }
+      try { return await grant.send({ ...binding, sealed }, input, recheck); }
       catch (error) {
         if (error?.code === 'META_REVOKED') await registry.attention(studioId, binding.generation);
         throw error;

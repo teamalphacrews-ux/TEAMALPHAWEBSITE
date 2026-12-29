@@ -81,6 +81,23 @@ test('Graph paths are limited to the pinned sender and WABA, with opt-ins rechec
   assert.throws(() => guard.signup({ ...ids, mode: 'new' }), rejected);
 });
 
+test('a subscription inspection is a read-only request for the pinned test account only', () => {
+  const env = { ...settings(), STUDIO_META_SIGNUP_ENABLED: 'false' };
+  const guard = createMetaTestGuard(env);
+  const url = base + ids.businessAccountId + '/subscribed_apps';
+  assert.throws(() => guard.request(url, get), rejected);
+  env.STUDIO_META_TEST_RUN = 'true';
+  guard.request(url, get);
+  for (const [path, init] of [
+    [url, post()], [url, { method: 'DELETE', redirect: 'error' }], [url, { ...get, body: '{}' }],
+    [url + '?after=abc', get], [url + '?limit=1', get], [url, { ...get, redirect: 'follow' }],
+    [base + '999999/subscribed_apps', get], [base + ids.phoneNumberId + '/subscribed_apps', get],
+  ]) assert.throws(() => guard.request(path, init), rejected);
+  env.STUDIO_META_SIGNUP_ENABLED = 'true';
+  assert.throws(() => guard.request(url, post()), rejected);
+  assert.throws(() => guard.request(url, get), rejected);
+});
+
 test('only the operator-approved test recipient survives both input and serialized wire validation', () => {
   const env = settings();
   const guard = createMetaTestGuard(env);

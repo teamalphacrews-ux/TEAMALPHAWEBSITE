@@ -143,6 +143,17 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now } = 
     return inspect({ mode: 'test', portfolioId, businessAccountId, phoneNumberId, token, started: clock() }, acceptGrant);
   }
 
+  // A sandbox phone may still be shared with other apps. Never follow paging
+  // links or change subscriptions. An override could route events elsewhere.
+  async function assertTestSubscription(businessAccountId, token) {
+    if (!id(appId) || !id(businessAccountId) || !validToken(token)) throw invalid();
+    const result = await request(businessAccountId + '/subscribed_apps', { token });
+    const subscription = result.data?.[0];
+    if (!Array.isArray(result.data) || result.data.length !== 1 || Object.hasOwn(result, 'paging') ||
+        subscription?.whatsapp_business_api_data?.id !== appId ||
+        Object.hasOwn(subscription, 'override_callback_uri')) throw mismatch();
+  }
+
   async function inspect({ mode, portfolioId, businessAccountId, phoneNumberId, token, lifetime, started }, acceptGrant) {
     const test = mode === 'test';
     const { data: grant } = await request('debug_token', {
@@ -193,6 +204,7 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now } = 
         phone.platform_type !== (mode === 'new' ? 'NOT_APPLICABLE' : 'CLOUD_API')) {
       throw error('INELIGIBLE', 'This number is ineligible for the selected setup. Keep its current registration.', 409);
     }
+    if (test) await assertTestSubscription(businessAccountId, token);
     if (expiresAt != null && expiresAt <= clock()) throw invalidAccess();
     return acceptGrant({ portfolioId: owner, businessAccountId, phoneNumberId, displayPhone: phone.display_phone_number },
       token, expiresAt, started);
@@ -234,7 +246,7 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now } = 
       return { ...assets, requests };
     });
   }
-  return { send, onboard, exchange, activate, verifyTestSender };
+  return { send, onboard, exchange, activate, verifyTestSender, assertTestSubscription };
 }
 
 // IDs are stable across reconnects. Server-side synthetic assets are the only
