@@ -76,6 +76,31 @@ test('Meta mirrored challenge fields must be complete, unique and identical', as
   assert.equal((await host.request(mirrored)).status, 403);
 });
 
+test('separate pair mode verifies exactly two deliveries and three messages on disposable MongoDB', {
+  timeout: 90000,
+}, async t => {
+  const { isolatedRegistry } = require('../../backend/tests/metaReplicaFixture');
+  const { harness } = require('../../backend/tests/metaRoundTripFixture');
+  const { verifyPair } = require('../../backend/scripts/metaDirectCheck.cjs');
+  const db = await isolatedRegistry(t);
+  const pair = {};
+  const h = await harness(t, db, undefined, undefined, pair);
+  const { webhookPort, ...input } = h.config;
+  const consent = { ...input, validUntil: until() };
+  assert.deepEqual(settings(consent).config, h.config);
+  assert.throws(() => settings({ ...consent, allowOneTestReply: true }));
+  assert.throws(() => settings({ ...consent, allowTestMediaAndTemplate: 'true' }));
+  const result = await h.run(prompt => h.post({ messages: [h.inbound(prompt)] }),
+    id => h.post({ statuses: [h.status(id, 'delivered')] }));
+  assert.equal(pair.uploads, 1);
+  assert.equal(pair.checks, 2);
+  assert.deepEqual(h.sent.map(m => m.type), ['image', 'template']);
+  const { Message } = require('../../backend/models/MetaInbox').metaInboxModels(db.mongoose);
+  const tenant = db.mongoose.connection.getClient().db(h.session.studio.databaseName);
+  await verifyPair(tenant.collection(Message.collection.name), db.mongoose.connection.db.collection(Message.collection.name),
+    { threadId: result.threadId }, h.session.prompt, result.receipts);
+});
+
 test('private callback preserves signed bytes through StudioXOS, one delivery and MongoDB readback', {
   timeout: 90000,
 }, async t => {

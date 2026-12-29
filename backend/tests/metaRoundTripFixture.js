@@ -9,8 +9,12 @@ function syntheticConfig() {
     recipient: '12025550100', token: 'synthetic-temporary-access', webhookPort: 19443, allowOneTestReply: true };
 }
 
-async function harness(t, database, fixedId, replyInInbox) {
+async function harness(t, database, fixedId, replyInInbox, pair) {
   const config = syntheticConfig();
+  if (pair) {
+    delete config.allowOneTestReply;
+    config.allowTestMediaAndTemplate = true;
+  }
   const { appId, portfolioId, wabaId, phoneNumberId, recipient } = config;
   const scopes = ['whatsapp_business_management', 'whatsapp_business_messaging'];
   const timestamp = () => String(Math.ceil(Date.now() / 1000));
@@ -26,14 +30,33 @@ async function harness(t, database, fixedId, replyInInbox) {
     const url = new URL(href);
     const path = url.pathname.split('/').at(-1);
     assert.equal(url.origin, 'https://graph.facebook.com');
+    if (pair && path === 'message_templates') {
+      const { sampleText } = require('../services/metaTestPair');
+      pair.checks = (pair.checks || 0) + 1;
+      return Response.json({ data: [{ name: 'hello_world', language: 'en_US', status: pair.status || 'APPROVED',
+        category: 'UTILITY', components: [{ type: 'HEADER', format: 'TEXT', text: 'Hello World' },
+          { type: 'BODY', text: sampleText }, { type: 'FOOTER', text: 'WhatsApp Business Platform sample message' }] }] });
+    }
+    if (pair && path === 'media') {
+      assert.equal(options.method, 'POST');
+      pair.uploads = (pair.uploads || 0) + 1;
+      const file = options.body.get('file');
+      assert.deepEqual(Buffer.from(await file.arrayBuffer()), require('../services/metaTestCard').testCard());
+      if (pair.onUpload) await pair.onUpload();
+      return Response.json({ id: '999888777' });
+    }
     if (path === 'messages') {
       const body = JSON.parse(options.body);
       assert.equal(body.to, recipient);
-      assert.equal(body.text.body, reply);
+      if (pair) {
+        if (!sent.length) assert.deepEqual(body.image, { id: '999888777' });
+        else assert.deepEqual(body.template, { name: 'hello_world', language: { code: 'en_US' } });
+      } else assert.equal(body.text.body, reply);
       assert.equal(options.method, 'POST');
       sent.push(body);
-      if (onSend) await onSend();
-      return Response.json({ messaging_product: 'whatsapp', contacts: [{ input: recipient }], messages: [{ id: 'wamid.out' }] });
+      const id = pair ? 'wamid.out.' + sent.length : 'wamid.out';
+      if (onSend) await onSend(id);
+      return Response.json({ messaging_product: 'whatsapp', contacts: [{ input: recipient }], messages: [{ id }] });
     }
     assert.equal(options.method, 'GET');
     if (path === 'subscribed_apps') await onSubscriptionCheck?.();

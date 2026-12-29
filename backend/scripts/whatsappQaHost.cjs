@@ -24,18 +24,20 @@ function loadSettings(contents, now = Date.now()) {
   }
   if (!validKey(config.verifyToken)) throw new Error('Missing verification key');
   if (Object.keys(config).length === 1) return { expires, key: config.verifyToken };
+  const consent = config.allowTestMediaAndTemplate === true ? 'allowTestMediaAndTemplate' : 'allowOneTestReply';
   const keys = ['appId', 'appSecret', 'portfolioId', 'wabaId', 'phoneNumberId',
-    'recipient', 'verifyToken', 'token', 'allowOneTestReply'];
+    'recipient', 'verifyToken', 'token', consent];
   const proof = Object.hasOwn(config, 'confirmDashboardTest') && config.confirmDashboardTest === true;
   if (Object.keys(config).length !== keys.length + (proof ? 1 : 0) ||
       !keys.every(k => Object.hasOwn(config, k)) ||
-      config.allowOneTestReply !== true || config.verifyToken === config.token ||
+      config[consent] !== true || config.verifyToken === config.token ||
       config.verifyToken === config.appSecret) throw new Error('Invalid test settings');
   return { expires, key: config.verifyToken, config: { ...config, webhookPort: localPort } };
 }
 
 function startRunner(config, ready, done) {
-  const runner = spawn('./connect-meta-check', ['--one-test-reply', '/usr/bin/mongod'], {
+  const pair = config.allowTestMediaAndTemplate === true;
+  const runner = spawn('./connect-meta-check', [pair ? '--test-media-template' : '--one-test-reply', '/usr/bin/mongod'], {
     cwd: '/app', detached: true, env: { PATH: '/usr/local/bin:/usr/bin:/bin', HOME: '/tmp' },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -52,7 +54,9 @@ function startRunner(config, ready, done) {
   runner.once('close', code => done(passed && code === 0));
   createInterface({ input: runner.stdout }).on('line', line => {
     if (/^StudioXOS test [0-9a-f]{12}$/.test(line)) ready(line.slice(-12));
-    if (line.startsWith('PASS — StudioXOS received one signed test message')) passed = true;
+    if (pair && /^QA (image|template) (submitting|accepted|delivered)$/.test(line)) console.log(line);
+    if (pair ? line === 'PASS — verified image and template in disposable MongoDB.' :
+      line.startsWith('PASS — StudioXOS received one signed test message')) passed = true;
   });
   createInterface({ input: runner.stderr }).on('line', line => {
     if (/^QA sender check META_(REVOKED|OWNERSHIP|CONFIGURATION|RESTRICTED|INELIGIBLE|THROTTLED|UNAVAILABLE)$/.test(line)) {
@@ -170,7 +174,9 @@ function createIngress({ settings, launch = startRunner, forward = relay, save =
             accepting = false;
             stop = null;
             settings = null;
-            log(passed ? 'QA passed. Matching delivery and database readback confirmed.' :
+            if (passed && config.allowTestMediaAndTemplate === true) {
+              log('QA pair passed. Image and template delivery and database readback confirmed.');
+            } else log(passed ? 'QA passed. Matching delivery and database readback confirmed.' :
               'QA incomplete. No retry. Review the test account before another attempt.');
           });
           return;

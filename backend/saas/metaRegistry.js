@@ -128,17 +128,17 @@ function createMetaRegistry({ env, mongoose = require('mongoose') }) {
         { $set: { state: 'active', ...(syncRequestedAt && { syncRequestedAt,
           historyRequest: requests.history, contactRequest: requests.smb_app_state_sync }) } });
     },
-    async attention(id, generation) {
-      await Binding.updateOne({ ...scoped(id), generation, state: { $in: ['active', 'activating'] } },
+    async attention(id, generation, { activatingOnly = false } = {}) {
+      await Binding.updateOne({ ...scoped(id), generation, state: activatingOnly ? 'activating' : { $in: ['active', 'activating'] } },
         { $set: { state: 'attention' } });
     },
     get(id) { return Binding.findOne(scoped(id)).lean(); },
     // Only the verified callback dispatcher may look up a tenant by assets.
-    lookup(businessAccountId, phoneNumberId) {
+    lookup(businessAccountId, phoneNumberId, { includeOptOuts = false } = {}) {
       if (!initialized || !sandbox(env) || typeof businessAccountId !== 'string' || !/^\d{5,30}$/.test(businessAccountId) ||
           (phoneNumberId !== undefined && (typeof phoneNumberId !== 'string' || !/^\d{5,30}$/.test(phoneNumberId)))) denied();
       return Binding.findOne({ businessAccountId, ...(phoneNumberId && { phoneNumberId }),
-        state: { $in: ['active', 'activating'] } }).lean();
+        state: { $in: includeOptOuts ? ['active', 'activating', 'attention'] : ['active', 'activating'] } }).lean();
     },
     async credential(id, generation) {
       tenant(id);

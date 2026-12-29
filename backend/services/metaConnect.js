@@ -287,7 +287,34 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now, das
       return { ...assets, requests };
     });
   }
-  return { send, onboard, exchange, activate, verifyTestSender, assertTestSubscription,
+  // This path only accepts a pinned, provider-approved test sample. It never
+  // adds headers, footers or marketing categories to the studio catalog.
+  async function checkSample(binding, token) {
+    const sample = require('./metaTestPair');
+    sample.checkSample(await request(binding.businessAccountId + '/message_templates', { token, query: sample.query }));
+  }
+  async function sendPairItem(binding, token, input, check, pair) {
+    pair.checkInput(input);
+    const inspectAgain = () => verifyTestSender({ portfolioId: binding.portfolioId,
+      businessAccountId: binding.businessAccountId, phoneNumberId: binding.phoneNumberId, token }, check);
+    const deliver = async message => {
+      if (!dashboardEnv) await inspectAgain();
+      return send(message, token, check);
+    };
+    await check();
+    if (input.type === 'template') {
+      await checkSample(binding, token);
+      await check();
+      return deliver({ ...input, phoneNumberId: binding.phoneNumberId });
+    }
+    await inspectAgain();
+    const assets = graphAssets({ request, transport, send: message => {
+      pair.uploaded(message.mediaId);
+      return deliver(message);
+    } });
+    return assets.dispatch(binding, token, input, check);
+  }
+  return { send, onboard, exchange, activate, verifyTestSender, assertTestSubscription, checkSample, sendPairItem,
     assets: dashboardEnv ? undefined : graphAssets({ request, transport, send }) };
 }
 

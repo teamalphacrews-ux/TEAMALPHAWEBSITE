@@ -126,6 +126,12 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     await save(Message, { ...(row?.threadId ? row : pending), status: event.status }, session);
   }
 
+  async function suppress(binding, subject, now, session) {
+    for (const _id of suppressionKeys(binding, subject)) {
+      await Suppression.updateOne({ _id }, { $setOnInsert: { blockedAt: now } }, { upsert: true, session });
+    }
+  }
+
   async function project(binding, scope, event, now, session) {
     const id = hash(scope, 'provider', event.providerId);
     if (event.type === 'status') return status(scope, id, event, now, session);
@@ -158,9 +164,7 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     }
     if (event.origin === 'echo') thread.handoff = true;
     if (event.stop) {
-      for (const _id of suppressionKeys(binding, thread)) {
-        await Suppression.updateOne({ _id }, { $setOnInsert: { blockedAt: now } }, { upsert: true, session });
-      }
+      await suppress(binding, thread, now, session);
       if (thread.phone) await Thread.updateMany({ scope, phone: thread.phone }, { $set: { blocked: true } }, { session });
     }
     thread.blocked = !!(thread.blocked || event.stop || await suppressed(binding, thread, session));
@@ -170,6 +174,18 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
       ...(event.mediaId && { mediaId: event.mediaId, mediaMime: event.mediaMime, mediaHash: event.mediaHash }),
       participant: thread.participant, phone: thread.phone, status: direction === 'in' ? 'received' : outgoing }, session);
     await save(Thread, thread, session);
+  }
+
+  // During suspension or loss of access, retain only local suppression
+  // hashes from signed live opt-outs. No profiles, content or threads.
+  async function recordStops(binding, change) {
+    scopeOf(binding);
+    if (binding.mode === 'test' || change.field !== 'messages') return;
+    const now = clock();
+    for (const event of events(binding, change, now)) {
+      if (!event.stop) continue;
+      await transaction(Thread.db, session => suppress(binding, event, now, session));
+    }
   }
 
   async function receive(binding, change) {
@@ -263,7 +279,8 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     const outgoing = draft(input);
     const { wire, text } = outgoing;
     const template = wire.type === 'template';
-    if (binding.mode === 'test' && wire.type !== 'text') denied();
+    if (binding.mode === 'test' && wire.type !== 'text' &&
+        !require('./metaTestPair').authorizedBinding(binding)) denied();
     const id = hash(scope, 'request', requestId), fingerprint = hash(actorId, threadId, outgoing.fingerprint);
     const claim = await transaction(Thread.db, async session => {
       const prior = await one(Message, { _id: id, scope }, session);
@@ -326,7 +343,7 @@ function createMetaInbox({ models = metaInboxModels(), clock = Date.now } = {}) 
     });
   }
 
-  return { ready, receive, list, markRead, attachment, send };
+  return { ready, receive, recordStops, list, markRead, attachment, send };
 }
 
 module.exports = { createMetaInbox };

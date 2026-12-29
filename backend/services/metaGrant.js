@@ -1,6 +1,7 @@
 'use strict';
 
 const { createCipheriv, createDecipheriv, createSecretKey, randomBytes, randomInt } = require('node:crypto');
+const { pairFor } = require('./metaTestPair');
 const { createGraphAdapter } = require('./metaConnect');
 const { createMetaTestGuard } = require('./metaTestGuard');
 const { sandbox } = require('../saas/metaRegistry');
@@ -52,6 +53,7 @@ function createVault(env, appId, test, dashboard) {
     return Buffer.from(JSON.stringify(['StudioXOS/WhatsApp', VERSION, keyId, appId, studioId,
       generation, mode, portfolioId, businessAccountId, phoneNumberId,
       ...(test ? [env.STUDIO_META_SANDBOX_ID, env.STUDIO_META_TEST_RECIPIENT] : []),
+      ...(pairFor(env) ? ['fixed-qa-pair'] : []),
       ...(dashboard ? ['confirmed-dashboard-v27'] : [])]));
   }
 
@@ -194,7 +196,8 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
       const pins = { portfolioId: env.STUDIO_META_TEST_PORTFOLIO_ID,
         businessAccountId: env.STUDIO_META_TEST_WABA_ID, phoneNumberId: env.STUDIO_META_TEST_PHONE_NUMBER_ID };
       guard.assets({ ...identity, ...pins });
-      return graph.verifyTestSender({ ...pins, token }, (assets, verified, expiresAt, started) => {
+      return graph.verifyTestSender({ ...pins, token }, async (assets, verified, expiresAt, started) => {
+        if (pairFor(env)) await graph.checkSample(assets, verified);
         requireTestRun();
         guard.assets({ ...identity, ...assets });
         return { ...assets, sealed: vault.seal({ ...identity, ...assets }, { token: verified, expiresAt, started }) };
@@ -245,6 +248,19 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
     },
 
     async send(connection, input, recheck) {
+      const pair = pairFor(env);
+      if (pair) {
+        requireTestRun();
+        const grant = current(connection);
+        guard.destination(input.to);
+        const check = async () => {
+          await recheck();
+          requireTestRun();
+          guard.assets(connection);
+          assertCurrent(grant);
+        };
+        return graph.sendPairItem(connection, grant.token, input, check, pair);
+      }
       if (input?.type !== 'text') {
         if (!['template', 'image', 'document', 'video', 'audio'].includes(input?.type)) throw inputError();
         const feature = input.type === 'template' ? 'STUDIO_META_TEMPLATES_ENABLED' : 'STUDIO_META_MEDIA_ENABLED';

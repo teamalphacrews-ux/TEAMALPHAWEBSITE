@@ -1,5 +1,6 @@
 'use strict';
 
+const { pairFor, query: sampleQuery } = require('./metaTestPair');
 const { GRAPH_VERSION, DASHBOARD_GRAPH_VERSION } = require('./metaConnect');
 const { validMediaURL, validTemplateQuery } = require('./metaAssets');
 const { currentWorkspace } = require('../saas/tenantContext');
@@ -111,6 +112,7 @@ function createMetaTestGuard(env, selectedStudio) {
   // response must never cause a request to another Graph asset.
   function request(href, init, mediaId) {
     configured();
+    const pair = pairFor(env);
     const features = !dashboard && env.STUDIO_META_TEST_RUN !== 'true' && env.STUDIO_META_GRAPH_ENABLED === 'true';
     const media = features && env.STUDIO_META_MEDIA_ENABLED === 'true';
     const templates = features && env.STUDIO_META_TEMPLATES_ENABLED === 'true';
@@ -130,6 +132,10 @@ function createMetaTestGuard(env, selectedStudio) {
         return;
       }
       if (path === businessAccountId + '/message_templates') {
+        if (pair) {
+          if (url.search !== '?' + new URLSearchParams(sampleQuery).toString()) deny();
+          return;
+        }
         if (!templates || !validTemplateQuery(url.searchParams)) deny();
         return;
       }
@@ -144,6 +150,7 @@ function createMetaTestGuard(env, selectedStudio) {
     }
     if (init.method !== 'POST' || url.search) deny();
     if (path === phoneNumberId + '/media') {
+      if (pair && env.STUDIO_META_SEND_ENABLED === 'true') return pair.upload(init.body);
       if (!media || env.STUDIO_META_SEND_ENABLED !== 'true' || !(init.body instanceof FormData) ||
           init.body.get('messaging_product') !== 'whatsapp' || !(init.body.get('file') instanceof Blob) ||
           init.body.get('type') !== init.body.get('file').type || [...init.body.keys()].length !== 3) deny();
@@ -154,6 +161,7 @@ function createMetaTestGuard(env, selectedStudio) {
       try { body = JSON.parse(init.body); } catch { deny(); }
       if (env.STUDIO_META_SEND_ENABLED !== 'true' || body?.recipient_type !== 'individual' ||
           body.messaging_product !== 'whatsapp' || body.recipient !== undefined || body.to !== recipient) deny();
+      if (pair) return pair.submit(body);
       if (body.type !== 'text') {
         if (body.type === 'template') {
           if (!templates) deny();

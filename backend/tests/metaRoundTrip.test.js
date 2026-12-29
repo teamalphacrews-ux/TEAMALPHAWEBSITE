@@ -9,6 +9,59 @@ const { registryModels, createMetaRegistry } = require('../saas/metaRegistry');
 const { scenario, harness, syntheticConfig } = require('./metaRoundTripFixture');
 const { settings } = require('./metaRoundTrip');
 
+test('fixed QA pair uses one signed prompt, one image, an approved sample and two receipt IDs', async t => {
+  const db = database(), pair = {};
+  const h = await harness(t, db, a._id, undefined, pair);
+  const result = await h.run(async prompt => {
+    await h.post({ messages: [h.inbound(prompt)] }, true);
+    await h.post({ messages: [h.inbound(prompt)] });
+    await h.post({ messages: [h.inbound(prompt)] });
+  }, id => h.post({ statuses: [h.status(id, 'delivered'), h.status(id, 'sent')] }));
+  assert.equal(pair.uploads, 1);
+  assert.equal(pair.checks, 2);
+  assert.deepEqual(h.sent.map(x => x.type), ['image', 'template']);
+  assert.equal(result.receipts.length, 2);
+  assert.equal(db.stores[a._id].Message.filter(m => m.threadId === result.threadId).length, 3);
+  assert.equal(db.stores[a._id].Message.filter(m => m.status === 'delivered').length, 2);
+});
+
+test('the two-item grant requires separate consent and cannot be mixed with a text grant', () => {
+  const input = syntheticConfig(), env = configuration();
+  const { allowOneTestReply, ...rest } = input;
+  const { pairFor, drafts } = require('../services/metaTestPair');
+  assert.equal(pairFor(settings(env, input, a._id)), undefined);
+  assert.throws(() => settings(env, { ...input, allowTestMediaAndTemplate: true }, a._id));
+  for (const flag of [false, 'true', 1]) assert.throws(() =>
+    settings(env, { ...rest, allowTestMediaAndTemplate: flag }, a._id));
+  const run = pairFor(settings(env, { ...rest, allowTestMediaAndTemplate: true }, a._id));
+  const binding = { mode: 'test' };
+  const attempt = body => run.authorize(binding, { ...body, actorId: 'tester', version: 1, requestId: 'request' });
+  assert.throws(() => attempt({ text: 'Other' }));
+  assert.throws(() => attempt(drafts()[1]));
+  assert.throws(() => attempt({ attachment: { ...drafts()[0].attachment, caption: 'Unapproved' } }));
+  attempt(drafts()[0]);
+  assert.throws(() => attempt(drafts()[0]));
+  assert.throws(() => attempt(drafts()[1]));
+  assert.throws(() => run.submit({ type: 'image' }));
+});
+
+test('sample preflight, withdrawn approval, STOP during upload and ambiguous delivery fail closed', async t => {
+  await assert.rejects(harness(t, database(), a._id, undefined, { status: 'PENDING' }));
+  for (const state of ['revoked', 'stop', 'ambiguous', 'wrongReceipt']) {
+    const pair = {}, h = await harness(t, database(), a._id, undefined, pair);
+    const abort = new AbortController();
+    if (state === 'stop') pair.onUpload = () => h.post({ messages: [h.inbound('STOP', h.config.recipient, 'wamid.stopped')] });
+    await assert.rejects(h.run(prompt => h.post({ messages: [h.inbound(prompt)] }), async id => {
+      if (state === 'ambiguous') throw new Error('Lost response');
+      if (state === 'revoked') pair.status = 'PAUSED';
+      await h.post({ statuses: [h.status(state === 'wrongReceipt' ? 'wamid.other' : id, 'delivered')] });
+      if (state === 'wrongReceipt') setTimeout(() => abort.abort(), 40);
+    }, abort.signal));
+    assert.equal(pair.uploads, 1);
+    assert.equal(h.sent.length, state === 'stop' ? 0 : 1);
+  }
+});
+
 function database() {
   const env = configuration();
   const db = offlineMongo(env);

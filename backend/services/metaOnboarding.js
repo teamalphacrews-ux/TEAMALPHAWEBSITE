@@ -72,13 +72,36 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
         (mode === 'coexistence' && !canCoexist()) || (history && (!canHistory() || mode !== 'coexistence')))
       fail('META_INPUT');
   }
+  // A five-minute login lease ends at reservation. From that point the
+  // provider has a separate three-minute activation budget.
+  const staleActivation = row => row.state === 'activating' &&
+    (!Number.isSafeInteger(row.connectedAt) || clock() - row.connectedAt >= 180000);
+  async function validateIntake(row) {
+    if (!['active', 'activating'].includes(row.state)) return false;
+    if (staleActivation(row)) {
+      await registry.attention(row._id, row.generation, { activatingOnly: true });
+      return false;
+    }
+    try {
+      // Local envelope verification only. Never contact Graph for a webhook.
+      const sealed = await registry.credential(row._id, row.generation);
+      provider(row._id).check({ ...sender(row), sealed });
+      return true;
+    } catch (error) {
+      // A definitive expiry is permanent for this generation. A key or
+      // configuration problem instead requires revalidation on each callback.
+      if (error?.code === 'META_REVOKED') await registry.attention(row._id, row.generation);
+      else if (!['META_CREDENTIALS', 'META_CONFIGURATION', 'META_CONFLICT'].includes(error?.code)) throw error;
+      return false;
+    }
+  }
   async function status(actor) {
     const { studioId } = actor;
     const row = await registry.get(studioId);
     let state = row?.state || 'disconnected';
     if (row?.expiresAt && +row.expiresAt <= clock()) state = 'disconnected';
     else if (state === 'verifying') state = 'pending';
-    else if (state === 'activating' && clock() - row.connectedAt >= 180000) state = 'attention';
+    else if (row && staleActivation(row)) state = 'attention';
     if (state === 'active') {
       if (conflict(env, studioId, row)) state = 'attention';
       else {
@@ -151,8 +174,9 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
       async function recheckReservation() {
         await recheckSignup();
         const fresh = await registry.get(studioId);
-        if (fresh?.generation !== generation || fresh.state !== 'activating' ||
+        if (fresh?.generation !== generation || fresh.state !== 'activating' || staleActivation(fresh) ||
             conflict(env, studioId, fresh)) fail('META_CONFLICT');
+        grant.check({ ...sender(fresh), sealed });
       }
       const { requests } = await grant.activate({ ...sender(row), sealed }, recheckReservation);
       // An owner may leave or the app may be reconfigured during the final
@@ -265,12 +289,17 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport })
       Object.hasOwn(body, 'template') ? 'STUDIO_META_TEMPLATES_ENABLED' : null;
     if (!actor.write || !graph() || env.STUDIO_META_SEND_ENABLED !== 'true') fail('META_ACCESS');
     const binding = await active(actor.studioId);
-    checkFeature(actor, binding, feature);
+    // Only the private runner can consume a fixed pair. Its attachment and
+    // catalog read endpoints stay closed. No browser can opt into this mode.
+    const pair = require('./metaTestPair').pairFor(env);
+    if (pair && binding.mode !== 'test') fail('META_ACCESS');
+    const gate = pair ? null : feature;
+    checkFeature(actor, binding, gate);
     if (env.STUDIO_META_TEST_STUDIOS !== undefined || env.STUDIO_META_TEST_RECIPIENT) binding.useVerifiedPhone = true;
     return inbox.send(binding, threadId, { ...body, actorId: actor.id }, (input, policy) =>
-      withGrant(actor, binding, feature, policy, (grant, connection, check) => grant.send(connection, input, check)));
+      withGrant(actor, binding, gate, policy, (grant, connection, check) => grant.send(connection, input, check)));
   }
-  return { begin, finish, cancel, disconnect, rotate, status, active, send, templates, attachment };
+  return { begin, finish, cancel, disconnect, rotate, status, active, validateIntake, send, templates, attachment };
 }
 
 module.exports = { createOnboarding, allowed, conflict, id, sender, webhookReady, exact, fail, digest };

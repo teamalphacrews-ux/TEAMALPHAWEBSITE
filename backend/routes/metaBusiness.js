@@ -151,7 +151,7 @@ function changes(payload, appId) {
   return rows.sort((a, b) => Number(!!b.revoke) - Number(!!a.revoke));
 }
 
-function webhookRouter({ env, registry, inbox, gate, workspaceFor }) {
+function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding }) {
   const router = express.Router();
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -167,17 +167,26 @@ function webhookRouter({ env, registry, inbox, gate, workspaceFor }) {
     res.type('text/plain').send(challenge);
   });
   async function deliver(row) {
-    const match = await registry.lookup(row.business, row.phone);
-    if (!match || !allowed(env, match._id) || conflict(env, match._id, match) ||
-        (row.portfolio && row.portfolio !== match.portfolioId)) return;
+    const match = await registry.lookup(row.business, row.phone, { includeOptOuts: !row.revoke });
+    if (!match || (row.portfolio && row.portfolio !== match.portfolioId)) return;
+    if (Number.isSafeInteger(row.at) && row.at * 1000 + 999 < match.connectedAt) return;
+    if (!row.revoke && (!allowed(env, match._id) || conflict(env, match._id, match))) return;
     const workspace = await workspaceFor(match._id);
     if (!workspace || String(workspace._id) !== match._id || !['active', 'suspended'].includes(workspace.state) ||
         String(workspace.ownerAccountId) !== match.ownerId || (workspace.resetRevision ?? 0) !== match.resetRevision) return;
+    // A signed revocation can only close this exact platform reservation.
+    // Pausing tenant writes or removing an allowlist entry must not suppress
+    // it. No tenant data is read or written outside the archive gate.
+    if (row.revoke) return runInWorkspace(workspace, () => registry.attention(match._id, match.generation));
     await runInWorkspace(workspace, () => gate.withShared(async () => {
       const current = await registry.get(match._id);
-      if (!current || current.generation !== match.generation || !['active', 'activating'].includes(current.state)) return;
-      if (Number.isSafeInteger(row.at) && row.at * 1000 + 999 < current.connectedAt) return;
-      if (row.revoke) return registry.attention(match._id, match.generation);
+      if (!current || current.generation !== match.generation) return;
+      if (workspace.state !== 'active' || !await onboarding.validateIntake(current)) {
+        // Isolated test sessions own distinct single-recipient filtering and
+        // are never reused. A blocked test session cannot persist any event.
+        if (current.mode !== 'test') await inbox.recordStops(sender(current), row.change);
+        return;
+      }
       // History can arrive while activation is still awaiting Graph. Accept
       // only the exact reserved assets and the server-recorded consent.
       const binding = sender(current);
@@ -213,7 +222,7 @@ function createMetaBusiness({ env = process.env, registry = require('../saas/met
   const onboarding = createOnboarding({ registry, inbox, env, clock, transport });
   return {
     management: managementRouter({ env, auth, registry, inbox, onboarding, gate, recheck }),
-    webhook: webhookRouter({ env, registry, inbox, gate, workspaceFor }),
+    webhook: webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding }),
   };
 }
 

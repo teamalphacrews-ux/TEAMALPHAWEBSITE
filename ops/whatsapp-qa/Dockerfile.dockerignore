@@ -40,6 +40,8 @@
 !backend/services/metaInboxEvents.js
 !backend/services/metaOnboarding.js
 !backend/services/metaTestGuard.js
+!backend/services/metaTestCard.js
+!backend/services/metaTestPair.js
 !backend/services/studioArchiveGate.js
 !backend/services/studioSecurity.js
 !backend/tests/metaInboxFixture.js

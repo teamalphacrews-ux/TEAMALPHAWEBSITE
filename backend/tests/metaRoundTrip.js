@@ -17,6 +17,7 @@ const { createMetaInbox } = require('../services/metaInbox');
 const { createMetaTestGuard } = require('../services/metaTestGuard');
 const { webhookReady } = require('../services/metaOnboarding');
 const { events } = require('../services/metaInboxEvents');
+const { authorizePair, pairFor, drafts, sampleText } = require('../services/metaTestPair');
 const { sandbox } = require('../saas/metaRegistry');
 
 const hex = n => randomBytes(n).toString('hex');
@@ -24,13 +25,15 @@ const ensure = ok => { if (!ok) throw new Error('Test condition was not met.'); 
 const base = '/api/studio-connect';
 const reply = 'StudioXOS test reply. Your WhatsApp message reached the test inbox.';
 const inputs = ['appId', 'appSecret', 'portfolioId', 'wabaId', 'phoneNumberId', 'recipient',
-  'verifyToken', 'token', 'webhookPort', 'allowOneTestReply'];
+  'verifyToken', 'token', 'webhookPort'];
 
 function settings(db, config, studioId) {
+  const pair = config?.allowTestMediaAndTemplate === true;
+  const consent = pair ? 'allowTestMediaAndTemplate' : 'allowOneTestReply';
   ensure(config && Object.getPrototypeOf(config) === Object.prototype &&
-    Object.keys(config).length === inputs.length + (Object.hasOwn(config, 'confirmDashboardTest') &&
+    Object.keys(config).length === inputs.length + 1 + (Object.hasOwn(config, 'confirmDashboardTest') &&
       config.confirmDashboardTest === true ? 1 : 0) && inputs.every(k => Object.hasOwn(config, k)) &&
-    config.allowOneTestReply === true && Number.isInteger(config.webhookPort) &&
+    Object.hasOwn(config, consent) && config[consent] === true && Number.isInteger(config.webhookPort) &&
     config.webhookPort >= 1024 && config.webhookPort <= 65535 &&
     typeof config.appId === 'string' && /^\d{5,30}$/.test(config.appId) &&
     typeof config.token === 'string' && /^[\x21-\x7e]{16,10000}$/.test(config.token) &&
@@ -50,6 +53,7 @@ function settings(db, config, studioId) {
     STUDIO_META_KEYS: JSON.stringify({ qa: randomBytes(32).toString('base64') }),
   });
   ensure(sandbox(env) && webhookReady(env));
+  if (pair) authorizePair(env);
   createMetaTestGuard(env);
   return env;
 }
@@ -84,7 +88,8 @@ function testSession(env, studio) {
 // Keep only a fresh nonce-bearing message, any opt-out, and matching statuses.
 // Never persist the sender's profile or other testers' conversations.
 function scopedInbox(inbox, env, prompt) {
-  let closed = false, attempted = false;
+  const pair = pairFor(env);
+  let closed = false, attempted = 0;
   const target = env.STUDIO_META_TEST_RECIPIENT;
   const guard = createMetaTestGuard(env);
   return {
@@ -113,11 +118,13 @@ function scopedInbox(inbox, env, prompt) {
     },
     async send(binding, thread, input, send) {
       guard.assets(binding);
-      ensure(!closed && !attempted && input.text === reply && binding.mode === 'test');
-      // The API request gets exactly one opportunity, even if Graph times out.
+      ensure(!closed && binding.mode === 'test');
+      if (pair) pair.authorize(binding, input);
+      else ensure(!attempted && input.text === reply);
+      // Each permitted item gets one opportunity, including on timeout.
       return inbox.send(binding, thread, input, (body, check) => {
-        ensure(!closed && !attempted);
-        attempted = true;
+        ensure(!closed && attempted < (pair ? 2 : 1));
+        attempted++;
         guard.destination(body.to);
         return send(body, async () => {
           await check();
@@ -170,7 +177,7 @@ async function prepare({ registry, env: db, models }, config, transport, fixedId
     app.use((_req, res) => res.status(404).end());
     app.use((_err, _req, res, _next) => res.status(400).end());
   }
-  return { prompt, studio, management, webhook, user: session.user, jwt: session.token };
+  return { prompt, studio, management, webhook, user: session.user, jwt: session.token, paired: !!pairFor(env) };
 }
 
 async function listen(app, port, t) {
@@ -182,7 +189,7 @@ async function listen(app, port, t) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
-async function runInbox(session, recipient, request, { announce, signal, pollMs = 1500, replyInInbox }) {
+async function runInbox(session, recipient, request, { announce, signal, pollMs = 1500, replyInInbox, progress = () => {} }) {
   const { commercialClient, connectionStatus, commercialInbox, replyBody } =
     await import('../../frontend/src/utils/metaCommercial.js');
   // This origin is private to the test client. The adapter may only forward
@@ -219,6 +226,34 @@ async function runInbox(session, recipient, request, { announce, signal, pollMs 
     return row;
   });
   const path = '/threads/' + thread.id;
+  if (session.paired) {
+    await api(path + '/read', {}, signal);
+    const receipts = [];
+    let version = thread.version;
+    for (const draft of drafts()) {
+      const kind = draft.attachment ? 'image' : 'template';
+      const expected = draft.attachment ? '[' + draft.attachment.filename + ']' : sampleText;
+      signal.throwIfAborted();
+      progress(kind, 'submitting');
+      const submission = await api(path + '/send', { ...draft, requestId: hex(16), version }, signal);
+      ensure(!submission.duplicate && ['accepted', 'sent', 'delivered', 'read'].includes(submission.status));
+      progress(kind, 'accepted');
+      await waitFor(async () => {
+        const [row] = await read();
+        ensure(row?.id === thread.id && row.unread === 0 && !row.blocked && !row.identityReview &&
+          row.messages.length === receipts.length + 2 && row.version === version + 1);
+        const item = row.messages.find(m => m.id === submission.id);
+        ensure(item?.direction === 'out' && item.origin === 'api' && item.kind === kind &&
+          item.text === expected && ['accepted', 'sent', 'delivered', 'read'].includes(item.status));
+        return ['delivered', 'read'].includes(item.status);
+      });
+      progress(kind, 'delivered');
+      receipts.push({ kind, id: submission.id });
+      version++;
+    }
+    ensure(receipts.length === 2 && receipts[0].id !== receipts[1].id);
+    return { threadId: thread.id, receipts };
+  }
   const body = replyBody(thread, { text: reply, version: thread.version }, status.canSend);
   ensure(body);
   signal.throwIfAborted();

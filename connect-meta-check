@@ -2,8 +2,8 @@
 # Dedicated test runner only. No environment credentials, app startup or deployment.
 set -eu
 cd "$(dirname "$0")"
-test "$#" = 2 && test "$1" = --one-test-reply || {
-  echo 'Usage: ./connect-meta-check --one-test-reply /absolute/path/to/trusted/mongod' >&2
+test "$#" = 2 && { test "$1" = --one-test-reply || test "$1" = --test-media-template; } || {
+  echo 'Usage: ./connect-meta-check (--one-test-reply | --test-media-template) /absolute/path/to/trusted/mongod' >&2
   exit 1
 }
 case "$2" in /*) ;; *) echo 'Supply a trusted absolute mongod path.' >&2; exit 1 ;; esac
@@ -16,4 +16,4 @@ SCRATCH="$(mktemp -d /tmp/sx-meta-direct.XXXXXXXX)"
 trap 'rm -rf -- "$SCRATCH"' EXIT
 env -i HOME="$SCRATCH" TMPDIR="$SCRATCH" PATH="$(dirname "$NODE"):/usr/bin:/bin" \
   NODE_ENV=test STUDIO_META_TEST_REPLICA=true STUDIO_AUDIT_MONGOD="$2" \
-  "$NODE" backend/scripts/metaDirectCheck.cjs --one-test-reply
+  "$NODE" backend/scripts/metaDirectCheck.cjs "$1"

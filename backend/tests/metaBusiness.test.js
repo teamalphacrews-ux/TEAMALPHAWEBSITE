@@ -167,6 +167,97 @@ test('raw bytes and exact asset routing protect the webhook, including revocatio
   assert.equal((await call('/inbox')).status, 409);
 });
 
+test('signed revocation survives an allowlist removal, a conflicting sender or paused integrations', async () => {
+  for (const scenario of ['disabled', 'conflict', 'paused']) {
+    const { env, stores, connect, post, changes, call } = fixture();
+    await connect();
+    if (scenario === 'disabled') env.STUDIO_META_WORKSPACES = b._id;
+    if (scenario === 'conflict') env.WHATSAPP_PHONE_NUMBER_ID = phoneNumberId;
+    if (scenario === 'paused') changes.paused = true;
+    const revoke = { field: 'account_update', value: { event: 'ACCOUNT_OFFBOARDED' } };
+    const stale = payload([revoke]);
+    stale.entry[0].time -= 10;
+    assert.equal((await post(stale)).status, 200);
+    assert.equal((await post(payload([revoke]), 'sha256=' + hex(32))).status, 401);
+    assert.equal(stores.platform.Binding[0].state, 'active');
+    assert.equal((await post(payload([revoke]))).status, 200);
+    assert.equal(stores.platform.Binding[0].state, 'attention');
+    env.STUDIO_META_WORKSPACES = a._id;
+    delete env.WHATSAPP_PHONE_NUMBER_ID;
+    changes.paused = false;
+    await post(payload([message()]));
+    assert.deepEqual(stores[a._id].Message, []);
+    assert.equal((await call('/inbox')).status, 409);
+  }
+});
+
+test('suspended, expired and unreadable grants retain only opt-out hashes and reject ordinary intake', async () => {
+  for (const scenario of ['suspended', 'expired', 'unreadable']) {
+    const { connect, changes, workspaces, stores, call, post, env } = fixture();
+    if (scenario === 'expired') changes.assetsResponse = url => {
+      if (url.pathname.endsWith('/debug_token')) return Response.json({ data: {
+        app_id: env.STUDIO_META_APP_ID, is_valid: true, expires_at: changes.now / 1000 + 2,
+        scopes: ['whatsapp_business_management', 'whatsapp_business_messaging'],
+      } });
+    };
+    await connect();
+    const keys = env.STUDIO_META_KEYS;
+    if (scenario === 'expired') changes.now += 2000;
+    if (scenario === 'suspended') workspaces[0].state = 'suspended';
+    if (scenario === 'unreadable') env.STUDIO_META_KEYS = JSON.stringify({ first: randomBytes(32).toString('base64') });
+    const optOut = message('STOP', 'wamid.optout');
+    optOut.value.contacts = [{ wa_id: '12025550100', profile: { name: 'Hidden client' } }];
+    assert.equal((await post(payload([message('Do not retain'), optOut]))).status, 200);
+    const tenant = stores[a._id];
+    assert.deepEqual(tenant.Thread, []);
+    assert.deepEqual(tenant.Message, []);
+    assert.equal(tenant.Suppression.length, 1);
+    assert.doesNotMatch(JSON.stringify(tenant.Suppression), /12025550100|STOP|Hidden client|wamid/);
+    assert.deepEqual(stores[b._id].Suppression, []);
+    if (scenario === 'expired') {
+      assert.equal(stores.platform.Binding[0].state, 'attention');
+      assert.equal((await call('/connection/disconnect', {})).status, 200);
+      await connect();
+    }
+    workspaces[0].state = 'active';
+    env.STUDIO_META_KEYS = keys;
+    const next = message('Later inquiry', 'wamid.later');
+    next.value.messages[0].timestamp = String(changes.now / 1000);
+    const batch = payload([next]);
+    batch.entry[0].time = changes.now / 1000;
+    assert.equal((await post(batch)).status, 200);
+    assert.equal(tenant.Message.length, 1);
+    assert.equal(tenant.Thread[0].blocked, true);
+  }
+});
+
+test('stale activation cannot receive content or complete after a delayed provider response', async () => {
+  for (const incoming of [true, false]) {
+    const { changes, begin, call, stores, calls, post } = fixture();
+    const { state } = await begin(0, { ...start, history: true });
+    changes.onCall = async path => {
+      if (path !== 'subscribed_apps') return;
+      changes.now += 180000;
+      if (incoming) await post(payload([message()]));
+    };
+    assert.equal((await call(finishPath, finish(state))).status, 409);
+    assert.equal(stores.platform.Binding[0].state, 'attention');
+    assert.deepEqual(stores[a._id].Message, []);
+    assert.ok(!calls.includes('smb_app_data'));
+  }
+});
+
+test('revocation in a mixed callback stops content before storage while preserving a signed STOP', async () => {
+  const { connect, post, stores } = fixture();
+  await connect();
+  const revoke = { field: 'account_update', value: { event: 'ACCOUNT_DELETED' } };
+  assert.equal((await post(payload([message('Ignore'), message('STOP', 'wamid.optout'), revoke]))).status, 200);
+  assert.equal(stores.platform.Binding[0].state, 'attention');
+  assert.equal(stores[a._id].Suppression.length, 1);
+  assert.deepEqual(stores[a._id].Message, []);
+  assert.deepEqual(stores[a._id].Thread, []);
+});
+
 test('shared inbox can mark read and reply once, with send switch and STOP enforced on the server', async () => {
   const { call, connect, calls, post, env } = fixture();
   await connect();

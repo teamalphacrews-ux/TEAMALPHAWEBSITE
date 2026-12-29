@@ -70,8 +70,8 @@ jobs:
           env -i PATH="$PATH" HOME="$scratch" TMPDIR="$scratch" \
             NODE_ENV=test STUDIO_META_TEST_REPLICA=true STUDIO_AUDIT_MONGOD="$RUNNER_TEMP/mongod" \
             NODE_PATH="$RUNNER_TEMP/browser/node_modules" STUDIO_CONTRACT_CHROMIUM="$(command -v google-chrome)" \
-            node --test --test-concurrency=1 --test-reporter=tap backend/integration/whatsappTestBrowser.cjs backend/integration/whatsappSignupBrowser.cjs | tee "$scratch/browser.tap"
-          grep -qx '# pass 3' "$scratch/browser.tap"
+            node --test --test-concurrency=1 --test-reporter=tap backend/integration/whatsappTestBrowser.cjs backend/integration/whatsappSignupBrowser.cjs backend/integration/whatsappDualStudio.cjs | tee "$scratch/browser.tap"
+          grep -qx '# pass 4' "$scratch/browser.tap"
           grep -qx '# skipped 0' "$scratch/browser.tap"
       - name: Check the isolated callback image without network access or secrets
         shell: bash
@@ -84,5 +84,5 @@ jobs:
             -e NODE_ENV=test -e STUDIO_META_TEST_REPLICA=true -e STUDIO_AUDIT_MONGOD=/usr/bin/mongod \
             --mount "type=bind,src=$PWD/ops/whatsapp-qa/host.test.cjs,dst=/app/ops/whatsapp-qa/host.test.cjs,readonly" \
             "$image" --test --test-reporter=tap ops/whatsapp-qa/host.test.cjs | tee "$RUNNER_TEMP/host.tap"
-          grep -qx '# pass 6' "$RUNNER_TEMP/host.tap"
+          grep -qx '# pass 7' "$RUNNER_TEMP/host.tap"
           grep -qx '# skipped 0' "$RUNNER_TEMP/host.tap"

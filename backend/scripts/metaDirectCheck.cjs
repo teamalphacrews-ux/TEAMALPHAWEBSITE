@@ -29,13 +29,16 @@ async function run() {
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   try {
-    if (!optedIn || process.argv.length !== 3 || process.argv[2] !== '--one-test-reply' || process.stdin.isTTY) throw new Error();
+    const pair = process.argv[2] === '--test-media-template';
+    if (!optedIn || process.argv.length !== 3 || (!pair && process.argv[2] !== '--one-test-reply') ||
+        process.stdin.isTTY) throw new Error();
     const replica = await isolatedRegistry(t);
     const { prepare, listen, runInbox } = require('../tests/metaRoundTrip');
     stage = 'private test configuration';
     const { replyInInbox } = require('../../frontend/.vite/connect/metaLiveInbox.cjs');
     if (typeof replyInInbox !== 'function') throw new Error();
     const config = await readInput(signal);
+    if ((config.allowTestMediaAndTemplate === true) !== pair) throw new Error();
     signal.throwIfAborted();
     stage = 'test sender verification';
     const session = await prepare(replica, config);
@@ -49,7 +52,7 @@ async function run() {
       signal.throwIfAborted();
       if (path.endsWith('/send')) stage = 'single submission or delivery receipt';
       return fetch(privateOrigin + path, { ...init, redirect: 'error', signal: AbortSignal.any([signal, init.signal]) });
-    }, { signal, replyInInbox, announce(prompt) {
+    }, { signal, replyInInbox, progress(kind, state) { console.log('QA ' + kind + ' ' + state); }, announce(prompt) {
       stage = 'signed test inbound';
       console.log('From the approved recipient, send the following exact test phrase to the test sender.');
       console.log(prompt);
@@ -60,6 +63,12 @@ async function run() {
     const tenant = replica.mongoose.connection.getClient().db(session.studio.databaseName);
     const collection = tenant.collection(Message.collection.name);
     const filter = { threadId: result.threadId };
+    if (pair) {
+      await verifyPair(collection, replica.mongoose.connection.db.collection(Message.collection.name),
+        filter, session.prompt, result.receipts);
+      console.log('PASS — verified image and template in disposable MongoDB.');
+      return;
+    }
     if (await collection.countDocuments(filter) !== 2 ||
         await collection.countDocuments({ ...filter, direction: 'in', status: 'received', text: session.prompt }) !== 1 ||
         await collection.countDocuments({ ...filter, _id: result.messageId, direction: 'out',
@@ -83,5 +92,20 @@ async function run() {
     process.removeListener('SIGTERM', stop);
   }
 }
+
+async function verifyPair(collection, globalMessages, filter, prompt, receipts) {
+  if (receipts?.length !== 2 || receipts[0].kind !== 'image' || receipts[1].kind !== 'template' ||
+      receipts[0].id === receipts[1].id || await collection.countDocuments(filter) !== 3 ||
+      await collection.countDocuments({ ...filter, direction: 'in', status: 'received', text: prompt }) !== 1 ||
+      await globalMessages.countDocuments() !== 0) throw new Error();
+  for (const { id, kind } of receipts) {
+    if (await collection.countDocuments({ ...filter, _id: id, direction: 'out', origin: 'api', kind,
+      ...(kind === 'template' && { templateName: 'hello_world', templateLanguage: 'en_US',
+        consentAttestedAt: { $exists: true } }),
+      status: { $in: ['delivered', 'read'] } }) !== 1) throw new Error();
+  }
+}
+
+module.exports = { verifyPair };
 
 if (require.main === module) run().catch(() => { process.exitCode = 1; });
