@@ -12,7 +12,7 @@
 | Independent Tech Provider | The unpublished QA app has an Embedded Signup login configuration. The builder reports verification is required to onboard users. | Confirm the intended commercial app and portfolio, real OAuth origin and redirect settings. Keep the QA app private. |
 | Testing | The QA Testing page reports both WhatsApp messaging and management checks completed. The dashboard says tests are valid for 30 days. | Recheck validity on the intended app at submission. These test indicators do not confer advanced access. |
 | App settings | Meta marked the unpublished QA app’s settings complete. The primary app icon, Messaging category and public policy links were saved. | Recheck the product disclosures, support channel and deletion process before onboarding external studios. |
-| App Review | The dedicated submissions page shows **Not submitted** and the final control is disabled. Both WhatsApp descriptions and API tests have checkmarks. The owner approved all three allowed-use agreements and they are saved. | Complete the separate recordings, confirm data-handling answers and provide an isolated reviewer website and access instructions. Obtain the required decisions. |
+| App Review | The dedicated submissions page shows **Not submitted** and the final control is disabled. Both WhatsApp descriptions and API tests have checkmarks. The owner approved all three allowed-use agreements and they are saved. | Complete the separate recordings, finish the processor disclosure and provide an isolated reviewer website and access instructions. Obtain the required decisions. |
 | Real participants | The two developer apps expose the same test sender. WhatsApp Manager listed one test-labelled account with one connected test number. The other account was not labelled for testing and was left untouched. No separate sandbox claim was found in the available partner overview, tools or builder. | Obtain a second independent test business account and sender before a two-studio phone trial. A second application pointing to the same number is insufficient. |
 
 ### Review preparation
@@ -42,6 +42,37 @@ Meta marked the default `public_profile` declaration complete. StudioXOS account
 3. For messaging, record a new, authorised test conversation. Show the studio receiving the test enquiry, sending a permitted reply and the device receiving it. Redact unrelated conversations and credentials. Pause on any uncertain result and reconcile the message before attempting another send.
 4. For management, record creating a template in WhatsApp Manager on an authorised test account. Show the selection and validation of an approved Utility template in StudioXOS. The pilot does not create or submit templates. Keep each demonstration in its own recording, as described in [Meta’s Tech Provider guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/get-started-for-tech-providers).
 5. Keep legal attestations in the private Meta form. Confirm processors, locations, retention, access controls, incident contacts and the deletion process for any future production deployment separately. The public [privacy policy](https://studioxos.com/studio-os/privacy), [terms](https://studioxos.com/studio-os/terms) and [general deletion instructions](https://studioxos.com/studio-os/privacy#choices) were accessible without login. The [WhatsApp-specific draft](../frontend/src/saas/productPolicies.js) remains on this branch. Recheck it, the support mailbox and actual deletion handling before release.
+
+### App Review recording plan
+
+The owner’s controller and public-authority responses are saved in the private draft. The hosting provider entry is still open. Render acknowledged the request for processing and remote-access locations and applicable subprocessors. An acknowledgement cannot establish the country list. Check the reply against the actual deployment before completing the disclosure.
+
+**Messaging recording** · `whatsapp_business_messaging`
+
+1. Obtain fresh approval for one exchange on a dedicated test sender and an authorised test phone. Keep the original account, unrelated conversations and all credentials out of frame.
+2. In the isolated inbox, show the selected test conversation and its open reply window. Compose one recognisable reply, for example “StudioXOS QA confirms your test enquiry QA-104.” Show **Send reply** once. Show that exact reply arriving in the WhatsApp client. If the result is uncertain, check the receipt before any retry.
+3. The existing callback serves the webhook only. It cannot be used as a reviewer website. [Meta’s Tech Provider guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/get-started-for-tech-providers) also allows a recorded API Setup send to a verified test recipient. Use the alternative only with test authorisation and keep credentials out of the recording.
+
+**Management recording** · `whatsapp_business_management`
+
+Use WhatsApp Manager on an authorised test account that supports creating a template. Show the template creation flow, including its category, body, sample values and final submission confirmation. Obtain permission to create the test asset before submitting it. Keep this recording separate from the messaging demonstration.
+
+| Field | Proposed test value |
+| --- | --- |
+| Name | `studioxos_booking_confirmation` |
+| Category | Utility |
+| Language | English (US), `en_US` |
+| Components | One text body with positional variables. Omit header, footer and buttons. |
+| Body | Your photography booking {{1}} is confirmed for {{2}} at {{3}}. Reply here if you need to change the time. |
+| Example values in order | `QA-104`, `14 January 2027`, `10 am IST` |
+
+**Expected preview**
+
+> Your photography booking QA-104 is confirmed for 14 January 2027 at 10 am IST. Reply here if you need to change the time.
+
+This example is an unsubmitted draft. After Meta approves the exact language and body, open **Template** in the test inbox, select the approved entry and compare the preview. Stop before sending. Any later template send requires separate authorisation and actual opt-in evidence.
+
+The earlier `hello_world` delivery used a [restricted one-time runner](../backend/services/metaTestPair.js). Its header and footer exclude it from the [regular picker](../backend/services/metaAssets.js). The [inbox preview](../frontend/src/utils/metaCommercial.js) and server were checked offline using simulated approval. The preview matched the example, and the checks rejected an unapproved or changed template. Neither those checks nor the earlier delivery logs are review recordings.
 
 ## Engineering evidence
 
