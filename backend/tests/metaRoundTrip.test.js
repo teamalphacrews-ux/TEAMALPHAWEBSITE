@@ -52,6 +52,15 @@ test('a signed STOP during the last subscription check cancels the pending test 
   assert.equal(h.sent.length, 0);
 });
 
+test('unrelated text from the tester during final checks cancels the reply without being stored', async t => {
+  const db = database();
+  const h = await harness(t, db, a._id);
+  h.onSubscriptionRecheck(() => h.post({ messages: [h.inbound('cancel this test', h.config.recipient, 'wamid.extra')] }));
+  await assert.rejects(h.run(prompt => h.post({ messages: [h.inbound(prompt)] })));
+  assert.equal(h.sent.length, 0);
+  assert.doesNotMatch(JSON.stringify(db.stores), /cancel this test/);
+});
+
 test('an ambiguous reply outcome never triggers a second submission', async t => {
   const h = await harness(t, database(), a._id);
   await assert.rejects(h.run(prompt => h.post({ messages: [h.inbound(prompt)] }),
@@ -67,6 +76,20 @@ test('an accepted reply needs a status for the exact outbound message to pass', 
     setTimeout(() => controller.abort(), 80);
   }, controller.signal), { name: 'AbortError' });
   assert.equal(h.sent.length, 1);
+});
+
+test('only an explicit boolean opts the isolated runner into the pinned dashboard checks', () => {
+  const input = syntheticConfig();
+  const env = configuration();
+  assert.equal(settings(env, input, a._id).STUDIO_META_DASHBOARD_PROOF, undefined);
+  const pinned = settings(env, { ...input, confirmDashboardTest: true }, a._id);
+  assert.equal(pinned.STUDIO_META_DASHBOARD_PROOF, 'confirmed');
+  assert.equal(pinned.STUDIO_META_SIGNUP_ENABLED, 'false');
+  assert.equal(Object.isFrozen(pinned), true);
+  for (const extra of [{ confirmDashboardTest: false }, { confirmDashboardTest: 'true' },
+    { confirmDashboardTest: true, endpoint: 'https://invalid.test' }, { STUDIO_META_DASHBOARD_PROOF: 'confirmed' }]) {
+    assert.throws(() => settings(env, { ...input, ...extra }, a._id));
+  }
 });
 
 test('the provider runner rejects DB addresses, inherited flags, alternate URLs and missing consent', () => {

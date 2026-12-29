@@ -64,7 +64,13 @@ async function run() {
           status: { $in: ['delivered', 'read'] } }) !== 1 ||
         await replica.mongoose.connection.db.collection(Message.collection.name).countDocuments() !== 0) throw new Error();
     console.log('PASS — StudioXOS received one signed test message and verified delivery of one matching reply in disposable MongoDB.');
-  } catch {
+  } catch (error) {
+    // Map only known internal codes to labels. Never echo provider text or URLs.
+    if (stage === 'test sender verification' &&
+        ['META_REVOKED', 'META_OWNERSHIP', 'META_CONFIGURATION', 'META_RESTRICTED',
+          'META_INELIGIBLE', 'META_THROTTLED', 'META_UNAVAILABLE'].includes(error?.code)) {
+      console.error('QA sender check ' + error.code);
+    }
     console.error('INCOMPLETE — ' + stage + '. Check Meta for any accepted message before a new run. No automatic retry.');
     process.exitCode = 1;
   } finally {

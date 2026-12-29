@@ -34,6 +34,17 @@ test('host refuses old settings, alternate destinations and missing consent', ()
   assert.equal(settings(config).config, undefined);
 });
 
+test('dashboard confirmation requires the complete private input and preserves the fixed port', () => {
+  const { syntheticConfig } = require('../../backend/tests/metaRoundTripFixture');
+  const { webhookPort, ...input } = syntheticConfig();
+  const consent = { ...input, ...config, confirmDashboardTest: true };
+  assert.equal(settings(consent).config.confirmDashboardTest, true);
+  assert.equal(settings(consent).config.webhookPort, 19443);
+  for (const bad of [{ ...config, confirmDashboardTest: true }, { ...consent, allowOneTestReply: false },
+    { ...consent, confirmDashboardTest: 'true' }, { ...consent, confirmDashboardTest: false },
+    { ...consent, webhookPort }, { ...consent, recipient: undefined }]) assert.throws(() => settings(bad));
+});
+
 test('no management access, no restart replay and verification alone cannot start a send', async t => {
   const launch = () => assert.fail('Must not start a test');
   const idle = await serve(t, { launch });

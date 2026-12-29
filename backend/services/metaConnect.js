@@ -5,6 +5,10 @@ const { randomBytes, createHash, randomInt } = require('node:crypto');
 // Verified against the Graph versions and Embedded Signup v4 references on
 // 2026-12-29. Supply a transport explicitly. There is NO global fetch fallback.
 const GRAPH_VERSION = 'v25.0';
+const DASHBOARD_GRAPH_VERSION = 'v27.0';
+// Operator-confirmed dashboard test sender, owner, account and second listener.
+// This is a fixed QA exception. There is no configurable list of live senders.
+const DASHBOARD_DIGEST = '2b2ead8e444d03f64f283f2c68658732a4f5247827476e9f6ebf0c65b58b64ba';
 const SIGNUP_VERSION = 'v4';
 const REQUIRED = ['whatsapp_business_management', 'whatsapp_business_messaging'];
 const DIGITS = /^\d{5,30}$/;
@@ -72,10 +76,13 @@ function outbound({ to, type, text, template, replyTo, mediaId, filename, captio
 
 // Keep request construction shared by the adapter and local simulator. The
 // integration router never accepts a URL, credentials or transport from users.
-function createGraphAdapter({ transport, appId, appSecret, clock = Date.now } = {}) {
+function createGraphAdapter({ transport, appId, appSecret, clock = Date.now, dashboardEnv } = {}) {
   if (typeof transport !== 'function') throw error('TRANSPORT', 'A private transport is required.', 503);
+  if (dashboardEnv && (dashboardEnv.STUDIO_META_TEST_RUN !== 'true' ||
+      dashboardEnv.STUDIO_META_DASHBOARD_PROOF !== 'confirmed' || dashboardEnv.STUDIO_META_APP_ID !== appId)) throw invalid();
+  const version = dashboardEnv ? DASHBOARD_GRAPH_VERSION : GRAPH_VERSION;
   async function request(path, { token, query, body } = {}) {
-    const url = new URL('https://graph.facebook.com/' + GRAPH_VERSION + '/' + path);
+    const url = new URL('https://graph.facebook.com/' + version + '/' + path);
     if (query) url.search = new URLSearchParams(query).toString();
     const headers = {};
     if (token) headers.Authorization = 'Bearer ' + token;
@@ -107,9 +114,18 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now } = 
     return result;
   }
 
-  async function send(input, token) {
+  async function send(input, token, beforePost) {
     if (!id(input?.phoneNumberId) || !validToken(token)) throw invalid();
     const payload = outbound(input);
+    if (dashboardEnv) {
+      if (typeof beforePost !== 'function' || input.phoneNumberId !== dashboardEnv.STUDIO_META_TEST_PHONE_NUMBER_ID ||
+          payload.to !== dashboardEnv.STUDIO_META_TEST_RECIPIENT) throw invalid();
+      // Repeat the entire read-only inspection immediately before the test
+      // reply. Recheck the local reply policy after all network reads.
+      await verifyTestSender({ portfolioId: dashboardEnv.STUDIO_META_TEST_PORTFOLIO_ID,
+        businessAccountId: dashboardEnv.STUDIO_META_TEST_WABA_ID, phoneNumberId: input.phoneNumberId, token },
+      () => beforePost());
+    }
     const result = await request(input.phoneNumberId + '/messages', { token, body: payload });
     const accepted = result.messages?.[0]?.id;
     const target = result.contacts?.[0]?.input;
@@ -122,6 +138,7 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now } = 
   // The callback consumes the token in-process. Nothing here subscribes,
   // registers, synchronizes or sends until the caller reserves both assets.
   async function exchange({ mode, code, portfolioId, businessAccountId, phoneNumberId }, acceptGrant) {
+    if (dashboardEnv) throw invalid();
     if (!id(appId) || !clean(appSecret, 512) || /\s/.test(appSecret) || !clean(code, 2048) || /\s/.test(code) ||
       !id(businessAccountId) || (portfolioId != null && !id(portfolioId)) ||
       ((mode !== 'coexistence' || phoneNumberId != null) && !id(phoneNumberId)) ||
@@ -145,13 +162,23 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now } = 
 
   // A sandbox phone may still be shared with other apps. Never follow paging
   // links or change subscriptions. An override could route events elsewhere.
-  async function assertTestSubscription(businessAccountId, token) {
+  async function assertTestSubscription(businessAccountId, token, owner, displayPhone) {
     if (!id(appId) || !id(businessAccountId) || !validToken(token)) throw invalid();
     const result = await request(businessAccountId + '/subscribed_apps', { token });
-    const subscription = result.data?.[0];
-    if (!Array.isArray(result.data) || result.data.length !== 1 || Object.hasOwn(result, 'paging') ||
-        subscription?.whatsapp_business_api_data?.id !== appId ||
-        Object.hasOwn(subscription, 'override_callback_uri')) throw mismatch();
+    if (!Array.isArray(result.data) || result.data.length !== (dashboardEnv ? 2 : 1) ||
+        Object.hasOwn(result, 'paging') || result.data.some(row => !id(row?.whatsapp_business_api_data?.id) ||
+          Object.hasOwn(row, 'override_callback_uri') || Object.hasOwn(row.whatsapp_business_api_data, 'override_callback_uri'))) {
+      throw mismatch();
+    }
+    const apps = result.data.map(row => row.whatsapp_business_api_data);
+    if (apps.filter(app => app.id === appId).length !== 1) throw mismatch();
+    if (dashboardEnv) {
+      const other = apps.find(app => app.id !== appId);
+      const digits = displayPhone?.replace(/\D/g, '');
+      if (!id(owner) || !/^1555\d{7}$/.test(digits) || !clean(other?.name, 256)) throw mismatch();
+      const observed = [appId, owner, businessAccountId, digits, other.id, other.name].join('|');
+      if (createHash('sha256').update(observed).digest('hex') !== DASHBOARD_DIGEST) throw mismatch();
+    }
   }
 
   async function inspect({ mode, portfolioId, businessAccountId, phoneNumberId, token, lifetime, started }, acceptGrant) {
@@ -179,38 +206,50 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now } = 
     if (account.id !== businessAccountId || !id(owner) || (portfolioId != null && owner !== portfolioId)) throw mismatch();
     if (account.account_review_status !== 'APPROVED') throw error('RESTRICTED', 'Resolve the account review in WhatsApp Manager first.', 409);
     if (test && !['Test Messaging Account', 'Test WhatsApp Business Account'].includes(account.name)) throw mismatch();
+    if (dashboardEnv && (!test || account.name !== 'Test Messaging Account')) throw mismatch();
     const listNumbers = accountMode => request(businessAccountId + '/phone_numbers', { token,
-      query: { fields: 'id', limit: 100, ...(accountMode && {
+      query: { fields: dashboardEnv && !accountMode ? 'id,account_mode' : 'id', limit: 100, ...(accountMode && {
         filtering: JSON.stringify([{ field: 'account_mode', operator: 'EQUAL', value: accountMode }]),
       }) } });
-    const numbers = await listNumbers(test ? 'SANDBOX' : null);
+    let numbers = await listNumbers(test ? 'SANDBOX' : null);
+    if (dashboardEnv) {
+      if (!Array.isArray(numbers.data) || numbers.data.length || numbers.paging?.next || numbers.paging?.previous) throw mismatch();
+      numbers = await listNumbers('LIVE');
+      if (numbers.paging?.previous) throw mismatch();
+    }
+    const expectedMode = dashboardEnv ? 'LIVE' : 'SANDBOX';
     if (!Array.isArray(numbers.data) || (test && (numbers.data.length !== 1 || numbers.paging?.next ||
-        (numbers.data[0]?.account_mode !== undefined && numbers.data[0].account_mode !== 'SANDBOX')))) throw mismatch();
+        (numbers.data[0]?.account_mode !== undefined && numbers.data[0].account_mode !== expectedMode)))) throw mismatch();
     // A coexistence FINISH event can contain just the WABA. Never guess a
     // sender on a multi-number or paginated account, or follow paging URLs.
     if (phoneNumberId == null && numbers.data.length === 1 && !numbers.paging?.next) phoneNumberId = numbers.data[0]?.id;
     if (!id(phoneNumberId) || numbers.data.filter(row => row?.id === phoneNumberId).length !== 1) throw mismatch();
     // A cosmetic account name cannot prove isolation. Require opposite
     // results for both filters, including a rejection if Meta ignored them.
-    if (test) {
+    if (dashboardEnv) {
+      const all = await listNumbers(null);
+      if (!Array.isArray(all.data) || all.data.length !== 1 || all.data[0]?.id !== phoneNumberId ||
+          all.data[0].account_mode !== 'LIVE' || all.paging?.next || all.paging?.previous) throw mismatch();
+    } else if (test) {
       const live = await listNumbers('LIVE');
       if (!Array.isArray(live.data) || live.data.length || live.paging?.next) throw mismatch();
     }
     const phone = await request(phoneNumberId, { token, query: { fields: 'id,display_phone_number,is_on_biz_app,platform_type' } });
     if (phone.id !== phoneNumberId || !clean(phone.display_phone_number, 40) ||
       !/^\+?[\d ().-]+$/.test(phone.display_phone_number)) throw mismatch();
-    if ((test && phone.account_mode !== undefined && phone.account_mode !== 'SANDBOX') ||
+    if ((test && phone.account_mode !== undefined && phone.account_mode !== expectedMode) ||
         phone.is_on_biz_app !== (mode === 'coexistence') ||
         phone.platform_type !== (mode === 'new' ? 'NOT_APPLICABLE' : 'CLOUD_API')) {
       throw error('INELIGIBLE', 'This number is ineligible for the selected setup. Keep its current registration.', 409);
     }
-    if (test) await assertTestSubscription(businessAccountId, token);
+    if (test) await assertTestSubscription(businessAccountId, token, owner, phone.display_phone_number);
     if (expiresAt != null && expiresAt <= clock()) throw invalidAccess();
     return acceptGrant({ portfolioId: owner, businessAccountId, phoneNumberId, displayPhone: phone.display_phone_number },
       token, expiresAt, started);
   }
 
   async function activate({ businessAccountId, phoneNumberId, mode, history, registrationPin, started }, token, beforeEffect) {
+    if (dashboardEnv) throw invalid();
     if (!id(businessAccountId) || !id(phoneNumberId) || !validToken(token) || !Number.isSafeInteger(started) ||
       !['coexistence', 'new'].includes(mode) || typeof history !== 'boolean' ||
       (mode === 'new' && (history || !validPin(registrationPin)))) throw invalid();
@@ -304,4 +343,4 @@ function createSimulatedProvider() {
   };
 }
 
-module.exports = { createGraphAdapter, createSimulatedProvider, simulatedAssets, GRAPH_VERSION, SIGNUP_VERSION };
+module.exports = { createGraphAdapter, createSimulatedProvider, simulatedAssets, GRAPH_VERSION, DASHBOARD_GRAPH_VERSION, SIGNUP_VERSION };

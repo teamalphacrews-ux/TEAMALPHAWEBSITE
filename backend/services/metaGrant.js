@@ -43,7 +43,7 @@ function validateIdentity({ studioId, generation, mode }, test = false) {
 // No shared key with the calendar, other integrations or the signing secret.
 // A valid envelope cannot be reassigned to a different studio, sender, app
 // or connection generation, even when reconnecting the same phone number.
-function createVault(env, appId, test) {
+function createVault(env, appId, test, dashboard) {
   const { active, keys } = readKeys(env);
   function binding(keyId, identity) {
     validateIdentity(identity, test);
@@ -51,7 +51,8 @@ function createVault(env, appId, test) {
     if (![portfolioId, businessAccountId, phoneNumberId].every(value => matches(META_ID, value))) throw credentialError();
     return Buffer.from(JSON.stringify(['StudioXOS/WhatsApp', VERSION, keyId, appId, studioId,
       generation, mode, portfolioId, businessAccountId, phoneNumberId,
-      ...(test ? [env.STUDIO_META_SANDBOX_ID, env.STUDIO_META_TEST_RECIPIENT] : [])]));
+      ...(test ? [env.STUDIO_META_SANDBOX_ID, env.STUDIO_META_TEST_RECIPIENT] : []),
+      ...(dashboard ? ['confirmed-dashboard-v27'] : [])]));
   }
 
   function seal(identity, grant) {
@@ -115,13 +116,16 @@ function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
   const appSecret = env.STUDIO_META_APP_SECRET;
   if (!matches(META_ID, appId) || !matches(/^[\x21-\x7e]{1,512}$/, appSecret)) throw configError();
   const test = env.STUDIO_META_TEST_RUN === 'true';
-  const vault = createVault(env, appId, test);
+  const proof = env.STUDIO_META_DASHBOARD_PROOF;
+  const dashboard = test && proof === 'confirmed';
+  if (proof !== undefined && !dashboard) throw configError();
+  const vault = createVault(env, appId, test, dashboard);
   const direct = transport == null || transport === globalThis.fetch;
   const guard = direct || test ? createMetaTestGuard(env) : null;
   const wire = direct ? developmentTransport(env, guard) : transport;
   const marker = env.STUDIO_META_SANDBOX_ID, uri = env.MONGO_URI;
   function requireTestRun() {
-    if (!test || env.STUDIO_META_TEST_RUN !== 'true' || !sandbox(env) ||
+    if (!test || env.STUDIO_META_TEST_RUN !== 'true' || env.STUDIO_META_DASHBOARD_PROOF !== proof || !sandbox(env) ||
         env.STUDIO_META_GRAPH_ENABLED !== 'true' || env.STUDIO_META_APP_ID !== appId ||
         env.STUDIO_META_APP_SECRET !== appSecret || env.STUDIO_META_SANDBOX_ID !== marker ||
         env.MONGO_URI !== uri || [env.STUDIO_META_SIGNUP_ENABLED, env.STUDIO_META_HISTORY_ENABLED,
@@ -129,7 +133,7 @@ function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
   }
   // The same pins apply to offline fakes and direct Graph calls. A test
   // grant is sandbox-specific and cannot authorize any onboarding effects.
-  const graph = createGraphAdapter({ appId, appSecret, clock, transport: test ? (url, init) => {
+  const graph = createGraphAdapter({ appId, appSecret, clock, dashboardEnv: dashboard ? env : undefined, transport: test ? (url, init) => {
     requireTestRun();
     if (!direct) guard.request(url, init); // developmentTransport already checks direct calls
     return wire(url, init);
@@ -212,14 +216,20 @@ function createMetaGrant({ env = {}, transport, clock = Date.now } = {}) {
       if (input?.phoneNumberId != null && input.phoneNumberId !== phoneNumberId) throw inputError();
       guard?.destination(input?.to);
       if (test) {
-        // Never rely on the subscriber list observed when the grant was sealed.
-        // STOP, the reply window or the grant may change during the GET.
+        // STOP, the reply window or the grant may change during the GETs.
+        const beforePost = async () => {
+          if (recheck) await recheck();
+          requireTestRun();
+          if (env.STUDIO_META_SEND_ENABLED !== 'true') throw configError();
+          guard.assets(connection);
+          assertCurrent(grant);
+        };
+        if (dashboard) {
+          if (typeof recheck !== 'function') throw configError();
+          return graph.send({ ...input, phoneNumberId }, grant.token, beforePost);
+        }
         await graph.assertTestSubscription(connection.businessAccountId, grant.token);
-        if (recheck) await recheck();
-        requireTestRun();
-        if (env.STUDIO_META_SEND_ENABLED !== 'true') throw configError();
-        guard.assets(connection);
-        assertCurrent(grant);
+        await beforePost();
       }
       return graph.send({ ...input, phoneNumberId }, grant.token);
     },

@@ -26,7 +26,9 @@ function loadSettings(contents, now = Date.now()) {
   if (Object.keys(config).length === 1) return { expires, key: config.verifyToken };
   const keys = ['appId', 'appSecret', 'portfolioId', 'wabaId', 'phoneNumberId',
     'recipient', 'verifyToken', 'token', 'allowOneTestReply'];
-  if (Object.keys(config).length !== keys.length || !keys.every(k => Object.hasOwn(config, k)) ||
+  const proof = Object.hasOwn(config, 'confirmDashboardTest') && config.confirmDashboardTest === true;
+  if (Object.keys(config).length !== keys.length + (proof ? 1 : 0) ||
+      !keys.every(k => Object.hasOwn(config, k)) ||
       config.allowOneTestReply !== true || config.verifyToken === config.token ||
       config.verifyToken === config.appSecret) throw new Error('Invalid test settings');
   return { expires, key: config.verifyToken, config: { ...config, webhookPort: localPort } };
@@ -53,6 +55,9 @@ function startRunner(config, ready, done) {
     if (line.startsWith('PASS — StudioXOS received one signed test message')) passed = true;
   });
   createInterface({ input: runner.stderr }).on('line', line => {
+    if (/^QA sender check META_(REVOKED|OWNERSHIP|CONFIGURATION|RESTRICTED|INELIGIBLE|THROTTLED|UNAVAILABLE)$/.test(line)) {
+      console.log(line);
+    }
     if (/^INCOMPLETE — (preflight|private test configuration|test sender verification|test webhook and private inbox listeners|signed test inbound|single submission or delivery receipt|database readback)\./.test(line)) {
       console.log('QA stopped at ' + line.split('.')[0].slice(13));
     }

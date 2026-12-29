@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 const { createMetaGrant } = require('../services/metaGrant');
-const { GRAPH_VERSION } = require('../services/metaConnect');
+const { GRAPH_VERSION, createGraphAdapter } = require('../services/metaConnect');
 
 const appId = '8818877', portfolioId = '710001', businessAccountId = '720001', phoneNumberId = '730001';
 const displayPhone = '+1 202 555 0199', recipient = '12025550100';
@@ -15,7 +15,7 @@ const reply = { to: recipient, type: 'text', text: 'Offline test reply' };
 const blocked = { code: 'META_CONFIGURATION', ambiguous: false };
 const subscription = { whatsapp_business_api_data: { id: appId, name: 'StudioXOS QA' } };
 
-function fixture() {
+function fixture(dashboard = false) {
   let now = 1800000000000;
   const env = {
     NODE_ENV: 'development', SAAS_ENABLED: 'true', STUDIO_META_ENABLED: 'true',
@@ -28,6 +28,7 @@ function fixture() {
     STUDIO_META_TEST_PHONE_NUMBER_ID: phoneNumberId, STUDIO_META_TEST_RECIPIENT: recipient,
     STUDIO_META_SEND_ENABLED: 'true', STUDIO_META_SIGNUP_ENABLED: 'false',
     STUDIO_META_HISTORY_ENABLED: 'false', STUDIO_META_COEXISTENCE_ENABLED: 'false',
+    ...(dashboard && { STUDIO_META_DASHBOARD_PROOF: 'confirmed' }),
   };
   const grant = { is_valid: true, app_id: appId, expires_at: now / 1000 + 120, scopes,
     granular_scopes: scopes.map(scope => ({ scope, target_ids: [businessAccountId] })) };
@@ -42,11 +43,18 @@ function fixture() {
     messages: { messaging_product: 'whatsapp', contacts: [{ input: recipient }], messages: [{ id: 'wamid.offline' }] },
   };
   const calls = [];
+  if (dashboard) {
+    responses.SANDBOX = { data: [] };
+    responses.LIVE = { data: [{ id: phoneNumberId }] };
+    responses.ALL = { data: [{ id: phoneNumberId, account_mode: 'LIVE' }], paging: { cursors: { after: 'fixture' } } };
+    responses[phoneNumberId].display_phone_number = '+1 555-010-0000';
+    responses.subscribed_apps.data.push({ whatsapp_business_api_data: { id: '999999', name: 'Fictional listener' } });
+  }
   const transport = async (href, init) => {
     const url = new URL(href);
     const path = url.pathname.split('/').at(-1);
     calls.push({ url, path, ...init });
-    const key = path === 'phone_numbers' ? JSON.parse(url.searchParams.get('filtering'))[0].value : path;
+    const key = path === 'phone_numbers' ? JSON.parse(url.searchParams.get('filtering'))?.[0].value ?? 'ALL' : path;
     const value = responses[key];
     if (typeof value === 'function') return value();
     return Response.json(value);
@@ -55,8 +63,57 @@ function fixture() {
   const provider = create();
   const verify = () => provider.verifyTestSender(input);
   const connection = async () => ({ ...identity, ...await verify() });
-  return { env, calls, grant, responses, create, provider, verify, connection, tick: ms => { now += ms; } };
+  return { env, calls, grant, responses, create, provider, verify, connection, transport, tick: ms => { now += ms; } };
 }
+
+test('a synthetic dashboard lookalike cannot match the fixed proof during grant creation or before POST', async () => {
+  const { env, verify, calls, transport } = fixture(true);
+  await assert.rejects(verify(), { code: 'META_OWNERSHIP' });
+  const graph = createGraphAdapter({ appId, appSecret: env.STUDIO_META_APP_SECRET, dashboardEnv: env, transport });
+  await assert.rejects(graph.send({ ...reply, phoneNumberId }, input.token, assert.fail), { code: 'META_OWNERSHIP' });
+  const reads = ['debug_token', businessAccountId, 'phone_numbers', 'phone_numbers', 'phone_numbers',
+    phoneNumberId, 'subscribed_apps'];
+  assert.deepEqual(calls.map(call => call.path), [...reads, ...reads]);
+  assert.ok(calls.every(call => call.method === 'GET' && call.url.pathname.startsWith('/v27.0/')));
+  assert.equal(calls[4].url.searchParams.get('fields'), 'id,account_mode');
+  assert.equal(calls[4].url.searchParams.has('filtering'), false);
+});
+
+test('dashboard confirmation cannot relax the owner, exact phone, account mode or subscription checks', async () => {
+  for (const [key, change, expected] of [
+    [businessAccountId, { name: 'Test WhatsApp Business Account' }, 2],
+    [businessAccountId, { owner_business_info: { id: '999999' } }, 2],
+    ['SANDBOX', { data: [{ id: phoneNumberId }] }, 3],
+    ['LIVE', { data: [{ id: '999999' }] }, 4],
+    ['LIVE', { data: [{ id: phoneNumberId }, { id: '999999' }] }, 4],
+    ['ALL', { data: [{ id: phoneNumberId }] }, 5],
+    ['ALL', { data: [{ id: phoneNumberId, account_mode: 'SANDBOX' }] }, 5],
+    ['ALL', { paging: { next: 'https://example.invalid/more' } }, 5],
+    [phoneNumberId, { id: '999999' }, 6],
+    ['subscribed_apps', { data: [subscription] }, 7],
+    ['subscribed_apps', { data: [subscription, subscription] }, 7],
+    ['subscribed_apps', { data: [subscription, subscription, subscription] }, 7],
+    ['subscribed_apps', { paging: { next: 'https://example.invalid/more' } }, 7],
+  ]) {
+    const { verify, calls, responses } = fixture(true);
+    Object.assign(responses[key], change);
+    await assert.rejects(verify(), { code: 'META_OWNERSHIP' });
+    assert.equal(calls.length, expected);
+    assert.ok(calls.every(call => call.method === 'GET'));
+  }
+});
+
+test('dashboard proof cannot be enabled for signup or applied to an ordinary sealed sender', async () => {
+  const { connection, create, env, calls } = fixture();
+  const active = await connection();
+  const approved = { ...env, STUDIO_META_DASHBOARD_PROOF: 'confirmed' };
+  for (const extra of [{ STUDIO_META_TEST_RUN: 'false' }, { STUDIO_META_SIGNUP_ENABLED: 'true' },
+    { STUDIO_META_DASHBOARD_PROOF: true }, { STUDIO_META_DASHBOARD_PROOF: 'true' }]) {
+    assert.throws(() => create({ ...approved, ...extra }), blocked);
+  }
+  await assert.rejects(create(approved).send(active, reply, assert.fail), { code: 'META_CREDENTIALS' });
+  assert.equal(calls.length, 6);
+});
 
 test('developer test grant performs six read-only checks and never registers or subscribes the sender', async () => {
   const { provider, connection, calls, env } = fixture();

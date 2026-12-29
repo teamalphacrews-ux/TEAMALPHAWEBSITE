@@ -28,7 +28,8 @@ const inputs = ['appId', 'appSecret', 'portfolioId', 'wabaId', 'phoneNumberId', 
 
 function settings(db, config, studioId) {
   ensure(config && Object.getPrototypeOf(config) === Object.prototype &&
-    Object.keys(config).length === inputs.length && inputs.every(k => Object.hasOwn(config, k)) &&
+    Object.keys(config).length === inputs.length + (Object.hasOwn(config, 'confirmDashboardTest') &&
+      config.confirmDashboardTest === true ? 1 : 0) && inputs.every(k => Object.hasOwn(config, k)) &&
     config.allowOneTestReply === true && Number.isInteger(config.webhookPort) &&
     config.webhookPort >= 1024 && config.webhookPort <= 65535 &&
     typeof config.appId === 'string' && /^\d{5,30}$/.test(config.appId) &&
@@ -42,6 +43,7 @@ function settings(db, config, studioId) {
     STUDIO_META_TEST_PORTFOLIO_ID: config.portfolioId, STUDIO_META_TEST_WABA_ID: config.wabaId,
     STUDIO_META_TEST_PHONE_NUMBER_ID: config.phoneNumberId, STUDIO_META_TEST_RECIPIENT: config.recipient,
     STUDIO_META_VERIFY_TOKEN: config.verifyToken, STUDIO_META_TEST_RUN: 'true',
+    ...(Object.hasOwn(config, 'confirmDashboardTest') && { STUDIO_META_DASHBOARD_PROOF: 'confirmed' }),
     STUDIO_META_GRAPH_ENABLED: 'true', STUDIO_META_SEND_ENABLED: 'true',
     STUDIO_META_SIGNUP_ENABLED: 'false', STUDIO_META_HISTORY_ENABLED: 'false', STUDIO_META_COEXISTENCE_ENABLED: 'false',
     JWT_SECRET: hex(32), STUDIO_META_KEY_ID: 'qa',
@@ -82,7 +84,7 @@ function testSession(env, studio) {
 // Keep only a fresh nonce-bearing message, any opt-out, and matching statuses.
 // Never persist the sender's profile or other testers' conversations.
 function scopedInbox(inbox, env, prompt) {
-  let closed = false;
+  let closed = false, attempted = false;
   const target = env.STUDIO_META_TEST_RECIPIENT;
   const guard = createMetaTestGuard(env);
   return {
@@ -111,13 +113,16 @@ function scopedInbox(inbox, env, prompt) {
     },
     async send(binding, thread, input, send) {
       guard.assets(binding);
-      ensure(!closed && input.text === reply && binding.mode === 'test');
+      ensure(!closed && !attempted && input.text === reply && binding.mode === 'test');
       // The API request gets exactly one opportunity, even if Graph times out.
       return inbox.send(binding, thread, input, (body, check) => {
-        ensure(!closed);
-        closed = true;
+        ensure(!closed && !attempted);
+        attempted = true;
         guard.destination(body.to);
-        return send(body, check);
+        return send(body, async () => {
+          await check();
+          ensure(!closed);
+        });
       });
     },
   };

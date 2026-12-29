@@ -98,6 +98,27 @@ test('a subscription inspection is a read-only request for the pinned test accou
   assert.throws(() => guard.request(url, get), rejected);
 });
 
+test('only a confirmed dashboard test can use v27 and its sole test reply', () => {
+  const env = { ...settings(), STUDIO_META_TEST_RUN: 'true', STUDIO_META_DASHBOARD_PROOF: 'confirmed',
+    STUDIO_META_SIGNUP_ENABLED: 'false', STUDIO_META_HISTORY_ENABLED: 'false', STUDIO_META_COEXISTENCE_ENABLED: 'false' };
+  const guard = createMetaTestGuard(env);
+  const v27 = 'https://graph.facebook.com/v27.0/';
+  const path = ids.phoneNumberId + '/messages';
+  const body = { ...message, text: { preview_url: false,
+    body: 'StudioXOS test reply. Your WhatsApp message reached the test inbox.' } };
+  guard.request(v27 + path, post(body));
+  assert.throws(() => guard.request(base + path, post(body)), rejected);
+  assert.throws(() => createMetaTestGuard(settings()).request(v27 + path, post(body)), rejected);
+  assert.throws(() => guard.request(v27 + 'oauth/access_token', get), rejected);
+  assert.throws(() => guard.request(v27 + ids.businessAccountId + '/subscribed_apps', post()), rejected);
+  for (const fields of [{ text: { preview_url: false, body: 'Another message' } }, { type: 'template' },
+    { to: '12025550101' }, { context: {} }]) {
+    assert.throws(() => guard.request(v27 + path, post({ ...body, ...fields })), rejected);
+  }
+  delete env.STUDIO_META_DASHBOARD_PROOF;
+  assert.throws(() => guard.request(v27 + path, post(body)), rejected);
+});
+
 test('only the operator-approved test recipient survives both input and serialized wire validation', () => {
   const env = settings();
   const guard = createMetaTestGuard(env);
