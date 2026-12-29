@@ -95,6 +95,14 @@ Before enabling a public beta or taking subscription payments, complete and veri
 
 Do not turn the feature flags on as a substitute for these checks. Local unit tests and a successful frontend build do not establish production tenant isolation or successful real payment collection. The current local preview cannot demonstrate those outcomes without a connected test database and provider test configuration.
 
+## Contact, project, task and enquiry saves
+
+The commercial API writes retry receipts to the studio's existing `studiooperationleases` collection, in the same transaction as the business record. Rows with the `create:` prefix have no expiry date. Keep them when cleaning up expired leases. Old `manualcreationreceipts` remain readable. The personal installation retains its original storage.
+
+Deploy all API instances together and drain the previous version before retrying outstanding submissions. Older releases cannot see new receipts. If a rollback is necessary, keep the dual reader or pause manual creates and reconcile outstanding saves before accepting retries. Never delete receipts to free capacity.
+
+When a user reports an unexpected save error, match the short reference on the form to `Manual save failed` in the API logs. The log contains the model and numeric database code. Check provider limits directly before concluding that a specific code indicates a capacity issue. This fix avoids one extra collection per studio. New studios and other modules still need capacity to create their own collections.
+
 ## Implementation references
 
 - Backend: `backend/saas/` contains context/model dispatch, global registry, access policy, provisioning, invitations, plans, billing, smart-token routing, workers and realtime support.

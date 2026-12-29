@@ -68,6 +68,8 @@ async function fixture(t, setup) {
   app.use('/api/invoices', require('../routes/invoiceRoutes'));
   app.use('/api/finance', require('../routes/financeRoutes'));
   app.use('/api/notifications', require('../routes/notificationRoutes'));
+  app.use('/api/tasks', require('../routes/taskRoutes'));
+  app.use('/api/leads', require('../routes/leadroutes'));
   app.use('/api', require('../routes/contactRoutes'));
   app.use('/api', (req, res) => res.status(404).json({ msg: 'Unsupported local API' }));
   app.use(express.static(dist));

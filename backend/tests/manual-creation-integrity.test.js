@@ -114,7 +114,19 @@ test('manual create retries reuse committed records, reject conflicts and preser
       assert.notEqual(String(created.record._id), contactId);
       assert.equal((await attempt()).replayed, true);
       assert.equal(Receipt.db.name, databaseName);
+      const operations = Receipt.db.models.WorkspaceCreationReceipt;
+      assert.equal(operations.db.name, databaseName);
+      const saved = await operations.find({ _id: /^create:/ }).lean();
+      assert.equal(saved.length, 1);
+      assert.equal(await Receipt.countDocuments(), 0);
+      // Simulate a receipt committed by the older release in this tenant.
+      await Receipt.create({ ...saved[0], _id: saved[0]._id.slice('create:'.length) });
+      await operations.deleteOne({ _id: saved[0]._id });
+      const legacy = await attempt();
+      assert.equal(legacy.replayed, true);
+      assert.equal(String(legacy.record._id), String(created.record._id));
       assert.equal(await Receipt.countDocuments(), 1);
+      assert.equal(await Contact.countDocuments(), 1);
       const { recordUsage } = await Workspace.findById(tenantId).select('+recordUsage').lean();
       assert.equal(Object.values(recordUsage).reduce((total, period) => total + period.clients, 0), 1);
     });
