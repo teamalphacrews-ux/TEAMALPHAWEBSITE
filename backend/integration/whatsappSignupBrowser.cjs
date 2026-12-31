@@ -170,7 +170,9 @@ async function exerciseSignup(t, expired) {
       assert.doesNotMatch(await dialog.innerText(), /test account|New Cloud API number|Request contacts/);
     } else await page.getByRole('combobox', { name: /Phone number/ }).selectOption('coexistence');
     assert.equal(await button('Prepare signup').isDisabled(), true);
-    await page.getByRole('checkbox', { name: /I understand the changes/ }).check();
+    await page.getByRole('checkbox', { name: subscriber
+      ? 'I understand these changes and can authorise messaging and account management for this studio.'
+      : 'I understand the changes and can approve them for this test account.', exact: true }).check();
     await button('Prepare signup').click();
     const popupOpened = page.waitForEvent('popup');
     await button('Continue with Meta').click();
