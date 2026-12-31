@@ -1,12 +1,35 @@
 import { messageDraft, replyState } from './metaInbox.js';
 
-export function metaAccess(user, env = import.meta.env, protocol = globalThis.location?.protocol) {
-  if (env?.DEV !== true || env.VITE_STUDIO_META_CONNECT !== 'true' || env.VITE_STUDIO_DEPLOYMENT !== 'commercial' ||
+// A public build flag selects the UI only. The authenticated API determines
+// which studio is eligible, checks the owner and verifies all assets with Meta.
+export function subscriberBuild(env = import.meta.env, origin = globalThis.location?.origin) {
+  if (env?.VITE_STUDIO_META_ROLLOUT !== 'subscribers' || env.PROD !== true || env.DEV !== false ||
+      env.VITE_STUDIO_META_CONNECT !== 'true' || env.VITE_STUDIO_DEPLOYMENT !== 'commercial' ||
+      env.VITE_META_CONNECT_SIMULATION === 'true' || !origin || env.VITE_SITE_ORIGIN !== origin) return false;
+  try {
+    return [origin, env.VITE_API_URL || origin].every(value => {
+      const url = new URL(value);
+      return url.protocol === 'https:' && url.origin === value;
+    });
+  } catch { return false; }
+}
+
+export function metaAccess(user, env = import.meta.env, protocol = globalThis.location?.protocol, origin = globalThis.location?.origin) {
+  if ((env?.DEV !== true && !subscriberBuild(env, origin)) ||
+      (env.DEV === true && env.VITE_STUDIO_META_ROLLOUT) ||
+      env.VITE_STUDIO_META_CONNECT !== 'true' || env.VITE_STUDIO_DEPLOYMENT !== 'commercial' ||
       env.VITE_META_CONNECT_SIMULATION === 'true' || protocol !== 'https:' ||
       user?.role !== 'admin' || user.isPreview || user.frozen || !(user._id || user.id) ||
       !(user.workspace?.id || user.workspace?._id)) return null;
   const role = user.workspaceRole || user.workspace.role;
   return ['owner', 'admin'].includes(role) ? role : null;
+}
+
+export function metaUnavailable(user) {
+  if (user?.isPreview) return 'Preview workspaces cannot link a WhatsApp account.';
+  if (user?.frozen) return 'This workspace is read-only. A studio owner with write access can manage connections.';
+  if ((user?.workspaceRole || user?.workspace?.role) !== 'owner') return 'Only your studio owner can set up the direct inbox.';
+  return 'Direct signup is off on this site. You can still open WhatsApp Web for manual chats.';
 }
 
 const connectionRoute = /^\/connection\/(begin|finish|cancel|disconnect)$/;
@@ -18,7 +41,7 @@ const cursorFormat = /^\d{1,16}_[a-f0-9]{64}$/;
 class StudioResponseError extends Error {}
 export const metaNotice = (error, fallback) => error instanceof StudioResponseError ? error.message : fallback;
 
-export function commercialClient({ base, role, token }, browser = globalThis.window) {
+export function commercialClient({ base, role, token, subscriber = false, studioId }, browser = globalThis.window) {
   return async (path, body, signal) => {
     const allowed = body === undefined
       ? path === '/connection' || path === '/templates' || downloadRoute.test(path) ||
@@ -34,11 +57,21 @@ export function commercialClient({ base, role, token }, browser = globalThis.win
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (path === '/connection' && response.status === 404)
+      throw new StudioResponseError('The direct inbox is unavailable for this studio. Ask StudioXOS support to check access.');
     const result = await response.json();
     if (signal?.aborted || browser.localStorage.getItem('token') !== token || !result || result.simulation === true)
       throw new Error('The studio session changed. Refresh to continue.');
     if (!response.ok) throw new StudioResponseError(typeof result.message === 'string' && result.message.length <= 200
       ? result.message : 'WhatsApp is unavailable.');
+    if (path === '/connection' || connectionRoute.test(path)) {
+      if ((result.subscriberMode === true) !== subscriber ||
+          (subscriber && (!studioId || result.studioId !== studioId ||
+            (path === '/connection/begin' && (result.appId !== '1811603889901647' ||
+              result.version !== 'v5' || result.mode !== 'coexistence'))))) {
+        throw new StudioResponseError('The WhatsApp setup does not match this studio. Refresh before continuing.');
+      }
+    }
     return result;
   };
 }

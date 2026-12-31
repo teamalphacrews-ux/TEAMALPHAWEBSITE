@@ -13,7 +13,7 @@ import './settingsConnections.css';
 const assistantsPath = '/admin/integrations#assistants';
 const communication = [
   { to: '/admin/email', title: 'Gmail & Email', copy: 'Connect Gmail or open your studio mailbox.', brand: 'gmail' },
-  { to: '/admin/whatsapp', title: 'WhatsApp Business', copy: IS_COMMERCIAL_DEPLOYMENT ? 'Manage automated client messages, reminders and WhatsApp Web.' : 'Open your WhatsApp setup and client sharing tools.', brand: 'whatsapp-business' },
+  { to: '/admin/whatsapp', title: 'WhatsApp Business', copy: IS_COMMERCIAL_DEPLOYMENT ? 'Check direct inbox access, manage reminders or open WhatsApp Web.' : 'Open your WhatsApp setup and client sharing tools.', brand: 'whatsapp-business' },
   { to: '/admin/calendar', title: 'Google Calendar', copy: 'Manage your connection and sync studio events.', brand: 'google-calendar', feature: 'googleCalendar' },
 ];
 const studioServices = [

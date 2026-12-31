@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, RefreshCw, Search } from 'lucide-react';
-import { commercialClient, commercialInbox, connectionStatus, metaNotice } from '../../../utils/metaCommercial';
+import { commercialClient, commercialInbox, connectionStatus, metaNotice, subscriberBuild } from '../../../utils/metaCommercial';
 import { filterThreads, replyState } from '../../../utils/metaInbox';
 import { whatsappMessageStatus, whatsappRequestId } from '../../../utils/whatsappData';
 import MetaConnection from './MetaConnection';
@@ -10,7 +10,9 @@ const name = row => row.name || row.phone || row.participant;
 const stamp = at => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export default function MetaCommercial({ user, token, role, base, initialSetup }) {
-  const api = useMemo(() => commercialClient({ base, role, token }), [base, role, token]);
+  const studioId = user.workspace?.id || user.workspace?._id;
+  const api = useMemo(() => commercialClient({ base, role, token, studioId, subscriber: subscriberBuild() }),
+    [base, role, token, studioId]);
   const [verified, setVerified] = useState(null);
   const connection = verified?.api === api ? verified.connection : null;
   function update(value) { setVerified({ api, connection: value }); }
@@ -33,11 +35,13 @@ export default function MetaCommercial({ user, token, role, base, initialSetup }
     {error && <button className="studio-button" onClick={refresh}>Try again</button>}
   </section>;
   return <>
-    <MetaConnection api={api} connection={connection} owner={role === 'owner'} initialSetup={!revision && initialSetup}
+    <MetaConnection api={api} connection={connection} studioName={user.workspace?.name} owner={role === 'owner'} initialSetup={!revision && initialSetup}
       update={update} refresh={refresh} />
-    {connection.connected && <Inbox key={JSON.stringify([user.workspace?.id || user.workspace?._id,
+    {connection.connected && (connection.subscriberMode && connection.canReadInbox !== true ?
+      <p role="status">Renew your studio subscription to access WhatsApp conversations.</p> :
+      <Inbox key={JSON.stringify([user.workspace?.id || user.workspace?._id,
       user._id || user.id, role, connection.connectedAt, connection.displayPhone])}
-      api={api} user={user} connection={connection} />}
+      api={api} user={user} connection={connection} />)}
   </>;
 }
 

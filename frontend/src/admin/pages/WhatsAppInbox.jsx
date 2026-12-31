@@ -15,12 +15,14 @@ import WhatsAppAutomation from '../components/studio/WhatsAppAutomation';
 import WhatsAppWebHandoff from '../components/integrations/WhatsAppWebHandoff';
 import WabbWorkspace from './WabbWorkspace';
 import { localMetaInbox } from '../../utils/metaInbox';
-import { metaAccess } from '../../utils/metaCommercial';
+import { metaAccess, metaUnavailable } from '../../utils/metaCommercial';
 import './whatsappInbox.css';
 
 const MetaInbox = import.meta.env.DEV && import.meta.env.VITE_META_CONNECT_SIMULATION === 'true'
   ? lazy(() => import('./MetaInbox')) : null;
-const MetaCommercial = import.meta.env.DEV && import.meta.env.VITE_STUDIO_META_CONNECT === 'true' && import.meta.env.VITE_META_CONNECT_SIMULATION !== 'true'
+const MetaCommercial = (import.meta.env.DEV || (import.meta.env.PROD && import.meta.env.VITE_STUDIO_META_ROLLOUT === 'subscribers')) &&
+  import.meta.env.VITE_STUDIO_DEPLOYMENT === 'commercial' &&
+  import.meta.env.VITE_STUDIO_META_CONNECT === 'true' && import.meta.env.VITE_META_CONNECT_SIMULATION !== 'true'
   ? lazy(() => import('../components/integrations/MetaCommercial')) : null;
 
 const base = '/api/integrations/whatsapp';
@@ -45,9 +47,16 @@ export default function WhatsAppInbox() {
     <WorkspaceHeader title="WhatsApp" description="Manage client updates and open your chats.">
       <Link className="studio-button" to="/admin/integrations"><ArrowLeft size={15} aria-hidden="true" />Integrations</Link>
     </WorkspaceHeader>
-    {MetaCommercial && access && token && !loading && !sessionError && <MetaCommercial
+    {MetaCommercial && access && token && !loading && !sessionError ? <MetaCommercial
       key={JSON.stringify([user.workspace.id || user.workspace._id, user._id || user.id, access])}
-      user={user} token={token} role={access} base={API} initialSetup={window.location.hash === '#connection'} />}
+      user={user} token={token} role={access} base={API} initialSetup={window.location.hash === '#connection'} /> :
+      <section id="connection" className="studio-card wa-web-entry" aria-label="WhatsApp Business">
+        <div><h2>WhatsApp Business</h2>
+          <p role="status">{loading ? 'Checking your studio access…' : sessionError || !token
+            ? 'Sign in again to check your studio access.' : metaUnavailable(user)}</p>
+          <p>Linking a device to WhatsApp Web keeps conversations outside the StudioXOS inbox.</p>
+        </div>
+      </section>}
     {(user?.workspaceRole || user?.workspace?.role) === 'owner' && !user?.isPreview && <WhatsAppAutomation />}
     <WhatsAppWebHandoff webOnly />
   </div>;

@@ -3,11 +3,12 @@
 const express = require('express');
 const { timingSafeEqual, createHmac } = require('node:crypto');
 const { currentWorkspace, runInWorkspace } = require('../saas/tenantContext');
+const { connectionMode } = require('../saas/metaRegistry');
 const { readToken, resolveSession, canDisconnectExpiredWhatsApp } = require('../saas/access');
 const { accessStatus } = require('../saas/plans');
 const { hasModule } = require('../utils/moduleAccess');
 const { requiresTestPins, createMetaTestGuard } = require('../services/metaTestGuard');
-const { createOnboarding, allowed, conflict, sender, webhookReady, id, exact, digest, fail } =
+const { createOnboarding, allowed, conflict, sender, subscriberBinding, webhookReady, id, exact, digest, fail } =
   require('../services/metaOnboarding');
 
 const errors = {
@@ -51,10 +52,11 @@ function identify(session, user, token, sessionId) {
     String(session.workspace.ownerAccountId) === String(session.account._id);
   if (membership.role === 'owner' && !owner) fail('META_ACCESS');
   const plan = accessStatus(session.workspace);
-  const write = !session.account.frozen && ['trialing', 'active'].includes(plan);
+  const canReadInbox = ['trialing', 'active'].includes(plan);
+  const write = !session.account.frozen && canReadInbox;
   return {
     id: user.id, studioId, owner, name: session.account.firstName, studioName: workspace.name,
-    write, canDisconnect: owner && (write || (plan === 'read_only' && canDisconnectExpiredWhatsApp(session))),
+    write, canReadInbox, canDisconnect: owner && (write || (plan === 'read_only' && canDisconnectExpiredWhatsApp(session))),
     sessionHash: digest(JSON.stringify([studioId, String(session.account._id), user.id, sessionId, token])),
   };
 }
@@ -89,10 +91,13 @@ function managementRouter({ env, auth, registry, inbox, onboarding, gate, rechec
     if (!req.saas || !allowed(env, currentWorkspace()?._id)) return res.status(404).end();
     next();
   }, auth, require('../middleware/requireAdmin'));
-  const route = (handler, { disconnect = false } = {}) => async (req, res) => {
+  const route = (handler, { disconnect = false, status = false } = {}) => async (req, res) => {
     try {
       const actor = identify(req.saas, req.user, readToken(req), req.sessionId);
       actor.recheck = () => recheck(req, actor, disconnect);
+      // A lapsed owner can see connection status and remove the local grant.
+      // A read-only subscription cannot read WhatsApp conversations or media.
+      if (!status && !disconnect && !actor.canReadInbox && connectionMode(env) === 'subscribers') fail('META_ACCESS');
       if (req.method === 'POST' && (!(disconnect ? actor.canDisconnect : actor.write) || !req.is('application/json'))) fail('META_ACCESS');
       if (disconnect && req.originalUrl.includes('?')) fail('META_INPUT');
       if (req.path !== '/inbox' && Object.keys(req.query).length) fail('META_INPUT');
@@ -103,7 +108,7 @@ function managementRouter({ env, auth, registry, inbox, onboarding, gate, rechec
       return res.json(result);
     } catch (error) { return reject(res, error); }
   };
-  router.get('/connection', route(actor => onboarding.status(actor)));
+  router.get('/connection', route(actor => onboarding.status(actor), { status: true }));
   router.post('/connection/disconnect', route((actor, req) => onboarding.disconnect(actor, req.body), { disconnect: true }));
   for (const action of ['begin', 'finish', 'cancel', 'rotate']) {
     router.post('/connection/' + action, route((actor, req) => onboarding[action](actor, req.body)));
@@ -173,7 +178,7 @@ function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding, t
   const router = express.Router();
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (!webhookReady(env)) return res.status(503).end();
+    if (!connectionMode(env) || !webhookReady(env)) return res.status(503).end();
     next();
   });
   router.get('/', (req, res) => {
@@ -185,8 +190,12 @@ function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding, t
     res.type('text/plain').send(challenge);
   });
   async function deliver(row) {
+    const subscribers = connectionMode(env) === 'subscribers';
+    if (subscribers && ['history', 'smb_app_state_sync'].includes(row.change?.field)) return;
     const match = await registry.lookup(row.business, row.phone, { includeOptOuts: !row.revoke });
-    if (!match || (row.portfolio && row.portfolio !== match.portfolioId)) return;
+    if (!match || typeof match._id !== 'string' || !/^[a-f0-9]{24}$/.test(match._id) ||
+        match.businessAccountId !== row.business || (row.phone && match.phoneNumberId !== row.phone) ||
+        (row.portfolio && row.portfolio !== match.portfolioId)) return;
     if (Number.isSafeInteger(row.at) && row.at * 1000 + 999 < match.connectedAt) return;
     if (!row.revoke && (!allowed(env, match._id) || conflict(env, match._id, match))) return;
     const workspace = await workspaceFor(match._id);
@@ -198,10 +207,12 @@ function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding, t
     if (row.revoke) return runInWorkspace(workspace, () => registry.attention(match._id, match.generation));
     await runInWorkspace(workspace, () => gate.withShared(async () => {
       const current = await registry.get(match._id);
-      if (!current || current.generation !== match.generation) return;
+      if (!current || current.generation !== match.generation || current.businessAccountId !== row.business ||
+          current.phoneNumberId !== row.phone || current.portfolioId !== match.portfolioId ||
+          (subscribers && !subscriberBinding(current))) return;
       const binding = sender(current);
       let change = row.change;
-      if (requiresTestPins(env, transport)) {
+      if (!subscribers && requiresTestPins(env, transport)) {
         change = createMetaTestGuard(env, match._id).intake(binding, change);
         if (!change) return;
       }
@@ -214,7 +225,8 @@ function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding, t
       }
       // History can arrive while activation is still awaiting Graph. Accept
       // only the exact reserved assets and the server-recorded consent.
-      binding.history = binding.history && env.STUDIO_META_HISTORY_ENABLED === 'true' && !requiresTestPins(env, transport);
+      binding.history = !subscribers && binding.history && env.STUDIO_META_HISTORY_ENABLED === 'true' &&
+        !requiresTestPins(env, transport);
       await inbox.receive(binding, change, session => registry.fenceIntake(binding, session));
     }, { integrations: true, rejectPaused: true }));
   }

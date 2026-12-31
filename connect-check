@@ -11,6 +11,7 @@ run_tests backend/tests/connectCampaigns.test.js backend/tests/connectMedia.test
 run_tests backend/tests/metaIntake.test.js backend/tests/metaMediaScan.test.js backend/tests/metaAssets.test.js backend/tests/metaRichInbox.test.js backend/tests/metaGrant.test.js backend/tests/metaInbox.test.js backend/tests/metaBusiness.test.js \
   backend/tests/metaTestGuard.test.js backend/tests/metaJourney.test.js \
   backend/tests/metaProvisionedGrant.test.js backend/tests/metaRoundTrip.test.js
+run_tests backend/tests/metaSubscribers.test.js backend/tests/metaSubscriberGrant.test.js backend/tests/metaSubscriberRouting.test.js
 run_tests backend/integration/whatsappDualStudio.cjs
 run_tests backend/tests/saas-tenant-models.test.js backend/tests/module-access.test.js
 run_tests backend/tests/whatsapp-service.test.js backend/tests/whatsapp-routes.test.js

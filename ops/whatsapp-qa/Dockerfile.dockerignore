@@ -23,6 +23,7 @@
 !backend/saas/deviceSessions.js
 !backend/saas/entitlements.js
 !backend/saas/metaRegistry.js
+!backend/saas/metaRelease.js
 !backend/saas/models.js
 !backend/saas/plans.js
 !backend/saas/recordLimits.js

@@ -8,7 +8,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 import API from '../../../utils/apiConfig';
 import { localMetaInbox } from '../../../utils/metaInbox';
-import { metaAccess } from '../../../utils/metaCommercial';
+import { metaAccess, metaUnavailable, subscriberBuild } from '../../../utils/metaCommercial';
 import { wabbManualTextReady, whatsappConnectionLabel } from '../../../utils/whatsappData';
 
 export default function WhatsAppConnectionCard() {
@@ -36,18 +36,20 @@ export default function WhatsAppConnectionCard() {
   const access = metaAccess(user);
   if (access) return <section className="studio-card studio-gmail-card studio-whatsapp-connection" aria-label="WhatsApp Business">
     <IntegrationLogo brand="whatsapp-business" size={47} />
-    <div><h2>WhatsApp Business</h2><p>Shared inbox through Meta Cloud API</p><small>WhatsApp Web is still available.</small></div>
+    <div><h2>WhatsApp Business</h2><p>Shared inbox through Meta Cloud API</p>
+      <small>{subscriberBuild() ? 'The studio owner can link an eligible WhatsApp Business app number.' :
+        'Test workspace only. Use a dedicated test number.'}</small></div>
     <div className="studio-gmail-card-actions">
       {access === 'owner' && <Link className="studio-button" to="/admin/whatsapp#connection">Manage connection</Link>}
       <Link className="studio-button primary" to="/admin/whatsapp">Open inbox</Link>
       <WhatsAppWebLink sameTab />
     </div>
   </section>;
-  if (webOnly) return <section className="studio-card studio-gmail-card studio-whatsapp-connection" aria-label="WhatsApp Web">
+  if (webOnly) return <section className="studio-card studio-gmail-card studio-whatsapp-connection" aria-label="WhatsApp Business">
     <IntegrationLogo brand="whatsapp-business" size={47} />
-    <div><h2>WhatsApp Web</h2><p>Open your chats in a desktop browser.</p><small>Use Linked devices in WhatsApp on your phone to link your computer.</small></div>
+    <div><h2>WhatsApp Business</h2><p>Direct inbox unavailable</p><small>{metaUnavailable(user)}</small></div>
     <div className="studio-gmail-card-actions">
-      <Link className="studio-button" to="/admin/whatsapp">Linking instructions</Link>
+      <Link className="studio-button" to="/admin/whatsapp#connection">Connection details</Link>
       <WhatsAppWebLink primary sameTab />
     </div>
   </section>;

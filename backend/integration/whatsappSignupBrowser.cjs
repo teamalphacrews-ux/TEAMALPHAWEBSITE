@@ -13,25 +13,29 @@ const origin = 'https://studio.invalid';
 const sdkUrl = 'https://connect.facebook.net/en_US/sdk.js';
 const popupUrl = 'https://www.facebook.com/fixture/signup';
 
-async function commercialBundle() {
+async function commercialBundle(subscriber) {
   const frontend = path.resolve(__dirname, '../../frontend');
   const esbuild = createRequire(path.join(frontend, 'package.json'))('esbuild');
   const bundle = await esbuild.build({
     absWorkingDir: frontend, write: false, bundle: true, jsx: 'automatic', platform: 'browser',
-    outdir: 'dist', define: { 'import.meta.env': JSON.stringify({
-      DEV: true, VITE_STUDIO_META_CONNECT: 'true', VITE_STUDIO_DEPLOYMENT: 'commercial',
+    outdir: 'dist', loader: { '.jpg': 'dataurl', '.svg': 'dataurl', '.png': 'dataurl', '.webp': 'dataurl' },
+    define: { 'import.meta.env': JSON.stringify({
+      DEV: !subscriber, PROD: subscriber, VITE_STUDIO_META_CONNECT: 'true', VITE_STUDIO_DEPLOYMENT: 'commercial',
+      ...(subscriber && { VITE_SITE_ORIGIN: origin, VITE_STUDIO_META_ROLLOUT: 'subscribers' }),
     }) },
     stdin: { resolveDir: frontend, loader: 'jsx', contents: [
       'import {createRoot} from "react-dom/client";',
-      'import MetaCommercial from "./src/admin/components/integrations/MetaCommercial";',
-      'import {MemoryRouter} from "react-router-dom";',
+      'import {MemoryRouter, Routes, Route} from "react-router-dom";',
+      'import WhatsAppConnectionCard from "./src/admin/components/integrations/WhatsAppConnectionCard";',
+      'import WhatsAppInbox from "./src/admin/pages/WhatsAppInbox";',
       'import {AuthProvider, useAuth} from "./src/context/AuthContext";',
       'import {StudioPreferencesProvider} from "./src/admin/components/common/StudioPreferences";',
       'import {metaAccess} from "./src/utils/metaCommercial";',
       'function Signup() {',
       '  const {user, token, loading, sessionError} = useAuth();',
       '  if (loading || sessionError || !metaAccess(user)) return null;',
-      '  return <MetaCommercial role={metaAccess(user)} base={location.origin} user={user} token={token}/>;',
+      '  return <Routes><Route path="/" element={<WhatsAppConnectionCard/>}/>',
+      '    <Route path="/admin/whatsapp" element={<WhatsAppInbox/>}/></Routes>;',
       '}',
       'createRoot(document.querySelector("main")).render(<MemoryRouter><AuthProvider>',
       '  <StudioPreferencesProvider><Signup/></StudioPreferencesProvider>',
@@ -75,7 +79,7 @@ function popupHtml(assets) {
     </script>`;
 }
 
-test('Chrome + disposable MongoDB: cancel, connect via simulated Meta signup, isolate, reload and disconnect',
+test('Chrome + disposable MongoDB: subscriber owner opens WhatsApp, cancels, connects with simulated Meta, reloads and disconnects',
   { timeout: 90000 }, t => exerciseSignup(t, false));
 
 test('Chrome + disposable MongoDB: an expired owner can disconnect but cannot reconnect or send',
@@ -87,9 +91,10 @@ async function exerciseSignup(t, expired) {
   const { simulatedAssets } = require('../services/metaConnect');
   const { runInWorkspace } = require('../saas/tenantContext');
   const { Credential } = require('../saas/metaRegistry').registryModels(db.mongoose);
-  const h = await createHarness({ ...db, t });
+  const subscriber = !expired;
+  const h = await createHarness({ ...db, t, subscriber });
   h.env.STUDIO_META_SIGNUP_VERSION = 'v5';
-  h.env.STUDIO_META_TEST_STUDIOS = JSON.stringify(Object.fromEntries([a, b].map(studio => {
+  if (!subscriber) h.env.STUDIO_META_TEST_STUDIOS = JSON.stringify(Object.fromEntries([a, b].map(studio => {
     const { portfolioId, businessAccountId, phoneNumberId } = simulatedAssets(studio._id);
     return [studio._id, { portfolioId, businessAccountId, phoneNumberId, recipient: '12025550100' }];
   })));
@@ -98,8 +103,8 @@ async function exerciseSignup(t, expired) {
   // maps to actor zero. No route parameter or request body selects a studio.
   const actor = 0, token = hex(24);
   const user = { _id: h.actorId(actor), role: 'admin', studioOwner: true, workspaceRole: 'owner',
-    workspace: { id: a._id, setupRequired: false, state: 'active' } };
-  const source = await commercialBundle();
+    workspace: { id: a._id, name: 'Studio North', setupRequired: false, state: 'active' } };
+  const source = await commercialBundle(subscriber);
   const sdk = '(' + fakeSdk.toString() + ')(...' +
     JSON.stringify([h.env.STUDIO_META_APP_ID, h.env.STUDIO_META_CONFIG_ID, popupUrl]) + ');';
   const { chromium } = require('playwright-core');
@@ -133,6 +138,10 @@ async function exerciseSignup(t, expired) {
       if (req.method() === 'GET' && url.pathname === '/api/studio/preferences') return route.fulfill({ json: { preferences: {} } });
       if (req.method() === 'POST' && url.pathname === '/api/studio/security/activity') return route.fulfill({ json: { ok: true } });
     }
+    if (url.href === origin + '/api/studio/settings/enquiry-form' && req.method() === 'GET' &&
+        req.headers()['x-auth-token'] === token) {
+      return route.fulfill({ json: { form: {}, channels: {}, recent: [] } });
+    }
     const api = url.pathname.match(/^\/api\/studio-connect(\/(?:connection|inbox))(\/(?:begin|cancel|finish|disconnect))?$/);
     if (url.origin !== origin || url.search || auth !== 'Bearer ' + token || !api ||
         req.method() !== (api[2] ? 'POST' : 'GET') || (api[2] && api[1] !== '/connection')) {
@@ -155,7 +164,11 @@ async function exerciseSignup(t, expired) {
   const visible = text => page.getByText(text, { exact: true }).waitFor({ state: 'visible' });
   async function signup(action) {
     await button('Connect with Meta').click();
-    await page.getByRole('combobox', { name: /Phone number/ }).selectOption('coexistence');
+    if (subscriber) {
+      const dialog = page.getByRole('dialog');
+      await dialog.getByText('Studio North').waitFor();
+      assert.doesNotMatch(await dialog.innerText(), /test account|New Cloud API number|Request contacts/);
+    } else await page.getByRole('combobox', { name: /Phone number/ }).selectOption('coexistence');
     assert.equal(await button('Prepare signup').isDisabled(), true);
     await page.getByRole('checkbox', { name: /I understand the changes/ }).check();
     await button('Prepare signup').click();
@@ -166,6 +179,14 @@ async function exerciseSignup(t, expired) {
   }
 
   await page.goto(origin);
+  async function openInbox() {
+    const manage = page.getByRole('link', { name: 'Manage connection' });
+    await manage.waitFor();
+    assert.equal(await manage.getAttribute('href'), '/admin/whatsapp#connection');
+    await page.getByRole('link', { name: 'Open inbox' }).click();
+    await visible('Set up automatic messages');
+  }
+  await openInbox();
   await visible('Disconnected');
   assert.equal(sdkLoads, 0);
   await signup('Cancel signup');
@@ -203,6 +224,7 @@ async function exerciseSignup(t, expired) {
     }
   }
   await page.reload();
+  await openInbox();
   await visible('Connected · ' + assets.displayPhone);
   if (expired) {
     await visible('This workspace is read-only. You can still disconnect WhatsApp.');
@@ -228,6 +250,7 @@ async function exerciseSignup(t, expired) {
   assert.deepEqual(removals, [{ revision }]);
   if (expired) {
     await page.reload();
+    await openInbox();
     await visible('Disconnected');
     assert.equal(await button('Disconnect').count(), 0);
     assert.equal(await button('Connect with Meta').count(), 0);

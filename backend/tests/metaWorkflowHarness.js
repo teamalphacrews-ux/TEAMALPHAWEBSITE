@@ -50,8 +50,7 @@ function configuration() {
   };
 }
 
-function fixture() {
-  const env = configuration();
+function fixture(env = configuration()) {
   const { mongoose, models, attach, stores, indexes } = offlineMongo(env);
   const { Binding, Credential } = registryModels(mongoose);
   attach({ Binding });
@@ -62,7 +61,7 @@ function fixture() {
 
 // Stand up an HTTP listener only for a verified, newly owned replica test.
 // Never point the HTTP client at a URI supplied by the caller or the environment.
-async function createHarness({ env, mongoose, registry, t }) {
+async function createHarness({ env, mongoose, registry, t, subscriber = false }) {
   const { optedIn } = require('./metaReplicaFixture');
   assert.ok(optedIn && t?.after && mongoose === require('mongoose'));
   await verifySandbox(mongoose.connection, env);
@@ -89,7 +88,10 @@ async function createHarness({ env, mongoose, registry, t }) {
   };
   // Only carry the verified marker and database name into this test. No real
   // app configuration or secrets are used when testing the MongoDB path.
-  const synthetic = { ...configuration(), MONGO_URI: env.MONGO_URI, STUDIO_META_SANDBOX_ID: env.STUDIO_META_SANDBOX_ID };
+  // Exercise subscriber routing with fake Graph and the already verified
+  // disposable registry. No connection is opened to a subscriber database.
+  const synthetic = subscriber ? require('./metaSubscriberFixture').subscriberEnv() :
+    { ...configuration(), MONGO_URI: env.MONGO_URI, STUDIO_META_SANDBOX_ID: env.STUDIO_META_SANDBOX_ID };
   const harness = workflow({ env: synthetic, mongoose, registry, request });
   server.on('request', harness.app);
   return harness;
@@ -155,6 +157,11 @@ function workflow({ env, mongoose, models, registry, stores, indexes, request })
       subscribed_apps: { success: true }, register: { success: true }, smb_app_data: { request_id: 'fixture-request' },
       messages: { messaging_product: 'whatsapp', messages: [{ id: 'wamid.sent' }] },
     };
+    if (env.STUDIO_META_ROLLOUT === 'subscribers') {
+      const grant = answers.debug_token.data;
+      grant.granular_scopes = grant.scopes.map(scope => ({ scope, target_ids: [businessAccountId] }));
+      answers.phone_numbers.data[0].account_mode = 'LIVE';
+    }
     if (path === 'messages') assert.equal(JSON.parse(options.body).to, '12025550100');
     return Response.json(answers[path]);
   };

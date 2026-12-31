@@ -92,8 +92,8 @@ export default function WhatsAppAutomation() {
         <strong className="sx-wa-state">{messageStates[row.state]}</strong>
       </div>)}
     </div> : <>
-      {setup && <div className="sx-wa-setup"><strong>Connect WhatsApp Business</strong>
-        <p>Ask your administrator to configure the studio’s Cloud API number, signed webhook, HTTPS website and approved utility templates. WhatsApp Web is for manual chats.</p>
+      {setup && <div className="sx-wa-setup"><strong>Set up automatic messages</strong>
+        <p>These reminders use a separate sender setup. Ask your administrator to configure the sender, signed webhook, HTTPS website and approved utility templates.</p>
         <ul>{[['whatsappSender','Studio sender'],['whatsappCallback','Webhook credentials'],['httpsLinks','HTTPS website']].map(([key,label]) =>
           <li key={key}>{channels[key] ? <Check size={15} aria-label="Configured"/> : <span aria-hidden>○</span>}{label}{!channels[key] && ' needed'}</li>)}</ul>
       </div>}

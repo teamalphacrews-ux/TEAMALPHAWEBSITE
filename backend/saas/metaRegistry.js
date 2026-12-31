@@ -2,9 +2,8 @@
 
 const { currentWorkspace } = require('./tenantContext');
 
-// This branch may only mount the commercial integration on an explicitly
-// marked, disposable, single-member development replica set. Never fall back
-// to an installation's normal database, even if the feature flag is copied.
+// The pilot is restricted to a marked disposable single-member development
+// replica. It cannot opt an ordinary installation into subscriber connections.
 function sandbox(env) {
   if (env.SAAS_ENABLED !== 'true' || env.STUDIO_META_ENABLED !== 'true' ||
       env.NODE_ENV !== 'development' || env.STUDIO_CONNECT_SIMULATION === 'true' ||
@@ -12,6 +11,14 @@ function sandbox(env) {
   const match = /^mongodb:\/\/127\.0\.0\.1:([1-9]\d{0,4})\/test_(platform_[a-f0-9]{16})\?replicaSet=\2$/.exec(env.MONGO_URI || '');
   if (!match || Number(match[1]) > 65535) return null;
   return { port: Number(match[1]), name: 'test_' + match[2], setName: match[2], marker: env.STUDIO_META_SANDBOX_ID };
+}
+
+// An invalid or mixed rollout must not fall back to a different database policy.
+function connectionMode(env) {
+  if (env.STUDIO_META_ROLLOUT === undefined || env.STUDIO_META_ROLLOUT === '')
+    return sandbox(env) ? 'sandbox' : null;
+  return env.STUDIO_META_ROLLOUT === 'subscribers' &&
+    require('./metaRelease').subscriberMode(env) === true ? 'subscribers' : null;
 }
 
 function denied() {
@@ -30,6 +37,12 @@ async function verifySandbox(connection, env) {
     _id: expected.marker, disposable: true, replica: expected.setName,
   }, { projection: { _id: 1 } });
   if (marker?._id !== expected.marker) denied();
+}
+
+async function verifyDatabase(connection, env, mode) {
+  if (mode === 'subscribers') return require('./metaRelease').verifySubscriberDatabase(connection, env);
+  if (mode === 'sandbox') return verifySandbox(connection, env);
+  denied();
 }
 
 function registryModels(mongoose) {
@@ -70,10 +83,12 @@ const conflict = () => Object.assign(new Error('Connection changed.'), { code: '
 function createMetaRegistry({ env, mongoose = require('mongoose') }) {
   const { Binding, Credential } = registryModels(mongoose);
   const connection = mongoose.connection;
+  const mode = connectionMode(env), uri = env.MONGO_URI;
+  const configured = () => mode !== null && connectionMode(env) === mode && env.MONGO_URI === uri;
   let indexes, initialized = false;
   const tenant = id => {
     const workspace = currentWorkspace();
-    if (!initialized || !sandbox(env) || !workspace || workspace._id !== id ||
+    if (!initialized || !configured() || !workspace || workspace._id !== id ||
         Credential.db.name !== workspace.databaseName || !/^[a-f0-9]{24}$/.test(String(workspace.ownerAccountId))) denied();
     return workspace;
   };
@@ -82,7 +97,11 @@ function createMetaRegistry({ env, mongoose = require('mongoose') }) {
     return { _id: id, ownerId: String(workspace.ownerAccountId), resetRevision: workspace.resetRevision ?? 0 };
   };
   const transaction = work => connection.transaction(work, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
-  const check = async () => verifySandbox(connection, env);
+  const check = async () => {
+    if (!configured()) denied();
+    await verifyDatabase(connection, env, mode);
+    if (!configured()) denied();
+  };
   async function ready() {
     await check();
     if (!indexes) indexes = Binding.createIndexes().catch(error => { indexes = undefined; throw error; });
@@ -153,7 +172,7 @@ function createMetaRegistry({ env, mongoose = require('mongoose') }) {
     get(id) { return Binding.findOne(scoped(id)).lean(); },
     // Only the verified callback dispatcher may look up a tenant by assets.
     lookup(businessAccountId, phoneNumberId, { includeOptOuts = false } = {}) {
-      if (!initialized || !sandbox(env) || typeof businessAccountId !== 'string' || !/^\d{5,30}$/.test(businessAccountId) ||
+      if (!initialized || !configured() || typeof businessAccountId !== 'string' || !/^\d{5,30}$/.test(businessAccountId) ||
           (phoneNumberId !== undefined && (typeof phoneNumberId !== 'string' || !/^\d{5,30}$/.test(phoneNumberId)))) denied();
       return Binding.findOne({ businessAccountId, ...(phoneNumberId && { phoneNumberId }),
         state: { $in: includeOptOuts ? ['active', 'activating', 'attention'] : ['active', 'activating'] } }).lean();
@@ -182,13 +201,16 @@ function createMetaRegistry({ env, mongoose = require('mongoose') }) {
 
 // The existing reset transaction already clears all tenant collections. Retire
 // the matching route as well, even when the UI was disabled since connecting.
-async function forgetSandboxRoute(id, session, env = process.env) {
-  if (!env.STUDIO_META_SANDBOX_ID) return;
+async function forgetSandboxRoute(id, session, env = process.env, connection = require('mongoose').connection) {
+  if (!env.STUDIO_META_SANDBOX_ID && env.STUDIO_META_ROLLOUT !== 'subscribers') return;
   const config = { ...env, STUDIO_META_ENABLED: 'true' };
-  if (!sandbox(config)) return;
-  const connection = require('mongoose').connection;
-  await verifySandbox(connection, config);
-  await connection.db.collection('saas_meta_bindings').deleteOne({ _id: String(id) }, { session });
+  const mode = connectionMode(config);
+  const studioId = typeof id === 'string' ? id : id?.toHexString?.();
+  if (!mode || typeof studioId !== 'string' || !/^[a-f0-9]{24}$/.test(studioId) ||
+      (currentWorkspace() && currentWorkspace()._id !== studioId) ||
+      !session?.client || session.inTransaction?.() !== true || session.client !== connection.getClient()) denied();
+  await verifyDatabase(connection, config, mode);
+  await connection.db.collection('saas_meta_bindings').deleteOne({ _id: studioId }, { session });
 }
 
-module.exports = { sandbox, verifySandbox, registryModels, createMetaRegistry, forgetSandboxRoute };
+module.exports = { sandbox, verifySandbox, connectionMode, registryModels, createMetaRegistry, forgetSandboxRoute };

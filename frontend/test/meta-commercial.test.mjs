@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  commercialClient, commercialInbox, connectionStatus, disconnectBody, downloadAttachment, fileBody, metaAccess,
+  commercialClient, commercialInbox, connectionStatus, disconnectBody, downloadAttachment, fileBody, metaAccess, metaUnavailable,
   metaNotice, prepareAttachment, replyBody, templateBody, templateCatalog, templatePreview,
 } from '../src/utils/metaCommercial.js';
 import { prepareSignup } from '../src/utils/metaSignupBrowser.js';
@@ -22,6 +22,38 @@ test('commercial access requires an HTTPS commercial build, separate feature fla
   for (const flags of [{ DEV: false }, { DEV: undefined }, { VITE_STUDIO_META_CONNECT: undefined }, { VITE_STUDIO_META_CONNECT: true },
     { VITE_META_CONNECT_SIMULATION: 'true' }, { VITE_STUDIO_DEPLOYMENT: undefined }]) assert.equal(access({}, flags), null);
   assert.equal(metaAccess(user, env, 'http:'), null);
+});
+
+test('an explicitly enabled commercial build works only at its HTTPS site with an eligible workspace', () => {
+  const origin = 'https://studio.invalid';
+  const release = { ...env, DEV: false, PROD: true, VITE_STUDIO_META_ROLLOUT: 'subscribers',
+    VITE_SITE_ORIGIN: origin, VITE_API_URL: 'https://api.invalid' };
+  const access = (who, changes, site = origin) => metaAccess({ ...user, ...who }, { ...release, ...changes }, 'https:', site);
+  assert.equal(access(), 'owner');
+  assert.equal(access({ workspaceRole: 'admin' }), 'admin');
+  for (const changes of [{ DEV: true }, { PROD: false }, { VITE_STUDIO_META_ROLLOUT: '' }, { VITE_STUDIO_META_CONNECT: 'false' },
+    { VITE_API_URL: 'http://api.invalid' }, { VITE_STUDIO_DEPLOYMENT: '' }, { VITE_META_CONNECT_SIMULATION: 'true' }])
+    assert.equal(access({}, changes), null);
+  assert.equal(access({}, {}, 'https://other.invalid'), null);
+  for (const who of [{ isPreview: true }, { frozen: true }, { workspaceRole: 'staff' }, { workspace: null }])
+    assert.equal(access(who), null);
+  assert.match(metaUnavailable(user), /off on this site/);
+  assert.match(metaUnavailable({ ...user, isPreview: true }), /Preview/);
+});
+
+test('subscriber UI refuses mismatched studio, pilot and QA app responses before SDK loading', async () => {
+  const studioId = 'a'.repeat(24);
+  const lease = { subscriberMode: true, studioId, mode: 'coexistence', appId: '1811603889901647', version: 'v5' };
+  let response;
+  const browser = { localStorage: { getItem: () => 'fake' }, fetch: async () => response };
+  const api = commercialClient({ base: 'https://studio.invalid', role: 'owner', token: 'fake', studioId, subscriber: true }, browser);
+  for (const bad of [{ studioId: 'b'.repeat(24) }, { subscriberMode: false }, { appId: '1863220915002944' },
+    { mode: 'new' }, { version: 'v4' }]) {
+    response = Response.json({ ...lease, ...bad });
+    await assert.rejects(api('/connection/begin', {}), /does not match/);
+  }
+  response = new Response('', { status: 404 });
+  await assert.rejects(api('/connection'), /unavailable for this studio/);
 });
 
 function fakeBrowser() {

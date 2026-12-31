@@ -15,6 +15,19 @@ function offlineMongo(env) {
   installTenantModels(mongoose);
   const platform = mongoose.connection;
   const expected = env && sandbox(env);
+  if (env?.STUDIO_META_ROLLOUT === 'subscribers') {
+    assert.equal(env.MONGO_URI, 'mongodb+srv://db.invalid/fixture_platform');
+    Object.defineProperty(platform, 'readyState', { value: 1, writable: true });
+    platform.name = 'fixture_platform';
+    const client = { options: { tls: true } };
+    platform.getClient = () => client;
+    platform.db = {
+      databaseName: platform.name,
+      admin: () => ({ command: async () => ({
+        setName: 'mock_replica', isWritablePrimary: true, logicalSessionTimeoutMinutes: 30,
+      }) }),
+    };
+  }
   if (expected) {
     // Model only the sandbox handshake used by verifySandbox.
     Object.defineProperty(platform, 'readyState', { value: 1, writable: true });

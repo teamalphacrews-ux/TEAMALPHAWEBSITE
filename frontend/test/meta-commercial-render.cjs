@@ -33,6 +33,27 @@ test('both the server and the workspace owner must permit account management', (
   assert.match(render(true, { state: 'attention', canConnect: false }), /Connection needs attention/);
 });
 
+test('subscriber owners see the studio, permitted signup action or a safe explanation', () => {
+  const render = (owner, changes = {}) => renderToStaticMarkup(createElement(MetaConnection, {
+    studioName: 'Studio North', owner, api: assert.fail,
+    connection: { subscriberMode: true, canCoexist: true, canManage: true, canConnect: true,
+      canHistory: true, state: 'disconnected', connected: false, ...changes },
+  }));
+  const html = render(true);
+  assert.match(html, /Studio North/);
+  assert.match(html, /Connect with Meta/);
+  assert.doesNotMatch(html, /test account|Development only|New Cloud API|Request contacts/);
+  assert.doesNotMatch(render(false), /Connect with Meta|Prepare signup/);
+  for (const [signupBlocker, explanation] of Object.entries({
+    workspace_read_only: 'read-only', existing_channel: 'sender configured', test_run: 'test session',
+    signup_disabled: 'signup is off', server_configuration: 'finish the Meta setup',
+  })) {
+    const result = render(true, { canConnect: false, signupBlocker });
+    assert.doesNotMatch(result, /Connect with Meta|Prepare signup/);
+    assert.ok(result.includes(explanation));
+  }
+});
+
 test('disconnect is a separate, explicit owner permission for active or attention connections', () => {
   const render = (state, owner = true, changes = {}) => renderToStaticMarkup(createElement(MetaConnection, {
     owner, api: assert.fail, initialSetup: true, connection: {

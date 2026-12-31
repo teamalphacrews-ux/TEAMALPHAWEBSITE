@@ -104,11 +104,11 @@ function enterWorkspace(session, req, res, next, onWorkspace = () => {}, env) {
   if (/^\/api\/admin-users/i.test(path)) return res.status(409).json({ msg: 'Manage studio members and invitations from Workspace & plan.' });
   if (!requestAllowed(membership.role, req.method, path)) return res.status(403).json({ msg: 'Your studio role does not allow this action.' });
   const status = accessStatus(workspace);
-  // Permit only removal of the owner's local credential in the disposable pilot.
+  // Permit only removal of the owner's local credential in a configured deployment.
   // Delegated requests never receive this exception.
   const disconnect = status === 'read_only' && req.method === 'POST' &&
     req.originalUrl === '/api/studio-connect/connection/disconnect' && env &&
-    require('./metaRegistry').sandbox(env) && canDisconnectExpiredWhatsApp(session);
+    require('./metaRegistry').connectionMode(env) && canDisconnectExpiredWhatsApp(session);
   if (status === 'read_only' && !isRead(req.method) && !disconnect && !(req.method === 'DELETE' && path === '/api/integrations/muse') && !/^\/api\/(?:saas|auth|studio\/(?:devices|preferences|security\/(?:activity|logout)))(?:\/|$)/.test(path))
     return res.status(402).json({ msg: 'Your studio is read-only. Ask the owner to renew the monthly subscription.', code: 'SUBSCRIPTION_REQUIRED' });
   const feature = requiredFeature(req.method, path);

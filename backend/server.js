@@ -36,8 +36,8 @@ const chatRoutes = require('./routes/chatRoutes');
 const app = express();
 if (/^[12]$/.test(process.env.SAAS_TRUST_PROXY_HOPS || '')) app.set('trust proxy', Number(process.env.SAAS_TRUST_PROXY_HOPS));
 const commercial = process.env.SAAS_ENABLED === 'true';
-// The direct Meta pilot has its own disposable-replica guard and opt-in.
-const studioMeta = commercial && require('./saas/metaRegistry').sandbox(process.env)
+// The pilot and the subscriber rollout have separate opt-ins and database checks.
+const studioMeta = commercial && require('./saas/metaRegistry').connectionMode(process.env)
     ? require('./routes/metaBusiness').createMetaBusiness() : null;
 const help = commercial ? require('./saas/platformSupport') : null;
 const registration = commercial ? require('./saas/registrationPolicy') : null;

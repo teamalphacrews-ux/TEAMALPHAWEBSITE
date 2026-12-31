@@ -5,6 +5,7 @@ const { GRAPH_VERSION, DASHBOARD_GRAPH_VERSION } = require('./metaConnect');
 const { validMediaURL, validTemplateQuery } = require('./metaAssets');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { sandbox } = require('../saas/metaRegistry');
+const { subscriberMode } = require('../saas/metaRelease');
 const { validBusinessUser } = require('./metaInboxEvents');
 
 const matches = (value, pattern) => typeof value === 'string' && pattern.test(value);
@@ -211,9 +212,11 @@ function createMetaTestGuard(env, selectedStudio) {
   return { assets, signup, destination, request, intake };
 }
 
-// Only a synthetic transport without any operator-supplied pins can
-// exercise unrestricted synthetic contacts and history in the offline tests.
-const requiresTestPins = (env, transport) => transport == null || transport === globalThis.fetch ||
-  env.STUDIO_META_TEST_STUDIOS !== undefined || hasSinglePins(env) || env.STUDIO_META_TEST_RUN === 'true';
+// Only verified subscriber deployments replace test pins with the unique
+// account + phone reservation. Existing unpinned offline fixtures stay local.
+const requiresTestPins = (env, transport) => !subscriberMode(env) && (
+  env.NODE_ENV === 'production' || env.STUDIO_META_ROLLOUT === 'subscribers' ||
+  transport == null || transport === globalThis.fetch || env.STUDIO_META_TEST_STUDIOS !== undefined ||
+  hasSinglePins(env) || env.STUDIO_META_TEST_RUN === 'true');
 
 module.exports = { createMetaTestGuard, requiresTestPins };

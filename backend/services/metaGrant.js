@@ -6,6 +6,8 @@ const { createGraphAdapter } = require('./metaConnect');
 const { createMediaInspector } = require('./metaMediaScan');
 const { createMetaTestGuard } = require('./metaTestGuard');
 const { sandbox } = require('../saas/metaRegistry');
+const { subscriberMode } = require('../saas/metaRelease');
+const { currentWorkspace } = require('../saas/tenantContext');
 
 const VERSION = 'v1';
 const KEY_ID = /^[a-zA-Z0-9_-]{1,40}$/;
@@ -45,7 +47,7 @@ function validateIdentity({ studioId, generation, mode }, test = false) {
 // No shared key with the calendar, other integrations or the signing secret.
 // A valid envelope cannot be reassigned to a different studio, sender, app
 // or connection generation, even when reconnecting the same phone number.
-function createVault(env, appId, test, dashboard) {
+function createVault(env, appId, test, dashboard, subscriber) {
   const { active, keys } = readKeys(env);
   function binding(keyId, identity) {
     validateIdentity(identity, test);
@@ -54,6 +56,7 @@ function createVault(env, appId, test, dashboard) {
     return Buffer.from(JSON.stringify(['StudioXOS/WhatsApp', VERSION, keyId, appId, studioId,
       generation, mode, portfolioId, businessAccountId, phoneNumberId,
       ...(test ? [env.STUDIO_META_SANDBOX_ID, env.STUDIO_META_TEST_RECIPIENT] : []),
+      ...(subscriber ? ['subscriber-coexistence-v5', env.STUDIO_META_PLATFORM_DB, env.API_PUBLIC_URL] : []),
       ...(pairFor(env) ? ['fixed-qa-pair'] : []),
       ...(dashboard ? ['confirmed-dashboard-v27'] : [])]));
   }
@@ -114,6 +117,45 @@ function developmentTransport(env, guard) {
   };
 }
 
+// The authenticated request or the signed webhook resolves the studio before
+// a subscriber grant is constructed. Keep its configuration stable across
+// awaits, including between the individual GETs in the OAuth exchange.
+function subscriberGuard(env, studioId, direct) {
+  const fields = ['MONGO_URI', 'API_PUBLIC_URL', 'FRONTEND_URL', 'SAAS_STUDIO_CHANNELS',
+    'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_BUSINESS_ACCOUNT_ID', 'STUDIO_META_CONFIG_ID',
+    'STUDIO_META_APP_SECRET', 'STUDIO_META_VERIFY_TOKEN', 'STUDIO_META_KEY_ID', 'STUDIO_META_KEYS',
+    'STUDIO_META_SIGNUP_ENABLED', 'STUDIO_META_COEXISTENCE_ENABLED', 'STUDIO_META_CALLBACK_VERIFIED',
+    'STUDIO_META_GRAPH_ENABLED', 'STUDIO_META_TEMPLATES_ENABLED', 'STUDIO_META_SEND_ENABLED'];
+  const settings = fields.map(name => env[name]);
+  function configured() {
+    if (!subscriberMode(env) || currentWorkspace()?._id !== studioId ||
+        !matches(/^[a-f0-9]{24}$/, studioId) || fields.some((key, i) => env[key] !== settings[i]) ||
+        (direct && globalThis[Symbol.for('sx.connect.fixture')])) throw configError();
+  }
+  configured();
+  function assets(row) {
+    configured();
+    if (row?.studioId !== studioId || row.mode !== 'coexistence' || row.history !== false ||
+        ![row.portfolioId, row.businessAccountId, row.phoneNumberId].every(id => matches(META_ID, id))) throw configError();
+  }
+  function signup(row) {
+    assets(row);
+    if (env.STUDIO_META_SIGNUP_ENABLED !== 'true' || env.STUDIO_META_COEXISTENCE_ENABLED !== 'true' ||
+        env.STUDIO_META_GRAPH_ENABLED !== 'true' || env.STUDIO_META_CALLBACK_VERIFIED !== 'true') throw configError();
+    return row.portfolioId;
+  }
+  function destination() {
+    configured();
+    if (env.STUDIO_META_SEND_ENABLED !== 'true') throw configError();
+  }
+  function request(href, init) {
+    configured();
+    if (env.STUDIO_META_GRAPH_ENABLED !== 'true' || init.redirect !== 'error' ||
+        new URL(href).origin !== 'https://graph.facebook.com') throw configError();
+  }
+  return { assets, signup, destination, request };
+}
+
 function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: selectedStudio, scanMedia } = {}) {
   const inspector = () => createMediaInspector({ env, transport, scanMedia });
   const appId = env.STUDIO_META_APP_ID;
@@ -123,11 +165,17 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
   const proof = env.STUDIO_META_DASHBOARD_PROOF;
   const dashboard = test && proof === 'confirmed';
   if (proof !== undefined && !dashboard) throw configError();
-  const vault = createVault(env, appId, test, dashboard);
+  const subscriber = subscriberMode(env);
+  if (!subscriber && (env.NODE_ENV === 'production' || env.STUDIO_META_ROLLOUT === 'subscribers')) throw configError();
+  const vault = createVault(env, appId, test, dashboard, subscriber);
   const direct = transport == null || transport === globalThis.fetch;
   const multi = env.STUDIO_META_TEST_STUDIOS !== undefined;
-  const guard = direct || test || multi ? createMetaTestGuard(env, selectedStudio) : null;
-  const wire = direct ? developmentTransport(env, guard) : transport;
+  const guard = subscriber ? subscriberGuard(env, selectedStudio, direct) :
+    direct || test || multi ? createMetaTestGuard(env, selectedStudio) : null;
+  const wire = subscriber ? (url, init) => {
+    guard.request(url, init);
+    return direct ? globalThis.fetch(url, init) : transport(url, init);
+  } : direct ? developmentTransport(env, guard) : transport;
   const marker = env.STUDIO_META_SANDBOX_ID, uri = env.MONGO_URI;
   function requireTestRun() {
     if (!test || env.STUDIO_META_TEST_RUN !== 'true' || env.STUDIO_META_DASHBOARD_PROOF !== proof || !sandbox(env) ||
@@ -138,7 +186,7 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
   }
   // The same pins apply to offline fakes and direct Graph calls. A test
   // grant is sandbox-specific and cannot authorize any onboarding effects.
-  const graph = createGraphAdapter({ appId, appSecret, clock, dashboardEnv: dashboard ? env : undefined,
+  const graph = createGraphAdapter({ appId, appSecret, clock, subscriber, dashboardEnv: dashboard ? env : undefined,
     transport: test || multi ? (url, init, mediaId) => {
       if (test) requireTestRun();
       if (multi && (!sandbox(env) || env.STUDIO_META_GRAPH_ENABLED !== 'true' ||
@@ -171,7 +219,8 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
           env.STUDIO_META_GRAPH_ENABLED !== 'true' || env[feature] !== 'true' ||
           env.STUDIO_META_APP_ID !== appId || env.STUDIO_META_APP_SECRET !== appSecret ||
           (sending && (env.STUDIO_META_SEND_ENABLED !== 'true' || typeof recheck !== 'function')) ||
-          (direct && (!sandbox(env) || env.STUDIO_META_SANDBOX_ID !== marker || env.MONGO_URI !== uri))) throw configError();
+          (subscriber && typeof recheck !== 'function') ||
+          (direct && !subscriber && (!sandbox(env) || env.STUDIO_META_SANDBOX_ID !== marker || env.MONGO_URI !== uri))) throw configError();
       guard?.assets(binding);
     }
     enabled();
@@ -206,9 +255,9 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
       });
     },
 
-    async verify({ studioId, generation, mode, code, portfolioId, businessAccountId, phoneNumberId }) {
+    async verify({ studioId, generation, mode, code, portfolioId, businessAccountId, phoneNumberId, history = false }) {
       if (test) throw configError();
-      const identity = { studioId, generation, mode };
+      const identity = { studioId, generation, mode, history };
       validateIdentity(identity);
       const expectedPortfolio = guard?.signup({ ...identity, portfolioId, businessAccountId, phoneNumberId }) ?? portfolioId;
       return graph.exchange({ mode, code, portfolioId: expectedPortfolio, businessAccountId, phoneNumberId },
@@ -227,6 +276,11 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
 
     async activate(connection, beforeEffect) {
       if (test) throw configError();
+      if (subscriber) {
+        if (typeof beforeEffect !== 'function') throw configError();
+        connection = Object.freeze({ ...connection });
+        guard.signup(connection);
+      }
       const grant = current(connection);
       const { token, started, registrationPin } = grant;
       const { mode, history, businessAccountId, phoneNumberId } = connection;
@@ -269,6 +323,13 @@ function createMetaGrant({ env = {}, transport, clock = Date.now, studioId: sele
         const { binding, token, check } = assets(connection, feature, recheck, true);
         guard?.destination(input.to);
         return graph.assets.dispatch(binding, token, input, check, input.type === 'template' ? undefined : inspector());
+      }
+      if (subscriber) {
+        const { binding, token, check } = assets(connection, 'STUDIO_META_SEND_ENABLED', recheck, true);
+        if (input.phoneNumberId != null && input.phoneNumberId !== binding.phoneNumberId) throw inputError();
+        const message = { ...input, phoneNumberId: binding.phoneNumberId };
+        await check();
+        return graph.send(message, token);
       }
       if (test && env.STUDIO_META_SEND_ENABLED !== 'true') throw configError();
       const grant = current(connection);

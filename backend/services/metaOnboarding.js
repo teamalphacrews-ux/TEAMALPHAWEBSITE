@@ -6,6 +6,7 @@ const { createMetaGrant } = require('./metaGrant');
 const { mediaScannerConfigured } = require('./metaMediaScan');
 const { requiresTestPins } = require('./metaTestGuard');
 const { currentWorkspace } = require('../saas/tenantContext');
+const { connectionMode } = require('../saas/metaRegistry');
 
 const digest = s => createHash('sha256').update(s).digest('hex');
 // Bind the owner's confirmation to the connection that was visible to them.
@@ -20,28 +21,41 @@ const exact = (body, keys) => {
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
       Object.keys(body).some(k => !keys.includes(k))) fail('META_INPUT');
 };
-const allowed = (env, studioId) => env.STUDIO_META_ENABLED === 'true' && env.SAAS_ENABLED === 'true' &&
-  /^([a-f0-9]{24})(,[a-f0-9]{24})*$/.test(env.STUDIO_META_WORKSPACES || '') &&
-  env.STUDIO_META_WORKSPACES.split(',').includes(studioId);
+// The ID comes from tenant middleware or a verified callback binding, never
+// from the signup body. Only the separate subscriber policy removes the pilot list.
+function allowed(env, studioId) {
+  if (typeof studioId !== 'string' || !/^[a-f0-9]{24}$/.test(studioId)) return false;
+  const mode = connectionMode(env);
+  if (mode === 'subscribers') return true;
+  return mode === 'sandbox' && typeof env.STUDIO_META_WORKSPACES === 'string' &&
+    /^([a-f0-9]{24})(,[a-f0-9]{24})*$/.test(env.STUDIO_META_WORKSPACES) &&
+    env.STUDIO_META_WORKSPACES.split(',').includes(studioId);
+}
+const subscriberBinding = row => row.mode === 'coexistence' && row.history === false;
 const webhookReady = env => secret(env.STUDIO_META_APP_SECRET) && secret(env.STUDIO_META_VERIFY_TOKEN) &&
   env.STUDIO_META_APP_SECRET !== env.STUDIO_META_VERIFY_TOKEN;
 
 // No automatic cutover of personal, manually mapped or partially configured
 // senders. Check the mapping again on dispatch, not only on signup.
-function conflict(env, studioId, assets = {}) {
+function channelBlocker(env, studioId, assets = {}) {
   const clashes = (phone, account) => (assets.phoneNumberId && phone === assets.phoneNumberId) ||
     (assets.businessAccountId && account === assets.businessAccountId);
-  if (clashes(env.WHATSAPP_PHONE_NUMBER_ID, env.WHATSAPP_BUSINESS_ACCOUNT_ID)) return true;
-  if (!env.SAAS_STUDIO_CHANNELS) return false;
+  if (clashes(env.WHATSAPP_PHONE_NUMBER_ID, env.WHATSAPP_BUSINESS_ACCOUNT_ID)) return 'server_configuration';
+  if (!env.SAAS_STUDIO_CHANNELS) return null;
   let channels;
-  try { channels = JSON.parse(env.SAAS_STUDIO_CHANNELS); } catch { return true; }
-  if (!channels || Array.isArray(channels) || typeof channels !== 'object') return true;
-  return Object.entries(channels).some(([key, value]) => {
+  try { channels = JSON.parse(env.SAAS_STUDIO_CHANNELS); } catch { return 'server_configuration'; }
+  if (!channels || Array.isArray(channels) || typeof channels !== 'object') return 'server_configuration';
+  // Only identify a sender mapped to this studio. Never reveal another studio's setup.
+  for (const [key, value] of Object.entries(channels)) {
     const sender = value?.whatsapp;
-    return sender != null && (key === studioId || !id(sender.phoneNumberId) ||
-      !id(sender.businessAccountId) || clashes(sender.phoneNumberId, sender.businessAccountId));
-  });
+    if (sender == null) continue;
+    if (!id(sender.phoneNumberId) || !id(sender.businessAccountId)) return 'server_configuration';
+    if (key === studioId) return 'existing_channel';
+    if (clashes(sender.phoneNumberId, sender.businessAccountId)) return 'server_configuration';
+  }
+  return null;
 }
+const conflict = (env, studioId, assets) => channelBlocker(env, studioId, assets) !== null;
 
 const sender = row => ({
   studioId: row._id, generation: row.generation, mode: row.mode, history: row.history,
@@ -53,21 +67,29 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
   const mediaEnabled = () => env.STUDIO_META_MEDIA_ENABLED === 'true' &&
     mediaScannerConfigured(env, transport, scanMedia);
   const graph = () => env.STUDIO_META_GRAPH_ENABLED === 'true';
-  const canHistory = () => !requiresTestPins(env, transport) && env.STUDIO_META_HISTORY_ENABLED === 'true';
+  const subscribers = () => connectionMode(env) === 'subscribers';
+  const canHistory = () => connectionMode(env) === 'sandbox' && !requiresTestPins(env, transport) &&
+    env.STUDIO_META_HISTORY_ENABLED === 'true';
   const canCoexist = () => env.STUDIO_META_COEXISTENCE_ENABLED === 'true';
   const signupVersion = () => env.STUDIO_META_SIGNUP_VERSION ?? SIGNUP_VERSION;
   // A worker cannot consume a pending lease with a different Login for
   // Business configuration, app, Graph version or expected callback format.
   const setupHash = () => digest(JSON.stringify([env.STUDIO_META_APP_ID, env.STUDIO_META_CONFIG_ID,
-    GRAPH_VERSION, signupVersion()]));
+    GRAPH_VERSION, signupVersion(), connectionMode(env)]));
   const provider = studioId => createMetaGrant({ env, studioId, clock, scanMedia, transport: graph() ? transport :
     async () => fail('META_CONFIGURATION') });
-  function canConnect(studioId) {
-    if (!allowed(env, studioId) || !graph() || !webhookReady(env) || conflict(env, studioId) ||
-        env.STUDIO_META_SIGNUP_ENABLED !== 'true' || env.STUDIO_META_TEST_RUN === 'true' ||
-        !['v4', 'v5'].includes(signupVersion()) || !id(env.STUDIO_META_CONFIG_ID)) return false;
-    try { provider(studioId); return true; } catch { return false; }
+  function signupBlocker(studioId) {
+    if (!allowed(env, studioId)) return 'server_configuration';
+    const channel = channelBlocker(env, studioId);
+    if (channel) return channel;
+    if (env.STUDIO_META_TEST_RUN === 'true') return 'test_run';
+    if (env.STUDIO_META_SIGNUP_ENABLED !== 'true' || (subscribers() && !canCoexist())) return 'signup_disabled';
+    if ((subscribers() && env.STUDIO_META_CALLBACK_VERIFIED !== 'true') ||
+        !graph() || !webhookReady(env) || !['v4', 'v5'].includes(signupVersion()) ||
+        !id(env.STUDIO_META_CONFIG_ID)) return 'server_configuration';
+    try { provider(studioId); return null; } catch { return 'server_configuration'; }
   }
+  const canConnect = studioId => signupBlocker(studioId) === null;
   function checkOwner(actor, { disconnect = false } = {}) {
     if (!actor.owner || !(disconnect ? actor.canDisconnect : actor.write) ||
         !actor.sessionHash || actor.studioId !== currentWorkspace()?._id ||
@@ -79,6 +101,7 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
   }
   function permittedMode(mode, history) {
     if (!['new', 'coexistence'].includes(mode) || typeof history !== 'boolean' ||
+        (subscribers() && !subscriberBinding({ mode, history })) ||
         (mode === 'coexistence' && !canCoexist()) || (history && (!canHistory() || mode !== 'coexistence')))
       fail('META_INPUT');
   }
@@ -89,7 +112,7 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
   const removable = row => row && (!row.expiresAt || +row.expiresAt > clock()) &&
     (['active', 'attention'].includes(row.state) || staleActivation(row));
   async function validateIntake(row) {
-    if (!['active', 'activating'].includes(row.state)) return false;
+    if (!['active', 'activating'].includes(row.state) || (subscribers() && !subscriberBinding(row))) return false;
     if (staleActivation(row)) {
       await registry.attention(row._id, row.generation, { activatingOnly: true });
       return false;
@@ -115,19 +138,23 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
     else if (state === 'verifying') state = 'pending';
     else if (row && staleActivation(row)) state = 'attention';
     if (state === 'active') {
-      if (conflict(env, studioId, row)) state = 'attention';
+      if ((subscribers() && !subscriberBinding(row)) || conflict(env, studioId, row)) state = 'attention';
       else {
         try { provider(studioId).check({ ...sender(row), sealed: await registry.credential(studioId, row.generation) }); }
         catch { state = 'attention'; }
       }
     }
     const canManage = actor.owner && actor.write;
+    const blocker = actor.owner && state === 'disconnected'
+      ? (actor.write ? signupBlocker(studioId) : 'workspace_read_only') : null;
     const revision = actor.owner && actor.canDisconnect && state !== 'disconnected' &&
       (actor.write || removable(row)) && disconnectRevision(studioId, row.generation);
     const canSend = actor.write && state === 'active' && graph() && env.STUDIO_META_SEND_ENABLED === 'true';
     const expanded = canSend && row?.mode !== 'test' && env.STUDIO_META_TEST_RUN !== 'true';
     return { enabled: true, connected: state === 'active', state,
-      canManage, canConnect: canManage && state === 'disconnected' && canConnect(studioId),
+      ...(subscribers() && { subscriberMode: true, studioId, canReadInbox: state === 'active' && actor.canReadInbox === true }),
+      canManage, canConnect: canManage && state === 'disconnected' && blocker === null,
+      ...(blocker && { signupBlocker: blocker }),
       canDisconnect: Boolean(revision && removable(row)), ...(revision && { disconnectRevision: revision }),
       canMarkRead: actor.write && state === 'active',
       canHistory: canHistory(), canCoexist: canCoexist(),
@@ -151,7 +178,7 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
       graphVersion: GRAPH_VERSION, version: signupVersion() };
     await registry.begin(actor.studioId, { ...proof(actor, state), setupHash: setupHash(), mode, history,
       acknowledgedAt: now, state: 'pending', generation: randomBytes(16).toString('hex'), expiresAt: new Date(expiresAt) }, now);
-    return { mode, state, expiresAt, ...setup };
+    return { mode, state, expiresAt, ...setup, ...(subscribers() && { subscriberMode: true, studioId: actor.studioId }) };
   }
 
   async function finish(actor, body) {
@@ -160,7 +187,8 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
     const { studioId } = actor;
     const { state, mode, code, portfolioId, businessAccountId, phoneNumberId } = body;
     const optional = n => (mode === 'coexistence' && n === undefined) || id(n);
-    if (!['new', 'coexistence'].includes(mode) || !id(businessAccountId) || !optional(phoneNumberId) ||
+    if (!['new', 'coexistence'].includes(mode) || (subscribers() && mode !== 'coexistence') ||
+        !id(businessAccountId) || !optional(phoneNumberId) ||
         !optional(portfolioId) || typeof code !== 'string' || !/^[\x21-\x7e]{1,2048}$/.test(code)) fail('META_INPUT');
     if (!canConnect(studioId)) fail('META_CONFIGURATION');
     const expectedSetup = setupHash();
@@ -235,7 +263,8 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
   }
   async function active(studioId) {
     const row = await registry.get(studioId);
-    if (!allowed(env, studioId) || row?.state !== 'active' || conflict(env, studioId, row)) fail('META_CONFLICT');
+    if (!allowed(env, studioId) || row?.state !== 'active' || (subscribers() && !subscriberBinding(row)) ||
+        conflict(env, studioId, row)) fail('META_CONFLICT');
     const binding = sender(row);
     provider(studioId).check({ ...binding, sealed: await registry.credential(studioId, binding.generation) });
     return binding;
@@ -275,6 +304,7 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
       const fresh = await registry.get(studioId);
       checkFeature(actor, binding, feature);
       if (!allowed(env, studioId) || fresh?.state !== 'active' || fresh.generation !== generation ||
+          (subscribers() && !subscriberBinding(fresh)) ||
           fresh.businessAccountId !== binding.businessAccountId || fresh.phoneNumberId !== binding.phoneNumberId ||
           fresh.portfolioId !== binding.portfolioId || conflict(env, studioId, fresh) ||
           await registry.credential(studioId, generation) !== sealed) fail('META_CONFLICT');
@@ -330,4 +360,4 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
   return { begin, finish, cancel, disconnect, rotate, status, active, validateIntake, send, templates, attachment, mediaEnabled };
 }
 
-module.exports = { createOnboarding, allowed, conflict, id, sender, webhookReady, exact, fail, digest };
+module.exports = { createOnboarding, allowed, conflict, id, sender, subscriberBinding, webhookReady, exact, fail, digest };

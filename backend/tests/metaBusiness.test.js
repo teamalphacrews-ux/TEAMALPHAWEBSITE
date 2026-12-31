@@ -87,6 +87,7 @@ test('expired owners can remove only the local binding, with no provider calls o
   assert.equal((await call(disconnectPath + '?ignored=1', request)).status, 400);
   workspaces[0].subscriptionStatus = 'expired';
   const expired = (await call('/connection')).body;
+  assert.ok(!Object.hasOwn(expired, 'signupBlocker'));
   assert.equal(expired.canDisconnect, true);
   assert.equal(expired.disconnectRevision, request.revision);
   for (const key of ['canManage', 'canConnect', 'canMarkRead', 'canSend', 'canMedia', 'canTemplates'])
@@ -104,6 +105,7 @@ test('expired owners can remove only the local binding, with no provider calls o
   assert.equal(result.body.canDisconnect, false);
   assert.ok(!Object.hasOwn(result.body, 'disconnectRevision'));
   assert.equal(result.body.canManage, false);
+  assert.equal(result.body.signupBlocker, 'workspace_read_only');
   assert.equal(stores[a._id].Credential.length, 0);
   assert.equal(stores.platform.Binding.length, 0);
   assert.equal(stores[a._id].Message.length, 1);
@@ -208,6 +210,53 @@ test('lease binds one owner session, studio and mode, expires, cancels and canno
   const attempts = await Promise.all([call(finishPath, finish(state)), call(finishPath, finish(state))]);
   assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409]);
   assert.equal(calls.filter(k => k === 'access_token').length, 1);
+});
+
+test('only a blocked disconnected owner sees a coarse signup reason and begin still rejects direct calls', async () => {
+  for (const [signupBlocker, edit] of [
+    ['existing_channel', { SAAS_STUDIO_CHANNELS: JSON.stringify({ [a._id]: { whatsapp: assets } }) }],
+    ['test_run', { STUDIO_META_TEST_RUN: 'true', STUDIO_META_SIGNUP_ENABLED: 'false' }],
+    ['signup_disabled', { STUDIO_META_SIGNUP_ENABLED: 'false' }],
+    ['server_configuration', { SAAS_STUDIO_CHANNELS: '{' }],
+    ['server_configuration', { SAAS_STUDIO_CHANNELS: JSON.stringify({ [b._id]: { whatsapp: { phoneNumberId } } }) }],
+    ['server_configuration', { STUDIO_META_GRAPH_ENABLED: 'false' }],
+    ['server_configuration', { STUDIO_META_VERIFY_TOKEN: '' }],
+    ['server_configuration', { STUDIO_META_CONFIG_ID: 'invalid' }],
+    ['server_configuration', { STUDIO_META_KEY_ID: 'unknown' }],
+  ]) {
+    const { call, env, calls, stores } = fixture();
+    const ready = (await call('/connection')).body;
+    assert.equal(ready.canConnect, true);
+    assert.ok(!Object.hasOwn(ready, 'signupBlocker'));
+    Object.assign(env, edit);
+    const { body } = await call('/connection');
+    assert.deepEqual(body, { ...ready, canConnect: false, signupBlocker,
+      canHistory: edit.STUDIO_META_TEST_RUN ? false : ready.canHistory });
+    const admin = (await call('/connection', undefined, 2)).body;
+    assert.equal(admin.canConnect, false);
+    assert.ok(!Object.hasOwn(admin, 'signupBlocker'));
+    assert.equal((await call(beginPath, start)).status, 503);
+    assert.deepEqual(stores.platform.Binding, []);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('signup explanations respect workspace and lifecycle boundaries', async () => {
+  const { call, env, workspaces, begin, calls } = fixture();
+  env.SAAS_STUDIO_CHANNELS = JSON.stringify({ [b._id]: { whatsapp: assets } });
+  assert.equal((await call('/connection', undefined, 1)).body.signupBlocker, 'existing_channel');
+  assert.equal((await call('/connection')).body.canConnect, true);
+  workspaces[0].subscriptionStatus = 'expired';
+  assert.equal((await call('/connection')).body.signupBlocker, 'workspace_read_only');
+  assert.equal((await call(beginPath, start)).status, 402);
+  workspaces[0].subscriptionStatus = 'active';
+  const lease = await begin();
+  env.STUDIO_META_SIGNUP_ENABLED = 'false';
+  const pending = (await call('/connection')).body;
+  assert.equal(pending.state, 'pending');
+  assert.ok(!Object.hasOwn(pending, 'signupBlocker'));
+  assert.equal((await call(finishPath, finish(lease.state))).status, 503);
+  assert.deepEqual(calls, []);
 });
 
 test('signup gates, distinct owner acknowledgement, history permission and active sender conflicts fail closed', async () => {
