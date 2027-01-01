@@ -59,6 +59,11 @@
 .sx-wa .sx-wa-setup li { gap:6px; font-size:13px; }
 .sx-wa .sx-wa-setup li svg { flex:none; color:var(--studio-control-accent); }
 .sx-wa .sx-wa-setup .studio-button { margin-top:8px; }
+.sx-wa .sx-wa-connect { font-size:14px; line-height:1.5; border-bottom:1px solid var(--studio-border); }
+.sx-wa .sx-wa-connect summary { min-height:44px; padding:11px 0; font-weight:600; cursor:pointer; }
+.sx-wa .sx-wa-connect p { margin:0 0 12px; }
+.sx-wa .sx-wa-connect a { font-weight:600; color:var(--studio-text); }
+.sx-wa .sx-wa-connect a svg { display:inline; vertical-align:middle; }
 .sx-wa .sx-wa-setup :is([role=status],[role=alert]) { margin:8px 0 0; }
 .sx-wa .sx-wa-owner { margin-top:14px; font-size:14px; }
 .sx-wa .sx-wa-owner label:first-child { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 10px; font-weight:600; }

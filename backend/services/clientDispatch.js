@@ -11,7 +11,6 @@ const { hasFeature } = require('../saas/entitlements');
 const { normalizePhone } = require('./whatsappService');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const { rules, eventRules, byTemplate } = require('../utils/whatsappRules');
-const webhook = () => require('../routes/studioWhatsAppWebhook');
 const days = count => count * 86400000;
 const expiresAt = () => new Date(Date.now() + days(60));
 const keyFor = value => hash(currentWorkspace()._id + ':' + value);
@@ -25,14 +24,18 @@ function capabilities() {
   const email = mail.mailerReady();
   const workspace = currentWorkspace();
   const payment = hasFeature(workspace, 'paymentReminders');
-  const callback = webhook().configured();
-  const mapped = !!workspace && webhook().mapped(workspace._id);
+  const config = channels.channelConfig().whatsapp;
+  const telnyx = config?.provider === 'telnyx';
+  const webhook = telnyx ? require('../routes/studioTelnyxWebhook') : require('../routes/studioWhatsAppWebhook');
+  const callback = telnyx ? webhook.configured(workspace?._id) : webhook.configured();
+  const mapped = !!workspace && webhook.mapped(workspace._id);
   const origin = secureOrigin();
   const whatsapp = Object.fromEntries(Object.entries(rules).map(([key, rule]) => [
-    key, mapped && callback && !!channels.whatsAppConfig(rule.template) && (!rule.feature || hasFeature(workspace, rule.feature)) &&
+    key, mapped && callback && !!channels.whatsAppConfig(rule.template, config) && (!rule.feature || hasFeature(workspace, rule.feature)) &&
       (['whatsappReply', 'whatsappPayment'].includes(key) || rule.source === 'assignment' || !!origin),
   ]));
   return { emailReply: email, ownerAlert: email, autoAssign: hasFeature(workspace, 'team'), ...whatsapp, payment, sender: mail.senderAddress(),
+    whatsappProvider: telnyx ? 'telnyx' : mapped ? 'meta' : null,
     whatsappSender: mapped, whatsappCallback: callback, httpsLinks: !!origin };
 }
 
@@ -59,6 +62,10 @@ async function authorizedSender(kind, digits, verify) {
 // Bind evidence to this exact studio, sender, template and language. Token
 // rotation preserves it, replacing the sender or template does not.
 function deliveryRoute(kind, config) {
+  if (config.provider === 'telnyx') {
+    return keyFor(JSON.stringify(['telnyx', kind, config.businessAccountId, config.from,
+      config.messagingProfileId, config.template, config.language]));
+  }
   return keyFor(JSON.stringify([kind, config.businessAccountId, config.phoneNumberId, config.template, config.language]));
 }
 

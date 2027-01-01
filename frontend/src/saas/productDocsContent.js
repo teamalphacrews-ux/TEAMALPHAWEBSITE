@@ -1427,7 +1427,8 @@ export const DOC_GUIDES = [
         "id": "automatic-updates",
         "title": "Set up automatic messages",
         "paragraphs": [
-          "Open Communication → WhatsApp as the studio owner. Ask your administrator to configure a dedicated WhatsApp Business Cloud API sender, signed webhook, HTTPS website and approved utility templates. Provider fees may apply."
+          "Open Communication → WhatsApp as the studio owner. Ask your administrator to configure a dedicated Meta or Telnyx sender, signed webhook, HTTPS website and approved utility templates. Provider fees may apply.",
+          "To keep your existing phone app with Telnyx, choose Add Account and enable WhatsApp Business App coexistence. Confirm the connection on your phone and wait for active status. Linking WhatsApp Web only opens manual chats."
         ],
         "steps": [
           { "title": "Check your sender", "body": "Click Verify sender & templates. This checks your configuration without sending a message. Fix any missing approvals, language or fields before selecting those templates." },

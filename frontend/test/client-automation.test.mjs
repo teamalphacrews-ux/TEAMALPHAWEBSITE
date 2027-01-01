@@ -37,6 +37,26 @@ const form = { version: 9, followUpDays: 2, enabled: true, ownerAlert: true, ema
 const ready = { ...all(true), whatsappSender: true, whatsappCallback: true, httpsLinks: true, payment: true, autoAssign: true };
 const owner = { ...form, whatsappOwnerConsent: true, whatsappOwnerPhone: '+1 (202) 555-0111' };
 
+test('Telnyx requires verification for each new switch and preserves existing switches until the owner turns them off', () => {
+  const channels = { ...ready, whatsappProvider: 'telnyx' };
+  const on = { ...owner, ...all(true) };
+  for (const key of automationKeys) {
+    assert.match(unavailableReason(key, channels, owner, null), /Verify the sender/);
+    assert.match(unavailableReason(key, channels, on, null, owner), /Verify the sender/);
+    assert.equal(unavailableReason(key, channels, on, null), '');
+    assert.equal(unavailableReason(key, { ...channels, whatsappProvider: 'meta' }, owner, null), '');
+    assert.equal(unavailableReason(key, channels, owner, { [key]: 'approved' }), '');
+    assert.ok(unavailableReason(key, channels, owner, { [key]: 'unavailable' }));
+  }
+  assert.deepEqual(scheduleKeys(channels, owner, true), owner);
+  assert.deepEqual(scheduleKeys(channels, owner, true, all('approved')), on);
+  assert.deepEqual(scheduleKeys({ ...channels, whatsappSender: false }, on, false), owner);
+  const changed = { ...on, whatsappOwnerPhone: '+12025550112' };
+  assert.match(unavailableReason('whatsappOwnerAlert', channels, changed, null, on), /Verify the sender/);
+  assert.equal(unavailableReason('whatsappOwnerAlert', channels, changed, all('approved'), on), '');
+  assert.equal(scheduleKeys(channels, form, true, all('approved')).whatsappOwnerAlert, false);
+});
+
 test('all 14 choices have unique labels, distinct audiences and no activation from defaults', () => {
   assert.deepEqual([...automationKeys].sort(), [...legacy, ...added].sort());
   assert.equal(new Set(automationKeys.map(key => messageLabels[key])).size, 14);

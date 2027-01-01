@@ -16,7 +16,12 @@ const outcomes = {
   approved: 'Sender and authentication template verified. Delivery still depends on the recipient and provider.',
 };
 
-export default function WhatsAppApprovalStatus({ status, busy, checking, verify }) {
+export default function WhatsAppApprovalStatus({ status, telnyx, busy, checking, verify }) {
+  if (telnyx) return <details className="sx-wa-approval">
+    <summary><ShieldCheck size={17} aria-hidden /> Document verification <span>Meta Cloud API only</span></summary>
+    <p>Studio X OS can send automated updates through Telnyx. One-time codes for quotes and contracts require a direct Meta Cloud API connection.</p>
+    <p>Existing links keep their verification requirements. Contact your administrator if a client needs a code.</p>
+  </details>;
   if (!status || !Array.isArray(status.missing)) return null;
   const required = status.quote || status.contract;
   const blocked = status.missing.length > 0;

@@ -386,7 +386,7 @@ routes/contactRoutes.js | 07b76f61c7fd, 14142ac45346, 1504878bc384, 1680a891e63e
 routes/dashboardRoutes.js | 716b8432f344, db0743629829
 routes/documentCoverRoutes.js | 0a3aee7319f5, 0acb5ceea628, 4f05906ed0ce, 5abde2387158, 6bf1a603bc6f, 97a457e3a75e, 9de3af380bd2, db45c4738071, ff8fc94faacb
 routes/driveGalleryRoutes.js | 35062b24d0f2, 44f0185fca2f, 491af06d35e4, 5aeb4e270ad1, 5bc8f861d8b9, 67e11c5d1265, 6bee3b1fbad1, 7aeae1412484, 7dc1de5b9065, 859f7ce67005, 8e645169ac45, 937b0929f1ba, cc13977912e1, f799592b3922
-routes/enquiryForms.js | 1a833ae6c55c, 2eee3b038fc7, 394da0caed72, 48c863d23526, 49ffaf2217b5, 5f517fe1a2ea, 62f9db89fa91, 65358a6c67d5, 6a1c9109c7c9, 6d3a2e28007d, 6f82a1d832cb, 8a966af884a0, 8c0471824ec2, 8e70ded1f09e, 9cca38e80572, b254b5fe9a92, b275a4eeeb0f, b6aeb3f664b9, b80c45ba2fd2, c557178516e5, c64fa3888db5, d3362048b932, d8fa1b5a66d8, f87f5f3902f6
+routes/enquiryForms.js | 1a833ae6c55c, 2eee3b038fc7, 335a245bf0dc, 394da0caed72, 48c863d23526, 49ffaf2217b5, 5f517fe1a2ea, 62f9db89fa91, 65358a6c67d5, 66826ffc4077, 6a1c9109c7c9, 6d3a2e28007d, 6f82a1d832cb, 8a966af884a0, 8c0471824ec2, 8e70ded1f09e, 9cca38e80572, b254b5fe9a92, b275a4eeeb0f, b6aeb3f664b9, b80c45ba2fd2, c557178516e5, c64fa3888db5, d3362048b932, d8fa1b5a66d8, f87f5f3902f6
 routes/financeRoutes.js | 0a8d8b16302b, 11410319f0b3, 1fa57d227300, 35c149b1d942, 7242e2d36dda, 86272f164889, 8a0a97aa760f, a18fc79e125d, ef588e7d4122, f8f50964f74a
 routes/galleryRoutes.js | 022f1dea9dc9, 187e0a8b66d6, 27c99b880142, 2d018a5d221c, 2fe32e2ead0e, 4616e2816a68, 5b2e04c0e108, 5b4061901626, 8011efc7b38e, 8dcc718b55bf, 9282463ac42d, 9b43e5b5b9d5, aabdf91e57c6, d4f50856e992, d86881393f4b, e44e52d29b1d, ef702fb956e0, f01514cec676
 routes/invoicePayments.js | 177454454dc1, c844bfda92c4
@@ -447,11 +447,12 @@ services/teamChatMedia.js | 156e000773ae, 1b88873c0d88, 36465647efcb, 393bff241d
 services/teamChatPreferences.js | 6b7c5cb8dacd
 services/teamChatStorage.js | cdb1b1b76785
 services/teamChatTasks.js | 8c81707c891e, bccd75283fee, cec097f85b4c, d6757704ef6e
+services/telnyxWhatsApp.js | 462402521fa2, 8ac9dc272002, 8f6aaa75f062
 services/wabbService.js | 09da79152653, 2b8326c13d76, 31179eace712, 5d77c7dccd0d, 624bc26dbb13, 6c9b2c57f3b4, 7fb14386cffa, 890da919165c, 89fea6a8ba57, 9d7f7b52ef89, a372fdd76d38, bece60c6585d, c2938bf22bc4, e58f30e209be, f289602c6c85, f86ce0c09f12, fd1daa4e7a8b
 services/weddingPlanner.js | 29673b2412b3, 2cdc9b5d9048, 3bd94d20f0ee, 4c7487bb38d4, 62ae3360b6e2, 6899c7e30dac, 98367e2f1ddf, a022f02fe671, a438301cb448, b9d5aec6deac, d4a49bcd4cad, dbd4044d0478
 services/whatsappApproval.js | 221174445a38, 2773e73b0510, 3a3e6ac9d8d6, 43f359c5e262, 682fec937fda, e735ad1cc266
 services/whatsappService.js | 15051832bcf3, 156e2d9c63f2, 17faf00b33ae, 37ec5ecf73a2, 41357f53b76c, 433c10312084, 4c4bc7a5018d, 5defd87f307d, 6179d6aa898a, 624bc26dbb13, 6d5e2445b189, 6d6505c48871, 6e68555dc67a, 70c2bc93ed4a, 78fcb5e1a668, 7a2c36554922, 7b112c9b3e09, 865bdc700c9c, 906b62718210, 951d4b59c40e, 9f1e87251daa, a0518d186b37, a31226609774, a490d8da013f, a84e09113b1f, af8087ee81e2, c1ccf97203a6, d02f6f88e4fb, d120726a4bbe, d1aa37b3c4b7, d1b1fc0b4785, d7427dd0f614, e5049d8a2e3d, e58f30e209be, e6fc88c8d946, e77c143042f7, e8ee197c65ca, e9ed7034d547, fa20ff74fca6, fa738f24d78e
-services/workspaceChannels.js | 80da63a3b03d, c62b03ba7808, d049bded5a6c, d6040d5209fd
+services/workspaceChannels.js | 33e8b808f26e, 80da63a3b03d, c62b03ba7808, d049bded5a6c, d6040d5209fd
 utils/adminBootstrap.js | 2e7fd0536dc6, 3d1cff402294, ccebe87ea026
 utils/adminUserInput.js | 0f0d6e5ef5d2, 1bfa70498176, 58df0ce741ea, 8a966af884a0, a2f7c418c010, b9d5aaeeddd1
 utils/calendarCredentials.js | 1ca334cc3111

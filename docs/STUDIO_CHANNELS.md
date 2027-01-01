@@ -48,10 +48,35 @@ Configure SAAS_STUDIO_CHANNELS in the backend secrets manager as one JSON object
 
 ## Configure WhatsApp Business
 
+Choose one sender provider per workspace. Omit `provider` or use `meta` for direct Cloud API access. WhatsApp Web is for manual conversations. It cannot register an automation sender. The optional authentication codes for quote and contract approvals require direct Meta configuration. Keep those requirements off for Telnyx.
+
+### Telnyx with the WhatsApp Business app
+
+1. Confirm the business owns the number, check for any prior partner credit line, and review the [Meta feature changes](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users). In [Telnyx](https://developers.telnyx.com/docs/messaging/whatsapp/coexistence), use **Add Account** with **Enable WhatsApp Business App coexistence**. Keep the existing registration. Avoid **Add Number**. Confirm on the primary phone. Sharing old chat history is optional. Start synchronization within 24 hours of Meta signup. Re-pair supported linked devices.
+2. Use a dedicated WhatsApp messaging profile for the number. Enable V2 delivery to `<API_PUBLIC_URL origin>/api/studio-whatsapp/telnyx` over HTTPS. Preserve the exact request bytes and both Telnyx signature headers. Handle inbound messages, sent, finalized and read events through the messaging profile. [Business account callbacks](https://developers.telnyx.com/docs/messaging/whatsapp/coexistence/webhooks) are separate. Avoid subscribing to duplicate inbound messages at the account level. The application rechecks active coexistence and profile assignment before sending.
+3. In the server's `SAAS_STUDIO_CHANNELS` map, replace only that workspace’s `whatsapp` object. Retain its template aliases and language above. Replace the Meta token, version and number ID with the following Telnyx settings. Use the numeric Meta WhatsApp business account ID. Store credentials in the server secret manager only.
+
+```json
+{
+  "provider": "telnyx",
+  "businessAccountId": "<numeric Meta WABA ID>",
+  "from": "<registered number in +E.164 format>",
+  "messagingProfileId": "<Telnyx profile UUID>",
+  "publicKey": "<Telnyx Ed25519 public key, raw 32 bytes as padded base64>",
+  "apiKey": "<Telnyx API key>",
+  "language": "en_US"
+}
+```
+
+4. Submit the required templates from the fourteen drafts below for review in the correct [Telnyx business account](https://developers.telnyx.com/docs/messaging/whatsapp/manage-templates). Verify the business, display name, billing and approved utility category. An existing Meta restriction must be resolved before activation. Never relax the category check to accommodate a marketing template.
+5. As owner, open Communication → WhatsApp → **Verify sender & templates**. Check the number has reached **active**. The check reads metadata only. Enable the enquiry form separately for confirmations. Review existing unpaid schedules and permission, select verified automations and save. Reopen and check the saved switches. Verify actual delivery, read receipts when available, STOP and duplicate prevention with an authorized test recipient before relying on delivery. This integration uses international phone numbers for opt-outs. A hidden user ID alone cannot identify a stored phone number.
+
+### Direct Meta Cloud API
+
 1. Use an operator-controlled Meta Cloud API app. Assign a different phone number ID to every studio. Set SAAS_WHATSAPP_APP_SECRET and SAAS_WHATSAPP_VERIFY_TOKEN in the backend secrets manager. Use the Meta app secret and a different random verification token, each between 16 and 512 non-space characters. The webhook secrets belong to the commercial app. Every business account and number mapping is studio-specific.
 2. Serve the API over HTTPS. Register GET and POST at /api/studio-whatsapp/webhook, use the same verification token in Meta, and subscribe the app to messages on the mapped business account. Preserve the raw uncompressed JSON body for signature checks. Use the [Meta webhook setup guide](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/). Verify the callback, STOP handling and delivery statuses with a controlled test number before enabling a live studio. Configuration presence alone cannot establish that Meta is subscribed.
 3. Map each desired template under its exact key in SAAS_STUDIO_CHANNELS. Approve each for the configured language as UTILITY, with one positional text body and no other components. The server checks approval, language, category and parameter count before each send. Use the exact order below and include plain directions to reply STOP. Templates must describe an actual booking or transaction. An administrator must review the wording because the server cannot determine the intent of the copy. Follow the [WhatsApp Business Messaging Policy](https://business.whatsapp.com/policy).
-4. As studio owner, open Communication → WhatsApp → Automations. Choose Verify sender & templates to confirm the number belongs to this business and check eligible templates without contacting clients. Review the selection and any provider costs, then save. Select available respects the plan, active form and configured channels. Turning off the online form stops enquiry acknowledgments. Existing project and invoice switches are independent. Turn all off and save to pause studio WhatsApp. This does not disable other providers or cancel messages already submitted.
+4. As studio owner, open Communication → WhatsApp → Automations. Choose Verify sender & templates to confirm the number belongs to this business and check eligible templates without contacting clients. Review the selection and any provider costs, then save. Select verified respects the plan, active form and configured channels. Turning off the online form stops enquiry acknowledgments. Existing project and invoice switches are independent. Turn all off and save to pause studio WhatsApp. This does not disable other providers or cancel messages already submitted.
 
 | Template key | Positional body values, in order | Trigger |
 | --- | --- | --- |
@@ -70,7 +95,7 @@ Configure SAAS_STUDIO_CHANNELS in the backend secrets manager as one JSON object
 | editorAssignment | Studio, deliverable type, due date or “No due date” | A new personal assignment to a pending production task |
 | eventReminder | Studio, shoot date, Smart Link | Once per project and date, 15 days before the shoot, from 09:00 until 18:00 studio time |
 
-### Draft messages for Meta review
+### Draft messages for template review
 
 These English drafts match the names in the example configuration. Submit only the body in the right column for each template. Review the wording, use fictional sample values for the placeholders and check the approved text before enabling a switch. The template check verifies the structure. It cannot confirm that the text is accurate for your studio.
 
@@ -87,8 +112,8 @@ These English drafts match the names in the example configuration. Submit only t
 | studio_album_review | Your album at {{1}} is awaiting feedback. Deliverable · {{2}}. Status · {{3}}. Approve the layout or request changes at {{4}}. Reply STOP to stop updates. |
 | studio_new_enquiry | A new enquiry has arrived at {{1}}. Sign in to view it at {{2}}. Reply STOP to stop alerts. |
 | studio_booking_welcome | Your booking with {{1}} has been confirmed. Review the agreed details at {{2}}. Reply STOP to stop updates. |
-| studio_crew_assigned | {{1}} assigned you to a session. Session type is {{2}} and start is {{3}}. Open your studio calendar for details. Reply STOP to stop alerts. |
-| studio_edit_assigned | {{1}} assigned you a production task for {{2}}. Deadline is {{3}}. Open Tasks to review it. Reply STOP to stop alerts. |
+| studio_crew_assigned | The team at {{1}} assigned you to a session. Session type is {{2}} and start is {{3}}. Open your studio calendar for details. Reply STOP to stop alerts. |
+| studio_edit_assigned | The team at {{1}} assigned you a production task for {{2}}. Deadline is {{3}}. Open Tasks to review it. Reply STOP to stop alerts. |
 | studio_event_brief | Your shoot with {{1}} is on {{2}}. Confirm timing and location in the conversation at {{3}}. Reply STOP to stop updates. |
 
 ### Controls and limits
@@ -111,6 +136,7 @@ First run the local checks below. They use a fake provider. To verify an actual 
 Run from backend. Supply only the port of a disposable local MongoDB replica set. The integration test provisions two fictional studios and intercepts both transports.
 
 ```sh
+STUDIO_AUDIT_MONGOD=<local-executable> node --test tests/telnyxWhatsApp.test.js tests/studioTelnyxWebhook.test.js tests/telnyxWorkflows.test.js
 node --test tests/workspace-channels.test.js tests/client-project.test.js tests/studio-automation.test.js
 STUDIO_AUDIT_MONGOD=<local-executable> node --test tests/whatsapp-owner.test.js tests/whatsapp-assignments.test.js tests/whatsappBookings.test.js tests/clientWhatsAppAutomation.test.js tests/whatsappDocuments.integration.test.js tests/whatsapp-deliverables.test.js tests/studioWhatsAppWebhook.test.js tests/enquiry-assignment.test.js
 STUDIO_AUDIT_MONGO_PORT=<local-replica-port> node --test tests/enquiryForms.integration.test.js

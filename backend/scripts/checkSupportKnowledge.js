@@ -7,6 +7,8 @@ const nonErrors = new Set('ANTHROPIC_API_KEY ANTHROPIC_MODEL CLIENT_ID INSERT_RO
 // Known events, payload fields, successful states and provider settings. Keep
 // this list case sensitive. A new spelling must be reviewed on release.
 const ordinaryValues = new Set([
+  // Telnyx webhook origin and delivery statuses.
+  'whatsapp_business_app', 'delivery_failed', 'sending_failed',
   // Fields from the Meta authentication template button.
   'otp_type', 'COPY_CODE',
   // Reviewed private connector action names, not error codes.

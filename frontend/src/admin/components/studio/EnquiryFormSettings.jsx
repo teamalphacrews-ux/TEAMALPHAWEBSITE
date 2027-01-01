@@ -24,6 +24,7 @@ function FormSettings({ onClose }) {
   const [rotate, setRotate] = useState(false);
   const [activity, setActivity] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  const telnyx = data?.channels.whatsappProvider === 'telnyx';
   useEffect(() => {
     const controller = new AbortController();
     axios.get(endpoint, { ...studioAuth(), timeout: 12000, signal: controller.signal }).then(({ data }) => {
@@ -37,7 +38,7 @@ function FormSettings({ onClose }) {
     if (!draft || busy) return;
     setBusy(true); setMessage('');
     try {
-      const { data } = await axios.put(endpoint, enquiryPreferences(draft, rotate), { ...studioAuth(), timeout: 15000 });
+      const { data } = await axios.put(endpoint, enquiryPreferences(draft, rotate), { ...studioAuth(), timeout: telnyx ? 90000 : 15000 });
       setData(data); setDraft(data.form); setRotate(false); setCopyFailed(false);
       toast.success(data.form.enabled ? 'Enquiry form saved' : 'Enquiry form closed');
     } catch (e) {
@@ -103,10 +104,14 @@ function FormSettings({ onClose }) {
         <section><h3><MessageCircle size={16}/>WhatsApp Business</h3>
           <p>Collect the client’s permission here. WhatsApp charges may apply.</p>
           <a className="studio-button small" href="/admin/whatsapp">Manage WhatsApp automation <ArrowUpRight size={14}/></a>
-          {['whatsappReply','whatsappPayment'].map(key => <div key={key}>{option(key, labels[key],
-            key === 'whatsappPayment' && !data.channels.payment ? 'Available on Plus and Pro.' :
-            !data.channels[key] ? 'Connect a WhatsApp Business sender and approved template.' :
-            key === 'whatsappPayment' ? 'Uses the schedule on linked, issued invoices with reminders on.' : '', !data.channels[key] && !draft[key])}</div>)}
+          {['whatsappReply','whatsappPayment'].map(key => {
+            const verifyFirst = telnyx && !data.form[key];
+            const help = key === 'whatsappPayment' && !data.channels.payment ? 'Available on Plus and Pro.' :
+              !data.channels[key] ? 'Connect a WhatsApp Business sender and approved template.' :
+              verifyFirst ? 'Open Manage WhatsApp automation to verify and enable this message.' :
+              key === 'whatsappPayment' ? 'Uses the schedule on linked, issued invoices with reminders on.' : '';
+            return <div key={key}>{option(key, labels[key], help, (!data.channels[key] || verifyFirst) && !draft[key])}</div>;
+          })}
         </section>
       </>}
     </div>}
