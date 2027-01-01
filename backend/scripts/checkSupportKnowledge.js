@@ -7,8 +7,14 @@ const nonErrors = new Set('ANTHROPIC_API_KEY ANTHROPIC_MODEL CLIENT_ID INSERT_RO
 // Known events, payload fields, successful states and provider settings. Keep
 // this list case sensitive. A new spelling must be reviewed on release.
 const ordinaryValues = new Set([
-  // Telnyx webhook origin and delivery statuses.
-  'whatsapp_business_app', 'delivery_failed', 'sending_failed',
+  // Direct Meta utility template aliases and Business app onboarding values.
+  'studio_new_enquiry', 'studio_booking_welcome', 'studio_crew_assigned',
+  'studio_edit_assigned', 'studio_event_brief', 'studio_enquiry_received',
+  'studio_quote', 'studio_quote_review', 'studio_invoice',
+  'studio_invoice_review', 'studio_payment_due', 'studio_payment_recorded',
+  'studio_delivery', 'studio_album_review',
+  'en_US', 'CLOUD_API', 'smb_app_state_sync', 'client_id', 'client_secret',
+  'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING', 'WA_EMBEDDED_SIGNUP', 'whatsapp_business_app_onboarding',
   // Fields from the Meta authentication template button.
   'otp_type', 'COPY_CODE',
   // Reviewed private connector action names, not error codes.

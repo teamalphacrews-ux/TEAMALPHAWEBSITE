@@ -1,7 +1,8 @@
 const express = require('express');
 const { createHash, timingSafeEqual } = require('node:crypto');
 const { verifySignature } = require('../services/whatsappService');
-const { runInWorkspace } = require('../saas/tenantContext');
+const { runInWorkspace, currentWorkspace } = require('../saas/tenantContext');
+const connection = require('../services/studioMetaConnection');
 const gate = require('../services/studioArchiveGate');
 const { Workspace } = require('../saas/models');
 const Dispatch = require('../models/ClientDispatch');
@@ -29,8 +30,8 @@ function senders(env) {
   catch { return result; }
   if (!records || typeof records !== 'object' || Array.isArray(records)) return result;
   for (const [studio, channels] of Object.entries(records)) {
-    const { provider, phoneNumberId, businessAccountId } = channels?.whatsapp || {};
-    if (provider !== undefined && provider !== 'meta') continue;
+    if (channels?.whatsapp?.provider !== undefined && channels.whatsapp.provider !== 'meta') continue;
+    const { phoneNumberId, businessAccountId } = channels?.whatsapp || {};
     if (!metaId(phoneNumberId)) continue;
     result.set(phoneNumberId, !result.has(phoneNumberId) && /^[a-f0-9]{24}$/.test(studio) &&
       metaId(businessAccountId) ? { studio, businessAccountId } : null);
@@ -40,6 +41,10 @@ function senders(env) {
 
 function mapped(workspaceId, env = process.env) {
   const id = String(workspaceId);
+  if (env === process.env && currentWorkspace()?._id === id) {
+    if (connection.blocked()) return false;
+    if (connection.current()) return true;
+  }
   return [...senders(env).values()].some(sender => sender?.studio === id);
 }
 
@@ -160,16 +165,14 @@ router.post('/', express.raw({ type: 'application/json', limit: '100kb', inflate
   if (!verifySignature(req.body, req.get('x-hub-signature-256'), process.env.SAAS_WHATSAPP_APP_SECRET)) {
     return res.status(401).end();
   }
-  let groups;
-  try { groups = batches(JSON.parse(req.body.toString('utf8')), senders(process.env)); }
+  let payload;
+  try { payload = JSON.parse(req.body.toString('utf8')); }
   catch { return res.status(400).end(); }
+  const directory = senders(process.env);
+  try { await connection.includeSenders(payload, directory); }
+  catch { return res.status(503).end(); }
+  const groups = batches(payload, directory);
   if (!groups) return res.status(400).end();
-  return processGroups(groups, res);
-});
-
-// Both providers must authenticate the request and resolve any sender to its
-// workspace before calling here. Only normalized STOP and status data cross over.
-async function processGroups(groups, res) {
   if (!groups.size) return res.status(200).end();
   try {
     // Include suspended accounts so a STOP remains effective on resumption.
@@ -188,10 +191,10 @@ async function processGroups(groups, res) {
     }
     res.status(retry ? 503 : 200).end();
   } catch {
-    // Providers can safely retry partial batches. Never log webhook bodies or errors.
+    // Meta can safely retry partial batches. Never log webhook bodies or errors.
     res.status(503).end();
   }
-}
+});
 
 router.use((err, _req, res, _next) => res.status([413, 415].includes(err.status) ? err.status : 400).end());
-module.exports = Object.assign(router, { configured, mapped, processGroups, stop });
+module.exports = Object.assign(router, { configured, mapped });

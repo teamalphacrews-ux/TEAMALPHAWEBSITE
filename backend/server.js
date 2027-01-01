@@ -75,7 +75,6 @@ app.set('io', scopedIO);
 
 // The signed Business callback uses raw bytes and resolves the studio from the sender.
 if (commercial) app.use('/api/studio-whatsapp/webhook', readiness.requireReady, require('./routes/studioWhatsAppWebhook'));
-if (commercial) app.use('/api/studio-whatsapp/telnyx', readiness.requireReady, require('./routes/studioTelnyxWebhook'));
 
 app.use(express.json({
     verify: (req, _res, buffer) => {

@@ -35,7 +35,7 @@ function configuration(env = process.env) {
 }
 function createGraphRequest({ fetcher = globalThis.fetch } = {}) {
   return async ({ method = 'GET', path, query = {}, body, token, version }) => {
-    if (!/^v\d{1,3}\.\d{1,2}$/.test(version) || !/^\d{5,30}\/(phone_numbers|message_templates|messages)$/.test(path) && !/^\d{5,30}$/.test(path)) throw error('WhatsApp request is unavailable.', 503, 'WHATSAPP_CONFIGURATION');
+    if (!/^v\d{1,3}\.\d{1,2}$/.test(version) || !/^\d{5,30}\/(phone_numbers|message_templates|messages|subscribed_apps)$/.test(path) && !/^\d{5,30}$/.test(path)) throw error('WhatsApp request is unavailable.', 503, 'WHATSAPP_CONFIGURATION');
     if (method !== 'GET' && !(method === 'POST' && /^\d{5,30}\/messages$/.test(path))) throw error('WhatsApp request is unavailable.', 503, 'WHATSAPP_CONFIGURATION');
     const url = new URL('https://graph.facebook.com/' + version + '/' + path);
     for (const [key, value] of Object.entries(query)) if (value !== undefined) url.searchParams.set(key, String(value));

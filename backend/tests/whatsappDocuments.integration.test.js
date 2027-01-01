@@ -37,7 +37,7 @@ test('WhatsApp document events use actual issue records and verified ledger post
   const posts = [];
   let beforeSubmit;
   const fakeGraph = async request => {
-    if (request.path.endsWith('/phone_numbers')) return { data:[{id:'1234567'}] };
+    if (request.path.endsWith('/phone_numbers')) return { data:[{id:'1234567', status: 'CONNECTED' }] };
     if (request.method === 'POST') {
       posts.push(request.body);
       return { messages: [{ id: 'fictional-message-' + posts.length }] };

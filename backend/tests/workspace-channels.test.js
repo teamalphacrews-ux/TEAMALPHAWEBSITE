@@ -28,7 +28,7 @@ test('only approved positional utility templates reach the provider', async () =
     { parameter_format: 'NAMED' }, { components: [{ type: 'BODY', text: '{{1}}' }] }]) {
     let posts = 0;
     await assert.rejects(call(async req => {
-      if (req.path.endsWith('/phone_numbers')) return { data: [{id:whatsapp.phoneNumberId}] };
+      if (req.path.endsWith('/phone_numbers')) return { data: [{id:whatsapp.phoneNumberId, status: 'CONNECTED' }] };
       if (req.method === 'POST') posts++;
       return { data: [{ ...approved, ...override }] };
     }), /Approved/);
@@ -39,7 +39,7 @@ test('only approved positional utility templates reach the provider', async () =
 test('payment template is submitted once with exact balance and no secrets in its receipt', async () => {
   let count = 0;
   const result = await call(async req => {
-    if (req.path.endsWith('/phone_numbers')) return { data: [{id:whatsapp.phoneNumberId}] };
+    if (req.path.endsWith('/phone_numbers')) return { data: [{id:whatsapp.phoneNumberId, status: 'CONNECTED' }] };
     if (req.method !== 'POST') {
       assert.equal(req.path, '6543210/message_templates');
       return { data: [approved] };
@@ -53,7 +53,7 @@ test('payment template is submitted once with exact balance and no secrets in it
   assert.deepEqual(result, { submitted: true });
   assert.equal(count, 1);
   await assert.rejects(call(async req => req.path.endsWith('/phone_numbers') ?
-    { data:[{id:whatsapp.phoneNumberId}] } : req.method === 'POST' ? {} : { data: [approved] }), { ambiguous: true });
+    { data:[{id:whatsapp.phoneNumberId, status: 'CONNECTED' }] } : req.method === 'POST' ? {} : { data: [approved] }), { ambiguous: true });
   await assert.rejects(call(async req => {
     assert.equal(req.path,'6543210/phone_numbers');
     return { data:[{id:'9999999'}] };

@@ -28,7 +28,7 @@ export default function WhatsAppConnectionCard() {
     <IntegrationLogo brand="whatsapp-business" size={47} />
     {canAutomate ? <div>
       <h2>WhatsApp Business</h2>
-      <p>Connect a studio sender for automatic quotes, reminders and delivery updates.</p>
+      <p>Connect your number with Meta to automate quotes, reminders and delivery updates.</p>
       <small>Use WhatsApp Web for manual chats.</small>
     </div> : <div><h2>WhatsApp Web</h2><p>Open your chats in a desktop browser.</p><small>Use Linked devices in WhatsApp on your phone to link your computer.</small></div>}
     <div className="studio-gmail-card-actions">

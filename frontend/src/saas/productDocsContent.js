@@ -1427,11 +1427,10 @@ export const DOC_GUIDES = [
         "id": "automatic-updates",
         "title": "Set up automatic messages",
         "paragraphs": [
-          "Open Communication → WhatsApp as the studio owner. Ask your administrator to configure a dedicated Meta or Telnyx sender, signed webhook, HTTPS website and approved utility templates. Provider fees may apply.",
-          "To keep your existing phone app with Telnyx, choose Add Account and enable WhatsApp Business App coexistence. Confirm the connection on your phone and wait for active status. Linking WhatsApp Web only opens manual chats."
+          "Studio X OS schedules messages and sends them directly through Meta. Open Communication → WhatsApp as the studio owner. Use Connect with Meta if available. Choose your existing WhatsApp Business app and confirm on the phone. If your business owns the Studio X OS app, use WhatsApp Manager and have your administrator assign the Cloud API sender and webhook. Keep your existing number registered. Meta messaging fees may apply."
         ],
         "steps": [
-          { "title": "Check your sender", "body": "Click Verify sender & templates. This checks your configuration without sending a message. Fix any missing approvals, language or fields before selecting those templates." },
+          { "title": "Check your sender", "body": "Click Verify sender & templates. This checks that your number is connected, the app is subscribed and the message templates are approved. No messages are sent. If your number is offline, check it in WhatsApp Manager first." },
           { "title": "Collect client permission", "body": "Clients can opt in on your enquiry form. In Enquiries, record permission only when the client has requested updates at the saved international phone number. Booking links and event reminders require permission that explicitly includes them." },
           { "title": "Choose who hears about enquiries", "body": "Open your online form in Enquiries. Enquiry confirmation thanks the client. For owner alerts, add your own number with its country code, agree to receive alerts and switch on Owner alert. Email alerts have a separate setting." },
           { "title": "Prepare for the shoot", "body": "Booking welcome shares the Smart Link after the first accepted quote for a booked project. With Smart Link chat enabled, Event reminder requests missing shoot details 15 days ahead from 9 am studio time. It skips dates with a matching client brief and sends at most once per project and date. In Crew, the owner records permission on each active profile before enabling event or editing assignments. These assignments and the event reminder require Plus or Pro." },

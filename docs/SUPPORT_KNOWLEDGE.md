@@ -271,6 +271,7 @@ STUDIO_SETUP_REQUIRED | STUDIO_SETUP_REQUIRED | setup
 SUBSCRIPTION_REQUIRED | SUBSCRIPTION_REQUIRED | subscriptions
 support_required | SUPPORT_REQUIRED | maintenance
 SYNC_ERROR | SYNC_ERROR | calendar-sync
+timeout | TIMEOUT | timeout
 unavailable | UNAVAILABLE | Gap — No service is identified by this value alone. Check the affected screen and exact message.
 unconfirmed_operation | UNCONFIRMED_OPERATION | maintenance
 upload_cleanup_pending | UPLOAD_CLEANUP_PENDING | cleanup-status
@@ -386,7 +387,7 @@ routes/contactRoutes.js | 07b76f61c7fd, 14142ac45346, 1504878bc384, 1680a891e63e
 routes/dashboardRoutes.js | 716b8432f344, db0743629829
 routes/documentCoverRoutes.js | 0a3aee7319f5, 0acb5ceea628, 4f05906ed0ce, 5abde2387158, 6bf1a603bc6f, 97a457e3a75e, 9de3af380bd2, db45c4738071, ff8fc94faacb
 routes/driveGalleryRoutes.js | 35062b24d0f2, 44f0185fca2f, 491af06d35e4, 5aeb4e270ad1, 5bc8f861d8b9, 67e11c5d1265, 6bee3b1fbad1, 7aeae1412484, 7dc1de5b9065, 859f7ce67005, 8e645169ac45, 937b0929f1ba, cc13977912e1, f799592b3922
-routes/enquiryForms.js | 1a833ae6c55c, 2eee3b038fc7, 335a245bf0dc, 394da0caed72, 48c863d23526, 49ffaf2217b5, 5f517fe1a2ea, 62f9db89fa91, 65358a6c67d5, 66826ffc4077, 6a1c9109c7c9, 6d3a2e28007d, 6f82a1d832cb, 8a966af884a0, 8c0471824ec2, 8e70ded1f09e, 9cca38e80572, b254b5fe9a92, b275a4eeeb0f, b6aeb3f664b9, b80c45ba2fd2, c557178516e5, c64fa3888db5, d3362048b932, d8fa1b5a66d8, f87f5f3902f6
+routes/enquiryForms.js | 11c490f3b782, 1a833ae6c55c, 2eee3b038fc7, 335a245bf0dc, 394da0caed72, 48c863d23526, 49ffaf2217b5, 4ebc24d14ec7, 5f517fe1a2ea, 62f9db89fa91, 65358a6c67d5, 66826ffc4077, 6a1c9109c7c9, 6d3a2e28007d, 6f82a1d832cb, 7d3d825832da, 899dfb923e67, 8a966af884a0, 8c0471824ec2, 8e70ded1f09e, 9cca38e80572, a161db5e8a80, b254b5fe9a92, b275a4eeeb0f, b6aeb3f664b9, b80c45ba2fd2, c557178516e5, c64fa3888db5, cbb93c1744f0, d3362048b932, d8fa1b5a66d8, f87f5f3902f6
 routes/financeRoutes.js | 0a8d8b16302b, 11410319f0b3, 1fa57d227300, 35c149b1d942, 7242e2d36dda, 86272f164889, 8a0a97aa760f, a18fc79e125d, ef588e7d4122, f8f50964f74a
 routes/galleryRoutes.js | 022f1dea9dc9, 187e0a8b66d6, 27c99b880142, 2d018a5d221c, 2fe32e2ead0e, 4616e2816a68, 5b2e04c0e108, 5b4061901626, 8011efc7b38e, 8dcc718b55bf, 9282463ac42d, 9b43e5b5b9d5, aabdf91e57c6, d4f50856e992, d86881393f4b, e44e52d29b1d, ef702fb956e0, f01514cec676
 routes/invoicePayments.js | 177454454dc1, c844bfda92c4
@@ -437,6 +438,7 @@ services/studioArchiveGate.js | 15e3ce81086f, 17d305464537, 183a0eeefc5a, 3727e1
 services/studioAssistantService.js | 11d656196032, 1200fa34a46e, 1994929e00af, 2cbd3ce86878, 2d3285a6372a, 345c8deb4efa, 378f32c99783, 4bac26e8939e, 56375c8f8b1c, 603370e74024, 886fdc26e63c, 88af4666cabf, 95995df9f8db, 9dfa555c6de9, a5602fa38935, ac262943b03b, cc0da25f0691, da1f10756fcc, e6dea8bff18f, e8a6971923c2, e9572f030832, eb412d739795, eba81cfb6a58
 services/studioAutomation.js | 7f74b981e23d
 services/studioMailer.js | 2f0f65ba9031, 35b5c40ec140, 3c2c5be0f88a, c3799c35c6cb, c63feafc0777, e21a34f5a57e, f77810165ae1
+services/studioMetaConnection.js | 0b73a5305edd, 13a65bd63d9a, 2be7444ea865, 7eaf016b1cf8, 87e0902b4a43, 9b482a3d08cf, c9fad376b000, d1edbd9cc061
 services/studioRecovery.js | 00a7b82311f6, 0de17b657827, 11f16a485985, 169ffb747e37, 1f9751243e61, 21d535cf143b, 2439e0bbc3f5, 2cf85e6e7eaa, 30902aa140ed, 32de9137efe2, 3aee667bd1f5, 4c4bb071e0a2, 4fd9a748c0cc, 504b23edc336, 73b2057a5ef7, 891d1b6f8ed2, 8e97a7937d80, a8e121ad66a6, b6458b670cce, d13b8a8d1ec5, d188275dbf7a, d8102d273eda
 services/studioSecurity.js | 4dcfc1450258, 70addd235caf, 76530ede8267, 9b4e50d8c978, b399e87790e1, dc50b7901039, ee8d43f145fd, f8440a2b2212
 services/teamChat.js | 1b88873c0d88, 2e4ca5fc5917, 6fb17fa37566, 801e86401bbe, 9a069b0cc67d, c900a5fbeab2
@@ -447,12 +449,11 @@ services/teamChatMedia.js | 156e000773ae, 1b88873c0d88, 36465647efcb, 393bff241d
 services/teamChatPreferences.js | 6b7c5cb8dacd
 services/teamChatStorage.js | cdb1b1b76785
 services/teamChatTasks.js | 8c81707c891e, bccd75283fee, cec097f85b4c, d6757704ef6e
-services/telnyxWhatsApp.js | 462402521fa2, 8ac9dc272002, 8f6aaa75f062
 services/wabbService.js | 09da79152653, 2b8326c13d76, 31179eace712, 5d77c7dccd0d, 624bc26dbb13, 6c9b2c57f3b4, 7fb14386cffa, 890da919165c, 89fea6a8ba57, 9d7f7b52ef89, a372fdd76d38, bece60c6585d, c2938bf22bc4, e58f30e209be, f289602c6c85, f86ce0c09f12, fd1daa4e7a8b
 services/weddingPlanner.js | 29673b2412b3, 2cdc9b5d9048, 3bd94d20f0ee, 4c7487bb38d4, 62ae3360b6e2, 6899c7e30dac, 98367e2f1ddf, a022f02fe671, a438301cb448, b9d5aec6deac, d4a49bcd4cad, dbd4044d0478
 services/whatsappApproval.js | 221174445a38, 2773e73b0510, 3a3e6ac9d8d6, 43f359c5e262, 682fec937fda, e735ad1cc266
 services/whatsappService.js | 15051832bcf3, 156e2d9c63f2, 17faf00b33ae, 37ec5ecf73a2, 41357f53b76c, 433c10312084, 4c4bc7a5018d, 5defd87f307d, 6179d6aa898a, 624bc26dbb13, 6d5e2445b189, 6d6505c48871, 6e68555dc67a, 70c2bc93ed4a, 78fcb5e1a668, 7a2c36554922, 7b112c9b3e09, 865bdc700c9c, 906b62718210, 951d4b59c40e, 9f1e87251daa, a0518d186b37, a31226609774, a490d8da013f, a84e09113b1f, af8087ee81e2, c1ccf97203a6, d02f6f88e4fb, d120726a4bbe, d1aa37b3c4b7, d1b1fc0b4785, d7427dd0f614, e5049d8a2e3d, e58f30e209be, e6fc88c8d946, e77c143042f7, e8ee197c65ca, e9ed7034d547, fa20ff74fca6, fa738f24d78e
-services/workspaceChannels.js | 33e8b808f26e, 80da63a3b03d, c62b03ba7808, d049bded5a6c, d6040d5209fd
+services/workspaceChannels.js | 80da63a3b03d, c62b03ba7808, d049bded5a6c, d6040d5209fd
 utils/adminBootstrap.js | 2e7fd0536dc6, 3d1cff402294, ccebe87ea026
 utils/adminUserInput.js | 0f0d6e5ef5d2, 1bfa70498176, 58df0ce741ea, 8a966af884a0, a2f7c418c010, b9d5aaeeddd1
 utils/calendarCredentials.js | 1ca334cc3111
@@ -512,6 +513,8 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/admin/components/studio/EnquirySales.jsx | 351f07a18229
 ../frontend/src/admin/components/studio/StudioLeadDetails.jsx | 109e1ed0abf2, 462a3c32aa36, 84bf5d0c80e6, 888825b32531
 ../frontend/src/admin/components/studio/StudioLeadForm.jsx | 0befe547f427, 30cf67d75d75, 9dda32dae95d, 9eb207026f0e, d7e3bd94b85d
+../frontend/src/admin/components/studio/WhatsAppSignup.jsx | 157dca92e425, 3f3af1ecebbd
+../frontend/src/admin/components/studio/metaBusinessSignup.js | 4027f515418b
 ../frontend/src/admin/components/teamChat/Composer.jsx | d83db5b12e63, d94d260280e0, ee1000690d92
 ../frontend/src/admin/components/teamChat/Media.jsx | 29a68140536b
 ../frontend/src/admin/components/teamChat/MessageTools.jsx | 4030f19bc9be, b3ce4916ee3b, ba9c16163157

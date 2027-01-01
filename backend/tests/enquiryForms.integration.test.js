@@ -31,6 +31,7 @@ test('Public enquiry through owner settings, queue, reminders, consent and tenan
   const channels = require('../services/workspaceChannels');
   const Lead = require('../models/Lead'), Invoice = require('../models/Invoice');
   const jobs = require('../services/invoiceDelivery');
+  t.mock.method(channels, 'inspectTemplates', async () => ({ whatsappReply: 'approved', whatsappPayment: 'approved' }));
   t.mock.method(channels, 'submitTemplate', async (...args) => { templates.push(args); });
   const app = express();
   app.use(express.json());
