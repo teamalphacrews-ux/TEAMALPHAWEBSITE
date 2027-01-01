@@ -16,7 +16,7 @@ class StudioClock extends Date {
   static now() { return now.getTime(); }
 }
 
-function component(name, imports = {}) {
+function component(name, imports = {}, globals = {}) {
   const file = new URL('../src/admin/components/overview/' + name + '.jsx', import.meta.url);
   const require = createRequire(file);
   const mocks = {
@@ -28,7 +28,7 @@ function component(name, imports = {}) {
   };
   const { code } = transformSync(readFileSync(file, 'utf8'), { loader: 'jsx', jsx: 'automatic', format: 'cjs' });
   const module = { exports: {} };
-  runInNewContext(code, { module, Date: StudioClock, require: key => key.endsWith('.css') ? {} : mocks[key] ?? require(key) });
+  runInNewContext(code, { ...globals, module, Date: StudioClock, require: key => key.endsWith('.css') ? {} : mocks[key] ?? require(key) });
   return module.exports;
 }
 
@@ -157,4 +157,31 @@ test('phone folder summaries keep zero counts and the two different statuses', (
     .replace(/<span aria-hidden="true">[^<]*<\/span>/g, '')
     .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
   assert.deepEqual(names, ['Enquiries 0 open', 'Projects 7 booked']);
+});
+
+test('iOS draws the initial workload in one pass, keeping subsequent filter transitions', () => {
+  for (const ios of [true, false]) {
+    let frames = 0;
+    let height;
+    const bar = { style: { setProperty: (_, value) => { height = value; } } };
+    const field = { children: [bar], setAttribute() {} };
+    const frame = { levels: [], started: false };
+    const Plot = component('WorkloadPlot', {
+      '../common/workspaceMotion': { isIOSWorkspace: () => ios },
+      '../operations/useReducedStudioMotion': () => false,
+      react: { useId: () => 'id', useRef: initial => ({ current: initial ? frame : field }), useLayoutEffect: effect => effect() },
+    }, {
+      document: { hidden: false, addEventListener() {} },
+      requestAnimationFrame: () => ++frames, cancelAnimationFrame() {},
+    }).default;
+    const draw = value => Plot({ buckets: [{ start: 'day', tasks: 2, sessions: 0 }], values: [value], label: String, format: String });
+    draw(2);
+    assert.equal(height, ios ? .85 : 0);
+    assert.equal(frames, ios ? 0 : 1);
+    if (ios) {
+      draw(1);
+      assert.equal(frames, 1);
+      assert.equal(height, .85);
+    }
+  }
 });

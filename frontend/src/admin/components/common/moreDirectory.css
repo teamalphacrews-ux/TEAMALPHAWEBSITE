@@ -88,6 +88,11 @@ html[data-studio-vision] .studio-commercial-glass #studio-iphone-more:has(.sx-mo
   scrollbar-width: none;
   opacity: 0;
 }
+/* Offscreen sections are fixed-size and inert. Skip their link layout on
+   opening More and returning from search. Swipes reveal both pages inline. */
+html[data-studio-native=ios] .sx-dir-page:not([data-center]) {
+  content-visibility: hidden;
+}
 .sx-dir-page[data-center] {
   opacity: 1;
   touch-action: inherit;

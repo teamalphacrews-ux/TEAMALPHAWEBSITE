@@ -52,6 +52,8 @@ import { useStudioIdentity } from '../../utils/studioIdentity';
 import { formatWorkspaceDate, resolveWorkspaceTimezone } from '../../utils/workspaceLocale';
 import { studioDayKey } from '../../utils/studioTime';
 import { buildTaskRegister } from '../utils/taskRegister';
+import { isIOSWorkspace } from '../components/common/workspaceMotion';
+import { watchTaskPress } from '../utils/taskPress';
 import useTaskCollection from '../utils/useTaskCollection';
 import { applyProductionTaskUpdate } from '../utils/productionTaskUpdate';
 import { getLeadId, taskProjectLabel } from '../utils/taskClientGroups';
@@ -80,14 +82,18 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
   // A linked task or new-task form should always resolve against current records.
   // Keep the read policy stable when the editor consumes its URL parameters.
   const [directEntry] = useState(() => search.has('task') || search.has('new'));
+  const pendingPress = useRef(null);
+  useLayoutEffect(() => {
+    if (isIOSWorkspace()) return watchTaskPress(document, pendingPress);
+  }, []);
   const taskPath = IS_COMMERCIAL_DEPLOYMENT && canContacts ? '/api/tasks?clientNames=1' : '/api/tasks';
   const { records: tasks, loading, error: loadError, refresh: retryTasks, applyChange: setTasks } =
-    useTaskCollection(taskPath, "We couldn't load your production tasks.", tabReads, directEntry, canWrite || canDelete);
+    useTaskCollection(taskPath, "We couldn't load your production tasks.", tabReads, directEntry, canWrite || canDelete, pendingPress);
   const verifyingTasks = Boolean(tabReads && loading && tasks.length);
   const { records: leads, loading: projectsLoading, error: projectError, refresh: retryProjects } =
-    useTaskCollection(canEnquiries ? '/api/leads' : null, 'Project choices could not be loaded.', tabReads, directEntry);
+    useTaskCollection(canEnquiries ? '/api/leads' : null, 'Project choices could not be loaded.', tabReads, directEntry, false, pendingPress);
   const { records: crew, loading: crewLoading, error: crewError, refresh: retryCrew } =
-    useTaskCollection(canCrew ? '/api/photographers' : null, 'Crew choices could not be loaded.', tabReads, directEntry);
+    useTaskCollection(canCrew ? '/api/photographers' : null, 'Crew choices could not be loaded.', tabReads, directEntry, false, pendingPress);
   const query = search.get('search') || '';
   const statusParam = search.get('status');
   const filter = ['pending', 'completed', 'overdue'].includes(statusParam) ? statusParam : 'all';

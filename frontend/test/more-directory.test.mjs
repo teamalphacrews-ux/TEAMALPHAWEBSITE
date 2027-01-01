@@ -150,3 +150,18 @@ test('reduced motion settles without a queued animation', t => {
   motion.settle(6, 'x');
   landed(0);
 });
+
+test('only current and moving sections override offscreen layout suppression', t => {
+  const { motion, pages, tick } = simulate(t);
+  const ready = () => pages.flatMap(({ style }, i) => style.contentVisibility === 'visible' ? [i] : []);
+  assert.deepEqual(ready(), [0]);
+  motion.swipe(0, -.4, 'x');
+  tick();
+  assert.deepEqual(ready(), [0, 5]);
+  motion.settle(-1, 'x');
+  tick(500);
+  assert.deepEqual(ready(), [5]);
+  motion.settle(2, 'rail');
+  tick(500);
+  assert.deepEqual(ready(), [2]);
+});
