@@ -161,6 +161,7 @@ function workflow({ env, mongoose, models, registry, stores, indexes, request })
       const grant = answers.debug_token.data;
       grant.granular_scopes = grant.scopes.map(scope => ({ scope, target_ids: [businessAccountId] }));
       answers.phone_numbers.data[0].account_mode = 'LIVE';
+      answers[phoneNumberId].status = 'CONNECTED';
     }
     if (path === 'messages') assert.equal(JSON.parse(options.body).to, '12025550100');
     return Response.json(answers[path]);

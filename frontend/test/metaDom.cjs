@@ -51,12 +51,12 @@ class Element {
 }
 
 function documentDouble() {
-  const doc = {
-    nodeType: 9, oninput: null, addEventListener() {},
+  const doc = Object.assign(new EventTarget(), {
+    nodeType: 9, oninput: null, hidden: false,
     createElement: tag => new Element(doc, tag),
     createElementNS: (ns, tag) => new Element(doc, tag, ns),
     createTextNode: nodeValue => ({ nodeType: 3, nodeValue, get textContent() { return this.nodeValue; } }),
-  };
+  });
   doc.documentElement = doc.createElement('html');
   doc.body = doc.createElement('body');
   doc.documentElement.appendChild(doc.body);

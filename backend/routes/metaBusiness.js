@@ -8,13 +8,14 @@ const { readToken, resolveSession, canDisconnectExpiredWhatsApp } = require('../
 const { accessStatus } = require('../saas/plans');
 const { hasModule } = require('../utils/moduleAccess');
 const { requiresTestPins, createMetaTestGuard } = require('../services/metaTestGuard');
-const { createOnboarding, allowed, conflict, sender, subscriberBinding, webhookReady, id, exact, digest, fail } =
+const { createOnboarding, connectionRevision, allowed, conflict, sender, subscriberBinding, webhookReady, id, exact, digest, fail } =
   require('../services/metaOnboarding');
 
 const errors = {
   META_ACCESS: [403, 'This action requires studio access.'],
   META_INPUT: [400, 'Check the WhatsApp setup details and try again.'],
   META_CONFLICT: [409, 'The connection changed or the assets are already assigned. Refresh the connection.'],
+  META_PROVIDER_PORTFOLIO: [409, 'Choose your own studio’s business portfolio. The app owner cannot connect through subscriber signup.'],
   META_OWNERSHIP: [409, 'Meta could not confirm these assets belong to the selected business.'],
   META_INELIGIBLE: [409, 'This number is ineligible. Keep its current registration.'],
   META_RESTRICTED: [409, 'Review the business account in WhatsApp Manager.'],
@@ -115,9 +116,18 @@ function managementRouter({ env, auth, registry, inbox, onboarding, gate, rechec
   }
   router.get('/inbox', route(async (actor, req) => {
     exact(req.query, ['cursor']);
+    const subscriber = connectionMode(env) === 'subscribers';
     const binding = await onboarding.active(actor.studioId);
+    const revision = subscriber && connectionRevision(binding);
     const page = await inbox.list(binding, { cursor: req.query.cursor });
-    return { simulation: false, studio: { id: actor.studioId, name: actor.studioName },
+    // A disconnect or reassignment during the read invalidates the entire page.
+    if (subscriber) {
+      const fresh = await registry.get(actor.studioId);
+      if (connectionMode(env) !== 'subscribers' || fresh?.state !== 'active' ||
+          !subscriberBinding(fresh) || conflict(env, actor.studioId, fresh) ||
+          connectionRevision(sender(fresh)) !== revision) fail('META_CONFLICT');
+    }
+    return { simulation: false, ...(subscriber && { connectionRevision: revision }), studio: { id: actor.studioId, name: actor.studioName },
       actor: { id: actor.id, owner: actor.owner, name: actor.name }, threads: page.threads, nextCursor: page.nextCursor };
   }));
   router.post('/threads/:id/read', route(async (actor, req) => {
@@ -197,6 +207,7 @@ function webhookRouter({ env, registry, inbox, gate, workspaceFor, onboarding, t
         match.businessAccountId !== row.business || (row.phone && match.phoneNumberId !== row.phone) ||
         (row.portfolio && row.portfolio !== match.portfolioId)) return;
     if (Number.isSafeInteger(row.at) && row.at * 1000 + 999 < match.connectedAt) return;
+    if (subscribers && match.portfolioId === env.STUDIO_META_PROVIDER_PORTFOLIO_ID) return;
     if (!row.revoke && (!allowed(env, match._id) || conflict(env, match._id, match))) return;
     const workspace = await workspaceFor(match._id);
     if (!workspace || String(workspace._id) !== match._id || !['active', 'suspended'].includes(workspace.state) ||

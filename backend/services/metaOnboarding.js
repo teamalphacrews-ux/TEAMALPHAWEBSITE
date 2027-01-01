@@ -14,6 +14,10 @@ const digest = s => createHash('sha256').update(s).digest('hex');
 const disconnectRevision = (studioId, generation) => typeof generation === 'string' &&
   /^[a-f0-9]{32}$/.test(generation) &&
   digest(JSON.stringify(['studioxos:whatsapp:disconnect:v1', studioId, generation]));
+// Public inbox identifier changes on every reconnect, including the same
+// number. It cannot be used as an owner's disconnect confirmation.
+const connectionRevision = binding => digest(JSON.stringify(['studioxos:whatsapp:inbox:v1',
+  binding.studioId, binding.generation, binding.portfolioId, binding.businessAccountId, binding.phoneNumberId]));
 const id = s => typeof s === 'string' && /^\d{5,30}$/.test(s);
 const secret = s => typeof s === 'string' && /^[\x21-\x7e]{16,512}$/.test(s);
 const fail = code => { throw Object.assign(new Error('WhatsApp request rejected.'), { code, ambiguous: false }); };
@@ -38,6 +42,8 @@ const webhookReady = env => secret(env.STUDIO_META_APP_SECRET) && secret(env.STU
 // No automatic cutover of personal, manually mapped or partially configured
 // senders. Check the mapping again on dispatch, not only on signup.
 function channelBlocker(env, studioId, assets = {}) {
+  if (env.STUDIO_META_ROLLOUT === 'subscribers' && assets.portfolioId &&
+      assets.portfolioId === env.STUDIO_META_PROVIDER_PORTFOLIO_ID) return 'server_configuration';
   const clashes = (phone, account) => (assets.phoneNumberId && phone === assets.phoneNumberId) ||
     (assets.businessAccountId && account === assets.businessAccountId);
   if (clashes(env.WHATSAPP_PHONE_NUMBER_ID, env.WHATSAPP_BUSINESS_ACCOUNT_ID)) return 'server_configuration';
@@ -75,7 +81,8 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
   // A worker cannot consume a pending lease with a different Login for
   // Business configuration, app, Graph version or expected callback format.
   const setupHash = () => digest(JSON.stringify([env.STUDIO_META_APP_ID, env.STUDIO_META_CONFIG_ID,
-    GRAPH_VERSION, signupVersion(), connectionMode(env)]));
+    GRAPH_VERSION, signupVersion(), connectionMode(env),
+    ...(subscribers() ? [env.STUDIO_META_PROVIDER_PORTFOLIO_ID] : [])]));
   const provider = studioId => createMetaGrant({ env, studioId, clock, scanMedia, transport: graph() ? transport :
     async () => fail('META_CONFIGURATION') });
   function signupBlocker(studioId) {
@@ -153,6 +160,8 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
     const expanded = canSend && row?.mode !== 'test' && env.STUDIO_META_TEST_RUN !== 'true';
     return { enabled: true, connected: state === 'active', state,
       ...(subscribers() && { subscriberMode: true, studioId, canReadInbox: state === 'active' && actor.canReadInbox === true }),
+      ...(subscribers() && state === 'active' && actor.canReadInbox === true &&
+        { connectionRevision: connectionRevision(sender(row)) }),
       canManage, canConnect: canManage && state === 'disconnected' && blocker === null,
       ...(blocker && { signupBlocker: blocker }),
       canDisconnect: Boolean(revision && removable(row)), ...(revision && { disconnectRevision: revision }),
@@ -205,6 +214,9 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
       // v5 always supplies both IDs. Only the v4 Business app flow can
       // legitimately complete with the Messaging account ID alone.
       if (signupVersion() === 'v5' && (!id(portfolioId) || !id(phoneNumberId))) fail('META_INPUT');
+      // The provider cannot onboard itself. Consume the one-time claim
+      // without exchanging the code or touching the phone's registration.
+      if (subscribers() && portfolioId === env.STUDIO_META_PROVIDER_PORTFOLIO_ID) fail('META_PROVIDER_PORTFOLIO');
       await recheckSignup();
       if (+lease.expiresAt <= clock()) fail('META_CONFLICT');
       const grant = provider(studioId);
@@ -360,4 +372,4 @@ function createOnboarding({ registry, inbox, env, clock = Date.now, transport, s
   return { begin, finish, cancel, disconnect, rotate, status, active, validateIntake, send, templates, attachment, mediaEnabled };
 }
 
-module.exports = { createOnboarding, allowed, conflict, id, sender, subscriberBinding, webhookReady, exact, fail, digest };
+module.exports = { createOnboarding, connectionRevision, allowed, conflict, id, sender, subscriberBinding, webhookReady, exact, fail, digest };

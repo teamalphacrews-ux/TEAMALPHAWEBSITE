@@ -39,8 +39,8 @@ export default function MetaCommercial({ user, token, role, base, initialSetup }
       update={update} refresh={refresh} />
     {connection.connected && (connection.subscriberMode && connection.canReadInbox !== true ?
       <p role="status">Renew your studio subscription to access WhatsApp conversations.</p> :
-      <Inbox key={JSON.stringify([user.workspace?.id || user.workspace?._id,
-      user._id || user.id, role, connection.connectedAt, connection.displayPhone])}
+      <Inbox key={JSON.stringify([studioId, user._id || user.id, role,
+        connection.connectionRevision, connection.connectedAt, connection.displayPhone])}
       api={api} user={user} connection={connection} />)}
   </>;
 }
@@ -58,35 +58,68 @@ function Inbox({ api, user, connection }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const read = useRef(null);
   const action = useRef(null);
   const log = useRef(null);
+  const followLatest = useRef(true);
   const row = page.rows.find(item => item.id === selected);
   const draft = drafts[selected];
   const policy = row && replyState(row, now);
   const last = row?.messages.at(-1)?.id;
   const locked = busy || loading;
   useEffect(() => {
-    const controller = new AbortController();
-    commercialInbox(api, user, request.pages, controller.signal).then(result => {
-      if (controller.signal.aborted) return;
-      setPage(result);
+    let paused = false;
+    async function load() {
+      if (paused || read.current || action.current) return;
+      const controller = new AbortController();
+      read.current = controller;
+      try {
+        const result = await commercialInbox(api, user, request.pages, controller.signal, connection);
+        if (controller.signal.aborted) return;
+        setPage(result);
+        setNow(Date.now());
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        // Access may have been revoked. Hide the previous snapshot until
+        // an explicit refresh succeeds, keeping draft text in memory only.
+        paused = true;
+        setPage({ rows: [], more: false });
+        setError(metaNotice(error, 'Unable to load conversations. Refresh the inbox.'));
+      } finally {
+        if (read.current === controller) read.current = null;
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    function tick() {
+      if (document.hidden) {
+        if (connection.subscriberMode) {
+          read.current?.abort();
+          read.current = null;
+        }
+        return;
+      }
       setNow(Date.now());
-    }).catch(error => {
-      if (controller.signal.aborted) return;
-      setPage({ rows: [], more: false });
-      setError(metaNotice(error, 'Unable to load conversations. Refresh the inbox.'));
-    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [api, user, request]);
+      if (connection.subscriberMode && window.navigator?.onLine !== false) load();
+    }
+    if (!connection.subscriberMode || !document.hidden) load();
+    const timer = setInterval(tick, 15000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      paused = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+      read.current?.abort();
+      read.current = null;
+    };
+  }, [api, user, request, connection]);
+  useEffect(() => () => { action.current?.abort(); action.current = null; }, [api]);
+  useEffect(() => { followLatest.current = true; }, [selected]);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15000);
-    return () => { clearInterval(timer); action.current?.abort(); };
-  }, [api]);
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+    if (log.current && followLatest.current) log.current.scrollTop = log.current.scrollHeight;
   }, [selected, last]);
 
   function refresh(more = false) {
+    read.current?.abort();
     setLoading(true); setError('');
     setRequest(previous => ({ pages: previous.pages + (more ? 1 : 0) }));
   }
@@ -101,6 +134,7 @@ function Inbox({ api, user, connection }) {
     if (send && (!canSend || uncertain[row.id] || message.version !== row.version)) return;
     const body = send ? { ...message, requestId: whatsappRequestId() } : {};
     const controller = new AbortController();
+    read.current?.abort();
     action.current = controller;
     setBusy(true);
     let outcome;
@@ -154,7 +188,8 @@ function Inbox({ api, user, connection }) {
           <div className="wa-context-bar"><span className="wa-window-status">{canSend ? policy.label : 'Replies disabled'}</span>
             {canMarkRead && row.unread > 0 && <div><button disabled={locked} onClick={() => submit()}>Mark as read</button></div>}
           </div>
-          <div className="wa-messages" ref={log} role="log" aria-label="Recent messages">
+          <div className="wa-messages" ref={log} role="log" aria-label="Recent messages"
+            onScroll={({ currentTarget: el }) => { followLatest.current = el.scrollHeight - el.clientHeight - el.scrollTop < 48; }}>
             {row.messages.map(message => <article key={message.id} className={'wa-message' + (message.direction === 'out' ? ' outbound' : '')}>
               {message.kind === 'template' && <span className="wa-template-label">Utility template</span>}
               <p>{message.text || 'Non-text message'}</p>

@@ -243,10 +243,13 @@ function createGraphAdapter({ transport, appId, appSecret, clock = Date.now, das
       const live = await listNumbers('LIVE');
       if (!Array.isArray(live.data) || live.data.length || live.paging?.next) throw mismatch();
     }
-    const phone = await request(phoneNumberId, { token, query: { fields: 'id,display_phone_number,is_on_biz_app,platform_type' } });
+    // LIVE distinguishes a subscriber from a sandbox, but a LIVE phone can still be pending or offline.
+    const phoneFields = 'id,display_phone_number,is_on_biz_app,platform_type' + (subscriber ? ',status' : '');
+    const phone = await request(phoneNumberId, { token, query: { fields: phoneFields } });
     if (phone.id !== phoneNumberId || !clean(phone.display_phone_number, 40) ||
       !/^\+?[\d ().-]+$/.test(phone.display_phone_number)) throw mismatch();
     if ((test && phone.account_mode !== undefined && phone.account_mode !== expectedMode) ||
+        (subscriber && phone.status !== 'CONNECTED') ||
         (subscriber && phone.account_mode !== undefined && phone.account_mode !== 'LIVE') ||
         phone.is_on_biz_app !== (mode === 'coexistence') ||
         phone.platform_type !== (mode === 'new' ? 'NOT_APPLICABLE' : 'CLOUD_API')) {

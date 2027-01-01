@@ -91,11 +91,22 @@ export function disconnectBody(connection, owner, revision) {
   return { revision };
 }
 
-export async function commercialInbox(api, user, pages, signal) {
+export async function commercialInbox(api, user, pages, signal, connection) {
+  const subscriber = connection?.subscriberMode === true;
+  const revision = connection?.connectionRevision;
+  if (subscriber && (connection.connected !== true || connection.canReadInbox !== true ||
+      connection.studioId !== (user.workspace.id || user.workspace._id) ||
+      typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision))) {
+    throw new StudioResponseError('Refresh status to verify your WhatsApp connection.');
+  }
   const threads = new Map(), seen = new Set();
   let cursor;
   for (let page = 0; page < pages; page++) {
     const data = await api(cursor ? '/inbox?cursor=' + cursor : '/inbox', undefined, signal);
+    // The same studio can reconnect the same number under a new grant
+    // between pages. Never combine that snapshot with an earlier connection.
+    if (data?.connectionRevision !== (subscriber ? revision : undefined))
+      throw new StudioResponseError('The WhatsApp connection changed. Refresh status before continuing.');
     if (data?.simulation !== false || data.studio?.id !== (user.workspace.id || user.workspace._id) ||
         data.actor?.id !== (user._id || user.id) ||
         data.actor.owner !== ((user.workspaceRole || user.workspace.role) === 'owner') || !Array.isArray(data.threads))

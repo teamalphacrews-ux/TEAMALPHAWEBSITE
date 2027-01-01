@@ -30,7 +30,7 @@ function fixture(overrides) {
       owner_business_info: { id: portfolioId } },
     phone_numbers: { data: [{ id: phoneNumberId, account_mode: 'LIVE' }] },
     [phoneNumberId]: { id: phoneNumberId, display_phone_number: assets.displayPhone,
-      is_on_biz_app: true, platform_type: 'CLOUD_API' },
+      is_on_biz_app: true, platform_type: 'CLOUD_API', status: 'CONNECTED' },
     subscribed_apps: { success: true },
     message_templates: { data: [] },
     messages: { messaging_product: 'whatsapp', messages: [{ id: 'wamid.synthetic' }] },
@@ -58,6 +58,7 @@ test('subscriber grants verify the selected LIVE number and only subscribe after
   assert.deepEqual(calls.map(c => c.path), ['access_token', 'debug_token', businessAccountId, 'phone_numbers', phoneNumberId]);
   assert.equal(calls[3].query.get('fields'), 'id,account_mode');
   assert.equal(JSON.parse(calls[3].query.get('filtering'))[0].value, 'LIVE');
+  assert.equal(calls[4].query.get('fields'), 'id,display_phone_number,is_on_biz_app,platform_type,status');
   await assert.rejects(provider.activate(connection), denied);
   await assert.rejects(provider.activate(connection, () => { throw new Error('reservation removed'); }), /removed/);
   let checked = 0;
@@ -66,6 +67,17 @@ test('subscriber grants verify the selected LIVE number and only subscribe after
   await assert.rejects(provider.send(connection, text, () => {}), denied);
   assert.deepEqual(calls.filter(c => c.method === 'POST').map(c => c.path), ['subscribed_apps']);
 }));
+
+for (const status of [undefined, 'OFFLINE', 'DISCONNECTED', 'PENDING']) {
+  test(`subscriber verification rejects a LIVE phone with ${status ?? 'missing'} status before subscription`, () => studio(async () => {
+    const { provider, replies, calls } = fixture();
+    if (status === undefined) delete replies[phoneNumberId].status;
+    else replies[phoneNumberId].status = status;
+    await assert.rejects(provider.verify(signup), { code: 'META_INELIGIBLE' });
+    assert.equal(calls.at(-1).path, phoneNumberId);
+    assert.ok(calls.every(c => c.method === 'GET'));
+  }));
+}
 
 test('subscriber grants cannot cross workspace, app environment, DB, test or pilot boundaries', () => studio(async () => {
   const { provider, env, transport, connected, calls } = fixture();

@@ -140,3 +140,85 @@ test('subscriber callbacks exclude history and an expired owner can only check o
   assert.deepEqual(stores[a._id].Credential, []);
   assert.deepEqual(stores.platform.Binding, []);
 });
+
+async function linkSubscriber(h, portfolioId = assets.portfolioId) {
+  const { state } = await h.begin();
+  return h.call(finishPath, finish(state, { portfolioId, phoneNumberId: assets.phoneNumberId }));
+}
+
+test('the app owner cannot be onboarded as a subscriber or bypass the check with a different portfolio ID', async () => {
+  const h = fixture(subscriberEnv({ STUDIO_META_PROVIDER_PORTFOLIO_ID: assets.portfolioId }));
+  const rejected = await linkSubscriber(h);
+  assert.equal(rejected.status, 409);
+  assert.match(rejected.body.message, /app owner/);
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.stores.platform.Binding, []);
+  const spoof = await linkSubscriber(h, '91191001');
+  assert.equal(spoof.status, 409);
+  assert.equal(h.calls.at(-1), assets.businessAccountId);
+  assert.ok(!h.calls.includes('subscribed_apps'));
+  assert.deepEqual(h.stores.platform.Binding, []);
+  assert.deepEqual(h.stores[a._id].Credential, []);
+});
+
+test('changing the provider portfolio invalidates pending signup and blocks intake for a conflicting old grant', async () => {
+  const pending = fixture(subscriberEnv());
+  const { state } = await pending.begin();
+  pending.env.STUDIO_META_PROVIDER_PORTFOLIO_ID = '81111111';
+  assert.equal((await pending.call(finishPath, finish(state, {
+    portfolioId: assets.portfolioId, phoneNumberId: assets.phoneNumberId,
+  }))).status, 409);
+  assert.deepEqual(pending.calls, []);
+  const h = fixture(subscriberEnv());
+  assert.equal((await linkSubscriber(h)).body.connected, true);
+  const before = h.calls.length;
+  h.env.STUDIO_META_PROVIDER_PORTFOLIO_ID = assets.portfolioId;
+  assert.equal((await h.call('/inbox')).status, 409);
+  const view = (await h.call('/connection')).body;
+  assert.equal(view.canSend, false);
+  assert.equal(view.canDisconnect, true);
+  assert.equal(view.connectionRevision, undefined);
+  assert.equal((await h.post(payload([message(), message('STOP', 'wamid.stop')]))).status, 200);
+  assert.deepEqual(h.stores[a._id].Message, []);
+  assert.deepEqual(h.stores[a._id].Thread, []);
+  assert.equal(h.calls.length, before);
+});
+
+test('subscriber inbox revision is shared with authorised readers only and rotates on same-number reconnect', async () => {
+  const h = fixture(subscriberEnv());
+  const first = (await linkSubscriber(h)).body;
+  assert.match(first.connectionRevision, /^[a-f0-9]{64}$/);
+  assert.notEqual(first.connectionRevision, first.disconnectRevision);
+  for (const actor of [0, 2]) {
+    const status = (await h.call('/connection', undefined, actor)).body;
+    assert.equal(status.connectionRevision, first.connectionRevision);
+    assert.equal((await h.call('/inbox', undefined, actor)).body.connectionRevision, first.connectionRevision);
+    if (actor === 2) assert.equal(status.disconnectRevision, undefined);
+  }
+  const disconnect = revision => h.call('/connection/disconnect', { revision });
+  assert.equal((await disconnect(first.connectionRevision)).status, 409);
+  assert.equal((await disconnect(first.disconnectRevision)).body.state, 'disconnected');
+  const second = (await linkSubscriber(h)).body;
+  assert.equal(second.connected, true);
+  assert.notEqual(second.connectionRevision, first.connectionRevision);
+  assert.equal((await h.call('/inbox')).body.connectionRevision, second.connectionRevision);
+  h.workspaces[0].subscriptionStatus = 'expired';
+  for (const actor of [0, 2])
+    assert.equal((await h.call('/connection', undefined, actor)).body.connectionRevision, undefined);
+});
+
+test('a concurrent connection change discards the pending subscriber inbox page', async () => {
+  const h = fixture(subscriberEnv());
+  assert.equal((await linkSubscriber(h)).body.connected, true);
+  await h.post(payload([message('Private fixture')]));
+  const get = h.registry.get.bind(h.registry);
+  let reads = 0;
+  h.registry.get = async id => {
+    const current = await get(id);
+    return ++reads === 2 ? { ...current, generation: '9'.repeat(32) } : current;
+  };
+  const stale = await h.call('/inbox');
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.threads, undefined);
+  assert.doesNotMatch(JSON.stringify(stale.body), /Private fixture/);
+});

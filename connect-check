@@ -28,7 +28,8 @@ env -i PATH="$PATH" frontend/node_modules/.bin/esbuild frontend/src/admin/pages/
  --outfile=frontend/.vite/connect/component.cjs
 env -i PATH="$PATH" frontend/node_modules/.bin/esbuild frontend/src/admin/components/integrations/MetaCommercial.jsx \
  frontend/src/admin/components/integrations/MetaConnection.jsx --bundle --jsx=automatic --platform=node \
- --external:react --external:react-dom --define:import.meta.env='{"VITE_API_URL":"https://test.invalid"}' \
+ --external:react --external:react-dom \
+ --define:import.meta.env='{"VITE_API_URL":"https://test.invalid","VITE_SITE_ORIGIN":"https://studio.invalid","VITE_STUDIO_DEPLOYMENT":"commercial","VITE_STUDIO_META_ROLLOUT":"subscribers","VITE_STUDIO_META_CONNECT":"true","PROD":true,"DEV":false}' \
  --outdir=frontend/.vite/connect --out-extension:.js=.cjs
 run_tests frontend/test/connect-render.cjs frontend/test/meta-commercial-render.cjs
 run_tests frontend/test/meta-commercial-actions.cjs

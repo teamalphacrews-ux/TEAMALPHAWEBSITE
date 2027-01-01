@@ -123,6 +123,7 @@ function developmentTransport(env, guard) {
 function subscriberGuard(env, studioId, direct) {
   const fields = ['MONGO_URI', 'API_PUBLIC_URL', 'FRONTEND_URL', 'SAAS_STUDIO_CHANNELS',
     'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_BUSINESS_ACCOUNT_ID', 'STUDIO_META_CONFIG_ID',
+    'STUDIO_META_PROVIDER_PORTFOLIO_ID',
     'STUDIO_META_APP_SECRET', 'STUDIO_META_VERIFY_TOKEN', 'STUDIO_META_KEY_ID', 'STUDIO_META_KEYS',
     'STUDIO_META_SIGNUP_ENABLED', 'STUDIO_META_COEXISTENCE_ENABLED', 'STUDIO_META_CALLBACK_VERIFIED',
     'STUDIO_META_GRAPH_ENABLED', 'STUDIO_META_TEMPLATES_ENABLED', 'STUDIO_META_SEND_ENABLED'];
@@ -136,6 +137,7 @@ function subscriberGuard(env, studioId, direct) {
   function assets(row) {
     configured();
     if (row?.studioId !== studioId || row.mode !== 'coexistence' || row.history !== false ||
+        row.portfolioId === env.STUDIO_META_PROVIDER_PORTFOLIO_ID ||
         ![row.portfolioId, row.businessAccountId, row.phoneNumberId].every(id => matches(META_ID, id))) throw configError();
   }
   function signup(row) {

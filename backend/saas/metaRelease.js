@@ -15,6 +15,9 @@ function subscriberMode(env) {
   if (env?.STUDIO_META_ROLLOUT !== 'subscribers' || env.NODE_ENV !== 'production' ||
       env.SAAS_ENABLED !== 'true' || env.STUDIO_META_ENABLED !== 'true' ||
       env.STUDIO_META_APP_ID !== originalApp || env.STUDIO_META_REVIEWED_APP_ID !== originalApp ||
+      typeof env.STUDIO_META_PROVIDER_PORTFOLIO_ID !== 'string' ||
+      !/^[1-9]\d{4,29}$/.test(env.STUDIO_META_PROVIDER_PORTFOLIO_ID) ||
+      [originalApp, env.STUDIO_META_CONFIG_ID].includes(env.STUDIO_META_PROVIDER_PORTFOLIO_ID) ||
       env.STUDIO_META_SIGNUP_VERSION !== 'v5' || !/^\d{5,30}$/.test(env.STUDIO_META_CONFIG_ID || '') ||
       !secret(env.STUDIO_META_APP_SECRET) || !secret(env.STUDIO_META_VERIFY_TOKEN) ||
       env.STUDIO_META_APP_SECRET === env.STUDIO_META_VERIFY_TOKEN ||

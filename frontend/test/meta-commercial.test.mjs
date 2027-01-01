@@ -266,6 +266,25 @@ test('inbox pagination discards simulations, stale actors and cross-studio pages
     await assert.rejects(commercialInbox(api(change), user, 2));
 });
 
+test('subscriber inbox verifies read access and binds every cursor page to the same active sender grant', async () => {
+  const connectionRevision = 'a'.repeat(64);
+  const connection = { subscriberMode: true, studioId: user.workspace.id, connected: true, canReadInbox: true, connectionRevision };
+  const data = { simulation: false, actor: { id: user.id, owner: true }, studio: user.workspace, threads: [], connectionRevision };
+  const load = (api, changes) => commercialInbox(api, user, 2, undefined, { ...connection, ...changes });
+  let calls = 0;
+  for (const changes of [{ connected: false }, { canReadInbox: false }, { studioId: 'another-studio' },
+    { connectionRevision: undefined }, { connectionRevision: [connectionRevision] }, { connectionRevision: 'invalid' }])
+    await assert.rejects(load(async () => { calls++; return data; }, changes), /Refresh status/);
+  assert.equal(calls, 0);
+  const pages = revision => async path => path === '/inbox'
+    ? { ...data, nextCursor: '123_' + 'c'.repeat(64) } : { ...data, connectionRevision: revision };
+  assert.deepEqual(await load(pages(connectionRevision)), { rows: [], more: false });
+  for (const revision of [undefined, 'b'.repeat(64), [connectionRevision]]) {
+    await assert.rejects(load(pages(revision)), /connection changed/);
+    await assert.rejects(load(async () => ({ ...data, connectionRevision: revision })), /connection changed/);
+  }
+});
+
 test('text replies require a current, unblocked conversation and open reply window', () => {
   const thread = { version: 5, blocked: false, identityReview: false, windowUntil: 50 };
   const draft = { version: 5, text: ' Hello ', media: {}, note: 'private' };

@@ -6,13 +6,14 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { act, createElement } = require('react');
-const { a, assets, fixture, message, payload } = require('../../backend/tests/metaWorkflowHarness');
+const { a, assets, fixture, finish, finishPath, message, payload } = require('../../backend/tests/metaWorkflowHarness');
+const { subscriberEnv } = require('../../backend/tests/metaSubscriberFixture');
 const { documentDouble, controls } = require('./metaDom.cjs');
 
 function studioSession(t, h, actor, role) {
   const base = 'https://studio.invalid', token = 'synthetic-session';
   const user = { id: h.actorId(actor), workspace: { id: a._id, role } };
-  const writes = [];
+  const writes = [], reads = [];
   const doc = documentDouble();
   const host = doc.createElement('div');
   doc.body.appendChild(host);
@@ -25,22 +26,155 @@ function studioSession(t, h, actor, role) {
       assert.equal(init.headers.Authorization, 'Bearer ' + token);
       assert.equal(init.method, init.body ? 'POST' : 'GET');
       if (init.method === 'POST') writes.push(url.slice(prefix.length));
+      else reads.push({ path: url.slice(prefix.length), signal: init.signal });
       const reply = await h.call(url.slice(prefix.length), init.body && JSON.parse(init.body), actor);
       return Response.json(reply.body, { status: reply.status });
     },
   };
   doc.defaultView = browser;
   Object.assign(globalThis, { window: browser, document: doc, IS_REACT_ACT_ENVIRONMENT: true });
+  if (h.env.STUDIO_META_ROLLOUT === 'subscribers') globalThis.location = browser.location;
   t.after(() => {
     delete globalThis.window;
     delete globalThis.document;
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    delete globalThis.location;
   });
   const { createRoot } = require('react-dom/client');
   const MetaCommercial = require('../.vite/connect/MetaCommercial.cjs').default;
   const root = createRoot(host);
-  return { host, root, writes, view: createElement(MetaCommercial, { user, base, token, role }) };
+  return { host, root, reads, writes, view: createElement(MetaCommercial, { user, base, token, role }) };
 }
+
+async function subscriberSession(t) {
+  assert.ok(globalThis[Symbol.for('sx.connect.fixture')], 'Use ./connect-offline');
+  const h = fixture(subscriberEnv({ STUDIO_META_SEND_ENABLED: 'true' }));
+  const lease = await h.begin();
+  const result = await h.call(finishPath, finish(lease.state, {
+    phoneNumberId: assets.phoneNumberId, portfolioId: assets.portfolioId,
+  }));
+  assert.equal(result.body.state, 'active');
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const tick = () => act(async () => t.mock.timers.tick(15000));
+  const visible = show => act(async () => {
+    document.hidden = !show;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  return { h, tick, visible, ...studioSession(t, h, 2, 'admin') };
+}
+
+test('subscriber inbox refreshes incoming chats and status receipts without replacing an edited draft or sending twice', async t => {
+  const { h, tick, visible, host, root, view, reads, writes } = await subscriberSession(t);
+  const { all, button, fire, click } = controls(host);
+  const inbound = async (body, id) => assert.equal((await h.post(payload([message(body, id)]))).status, 200);
+  try {
+    await act(async () => root.render(view));
+    assert.match(host.textContent, /No conversations yet/);
+    await visible(false);
+    await inbound('Wedding dates', 'wamid.first');
+    await tick();
+    assert.deepEqual(reads.map(r => r.path), ['/connection', '/inbox']);
+    await visible(true);
+    await click(/Wedding dates/);
+    const [editor] = all('TEXTAREA');
+    const edit = value => act(async () => { editor.value = value; fire(editor, 'input'); });
+    await edit('Checking availability');
+    await inbound('Our venue changed', 'wamid.next');
+    window.navigator = { onLine: false };
+    await tick();
+    assert.equal(reads.length, 3);
+    window.navigator.onLine = true;
+    await tick();
+    assert.equal(all('TEXTAREA')[0], editor);
+    assert.equal(editor.value, 'Checking availability');
+    assert.match(host.textContent, /Review and edit your reply/);
+    assert.notEqual(button('Send reply').getAttribute('disabled'), null);
+    assert.deepEqual(writes, []);
+    await edit('Checking the new venue');
+    h.changes.now += 1000;
+    const sending = Promise.withResolvers();
+    h.changes.onCall = path => path === 'messages' && sending.promise;
+    const beforeSend = reads.length;
+    await click('Send reply');
+    await tick();
+    assert.equal(reads.length, beforeSend);
+    assert.equal(writes.length, 1);
+    await act(async () => sending.resolve());
+    assert.match(all('ARTICLE').at(-1).textContent, /Accepted by WhatsApp/);
+    await edit('A second draft');
+    const delivered = payload([{ field: 'messages', value: {
+      messaging_product: 'whatsapp', metadata: { phone_number_id: assets.phoneNumberId },
+      statuses: [{ id: 'wamid.sent', status: 'delivered', recipient_id: '12025550100',
+        timestamp: String(h.changes.now / 1000) }],
+    } }]);
+    assert.equal((await h.post(delivered)).status, 200);
+    await tick();
+    assert.match(all('ARTICLE').at(-1).textContent, /Delivered/);
+    assert.equal(all('TEXTAREA')[0].value, 'A second draft');
+    assert.equal(writes.length, 1);
+    h.workspaces[0].subscriptionStatus = 'expired';
+    await tick();
+    assert.doesNotMatch(host.textContent, /Wedding dates|Checking the new venue|Send reply/);
+    const count = reads.length;
+    await tick();
+    assert.equal(reads.length, count);
+    await click('Refresh status');
+    assert.match(host.textContent, /Renew your studio subscription/);
+    await tick();
+    assert.equal(reads.length, count + 1);
+    assert.equal(writes.length, 1);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
+test('subscriber background reads never overlap or overwrite a newer snapshot, and a replaced sender pauses the inbox', async t => {
+  const { h, tick, visible, host, root, view, reads, writes } = await subscriberSession(t);
+  const { click } = controls(host);
+  const request = h.call;
+  let pending, changed = false;
+  h.call = async (...args) => {
+    const result = await request(...args);
+    if (args[0] === '/inbox') {
+      if (pending) await pending.promise;
+      if (changed) result.body.connectionRevision = 'e'.repeat(64);
+    }
+    return result;
+  };
+  try {
+    await act(async () => root.render(view));
+    pending = Promise.withResolvers();
+    await tick();
+    await tick();
+    assert.equal(reads.length, 3);
+    const delayed = reads.at(-1);
+    await visible(false);
+    assert.equal(delayed.signal.aborted, true);
+    await visible(true);
+    const resumed = reads.at(-1);
+    assert.equal(reads.length, 4);
+    assert.equal((await h.post(payload([message('Latest enquiry')]))).status, 200);
+    const release = pending.resolve;
+    pending = null;
+    await click('Refresh');
+    assert.equal(resumed.signal.aborted, true);
+    await act(async () => release());
+    assert.match(host.textContent, /Latest enquiry/);
+    changed = true;
+    await tick();
+    assert.match(host.textContent, /connection changed/);
+    assert.doesNotMatch(host.textContent, /Latest enquiry/);
+    await tick();
+    assert.equal(reads.length, 6);
+    assert.deepEqual(writes, []);
+  } finally {
+    pending?.resolve();
+    await act(async () => root.unmount());
+  }
+  await visible(true);
+  await tick();
+  assert.equal(reads.length, 6);
+});
 
 test('offline ReactDOM + Express: receive, open, mark read, reply once, refresh delivery and honor STOP', async t => {
   assert.ok(globalThis[Symbol.for('sx.connect.fixture')], 'Use ./connect-offline');

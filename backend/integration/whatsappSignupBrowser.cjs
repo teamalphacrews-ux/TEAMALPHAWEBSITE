@@ -13,15 +13,15 @@ const origin = 'https://studio.invalid';
 const sdkUrl = 'https://connect.facebook.net/en_US/sdk.js';
 const popupUrl = 'https://www.facebook.com/fixture/signup';
 
-async function commercialBundle(subscriber) {
+async function commercialBundle() {
   const frontend = path.resolve(__dirname, '../../frontend');
   const esbuild = createRequire(path.join(frontend, 'package.json'))('esbuild');
   const bundle = await esbuild.build({
     absWorkingDir: frontend, write: false, bundle: true, jsx: 'automatic', platform: 'browser',
     outdir: 'dist', loader: { '.jpg': 'dataurl', '.svg': 'dataurl', '.png': 'dataurl', '.webp': 'dataurl' },
     define: { 'import.meta.env': JSON.stringify({
-      DEV: !subscriber, PROD: subscriber, VITE_STUDIO_META_CONNECT: 'true', VITE_STUDIO_DEPLOYMENT: 'commercial',
-      ...(subscriber && { VITE_SITE_ORIGIN: origin, VITE_STUDIO_META_ROLLOUT: 'subscribers' }),
+      DEV: false, PROD: true, VITE_STUDIO_META_CONNECT: 'true', VITE_STUDIO_DEPLOYMENT: 'commercial',
+      VITE_SITE_ORIGIN: origin, VITE_STUDIO_META_ROLLOUT: 'subscribers',
     }) },
     stdin: { resolveDir: frontend, loader: 'jsx', contents: [
       'import {createRoot} from "react-dom/client";',
@@ -64,49 +64,46 @@ function fakeSdk(appId, configId, url) {
   window.fbAsyncInit();
 }
 
-function popupHtml(assets) {
+function popupHtml(assets, providerPortfolioId) {
   const data = { business_id: assets.portfolioId, phone_number_id: assets.phoneNumberId,
     messaging_account_ids: [assets.businessAccountId], is_on_biz_app: true };
   return `<!doctype html><link rel="icon" href="data:,"><button id="cancel">Cancel signup</button><button id="finish">Finish signup</button>
-    <button id="same">Report portfolio conflict</button>
+    <button id="same">Report portfolio conflict</button><button id="owner">Select provider portfolio</button>
     <script>
-      function emit(event, data = ${JSON.stringify(data)}) {
+      const selected = ${JSON.stringify(data)};
+      function emit(event, data = selected) {
         window.opener.postMessage(JSON.stringify({type:'WA_EMBEDDED_SIGNUP', event, data}),
           ${JSON.stringify(origin)});
         window.close();
       }
       document.querySelector('#cancel').onclick = () => emit('CANCEL');
       document.querySelector('#same').onclick = () => emit('ERROR', {error_code:3441128, error_message:'private fixture text'});
+      document.querySelector('#owner').onclick = () => emit('FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+        {...selected, business_id: ${JSON.stringify(providerPortfolioId)}});
       document.querySelector('#finish').onclick = () => emit('FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING');
     </script>`;
 }
 
-test('Chrome + disposable MongoDB: subscriber owner opens WhatsApp, cancels, connects with simulated Meta, reloads and disconnects',
+test('Chrome + disposable MongoDB: subscriber connects, receives inbound messages and app echoes automatically, then disconnects',
   { timeout: 90000 }, t => exerciseSignup(t, false));
 
-test('Chrome + disposable MongoDB: an expired owner can disconnect but cannot reconnect or send',
+test('Chrome + disposable MongoDB: an expired subscriber can disconnect but cannot read, reconnect or send',
   { timeout: 90000 }, t => exerciseSignup(t, true));
 
 async function exerciseSignup(t, expired) {
   const db = await isolatedRegistry(t);
-  const { createHarness, a, b, assets, hex } = require('../tests/metaWorkflowHarness');
-  const { simulatedAssets } = require('../services/metaConnect');
+  const { createHarness, a, b, assets, hex, message, payload } = require('../tests/metaWorkflowHarness');
   const { runInWorkspace } = require('../saas/tenantContext');
   const { Credential } = require('../saas/metaRegistry').registryModels(db.mongoose);
-  const subscriber = !expired;
-  const h = await createHarness({ ...db, t, subscriber });
-  h.env.STUDIO_META_SIGNUP_VERSION = 'v5';
-  if (!subscriber) h.env.STUDIO_META_TEST_STUDIOS = JSON.stringify(Object.fromEntries([a, b].map(studio => {
-    const { portfolioId, businessAccountId, phoneNumberId } = simulatedAssets(studio._id);
-    return [studio._id, { portfolioId, businessAccountId, phoneNumberId, recipient: '12025550100' }];
-  })));
+  const h = await createHarness({ ...db, t, subscriber: true });
+  assert.equal(h.env.STUDIO_META_TEST_STUDIOS, undefined);
 
   // Keep the harness JWT on the server. Only this opaque synthetic session
   // maps to actor zero. No route parameter or request body selects a studio.
   const actor = 0, token = hex(24);
   const user = { _id: h.actorId(actor), role: 'admin', studioOwner: true, workspaceRole: 'owner',
     workspace: { id: a._id, name: 'Studio North', setupRequired: false, state: 'active' } };
-  const source = await commercialBundle(subscriber);
+  const source = await commercialBundle();
   const sdk = '(' + fakeSdk.toString() + ')(...' +
     JSON.stringify([h.env.STUDIO_META_APP_ID, h.env.STUDIO_META_CONFIG_ID, popupUrl]) + ');';
   const { chromium } = require('playwright-core');
@@ -116,7 +113,7 @@ async function exerciseSignup(t, expired) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   context.setDefaultTimeout(12000);
   const errors = [], mutations = [], leases = [], removals = [];
-  let sdkLoads = 0;
+  let sdkLoads = 0, inboxReads = 0;
   context.on('page', page => page.on('pageerror', error => errors.push(error.name)));
   await context.routeWebSocket('**/*', socket => socket.close());
   await context.route('**/*', async route => {
@@ -128,7 +125,8 @@ async function exerciseSignup(t, expired) {
         sdkLoads++;
         return route.fulfill({ contentType: 'application/javascript', headers: { 'access-control-allow-origin': origin }, body: sdk });
       }
-      if (url.href === popupUrl) return route.fulfill({ contentType: 'text/html', body: popupHtml(assets) });
+      if (url.href === popupUrl) return route.fulfill({ contentType: 'text/html',
+        body: popupHtml(assets, h.env.STUDIO_META_PROVIDER_PORTFOLIO_ID) });
       if (url.href === origin + '/') return route.fulfill({ contentType: 'text/html',
         body: '<!doctype html><link rel="icon" href="data:,"><main></main><script src="/app.js"></script>' });
       if (url.href === origin + '/app.js') return route.fulfill({ contentType: 'application/javascript', body: source });
@@ -151,6 +149,7 @@ async function exerciseSignup(t, expired) {
       return route.abort();
     }
     if (api[2]) mutations.push(api[2]);
+    if (api[1] === '/inbox') inboxReads++;
     if (api[2] === '/disconnect') removals.push(req.postDataJSON());
     const response = await h.call(api[1] + (api[2] || ''), api[2] ? req.postDataJSON() : undefined, actor);
     if (api[2] === '/begin') leases.push(response.body.state);
@@ -166,16 +165,13 @@ async function exerciseSignup(t, expired) {
   const visible = text => page.getByText(text, { exact: true }).waitFor({ state: 'visible' });
   async function signup(action) {
     await button('Connect with Meta').click();
-    if (subscriber) {
-      const dialog = page.getByRole('dialog');
-      await dialog.getByText('Studio North').waitFor();
-      await dialog.getByText(/Meta unlinks all companion devices/).waitFor();
-      assert.doesNotMatch(await dialog.innerText(), /test account|New Cloud API number|Request contacts/);
-    } else await page.getByRole('combobox', { name: /Phone number/ }).selectOption('coexistence');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('Studio North').waitFor();
+    await dialog.getByText(/Meta unlinks all companion devices/).waitFor();
+    assert.doesNotMatch(await dialog.innerText(), /test account|New Cloud API number|Request contacts/);
     assert.equal(await button('Prepare signup').isDisabled(), true);
-    await page.getByRole('checkbox', { name: subscriber
-      ? 'I understand these changes and can authorise messaging and account management for this studio.'
-      : 'I understand the changes and can approve them for this test account.', exact: true }).check();
+    await page.getByRole('checkbox', { name: 'I understand these changes and can authorise messaging and account management for this studio.',
+      exact: true }).check();
     await button('Prepare signup').click();
     const popupOpened = page.waitForEvent('popup');
     await button('Continue with Meta').click();
@@ -199,7 +195,11 @@ async function exerciseSignup(t, expired) {
   await signup('Report portfolio conflict');
   await page.getByText(/Meta blocks this connection/).waitFor();
   assert.doesNotMatch(await page.locator('body').innerText(), /private fixture text|synthetic-once/);
-  assert.deepEqual(mutations, ['/begin', '/cancel', '/begin', '/cancel']);
+  // Even a valid FINISH event for the app owner's own portfolio must be
+  // rejected on the server before exchanging the code or subscribing.
+  await signup('Select provider portfolio');
+  await page.getByText(/The app owner cannot connect through subscriber signup/).waitFor();
+  assert.deepEqual(mutations, ['/begin', '/cancel', '/begin', '/cancel', '/begin', '/finish']);
   assert.deepEqual(h.calls, []);
   assert.equal((await h.call('/connection')).body.state, 'disconnected');
   await signup('Finish signup');
@@ -220,26 +220,29 @@ async function exerciseSignup(t, expired) {
   });
   await runInWorkspace(b, async () => assert.equal(await Credential.countDocuments(), 0));
   const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href]));
-  assert.equal(new Set(leases).size, 3);
+  assert.equal(new Set(leases).size, 4);
   assert.ok(![...leases, 'synthetic-once', 'fake-token-never-disclose'].some(value => stored.includes(value)));
   if (expired) {
-    const { message, payload } = require('../tests/metaWorkflowHarness');
     assert.equal((await h.post(payload([message('Test enquiry before expiry')]))).status, 200);
+    assert.equal((await h.call('/inbox')).body.threads[0].messages[0].text, 'Test enquiry before expiry');
     h.workspaces[0].subscriptionStatus = 'expired';
     const { body } = await h.call('/connection');
     assert.equal(body.canDisconnect, true);
-    for (const key of ['canConnect', 'canManage', 'canMarkRead', 'canSend', 'canMedia', 'canTemplates']) {
+    for (const key of ['canConnect', 'canManage', 'canReadInbox', 'canMarkRead', 'canSend', 'canMedia', 'canTemplates']) {
       assert.equal(body[key], false, key);
     }
+    assert.equal((await h.call('/inbox')).status, 403);
   }
+  const beforeReload = inboxReads;
   await page.reload();
   await openInbox();
   await visible('Connected · ' + assets.displayPhone);
   if (expired) {
     await visible('This workspace is read-only. You can still disconnect WhatsApp.');
-    await page.getByRole('button', { name: /Test enquiry before expiry/ }).click();
-    await visible('Replies disabled');
-    await visible('1 unread');
+    await visible('Renew your studio subscription to access WhatsApp conversations.');
+    assert.equal(inboxReads, beforeReload);
+    assert.equal(await page.getByText('Test enquiry before expiry').count(), 0);
+    assert.equal(await page.getByRole('region', { name: 'WhatsApp Business inbox' }).count(), 0);
     assert.equal(await button('Mark as read').count(), 0);
     assert.equal(await page.getByRole('textbox').count(), 0);
     assert.equal(await button('Connect with Meta').count(), 0);
@@ -247,7 +250,33 @@ async function exerciseSignup(t, expired) {
     await page.getByText(/Stored chats remain in this workspace/).waitFor();
     await button('Cancel').click();
     assert.equal((await h.call('/connection')).body.state, 'active');
-  } else await visible('No conversations yet');
+  } else {
+    await visible('No conversations yet');
+    const inbound = message('Can we book a portrait session?', 'wamid.client');
+    assert.equal((await h.post(payload([inbound]))).status, 200);
+    // Wait for a real polling cycle without clicking refresh or reloading.
+    const row = page.locator('.wa-conversation-row').filter({ hasText: inbound.value.messages[0].text.body });
+    await row.waitFor({ state: 'visible', timeout: 25000 });
+    await row.click();
+    await visible('Received');
+    await visible('1 unread');
+    // New messages sent on the linked phone must reach the open thread
+    // without a send from the StudioXOS browser or an extra unread count.
+    h.changes.now += 1000;
+    const reply = 'Yes, Saturday is available.';
+    const echo = { field: 'smb_message_echoes', value: {
+      messaging_product: 'whatsapp', metadata: { phone_number_id: assets.phoneNumberId },
+      message_echoes: [{ id: 'wamid.mobile', timestamp: String(h.changes.now / 1000), type: 'text',
+        from: assets.displayPhone.replace(/\D/g, ''), to: inbound.value.messages[0].from, text: { body: reply } }],
+    } };
+    assert.equal((await h.post(payload([echo]))).status, 200);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.locator('.wa-message.outbound').getByText(reply, { exact: true }).waitFor();
+    await visible('1 unread');
+    assert.equal(await page.getByRole('article').count(), 2);
+    assert.equal((await h.call('/inbox', undefined, 1)).status, 409);
+    assert.equal(h.calls.includes('messages'), false);
+  }
   const graphCalls = h.calls.slice();
   const { disconnectRevision: revision } = (await h.call('/connection')).body;
   assert.match(revision, /^[a-f0-9]{64}$/);
@@ -268,6 +297,6 @@ async function exerciseSignup(t, expired) {
   assert.equal(await db.registry.lookup(assets.businessAccountId, assets.phoneNumberId), null);
   await runInWorkspace(a, async () => assert.equal(await Credential.countDocuments(), 0));
   assert.equal(sdkLoads, 1);
-  assert.deepEqual(mutations, ['/begin', '/cancel', '/begin', '/cancel', '/begin', '/finish', '/disconnect']);
+  assert.deepEqual(mutations, ['/begin', '/cancel', '/begin', '/cancel', '/begin', '/finish', '/begin', '/finish', '/disconnect']);
   assert.deepEqual(errors, []);
 }
