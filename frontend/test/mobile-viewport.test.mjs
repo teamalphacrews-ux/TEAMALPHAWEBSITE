@@ -18,6 +18,28 @@ function fixture({visualViewport=true,coarse=false}={}){
  const cleanup=installStudioMobileViewport(win,doc);
  return{root,doc,win,viewport,frames,timers,tick,focus,blur,resize,cleanup,keyboard:()=>root.hasAttribute('data-studio-keyboard')};
 }
+test('page scrolling skips viewport work while keyboard and zoom geometry stay fixed', () => {
+ const e = fixture();
+ for (const property of ['clientWidth', 'clientHeight']) {
+  Object.defineProperty(e.root, property, { get() { throw Error('unnecessary layout read'); } });
+ }
+ for (let i=0; i<60; i++) e.viewport.emit('scroll');
+ assert.equal(e.frames.size, 0);
+ e.focus();
+ e.viewport.height=460;
+ e.viewport.emit('scroll');
+ e.tick();
+ assert.equal(e.keyboard(), true);
+ e.viewport.scale=2;
+ e.viewport.emit('scroll');
+ e.tick();
+ assert.equal(e.keyboard(), false);
+ e.viewport.offsetTop=32;
+ e.viewport.emit('scroll');
+ e.tick();
+ assert.equal(e.root.style.getPropertyValue('--studio-visible-top'), '32px');
+ e.cleanup();
+});
 test('native keyboard resizing both viewports hides the dock',()=>{
  const e=fixture();e.focus();e.resize(470,470);assert.equal(e.keyboard(),true);assert.equal(e.root.style.getPropertyValue('--studio-visible-height'),'470px');
 });

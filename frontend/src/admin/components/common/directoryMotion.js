@@ -32,7 +32,9 @@ export function directoryMotion(nav, initial, enabled) {
   const thumb = nav.querySelector('.sx-dir-thumb');
   const letters = Array.from(thumb.children);
   const count = pages.length;
-  const rtl = getComputedStyle(nav).direction === 'rtl';
+  // The initial rail position is vertical. Avoid a synchronous style flush
+  // during mount and resolve direction only if a horizontal swipe starts.
+  let rtl;
   let position = initial;
   let visible = initial;
   let frame;
@@ -92,6 +94,7 @@ export function directoryMotion(nav, initial, enabled) {
   }
 
   function drag(value, axis) {
+    if (axis === 'x') rtl ??= getComputedStyle(nav).direction === 'rtl';
     if (origin === null) {
       stop();
       origin = position;
@@ -105,6 +108,7 @@ export function directoryMotion(nav, initial, enabled) {
   }
 
   function settle(target, axis = 'rail', velocity = 0) {
+    if (axis === 'x') rtl ??= getComputedStyle(nav).direction === 'rtl';
     const raw = pending ?? position;
     const from = axis === 'rail' ? railPoint(raw, count).at : target - sectionOffset(target, raw, count);
     stop();

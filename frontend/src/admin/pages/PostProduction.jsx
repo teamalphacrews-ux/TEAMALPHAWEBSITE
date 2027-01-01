@@ -7,7 +7,7 @@ import { hasModuleAccess } from '../../utils/moduleAccess';
 import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import { newRecordCreationKey } from "../../utils/recordCreationKey.js";
 import { TabReads } from '../utils/useTabReads';
-import { memo, useContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useState, useRef } from "react";
+import { memo, useContext, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useState, useRef } from "react";
 import axios from "axios";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -70,7 +70,7 @@ export default function PostProduction() {
   return <TaskWorkspace key={scope} user={user} canWrite={canWrite} canDelete={canDelete} canCrew={canCrew} canEnquiries={canEnquiries}/>;
 }
 
-// Typing in a dialog must not rebuild every task card and its action menu.
+// Preserve the board while unrelated workspace state changes.
 const TaskRecords = memo(TaskRecordList);
 
 function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
@@ -115,22 +115,9 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
     changeFilters({ view: value });
     try { localStorage.setItem(viewKey, value); } catch { /* The URL keeps the selected view. */ }
   };
-  const [editing, setEditing] = useState(undefined);
-  const [form, setForm] = useState({
-    title: "",
-    dueDate: "",
-    lead: "",
-    clientVisible: false,
-    clientTitle: "",
-    deliveryType: "Photos",
-    productionStage: "Not started",
-    clientUpdate: "",
-    deliveryUrl: "",
-    assignee: "",
-  });
+  const editor = useRef(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
-  const [linkNotice, setLinkNotice] = useState("");
   const [busyId, setBusyId] = useState("");
   const workspace = useRef(null);
   const submittingTask = useRef(false);
@@ -170,24 +157,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
     leads, canContacts, canEnquiries, filter, projectFilter, query, sort, today, timezone, preferences,
     scopeDeadlines: IS_COMMERCIAL_DEPLOYMENT,
   }), [tasks, leads, canContacts, canEnquiries, filter, projectFilter, query, sort, today, timezone, preferences]);
-  const openEditor = useCallback((task = null, newLeadId = undefined) => {
-    setEditing(task);
-    setLinkNotice("");
-    setForm({
-      ...(task ? {} : { creationKey: newRecordCreationKey() }),
-      title: task?.title || "",
-      dueDate: dueFor(task).day,
-      lead: task ? getLeadId(task) || '' : (newLeadId ?? (!["all", "unassigned"].includes(projectFilter) ? projectFilter : "")),
-      clientVisible: task?.clientVisible || false,
-      clientTitle: task?.clientTitle || "",
-      deliveryType: task?.deliveryType || "Photos",
-      productionStage: task?.productionStage || "Not started",
-      clientUpdate: task?.clientUpdate || "",
-      deliveryUrl: task?.deliveryUrl || "",
-      assignee: task?.assignee?._id || task?.assignee || "",
-    });
-    setFormError("");
-  }, [dueFor, projectFilter]);
+  const openEditor = useCallback((task, lead, notice) => editor.current?.open(task, lead, notice), []);
   const openedTask=useRef('');
   useEffect(()=>{
     const id=search.get('task');
@@ -210,17 +180,18 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[search,tasks,loading]);
   useEffect(() => {
-    if (!IS_COMMERCIAL_DEPLOYMENT || !canWrite || loading || search.get('new') !== '1' || search.get('task')) return;
+    // A blank draft needs no task rows. Project and crew fields already handle
+    // pending reads. An existing task still goes through the fresh read above.
+    if (!IS_COMMERCIAL_DEPLOYMENT || !canWrite || search.get('new') !== '1' || search.get('task')) return;
     const studioProject = search.get('studioProject');
     const lead = studioProject ? leads.find(item => (item.studioProjectId?._id || item.studioProjectId) === studioProject) : null;
     if (studioProject && !lead && (projectsLoading || projectError)) return;
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
-      openEditor(null, studioProject ? lead?._id || '' : undefined);
-      if (studioProject && !lead) {
-        setLinkNotice('This project has no accessible linked enquiry. The new task will use the project selected below.');
-      }
+      const notice = studioProject && !lead
+        ? 'This project has no accessible linked enquiry. The new task will use the project selected below.' : '';
+      openEditor(null, studioProject ? lead?._id || '' : undefined, notice);
       setSearch(current => {
         const next = new URLSearchParams(current);
         next.delete('new');
@@ -229,65 +200,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
       }, { replace: true });
     });
     return () => { active = false; };
-    // Consume the creation request once, after the linked project choices load.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canWrite, loading, projectsLoading, projectError, search, leads, setSearch]);
-  const saveTask = async (event) => {
-    event.preventDefault();
-    if (submittingTask.current || changingTask.current || saving || !canWrite) return;
-    if (!form.title.trim()) {
-      setFormError("Give this task a title.");
-      return;
-    }
-    submittingTask.current = true;
-    setSaving(true);
-    setFormError("");
-    try {
-      const body = {
-        ...form,
-        title: form.title.trim(),
-        dueDate: form.dueDate || null,
-      };
-      if (editing && form.productionStage === (editing.productionStage || 'Not started')) delete body.productionStage;
-      if (!canCrew || editing?.chatAssignment || (editing && (editing.assignee?._id || editing.assignee || '') === form.assignee)) delete body.assignee;
-      if (!form.clientVisible && form.deliveryUrl && !deliveryHref(form.deliveryUrl)) delete body.deliveryUrl;
-      let response;
-      if (editing) {
-        response = await axios.patch(
-          `${operationAPI}/api/tasks/${editing._id}`,
-          body,
-          operationAuth(),
-        );
-        if (!response.data?._id) throw new Error("The saved task was not returned.");
-        setTasks(current => applyProductionTaskUpdate(current, response.data));
-      } else {
-        response = await axios.post(
-          form.lead && !IS_COMMERCIAL_DEPLOYMENT
-            ? `${operationAPI}/api/leads/${form.lead}/tasks`
-            : `${operationAPI}/api/tasks`,
-          { ...body, status: "pending" },
-          operationAuth(),
-        );
-        if (!response.data?._id) throw new Error("The saved task was not returned.");
-        setTasks((current) => [
-          {
-            ...response.data,
-            lead: form.lead ? leadMap.get(form.lead) || form.lead : null,
-          },
-          ...current.filter(item => item._id !== response.data._id),
-        ]);
-      }
-      setEditing(undefined);
-      toast.success(editing ? "Task updated." : "Task added.");
-    } catch (error) {
-      setFormError(
-        operationError(error, "We couldn't save this task. Please try again."),
-      );
-    } finally {
-      submittingTask.current = false;
-      setSaving(false);
-    }
-  };
+  }, [canWrite, projectsLoading, projectError, search, leads, setSearch, openEditor]);
   const updateTaskStage = useCallback(async (task, changes, feedback) => {
     if (!canWrite || changingTask.current || submittingTask.current) return;
     changingTask.current = true;
@@ -669,16 +582,112 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
         </aside>
         )}
       </div>
-      {!canWrite && editing && <TaskDetailsDialog task={editing} projectLabel={taskProjectLabel(editing, getProject(editing))}
-        dueLabel={dueFor(editing).label}
-        crewName={canCrew ? editing.assignee?.name || crew.find(person => person._id === editing.assignee)?.name || 'Unassigned' : ''}
-        onClose={() => setEditing(undefined)} />}
-      {canWrite && editing !== undefined && <TaskEditorDialog key={editing?._id || 'new-task'} task={editing} form={form} setForm={setForm}
-        onClose={() => setEditing(undefined)} onSave={saveTask} saving={saving} error={formError} linkNotice={linkNotice}
-        leads={leads} projectLabel={editing ? taskProjectLabel(editing, getProject(editing)) : ''}
-        crew={crew} canCrew={canCrew} crewLocked={!canCrew && hasModuleAccess(user, 'crew')} projectError={projectError} crewError={crewError}
-        projectsLoading={projectsLoading} crewLoading={crewLoading} retryProjects={retryProjects} retryCrew={retryCrew} />}
+      <TaskEditorHost ref={editor} canWrite={canWrite} canCrew={canCrew} crewLocked={!canCrew && hasModuleAccess(user, 'crew')}
+        dueFor={dueFor} projectFilter={projectFilter} getProject={getProject} leadMap={leadMap} leads={leads} crew={crew}
+        setTasks={setTasks} submittingTaskRef={submittingTask} changingTaskRef={changingTask}
+        projectError={projectError} crewError={crewError} projectsLoading={projectsLoading} crewLoading={crewLoading}
+        retryProjects={retryProjects} retryCrew={retryCrew} />
       {canDelete && deleting && <TaskDeleteDialog task={deleting} onClose={() => setDeleting(null)} onDelete={deleteTask} saving={saving} error={formError} />}
     </div>
   );
+}
+
+// Scope editor updates to the portal. Opening, closing or typing no longer
+// rebuilds the register filters, deadline links and workload calendar.
+function TaskEditorHost({ ref, canWrite, canCrew, crewLocked, dueFor, projectFilter, getProject, leadMap,
+  leads, crew, setTasks, submittingTaskRef, changingTaskRef, ...choices }) {
+  const [editing, setEditing] = useState(undefined);
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [linkNotice, setLinkNotice] = useState("");
+  const open = useCallback((task = null, newLeadId, notice = '') => {
+    setEditing(task);
+    if (!canWrite) return;
+    setLinkNotice(notice);
+    setForm({
+      ...(task ? {} : { creationKey: newRecordCreationKey() }),
+      title: task?.title || "",
+      dueDate: dueFor(task).day,
+      lead: task ? getLeadId(task) || '' : (newLeadId ?? (!["all", "unassigned"].includes(projectFilter) ? projectFilter : "")),
+      clientVisible: task?.clientVisible || false,
+      clientTitle: task?.clientTitle || "",
+      deliveryType: task?.deliveryType || "Photos",
+      productionStage: task?.productionStage || "Not started",
+      clientUpdate: task?.clientUpdate || "",
+      deliveryUrl: task?.deliveryUrl || "",
+      assignee: task?.assignee?._id || task?.assignee || "",
+    });
+    setFormError("");
+  }, [canWrite, dueFor, projectFilter]);
+  useImperativeHandle(ref, () => ({ open }), [open]);
+
+  if (editing === undefined) return null;
+  const close = () => setEditing(undefined);
+  const projectLabel = editing ? taskProjectLabel(editing, getProject(editing)) : '';
+  if (!canWrite) return editing && <TaskDetailsDialog task={editing} projectLabel={projectLabel}
+    dueLabel={dueFor(editing).label}
+    crewName={canCrew ? editing.assignee?.name || crew.find(person => person._id === editing.assignee)?.name || 'Unassigned' : ''}
+    onClose={close} />;
+
+  const saveTask = async (event) => {
+    event.preventDefault();
+    if (submittingTaskRef.current || changingTaskRef.current || saving || !canWrite) return;
+    if (!form.title.trim()) {
+      setFormError("Give this task a title.");
+      return;
+    }
+    submittingTaskRef.current = true;
+    setSaving(true);
+    setFormError("");
+    try {
+      const body = {
+        ...form,
+        title: form.title.trim(),
+        dueDate: form.dueDate || null,
+      };
+      if (editing && form.productionStage === (editing.productionStage || 'Not started')) delete body.productionStage;
+      if (!canCrew || editing?.chatAssignment || (editing && (editing.assignee?._id || editing.assignee || '') === form.assignee)) delete body.assignee;
+      if (!form.clientVisible && form.deliveryUrl && !deliveryHref(form.deliveryUrl)) delete body.deliveryUrl;
+      let response;
+      if (editing) {
+        response = await axios.patch(
+          `${operationAPI}/api/tasks/${editing._id}`,
+          body,
+          operationAuth(),
+        );
+        if (!response.data?._id) throw new Error("The saved task was not returned.");
+        setTasks(current => applyProductionTaskUpdate(current, response.data));
+      } else {
+        response = await axios.post(
+          form.lead && !IS_COMMERCIAL_DEPLOYMENT
+            ? `${operationAPI}/api/leads/${form.lead}/tasks`
+            : `${operationAPI}/api/tasks`,
+          { ...body, status: "pending" },
+          operationAuth(),
+        );
+        if (!response.data?._id) throw new Error("The saved task was not returned.");
+        setTasks((current) => [
+          {
+            ...response.data,
+            lead: form.lead ? leadMap.get(form.lead) || form.lead : null,
+          },
+          ...current.filter(item => item._id !== response.data._id),
+        ]);
+      }
+      close();
+      toast.success(editing ? "Task updated." : "Task added.");
+    } catch (error) {
+      setFormError(
+        operationError(error, "We couldn't save this task. Please try again."),
+      );
+    } finally {
+      submittingTaskRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  return <TaskEditorDialog key={editing?._id || 'new-task'} task={editing} form={form} setForm={setForm}
+    onClose={close} onSave={saveTask} saving={saving} error={formError} linkNotice={linkNotice}
+    leads={leads} projectLabel={projectLabel} crew={crew} canCrew={canCrew} crewLocked={crewLocked} {...choices} />;
 }

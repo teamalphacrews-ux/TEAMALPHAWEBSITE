@@ -4,6 +4,18 @@
   background-color: var(--studio-canvas);
 }
 
+/* Dim the register without filtering it as the editor comes into view. */
+html[data-studio-native=ios] .studio-commercial-glass.task-record-dialog {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-studio-native=ios]:not([data-studio-motion=reduced]) .task-record-dialog:not([data-studio-motion=reduced]) > .ops-modal {
+    transition: translate 120ms cubic-bezier(.2,.76,.25,1);
+    @starting-style { translate: 0 6px; }
+  }
+}
+
 .task-record-dialog .task-record-form {
   display: grid;
   gap: 18px;
