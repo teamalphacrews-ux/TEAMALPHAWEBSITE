@@ -131,6 +131,17 @@ const invitation = new Schema({
   expiresAt: { type: Date, required: true }, invitedBy: Schema.Types.ObjectId, acceptingUntil: Date,
 }, { timestamps: true });
 invitation.index({ workspaceId: 1, email: 1 }, { unique: true, partialFilterExpression: { state: 'pending' } });
+// One sender per workspace. This registry is never part of a studio export.
+const whatsappBinding = new Schema({
+  _id: String, // Meta phone number ID
+  workspaceId: { type: Schema.Types.ObjectId, required: true, unique: true },
+  ownerId: { type: Schema.Types.ObjectId, required: true },
+  businessAccountId: { type: String, required: true },
+  appId: { type: String, required: true },
+  last4: String,
+  encrypted: { type: String, required: true, select: false },
+  stage: { type: String, enum: ['subscribing', 'contacts', 'history', 'ready'], required: true },
+}, { timestamps: true });
 // Google's stable subject identifies one primary calendar. The built-in _id
 // index makes cross-workspace claims exclusive, including first-time races.
 const calendarBinding = new Schema({ _id: String, workspaceId: { type: Schema.Types.ObjectId, required: true } });
@@ -177,6 +188,7 @@ module.exports = {
   Account: globalModel('SaaSAccount', account), Workspace: globalModel('SaaSWorkspace', workspace),
   Membership: globalModel('SaaSMembership', membership), Invitation: globalModel('SaaSInvitation', invitation),
   BillingEvent: globalModel('SaaSBillingEvent', billingEvent),
+  WhatsAppBinding: globalModel('SaaSWhatsAppBinding', whatsappBinding),
   CalendarBinding: globalModel('SaaSCalendarBinding', calendarBinding),
   ResetAsset: globalModel('SaaSResetAsset', resetAsset),
   OAuthFlow: globalModel('SaaSOAuthFlow', oauthFlow),

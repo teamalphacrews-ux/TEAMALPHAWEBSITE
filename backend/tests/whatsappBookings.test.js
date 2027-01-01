@@ -64,7 +64,7 @@ test('accepted bookings and local shoot dates produce only the matching Smart Li
   const posts = [];
   let beforeSubmit;
   const fakeGraph = async request => {
-    if (request.path.endsWith('/phone_numbers')) return { data: [{ id: '1234567' }] };
+    if (request.path.endsWith('/phone_numbers')) return { data: [{ id: '1234567', status: 'CONNECTED' }] };
     if (request.method === 'POST') {
       posts.push(request.body);
       return { messages: [{ id: 'fake-message-' + posts.length }] };

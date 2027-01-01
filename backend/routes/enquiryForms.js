@@ -10,6 +10,7 @@ const { accessFilter } = require('../saas/plans');
 const { normalizePhone } = require('../services/whatsappService');
 const { singleAddress } = require('../services/studioMailer');
 const { rules } = require('../utils/whatsappRules');
+const metaConnection = require('../services/studioMetaConnection');
 const { keyFor, blocked, capabilities, deliveryReceipts, activeOwner, queueReplies, studioName } = require('../services/clientDispatch');
 // Form dates are calendar values. Add days to the studio's local YYYY-MM-DD,
 // then store UTC midnight like the existing enquiry editor.
@@ -53,12 +54,31 @@ manage.use(require('../middleware/auth'), require('../middleware/requireAdmin'),
   next();
 });
 
+function loadSender(_req, res, next) {
+  return metaConnection.withSender(next).catch(() => res.status(503).json({ error: 'Studio messaging settings are unavailable.' }));
+}
+manage.use(loadSender);
+publicForm.use(loadSender);
+
+manage.post('/connect-whatsapp', handle(async (req, res) => {
+  if (!req.is('application/json') || Number(req.get('content-length')) > 8192) fail(400, 'Check the connection request.');
+  const workspace = currentWorkspace();
+  if (workspace.planId === 'free' || !await activeOwner()) fail(403, 'An active studio owner is required.');
+  const result = await require('../services/studioArchiveGate').withShared(async () => {
+    const form = await Form.findById('studio').lean();
+    if (Object.keys(rules).some(key => form?.[key])) fail(409, 'Turn off existing WhatsApp automations before connecting a number.');
+    await takeSlot('whatsapp-connect', 8, 600000, null, new Date());
+    return metaConnection.connect(req.body);
+  }, { integrations: true, rejectPaused: true });
+  res.json(result);
+}, 'Unable to connect with Meta. Check business permissions and restart setup.'));
+
 async function ownerView(form) {
   const recent = await Dispatch.find().sort({ createdAt: -1 }).limit(40).select('kind state createdAt updatedAt lead invoice quotation task event project photographer').lean();
   for (const row of recent) {
     if (row.state === 'sending' && Date.now() - row.updatedAt > 180000) row.state = 'unknown';
   }
-  return { form: safeForm(form), channels: capabilities(), delivery: await deliveryReceipts(), recent,
+  return { form: safeForm(form), connection: metaConnection.ownerStatus(), channels: capabilities(), delivery: await deliveryReceipts(), recent,
     approval: require('../services/whatsappApproval').ownerStatus() };
 }
 manage.get('/', handle(async (_req, res) => {
@@ -71,10 +91,10 @@ async function verifyWhatsApp(ready) {
   try {
     return await require('../services/studioArchiveGate').withShared(
       () => require('../services/workspaceChannels').inspectTemplates(), { integrations: true, rejectPaused: true });
-  } catch {
-    fail(503, ready.whatsappProvider === 'telnyx'
-      ? 'Could not verify Telnyx. Check that coexistence is active, the number belongs to this business and the messaging profile webhook is configured.'
-      : 'Could not verify the sender. Check the number, business account and Meta permissions.');
+  } catch (err) {
+    if (err.senderUnavailable) fail(409, 'Meta has not connected this number. Check its status in WhatsApp Manager.');
+    if (err.subscriptionMissing) fail(409, 'Subscribe the Studio X OS app to this business account in Meta before enabling messages.');
+    fail(503, 'Could not verify the sender. Check the number, business account and Meta permissions.');
   }
 }
 
@@ -135,7 +155,7 @@ manage.put('/', handle(async (req, res) => {
   // A form can resume confirmations and alerts without toggling those
   // switches. Check all transitions on the server, including older clients.
   // Disabling an automation must still work during a provider outage.
-  if (support.whatsappProvider === 'telnyx') {
+  {
     const enabling = Object.entries(rules).filter(([key, rule]) =>
       (input[key] ?? previous?.[key]) && (!previous?.[key] ||
         (rule.source === 'form' && input.enabled && !previous.enabled) ||

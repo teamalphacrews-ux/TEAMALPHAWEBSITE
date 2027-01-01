@@ -49,7 +49,7 @@ test('opt-in verification protects quote acceptance and contract signing with is
   let senderOK = false, deliver = true, outgoing = [], checks = 0;
   t.mock.method(require('../services/whatsappService'), 'createGraphRequest', () => async ({ path, body, method }) => {
     if (!body) { checks++; assert.notEqual(method, 'POST'); }
-    if (path === '9999999/phone_numbers') return { data: senderOK ? [{ id: channel.phoneNumberId }] : [] };
+    if (path === '9999999/phone_numbers') return { data: senderOK ? [{ id: channel.phoneNumberId, status: 'CONNECTED' }] : [] };
     if (path === '9999999/message_templates') return { data: [template] };
     assert.equal(path, '1234567/messages');
     assert.equal(body.to, phone.slice(1));

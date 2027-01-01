@@ -37,14 +37,13 @@ const form = { version: 9, followUpDays: 2, enabled: true, ownerAlert: true, ema
 const ready = { ...all(true), whatsappSender: true, whatsappCallback: true, httpsLinks: true, payment: true, autoAssign: true };
 const owner = { ...form, whatsappOwnerConsent: true, whatsappOwnerPhone: '+1 (202) 555-0111' };
 
-test('Telnyx requires verification for each new switch and preserves existing switches until the owner turns them off', () => {
-  const channels = { ...ready, whatsappProvider: 'telnyx' };
+test('Each new WhatsApp automation requires verification and preserves existing switches until the owner turns them off', () => {
+  const channels = ready;
   const on = { ...owner, ...all(true) };
   for (const key of automationKeys) {
     assert.match(unavailableReason(key, channels, owner, null), /Verify the sender/);
     assert.match(unavailableReason(key, channels, on, null, owner), /Verify the sender/);
     assert.equal(unavailableReason(key, channels, on, null), '');
-    assert.equal(unavailableReason(key, { ...channels, whatsappProvider: 'meta' }, owner, null), '');
     assert.equal(unavailableReason(key, channels, owner, { [key]: 'approved' }), '');
     assert.ok(unavailableReason(key, channels, owner, { [key]: 'unavailable' }));
   }
@@ -78,7 +77,7 @@ test('bulk selection rejects missing or failed verification and retains saved sw
       assert.equal(scheduleKeys(ready, { ...owner, [key]: true }, true, templates)[key], true);
     }
     assert.equal(scheduleKeys({ ...ready, [key]: false }, owner, true, all('approved'))[key], false);
-    assert.equal(unavailableReason(key, ready, owner, null), '');
+    assert.match(unavailableReason(key, ready, owner, null), /Verify/);
   }
   for (const field of ['whatsappSender', 'whatsappCallback']) {
     assert.deepEqual(scheduleKeys({ ...ready, [field]: false }, owner, true, all('approved')), owner);

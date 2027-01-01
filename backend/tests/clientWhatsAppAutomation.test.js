@@ -45,7 +45,7 @@ test('owner switches → original recipient → published quote → signed statu
   const messaging = require('../services/workspaceChannels');
   const posts = [];
   const graph = async request => {
-    if (request.path.endsWith('/phone_numbers')) return { data:[{id:'1234567'}] };
+    if (request.path.endsWith('/phone_numbers')) return { data:[{id:'1234567', status: 'CONNECTED' }] };
     if (request.method === 'POST') {
       posts.push(request.body);
       return { messages: [{ id: 'wamid.outgoing' + posts.length }] };

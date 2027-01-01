@@ -1,4 +1,3 @@
-const telnyx = require('./telnyxWhatsApp');
 const { byTemplate } = require('../utils/whatsappRules');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { createGraphRequest, templateProjection } = require('./whatsappService');
@@ -6,10 +5,12 @@ const { createGraphRequest, templateProjection } = require('./whatsappService');
 // The operator supplies a secret map keyed by the real workspace id. No user
 // input or account-recovery credentials are accepted as a provider fallback.
 function channelConfig(env = process.env, workspace = currentWorkspace()) {
-  if (!workspace || !env.SAAS_STUDIO_CHANNELS || (env.STUDIO_LOCAL_PREVIEW === 'true' && env.NODE_ENV !== 'production')) return {};
+  if (!workspace || (env.STUDIO_LOCAL_PREVIEW === 'true' && env.NODE_ENV !== 'production')) return {};
   try {
-    const records = JSON.parse(env.SAAS_STUDIO_CHANNELS);
-    return Object.hasOwn(records, workspace._id) && records[workspace._id] || {};
+    const records = JSON.parse(env.SAAS_STUDIO_CHANNELS || '{}');
+    const channels = Object.hasOwn(records, workspace._id) && records[workspace._id] || {};
+    const linked = require('./studioMetaConnection').current(workspace);
+    return linked ? { ...channels, whatsapp: linked } : channels;
   } catch { return {}; }
 }
 
@@ -35,17 +36,9 @@ function studioSmtp(config = channelConfig().smtp) {
 }
 
 function whatsAppConfig(kind, config = channelConfig().whatsapp) {
-  if (!byTemplate.has(kind)) return null;
-  const template = config?.[kind];
-  if (config?.provider === 'telnyx') {
-    return typeof template === 'string' && /^[a-z0-9_]{1,512}$/.test(template) && telnyx.validConfig(config)
-      ? { ...config, template } : null;
-  }
-  return senderConfig(config, template);
+  return byTemplate.has(kind) ? senderConfig(config, config?.[kind]) : null;
 }
 
-// Approval codes use a separate Meta authentication template. Never route one
-// through a utility provider, even if legacy Meta fields remain in the map.
 function senderConfig(config, template) {
   if (config?.provider !== undefined && config.provider !== 'meta') return null;
   if (![template, config?.version, config?.language, config?.phoneNumberId, config?.businessAccountId].every(v => typeof v === 'string') ||
@@ -61,8 +54,18 @@ async function checkSender(config, graph) {
   let after;
   for (let page = 0; page < 5; page++) {
     const result = await graph({ token, version, path: businessAccountId + '/phone_numbers',
-      query: { fields: 'id', limit: 100, ...(after ? { after } : {}) } });
-    if (Array.isArray(result.data) && result.data.some(item => item?.id === phoneNumberId)) return;
+      query: { fields: 'id,status', limit: 100, ...(after ? { after } : {}) } });
+    const phone = Array.isArray(result.data) && result.data.find(item => item?.id === phoneNumberId);
+    if (phone) {
+      if (phone.status !== 'CONNECTED') throw Object.assign(new Error('Sender is offline'), { senderUnavailable: true });
+      const appId = process.env.SAAS_WHATSAPP_APP_ID;
+      if (appId || process.env.NODE_ENV === 'production') {
+        if (!/^\d{5,30}$/.test(appId || '') ||
+            !await require('./studioMetaConnection').subscribed({ businessAccountId, appId, version, token }, graph))
+          throw Object.assign(new Error('Subscription missing'), { subscriptionMissing: true });
+      }
+      return;
+    }
     after = result.paging?.cursors?.after;
     if (typeof after !== 'string' || !after || after.length > 2048 || !result.paging?.next) break;
   }
@@ -77,37 +80,18 @@ async function approvedTemplate(config, count, graph) {
     item.category === 'UTILITY' && item.language === language && item.parameterCount === count);
 }
 
-async function send(config, to, parameters, graph) {
-  const { token, version, language, phoneNumberId, template: name } = config;
-  const result = await graph({ method: 'POST', token, version, path: phoneNumberId + '/messages',
-    body: { messaging_product: 'whatsapp', to, type: 'template',
-      template: { name, language: { code: language }, components: [{ type: 'body',
-        parameters: parameters.map(text => ({ type: 'text', text })) }] } } });
-  return result?.messages?.[0]?.id;
-}
-
-const meta = { checkSender, approvedTemplate, send };
-function transport(config, request) {
-  if (config.provider === 'telnyx') return { provider: telnyx, request };
-  if (config.provider === undefined || config.provider === 'meta') {
-    return { provider: meta, request: request || createGraphRequest() };
-  }
-  throw new Error('Unsupported WhatsApp provider');
-}
-
 // Owner-initiated verification. Fetch provider metadata only. Never accept a
 // recipient, credential or template name from the request, or send a message.
-async function inspectTemplates(client) {
+async function inspectTemplates(graph = createGraphRequest()) {
   const config = channelConfig().whatsapp;
   const items = [...byTemplate].map(([kind, rule]) => [rule, whatsAppConfig(kind, config)]);
   if (!items.some(([, value]) => value)) throw new Error('No sender configured');
-  const { provider, request } = transport(config, client);
-  await provider.checkSender(config, request);
+  await checkSender(config, graph);
   const templates = {};
   for (let i = 0; i < items.length; i += 3) {
     await Promise.all(items.slice(i, i + 3).map(async ([rule, value]) => {
       if (!value) { templates[rule.key] = 'missing'; return; }
-      try { templates[rule.key] = await provider.approvedTemplate(value, rule.count, request) ? 'approved' : 'ineligible'; }
+      try { templates[rule.key] = await approvedTemplate(value, rule.count, graph) ? 'approved' : 'ineligible'; }
       catch { templates[rule.key] = 'unavailable'; }
     }));
   }
@@ -115,24 +99,27 @@ async function inspectTemplates(client) {
 }
 
 // Only operator-mapped, approved utility templates. No arbitrary body or URL.
-async function submitTemplate(kind, to, parameters, client, config = whatsAppConfig(kind), hooks = {}) {
-  if (!config || !whatsAppConfig(kind, config) || config.template !== config[kind] ||
-      !Array.isArray(parameters) || parameters.length !== byTemplate.get(kind).count ||
+async function submitTemplate(kind, to, parameters, graph = createGraphRequest(), config = whatsAppConfig(kind), hooks = {}) {
+  if (!config || !byTemplate.has(kind) || !Array.isArray(parameters) || parameters.length !== byTemplate.get(kind).count ||
       typeof to !== 'string' || !/^[1-9]\d{6,14}$/.test(to) ||
       !parameters.every(value => typeof value === 'string' && value.trim() && value.length <= 200 && !/[\x00-\x1f]/.test(value))) {
     throw new Error('Template or destination unavailable');
   }
-  const { provider, request } = transport(config, client);
+  const { token, version, language, phoneNumberId, template: name } = config;
   try {
-    await provider.checkSender(config, request);
-    if (!await provider.approvedTemplate(config, parameters.length, request)) throw new Error('Approved WhatsApp utility template unavailable');
+    await checkSender(config, graph);
+    if (!await approvedTemplate(config, parameters.length, graph)) throw new Error('Approved WhatsApp utility template unavailable');
     // Checking a template can take seconds. Recheck consent and the live document
     // after that network call, immediately before handing it to the provider.
     if (hooks.authorize && !await hooks.authorize()) return { skipped: true };
   } catch (error) {
     throw Object.assign(error, { beforeSubmission: true });
   }
-  const messageId = await provider.send(config, to, parameters, request);
+  const result = await graph({ method: 'POST', token, version, path: phoneNumberId + '/messages',
+    body: { messaging_product: 'whatsapp', to, type: 'template',
+      template: { name, language: { code: language }, components: [{ type: 'body',
+        parameters: parameters.map(text => ({ type: 'text', text })) }] } } });
+  const messageId = result?.messages?.[0]?.id;
   if (typeof messageId !== 'string' || !messageId || messageId.length > 300) throw Object.assign(new Error('Submission could not be confirmed'), { ambiguous: true });
   if (hooks.accepted) await hooks.accepted(messageId);
   return { submitted: true };

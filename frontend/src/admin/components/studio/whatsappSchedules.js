@@ -80,7 +80,7 @@ export function unavailableReason(key, channels, form, templates, saved = form) 
     ? 'Check template approval, language and fields.' : 'Template could not be verified.';
   if (['whatsappReply', 'whatsappOwnerAlert'].includes(key) && !form.enabled) return 'Open the enquiry form first.';
   if (key === 'whatsappOwnerAlert' && !ownerReady(form)) return 'Confirm your owner number first.';
-  if (channels.whatsappProvider === 'telnyx' && !templates &&
+  if (!templates &&
       (!saved[key] || (key === 'whatsappOwnerAlert' && ownerChanged(saved, form))))
     return 'Verify the sender and templates first.';
   return '';

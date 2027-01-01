@@ -159,10 +159,10 @@ article('email','email','email','email','email#connect',
   'Check whether Connect Gmail appears.|Ask the authorized member to review the connection if the expected inbox is missing.',
   'The correct mailbox appears in Email.', { roles: managers });
 article('whatsapp','whatsapp','whatsapp','whatsapp','whatsapp#automatic-updates',
-  'Automate WhatsApp client updates','whatsapp business telnyx coexistence message unavailable send template opt in automatic automation reminders receipts deliverables',
+  'Automate WhatsApp client updates','whatsapp message unavailable send template opt in automatic automation reminders receipts deliverables',
   'Automatic messages require a studio sender, approved templates and the client’s permission.',
-  'Open Communication → WhatsApp. The owner can select available automations under Client automation, then save. Use WhatsApp Web for manual chats.',
-  'Ask the administrator to configure a Meta or Telnyx sender and signed webhook. To keep the phone app with Telnyx, use Add Account and enable WhatsApp Business App coexistence. Choose Verify sender & templates.|Check permission and the linked enquiry’s phone and email. On Plus or Pro enable reminders on the specific quote or invoice.|Check Activity. Confirm uncertain results with the provider before sending again. A STOP reply stops messages to that number.',
+  'Open Communication → WhatsApp. Use Connect with Meta if available. If the same business owns the number and the app, use WhatsApp Manager and ask your administrator to configure a direct sender. Select Verify sender & templates, choose approved automations and save. WhatsApp Web is for manual chats.',
+  'Ask the administrator to configure the Cloud API sender and webhook. Choose Verify sender & templates.|Check permission and the linked enquiry’s phone and email. On Plus or Pro enable reminders on the specific quote or invoice.|Check Activity. Confirm uncertain results with the provider before sending again. A STOP reply stops messages to that number.',
   'The relevant automation is enabled. Activity shows whether the provider has reported delivery.');
 article('team-chat','team-chat','team-chat','teamChat','team-access#team-chat',
   'Find a conversation or schedule a meeting in Team chat','internal channel general direct message teammate meeting invite schedule reply search messages pin emoji reaction attachment file star archive',

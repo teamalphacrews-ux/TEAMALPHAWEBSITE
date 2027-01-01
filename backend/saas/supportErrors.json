@@ -81,6 +81,7 @@
   "SUBSCRIPTION_REQUIRED": "subscriptions",
   "SUPPORT_REQUIRED": "maintenance",
   "SYNC_ERROR": "calendar-sync",
+  "TIMEOUT": "timeout",
   "UNAVAILABLE": null,
   "UNCONFIRMED_OPERATION": "maintenance",
   "UPLOAD_CLEANUP_PENDING": "cleanup-status",
