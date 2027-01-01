@@ -114,6 +114,7 @@ resetAsset.index({ workspaceId: 1, revision: 1 });
 const oauthFlow = new Schema({
   provider: { type: String, enum: ['google', 'apple'], required: true },
   purpose: { type: String, enum: ['signup', 'login', 'platform'], required: true },
+  channel: { type: String, enum: ['ios'], immutable: true },
   stateHash: { type: String, required: true, unique: true, select: false },
   proofHash: { type: String, required: true, select: false }, nonceHash: { type: String, required: true, select: false },
   pkceVerifier: { type: String, select: false },
