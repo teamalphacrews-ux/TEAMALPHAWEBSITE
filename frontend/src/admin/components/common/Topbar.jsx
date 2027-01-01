@@ -50,7 +50,7 @@ const destinations = [
 import WorkspaceRecordSearch from './WorkspaceRecordSearch';
 import QuickCreate from './QuickCreate';
 import useWorkspaceMotionPresence from './useWorkspaceMotionPresence';
-import { workspaceMotionAllowed } from './workspaceMotion';
+import { isIOSWorkspace, workspaceMotionAllowed } from './workspaceMotion';
 
 function TopbarDialog({ title, onClose, returnFocusRef, children }) {
   const loading = <OperationsModal title={title} onClose={onClose} returnFocusRef={returnFocusRef}>
@@ -98,7 +98,7 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen, onToggl
     };
   }, []);
   useLayoutEffect(() => {
-    if (!panelRef.current || !workspaceMotionAllowed()) return;
+    if (!panelRef.current || isIOSWorkspace() || !workspaceMotionAllowed()) return;
     const controls = panelRef.current.querySelectorAll('.sx-desk-mobile-mark,.studio-record-search-trigger,.sx-desk-date,.studio-quick-create > button,.vision-appearance,.vision-mobile-mode,.vision-settings,.studio-notification-button,.studio-profile-button,.sx-page-guide-trigger');
     const players = [...controls].filter(control => control.offsetHeight).map((control, index) => control.animate([
       { opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' },

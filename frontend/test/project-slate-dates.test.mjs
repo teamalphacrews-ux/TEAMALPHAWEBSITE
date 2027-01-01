@@ -28,6 +28,7 @@ function render(view, browserZone, studioZone) {
     const module = { exports: {} };
     const mocks = {
       react, 'react/jsx-runtime': jsxRuntime, './recordTransitions': {},
+      '../components/common/workspaceMotion': { isIOSWorkspace: () => false },
       'lucide-react': { ArrowUpRight: 'svg', CalendarDays: 'svg', MapPin: 'svg', Pin: 'svg' },
       'react-router-dom': { Link: ({ to, ...props }) => createElement('a', { ...props, href: to }) },
       '../components/common/StudioPreferences': { useStudioPreferences: () => ({ preferences: { timezone: 'studio' } }) },

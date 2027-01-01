@@ -22,6 +22,7 @@ function component(name, imports = {}) {
   const mocks = {
     '../../../context/AuthContext': { useAuth: () => ({}) },
     '../operations/operationsUtils': {},
+    '../common/workspaceMotion': { isIOSWorkspace: () => false },
     '../common/StudioAppIcon': () => null,
     ...imports,
   };

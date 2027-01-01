@@ -1,5 +1,6 @@
 import { hasFeature, requestUpgrade } from "../../../saas/planAccess.js";
-import { useEffect, useMemo, useState } from 'react';
+import { TabReads } from '../../utils/useTabReads';
+import { useContext, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, CalendarDays, Check, Folder, LockKeyhole, MessageSquare, Plus, SlidersHorizontal } from 'lucide-react';
@@ -62,7 +63,10 @@ export function WorkdeskHeader({ loginWelcome, greeting, name, today, date, cont
 }
 
 function useWorkdeskList(endpoint, enabled, token, refreshKey, retry) {
-  const [records, setRecords] = useState();
+  const tabReads = useContext(TabReads);
+  const key = endpoint + '?view=overview';
+  const [records, setRecords] = useState(() => enabled && token ? tabReads?.get(key) : undefined);
+  const showingRecent = useEffectEvent(() => records && records === tabReads?.get(key));
   useEffect(() => {
     if (!enabled || !token) return;
     const controller = new AbortController();
@@ -70,23 +74,28 @@ function useWorkdeskList(endpoint, enabled, token, refreshKey, retry) {
     async function load() {
       if (fetching) return;
       fetching = true;
+      const remember = tabReads?.begin(key);
       try {
         const response = await axios.get(operationAPI + endpoint, {
           params: { view: 'overview' },
           signal: controller.signal,
           headers: { Authorization: 'Bearer ' + token },
         });
-        if (!controller.signal.aborted) setRecords(Array.isArray(response.data) ? response.data : null);
+        if (controller.signal.aborted) return;
+        if (Array.isArray(response.data)) remember?.(response.data);
+        setRecords(Array.isArray(response.data) ? response.data : null);
       } catch {
         if (!controller.signal.aborted) setRecords(null);
       } finally {
         fetching = false;
       }
     }
-    load();
+    const reuse = tabReads && !refreshKey && !retry && showingRecent();
+    const cancel = reuse ? tabReads.revalidate(key, load) : undefined;
+    if (!reuse) load();
     const timer = setInterval(() => { if (!document.hidden) load(); }, 60000);
-    return () => { controller.abort(); clearInterval(timer); };
-  }, [endpoint, enabled, token, refreshKey, retry]);
+    return () => { cancel?.(); controller.abort(); clearInterval(timer); };
+  }, [endpoint, enabled, token, refreshKey, retry, tabReads, key]);
   return records;
 }
 

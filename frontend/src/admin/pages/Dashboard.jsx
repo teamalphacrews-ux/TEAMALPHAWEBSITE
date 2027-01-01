@@ -4,7 +4,8 @@ import WorkspaceMotionTitle from '../components/common/WorkspaceMotionTitle';
 import { hasFullModuleAccess, canAccessStudioPath } from '../../utils/moduleAccess';
 import { workspacePrimaryItems, workspaceNavigationGroups } from '../components/common/workspaceNavigation';
 import StudioButton from '../components/common/StudioButton';
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { TabReads } from '../utils/useTabReads';
+import { useContext, useEffectEvent, lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -101,7 +102,11 @@ function FullDashboard({ loginWelcome }) {
   const timeFormat = value => formatWorkspaceTime(value, preferences, identity?.timezone);
   const [customizing, setCustomizing] = useState(false);
   const remove = (id, label) => <button type="button" className="overview-hide-card" aria-label={'Hide ' + label + ' card'} title="Hide card" onClick={() => toggleCard(id)}><X size={13} /></button>;
-  const [overview, setOverview] = useState(null);
+  const tabReads = useContext(TabReads);
+  const firstBooking = Boolean(guideKey && !guideDismissed(guideKey));
+  const overviewKey = JSON.stringify(['studio-overview', timezone, requestOwnerActions, firstBooking]);
+  const [overview, setOverview] = useState(() => tabReads?.get(overviewKey) ?? null);
+  const showingRecent = useEffectEvent(() => overview && overview === tabReads?.get(overviewKey));
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [ideaRevision, setIdeaRevision] = useState(0);
@@ -125,11 +130,12 @@ function FullDashboard({ loginWelcome }) {
     const load = async () => {
       if (taskRequest.current) return;
       const revision = taskRevision.current;
+      const remember = tabReads?.begin(overviewKey);
       try {
         const result = await axios.get(API + '/api/dashboard/studio-overview', {
           headers: { Authorization: 'Bearer ' + localStorage.getItem('token') }, signal: controller.signal,
           params: { timezone, ...(requestOwnerActions ? { nextActions: '1' } : {}),
-            ...(guideKey && !guideDismissed(guideKey) ? { firstBooking: '1' } : {}) },
+            ...(firstBooking ? { firstBooking: '1' } : {}) },
         });
         // Keep an already-running sample server usable without resetting its temporary records.
         // Production insights always come from the workspace-scoped backend aggregates.
@@ -152,17 +158,21 @@ function FullDashboard({ loginWelcome }) {
         }
         if (controller.signal.aborted || taskRequest.current || revision !== taskRevision.current) return;
         setCompletedTasks(items => items.filter(item => !result.data.actionQueue?.some(task => task._id === item._id && task.status === 'pending')));
+        remember?.(result.data);
         setOverview(result.data); setError('');
       } catch (err) {
         if (axios.isCancel(err)) return;
         if (err.response?.status === 401) { logout(); return; }
+        if (err.response?.status === 403) setOverview(null);
         setError('Your studio data could not be loaded. Check the connection and try again.');
       }
     };
-    load();
+    const reuse = tabReads && !refreshKey && showingRecent();
+    const cancel = reuse ? tabReads.revalidate(overviewKey, load) : undefined;
+    if (!reuse) load();
     const timer = setInterval(() => { if (!IS_COMMERCIAL_DEPLOYMENT || !document.hidden) load(); }, 60000);
-    return () => { controller.abort(); clearInterval(timer); };
-  }, [refreshKey, logout, timezone, user?.isPreview, requestOwnerActions, guideKey]);
+    return () => { cancel?.(); controller.abort(); clearInterval(timer); };
+  }, [refreshKey, logout, timezone, user?.isPreview, requestOwnerActions, firstBooking, overviewKey, tabReads]);
 
   const changeTaskStatus = async (task, status) => {
     // Catch repeat taps before React renders the loading state.

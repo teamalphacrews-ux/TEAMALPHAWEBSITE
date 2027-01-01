@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { TabReads } from '../utils/useTabReads';
+import { useContext, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, CalendarDays, LayoutGrid, List, Plus, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -61,9 +62,10 @@ function ProjectRegister({ user, pinKey, viewKey }) {
   const { meter, guard } = useRecordCreation('projects', canCreate);
   const canCreateClient = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'contacts');
   const canDelete = IS_COMMERCIAL_DEPLOYMENT && canDeleteWorkspaceModule(user, 'projects');
-  const { data, loading, error, reload } = useWorkspaceData(['/api/studio-projects']);
+  const tabReads = useContext(TabReads);
+  const { data, loading, error, reload } = useWorkspaceData(['/api/studio-projects'], tabReads);
   const [projects = emptyRows] = data;
-  const { data: taskData } = useWorkspaceData([canReadProduction ? '/api/tasks' : null]);
+  const { data: taskData } = useWorkspaceData([canReadProduction ? '/api/tasks' : null], tabReads);
   const [tasks = emptyRows] = taskData;
   const progress = useMemo(() => projectTaskProgress(projects, tasks), [projects, tasks]);
 

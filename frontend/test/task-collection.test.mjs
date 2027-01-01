@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { createTabReads } from '../src/admin/utils/tabReads.js';
 import { transformSync } from 'esbuild';
 
 const file = new URL('../src/admin/utils/useTaskCollection.js', import.meta.url);
 const code = transformSync(readFileSync(file, 'utf8'), { format: 'cjs' }).code;
 
-function collection(path = '/api/tasks') {
+function collection(path = '/api/tasks', tabReads, directEntry, verifyBeforeEdit) {
   const requests = [];
   const values = [];
   let index = 0, cleanup;
@@ -29,7 +30,7 @@ function collection(path = '/api/tasks') {
   } };
   const module = { exports: {} };
   runInNewContext(code, { module, AbortController, require: name => modules[name] });
-  const read = () => { index = 0; return module.exports.default(path, 'Unavailable'); };
+  const read = () => { index = 0; return module.exports.default(path, 'Unavailable', tabReads, directEntry, verifyBeforeEdit); };
   read();
   return { read, requests, unmount: () => cleanup() };
 }
@@ -69,4 +70,50 @@ test('disabled lookups make no network request on initial render or retry', asyn
   await h.read().refresh();
   assert.equal(h.requests.length, 0);
   assert.equal(h.read().loading, false);
+});
+
+test('recent iOS tasks appear immediately but direct editors and retries fetch current data', async () => {
+  const reads = createTabReads();
+  const path = '/api/tasks';
+  reads.begin(path)([{ _id: 'sample' }]);
+  const tasks = collection(path, reads);
+  assert.equal(tasks.read().loading, false);
+  assert.equal(tasks.read().records[0]._id, 'sample');
+  assert.equal(tasks.requests.length, 0);
+  const refresh = tasks.read().refresh();
+  tasks.requests[0].resolve([{ _id: 'updated' }]);
+  await refresh;
+  assert.equal(reads.get(path)[0]._id, 'updated');
+  tasks.read().applyChange(() => []);
+  assert.equal(reads.get(path), undefined);
+  tasks.unmount();
+  reads.begin(path)([{ _id: 'old' }]);
+  const editor = collection(path, reads, true);
+  assert.equal(editor.read().loading, true);
+  assert.equal(editor.read().records.length, 0);
+  assert.equal(editor.requests.length, 1);
+  editor.unmount();
+});
+
+test('a writable task list waits for current rows before enabling edits and drops unverified rows on error', async () => {
+  const reads = createTabReads();
+  const path = '/api/tasks?clientNames=1';
+  reads.begin(path)([{ _id: '1', title: 'Before' }]);
+  const h = collection(path, reads, false, true);
+  assert.equal(h.read().records[0].title, 'Before');
+  assert.equal(h.read().loading, true);
+  assert.equal(h.requests.length, 1);
+  h.requests[0].resolve([{ _id: '1', title: 'Updated by a teammate' }]);
+  await new Promise(setImmediate);
+  assert.equal(h.read().records[0].title, 'Updated by a teammate');
+  assert.equal(h.read().loading, false);
+  h.unmount();
+  const retry = collection(path, reads, false, true);
+  assert.equal(retry.read().loading, true);
+  retry.requests[0].reject(new Error('Offline'));
+  await new Promise(setImmediate);
+  assert.equal(retry.read().error, 'Offline');
+  assert.equal(retry.read().records.length, 0);
+  assert.equal(reads.get(path), undefined);
+  retry.unmount();
 });

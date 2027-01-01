@@ -40,7 +40,7 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
   const { identity, name: studioName } = useStudioIdentity();
   const { preferences } = useStudioPreferences();
   const [groupId, setGroupId] = useState(null);
-  const [query, setQuery] = useState(null);
+  const [searching, setSearching] = useState(false);
   const [selection, setSelection] = useState(null);
   const layoutKey = 'studio-more-layout:' + (user?.id || user?._id || 'guest');
   const [layout, setLayout] = useState(() => {
@@ -63,9 +63,8 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
     catch { /* The switch also works when session storage is unavailable. */ }
   }
   const searchTrigger = useRef(null);
-  const searching = query !== null;
   const closeSearch = () => {
-    setQuery(null);
+    setSearching(false);
     requestAnimationFrame(() => searchTrigger.current?.focus({ preventScroll: true }));
   };
   const dialogRef = useStudioDialog(onClose, { enabled: !leaving });
@@ -94,15 +93,6 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
     for (const node of [dialog, dock, workspace]) observer.observe(node);
     return () => observer.disconnect();
   }, [dialogRef]);
-  function onSearchKey(event) {
-    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
-    if (event.key !== 'ArrowDown' && event.key !== 'Enter') return;
-    const results = dialogRef.current.querySelectorAll('.sx-more-results a[href]');
-    if (!results.length) return;
-    event.preventDefault();
-    if (event.key === 'Enter' && query.trim() && results.length === 1) results[0].click();
-    else results[0].focus();
-  }
   const t = label => studioText(preferences.language, label);
   const sections = IS_COMMERCIAL_DEPLOYMENT ? commercialNavSections(user, t) : [
     { id: 'shortcuts', label: 'Workspace shortcuts', items: workspacePrimaryItems },
@@ -195,13 +185,9 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
         }
       }}>
         {!IS_COMMERCIAL_DEPLOYMENT && <span className="studio-more-handle" aria-hidden="true" />}
-        <header className="studio-more-header">
-          {searching ? <label className="sx-more-find">
-            <Search size={18} aria-hidden="true" />
-            <input type="search" autoFocus enterKeyHint="search" autoComplete="off" onKeyDown={onSearchKey}
-              aria-label={t('Find a page')} placeholder={t('Find a page') + '…'} value={query}
-              onChange={event => setQuery(event.target.value)} />
-          </label> : IS_COMMERCIAL_DEPLOYMENT ? <div className="sx-more-welcome">
+        {searching ? <MenuSearch sections={searchSections} preferences={preferences} renderShortcut={renderShortcut}
+          dialogRef={dialogRef} closeSearch={closeSearch} label={t('Find a page')} /> : <header className="studio-more-header">
+          {IS_COMMERCIAL_DEPLOYMENT ? <div className="sx-more-welcome">
             <h2 id="studio-more-title" aria-label="More">
               <NavLink className="studio-more-profile" to={profileTarget} state={phoneRouteState} onClick={onClose} aria-label={fullName + ' · ' + t('My workspace')}>
                 <span className="studio-more-avatar" aria-hidden="true">{initials}</span>
@@ -218,20 +204,19 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
             <h2 id="studio-more-title">More</h2>
             <p>{user?.workspace?.name || studioName}</p>
           </div>}
-          {IS_COMMERCIAL_DEPLOYMENT && !searching && menuSections.length > 0 &&
+          {IS_COMMERCIAL_DEPLOYMENT && menuSections.length > 0 &&
             <button type="button" className="studio-more-close sx-more-layout" aria-label={t(layoutLabel)}
               title={t(layoutLabel)} onClick={switchLayout}>
               <LayoutIcon size={18} aria-hidden="true" />
             </button>}
-          {IS_COMMERCIAL_DEPLOYMENT && !searching && <button type="button" ref={searchTrigger}
-            className="studio-more-close sx-more-search" aria-label={t('Find a page')} onClick={() => setQuery('')}>
+          {IS_COMMERCIAL_DEPLOYMENT && <button type="button" ref={searchTrigger}
+            className="studio-more-close sx-more-search" aria-label={t('Find a page')} onClick={() => setSearching(true)}>
             <Search size={18} aria-hidden="true" />
           </button>}
-          <button type="button" className="studio-more-close" aria-label={searching ? 'Close search' : 'Close More menu'} onClick={searching ? closeSearch : onClose}>
+          <button type="button" className="studio-more-close" aria-label="Close More menu" onClick={onClose}>
             <X size={19} aria-hidden="true" />
           </button>
-        </header>
-        {searching && <MorePageResults sections={searchSections} preferences={preferences} query={query} renderShortcut={renderShortcut} />}
+        </header>}
         <div className="studio-more-content" ref={content} hidden={searching}>
           {directoryHome && accountRow}
           {IS_COMMERCIAL_DEPLOYMENT ? <MenuLayout cards={cards} active={active} onSelect={setSelection} preferences={preferences}
@@ -251,4 +236,33 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
       <MobileNavigation appMenu menuOpen onMenuClick={onClose} onNavigate={onClose} controlsId="studio-iphone-more" />
     </section>
   </div>, document.body);
+}
+
+// Keep typing local so the hidden dial, workspace switcher and dock stay mounted
+// without rerendering for each letter.
+function MenuSearch({ sections, preferences, renderShortcut, dialogRef, closeSearch, label }) {
+  const [query, setQuery] = useState('');
+  function onSearchKey(event) {
+    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key !== 'ArrowDown' && event.key !== 'Enter') return;
+    const results = dialogRef.current.querySelectorAll('.sx-more-results a[href]');
+    if (!results.length) return;
+    event.preventDefault();
+    if (event.key === 'Enter' && query.trim() && results.length === 1) results[0].click();
+    else results[0].focus();
+  }
+  return <>
+    <header className="studio-more-header">
+      <label className="sx-more-find">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" autoFocus enterKeyHint="search" autoComplete="off" onKeyDown={onSearchKey}
+          aria-label={label} placeholder={label + '…'} value={query}
+          onChange={event => setQuery(event.target.value)} />
+      </label>
+      <button type="button" className="studio-more-close" aria-label="Close search" onClick={closeSearch}>
+        <X size={19} aria-hidden="true" />
+      </button>
+    </header>
+    <MorePageResults sections={sections} preferences={preferences} query={query} renderShortcut={renderShortcut} />
+  </>;
 }
