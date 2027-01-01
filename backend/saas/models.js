@@ -131,20 +131,27 @@ const invitation = new Schema({
   expiresAt: { type: Date, required: true }, invitedBy: Schema.Types.ObjectId, acceptingUntil: Date,
 }, { timestamps: true });
 invitation.index({ workspaceId: 1, email: 1 }, { unique: true, partialFilterExpression: { state: 'pending' } });
-// One sender per workspace. This registry is never part of a studio export.
-const whatsappBinding = new Schema({
-  _id: String, // Meta phone number ID
-  workspaceId: { type: Schema.Types.ObjectId, required: true, unique: true },
-  ownerId: { type: Schema.Types.ObjectId, required: true },
-  businessAccountId: { type: String, required: true },
-  appId: { type: String, required: true },
+// Reuse the existing global integration directory without another collection.
+// Legacy calendar keys are 64 hex characters. WhatsApp keys are 5–30 digits.
+// Only typed senders participate in the workspace uniqueness constraint.
+// Owner deletion and reset already clear all directory rows for the studio.
+function isSender() { return this.kind === 'whatsapp'; }
+const calendarBinding = new Schema({
+  _id: { type: String, required: true, validate(value) {
+    return !isSender.call(this) || /^\d{5,30}$/.test(value);
+  } },
+  workspaceId: { type: Schema.Types.ObjectId, required: true },
+  kind: { type: String, enum: ['whatsapp'] },
+  ownerId: { type: Schema.Types.ObjectId, required: isSender },
+  businessAccountId: { type: String, required: isSender },
+  appId: { type: String, required: isSender },
   last4: String,
-  encrypted: { type: String, required: true, select: false },
-  stage: { type: String, enum: ['subscribing', 'contacts', 'history', 'ready'], required: true },
+  encrypted: { type: String, required: isSender, select: false },
+  stage: { type: String, enum: ['subscribing', 'contacts', 'history', 'ready'], required: isSender },
 }, { timestamps: true });
-// Google's stable subject identifies one primary calendar. The built-in _id
-// index makes cross-workspace claims exclusive, including first-time races.
-const calendarBinding = new Schema({ _id: String, workspaceId: { type: Schema.Types.ObjectId, required: true } });
+calendarBinding.index({ workspaceId: 1 }, {
+  unique: true, name: 'oneWhatsAppSenderPerStudio', partialFilterExpression: { kind: 'whatsapp' },
+});
 const billingEvent = new Schema({ _id: String, subscriptionId: String, createdAt: { type: Date, default: Date.now } });
 const resetAsset = new Schema({
   workspaceId: { type: Schema.Types.ObjectId, required: true },
@@ -188,7 +195,6 @@ module.exports = {
   Account: globalModel('SaaSAccount', account), Workspace: globalModel('SaaSWorkspace', workspace),
   Membership: globalModel('SaaSMembership', membership), Invitation: globalModel('SaaSInvitation', invitation),
   BillingEvent: globalModel('SaaSBillingEvent', billingEvent),
-  WhatsAppBinding: globalModel('SaaSWhatsAppBinding', whatsappBinding),
   CalendarBinding: globalModel('SaaSCalendarBinding', calendarBinding),
   ResetAsset: globalModel('SaaSResetAsset', resetAsset),
   OAuthFlow: globalModel('SaaSOAuthFlow', oauthFlow),

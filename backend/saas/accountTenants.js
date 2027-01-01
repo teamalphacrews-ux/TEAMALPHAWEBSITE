@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { Account, Membership, CalendarBinding, WhatsAppBinding, ResetAsset } = require('./models');
+const { Account, Membership, CalendarBinding, ResetAsset } = require('./models');
 const PushDevice = require('../models/StudioPushDevice');
 const { workspaceDatabase } = require('./tenantContext');
 
@@ -117,7 +117,6 @@ async function deleteTenantIdentity(workspace, member, session) {
   await PushDevice.deleteMany({ workspaceKey: String(workspace._id), ...(!owner && { userId: String(userId) }) }, { session });
   if (owner) {
     await CalendarBinding.deleteMany({ workspaceId: workspace._id }, { session });
-    await WhatsAppBinding.deleteMany({ workspaceId: workspace._id }, { session });
     await require('./models').MuseGrant.deleteOne({ _id: workspace._id }, { session });
   }
 }

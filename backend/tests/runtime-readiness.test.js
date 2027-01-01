@@ -136,3 +136,21 @@ test('a later database disconnect immediately makes health and protected APIs un
     assert.equal((await dispatch(app, '/api/studio')).status, 503);
     assert.equal(requests, 1);
 });
+
+test('startup identifies the failing index and a confirmed collection limit without logging records', async () => {
+    for (const [reason, expectedLimit] of [['already using 500 collections of 500', true], ['other provider error', false]]) {
+        const errors = [];
+        const readiness = createRuntimeReadiness({
+            connect: async () => {}, getConnectionState: () => 1,
+            models: [{ modelName: 'SaaSCalendarBinding', async createIndexes() {
+                throw Object.assign(new Error(reason + ' private values'), { code: 8000 });
+            } }],
+            logger: { error(message) { errors.push(message); } },
+        });
+        assert.equal(await readiness.initialize(), false);
+        assert.equal(errors.length, 1);
+        assert.match(errors[0], /indexes SaaSCalendarBinding .*8000/);
+        assert.equal(errors[0].includes('collection capacity'), expectedLimit);
+        assert.ok(!errors[0].includes(reason) && !errors[0].includes('private values'));
+    }
+});

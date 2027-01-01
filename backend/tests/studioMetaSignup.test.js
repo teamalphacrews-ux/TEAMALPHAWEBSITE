@@ -81,7 +81,7 @@ test('direct Meta signup is owner-only, unique across studios and usable by late
   });
   const first = await server.studio('Fictional Studio', 'Tara');
   const second = await server.studio('Fictional Second', 'Nila');
-  const { Workspace, Membership, WhatsAppBinding } = require('../saas/models');
+  const { Workspace, Membership, CalendarBinding } = require('../saas/models');
   const studios = await Promise.all([first, second].map(owner => Workspace.findByIdAndUpdate(
     owner.scope.workspaceId, { $set: { planId: 'scale' } }, { returnDocument: 'after' })));
   Object.assign(process.env, { API_PUBLIC_URL: 'https://api.example.test', FRONTEND_URL: 'https://studio.example.test',
@@ -113,6 +113,15 @@ test('direct Meta signup is owner-only, unique across studios and usable by late
     await connect(first, 409);
     assert.equal(graph.calls, 0);
   } finally { delete process.env.SAAS_STUDIO_CHANNELS; }
+  // The production registry can be at its collection limit. Two untyped
+  // legacy calendar claims must coexist with a sender for the same owner.
+  await CalendarBinding.create(['a', 'b'].map(letter => ({
+    _id: letter.repeat(64), workspaceId: first.scope.workspaceId,
+  })));
+  const collections = () => CalendarBinding.db.db.listCollections({}, { nameOnly: true }).toArray()
+    .then(rows => rows.map(row => row.name).sort());
+  const beforeSignup = await collections();
+  assert.ok(!beforeSignup.some(name => /whatsappbindings/i.test(name)));
   const initial = await call(first);
   assert.equal(initial.connection.available, true);
   assert.equal(initial.connection.linked, false);
@@ -132,7 +141,7 @@ test('direct Meta signup is owner-only, unique across studios and usable by late
   graph.businessApp = false;
   await connect(first, 409, { phoneNumberId });
   assert.deepEqual(graph.writes, []);
-  assert.equal(await WhatsAppBinding.countDocuments(), 0);
+  assert.equal(await CalendarBinding.countDocuments({ kind: 'whatsapp' }), 0);
 
   // A business-only callback can be resolved safely when exactly one number exists.
   graph.businessApp = true;
@@ -141,16 +150,20 @@ test('direct Meta signup is owner-only, unique across studios and usable by late
   assert.equal(result.last4, '0194');
   const writes = ['subscribe', 'smb_app_state_sync', 'history'];
   assert.deepEqual(graph.writes, writes);
-  const stored = await WhatsAppBinding.findById(phoneNumberId).lean();
+  const stored = await CalendarBinding.findById(phoneNumberId).lean();
   assert.equal(stored.stage, 'ready');
+  assert.equal(stored.kind, 'whatsapp');
+  assert.deepEqual(await collections(), beforeSignup);
+  assert.equal(await CalendarBinding.countDocuments({ kind: { $exists: false } }), 2);
   assert.equal(String(stored.workspaceId), first.scope.workspaceId);
   assert.equal(stored.encrypted, undefined);
-  const sealed = await WhatsAppBinding.findById(phoneNumberId).select('+encrypted').lean();
+  const sealed = await CalendarBinding.findById(phoneNumberId).select('+encrypted').lean();
   assert.ok(sealed.encrypted && !JSON.stringify(sealed).includes(accessToken));
   await connect(first, 409);
+  await assert.rejects(CalendarBinding.create({ ...sealed, _id: '999999999991' }), { code: 11000 });
   await connect(second, 409, { phoneNumberId });
   assert.deepEqual(graph.writes, writes, 'duplicate signup must not start another subscription or sync');
-  assert.equal(await WhatsAppBinding.countDocuments(), 1);
+  assert.equal(await CalendarBinding.countDocuments({ kind: 'whatsapp' }), 1);
   const [linked, untouched] = await Promise.all([call(first), call(second)]);
   assert.equal(linked.connection.linked, true);
   assert.equal(linked.connection.last4, '0194');

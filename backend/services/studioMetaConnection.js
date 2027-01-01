@@ -2,7 +2,7 @@ const { AsyncLocalStorage } = require('node:async_hooks');
 const { randomBytes, createCipheriv, createDecipheriv } = require('node:crypto');
 const { currentWorkspace } = require('../saas/tenantContext');
 const { createGraphRequest } = require('./whatsappService');
-const binding = () => require('../saas/models').WhatsAppBinding;
+const binding = () => require('../saas/models').CalendarBinding;
 const webhook = () => require('../routes/studioWhatsAppWebhook');
 const scope = new AsyncLocalStorage();
 const id = value => typeof value === 'string' && /^\d{5,30}$/.test(value);
@@ -81,7 +81,7 @@ async function withSender(action) {
   const managed = records[workspace._id]?.whatsapp;
   const candidates = [{ workspaceId: workspace._id }];
   if (id(managed?.phoneNumberId)) candidates.push({ _id: managed.phoneNumberId });
-  const row = await binding().findOne({ $or: candidates }).select('+encrypted').maxTimeMS(3500).lean();
+  const row = await binding().findOne({ kind: 'whatsapp', $or: candidates }).select('+encrypted').maxTimeMS(3500).lean();
   if (!row) return action();
   const duplicate = managed || Object.values(records).some(r => r?.whatsapp?.phoneNumberId === row._id);
   let sender = null;
@@ -125,7 +125,7 @@ async function includeSenders(payload, directory) {
     }
   }
   if (!ids.size) return;
-  const rows = await binding().find({ _id: { $in: [...ids] } }).select('workspaceId businessAccountId appId').maxTimeMS(3000).lean();
+  const rows = await binding().find({ kind: 'whatsapp', _id: { $in: [...ids] } }).select('workspaceId businessAccountId appId').maxTimeMS(3000).lean();
   for (const row of rows) {
     directory.set(row._id, directory.has(row._id) || row.appId !== process.env.SAAS_WHATSAPP_APP_ID ? null :
       { studio: String(row.workspaceId), businessAccountId: row.businessAccountId });
@@ -195,9 +195,10 @@ async function connect(input) {
   const registry = binding();
   await registry.init();
   const indexes = await registry.collection.indexes();
-  if (!indexes.some(i => i.unique && i.key.workspaceId === 1 && Object.keys(i.key).length === 1))
+  if (!indexes.some(i => i.unique && i.key.workspaceId === 1 && Object.keys(i.key).length === 1 &&
+      i.partialFilterExpression?.kind === 'whatsapp' && Object.keys(i.partialFilterExpression).length === 1))
     throw new Error('Sender registry is not ready');
-  const record = { _id: phoneNumberId, appId, last4, businessAccountId, workspaceId: workspace._id,
+  const record = { kind: 'whatsapp', _id: phoneNumberId, appId, last4, businessAccountId, workspaceId: workspace._id,
     ownerId: workspace.ownerAccountId, stage: 'subscribing' };
   // Reserve both unique keys before any subscription change. An interrupted
   // one-time sync stays paused for review instead of being submitted again.
@@ -207,7 +208,7 @@ async function connect(input) {
     throw error;
   }
   async function advance(stage, next) {
-    const updated = await registry.updateOne({ _id: phoneNumberId, workspaceId: workspace._id, stage },
+    const updated = await registry.updateOne({ kind: 'whatsapp', _id: phoneNumberId, workspaceId: workspace._id, stage },
       { $set: { stage: next } });
     if (updated.modifiedCount !== 1) throw new Error('Sender changed');
   }
