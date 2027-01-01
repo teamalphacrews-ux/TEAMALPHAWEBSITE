@@ -6,6 +6,7 @@ const { failure } = require('./access');
 const registration = require('./registrationPolicy');
 
 const FLOW_MS = 10 * 60 * 1000;
+const IOS_GOOGLE_CALLBACK = 'com.studioxos.mobile.beta://oauth/google';
 const HEX_TOKEN = /^[a-f\d]{64}$/;
 const providers = Object.freeze({
   google: { authorize: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', keys: 'https://www.googleapis.com/oauth2/v3/certs', issuer: ['https://accounts.google.com', 'accounts.google.com'] },
@@ -107,30 +108,36 @@ function createIdTokenVerifier({ fetchImpl = fetch, now = Date.now } = {}) {
 function createSocialAuth({ models = require('./models'), service = require('./service'), env = process.env, fetchImpl = fetch, now = Date.now, tokenFactory = randomToken, verifyIdToken = createIdTokenVerifier({ fetchImpl, now }) } = {}) {
   const enabled = () => { if (env.SAAS_ENABLED !== 'true') throw failure(503, 'Studio account sign-in is not enabled yet.'); };
   const configured = provider => { enabled(); const config = providerConfig(provider, env); if (!config) throw failure(503, 'This sign-in option is not configured yet.'); return config; };
-  async function begin(provider, purpose) {
+  async function begin(provider, purpose, channel) {
+    if (channel !== undefined && !(channel === 'ios' && provider === 'google' && purpose === 'login')) {
+      throw failure(400, 'Unsupported sign-in channel.');
+    }
+    // Store only a fixed channel, never a destination supplied by a client.
+    const native = channel === 'ios' ? { channel } : {};
     const config = configured(provider);
     if (purpose === 'signup') {
       const { signupMode } = await publicRegistration(env);
       if (signupMode !== 'all' && signupMode !== provider) throw failure(503, 'Registration with this provider is not available.');
     }
     const state = tokenFactory(), browserProof = tokenFactory(), nonce = tokenFactory(), pkceVerifier = tokenFactory();
-    await models.OAuthFlow.create({ provider, purpose, stateHash: digest(state), proofHash: digest(browserProof), nonceHash: digest(nonce), ...(provider === 'google' ? { pkceVerifier } : {}), expiresAt: new Date(now() + FLOW_MS), status: 'pending' });
+    await models.OAuthFlow.create({ provider, purpose, ...native, stateHash: digest(state), proofHash: digest(browserProof), nonceHash: digest(nonce), ...(provider === 'google' ? { pkceVerifier } : {}), expiresAt: new Date(now() + FLOW_MS), status: 'pending' });
     const url = new URL(providers[provider].authorize);
     const params = { client_id: config.clientId, redirect_uri: config.redirectUri, response_type: 'code', scope: provider === 'google' ? 'openid email profile' : 'name email', state, nonce };
     if (provider === 'google') { params.code_challenge = crypto.createHash('sha256').update(pkceVerifier).digest('base64url'); params.code_challenge_method = 'S256'; params.prompt = 'select_account'; }
     else params.response_mode = 'form_post';
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-    return { authorizationUrl: url.href, browserProof };
+    return { authorizationUrl: url.href, browserProof, ...native };
   }
-  async function start(provider, purpose) {
+  async function start(provider, purpose, channel) {
     if (!['signup', 'login'].includes(purpose)) throw failure(400, 'Choose sign up or sign in.');
-    return begin(provider, purpose);
+    return begin(provider, purpose, channel);
   }
   async function callback(provider, body) {
     const config = configured(provider);
-    if (!HEX_TOKEN.test(body?.state || '')) throw failure(401, 'The sign-in request has expired.');
+    if (typeof body?.state !== 'string' || !HEX_TOKEN.test(body.state)) throw failure(401, 'The sign-in request has expired.');
     const flow = await models.OAuthFlow.findOneAndUpdate({ provider, stateHash: digest(body.state), status: 'pending', expiresAt: { $gt: new Date(now()) } }, { $set: { status: 'exchanging' } }, { new: true }).select('+nonceHash +pkceVerifier');
     if (!flow) throw failure(401, 'The sign-in request has expired.');
+    const iosLogin = flow.channel === 'ios' && flow.provider === 'google' && flow.purpose === 'login';
     try {
       if (body.error) throw failure(400, 'Sign-in was cancelled.');
       if (typeof body.code !== 'string' || body.code.length < 1 || body.code.length > 4096) throw failure(401, 'Identity verification failed.');
@@ -146,10 +153,12 @@ function createSocialAuth({ models = require('./models'), service = require('./s
       const ticket = tokenFactory();
       const resultUpdate = await models.OAuthFlow.updateOne({ _id: flow._id, status: 'exchanging', expiresAt: { $gt: new Date(now()) } }, { $set: { status: 'ready', ticketHash: digest(ticket), profile }, $unset: { pkceVerifier: 1, nonceHash: 1 } });
       if (!resultUpdate.modifiedCount) throw failure(401, 'The sign-in request has expired.');
-      return { ticket, redirect: config.frontendOrigin + (flow.purpose === 'platform' ? '/platform' : '/studio-os/auth/callback') + '#ticket=' + ticket };
+      const destination = iosLogin ? IOS_GOOGLE_CALLBACK : config.frontendOrigin + (flow.purpose === 'platform' ? '/platform' : '/studio-os/auth/callback');
+      return { ticket, redirect: destination + '#ticket=' + ticket };
     } catch (error) {
       await models.OAuthFlow.updateOne({ _id: flow._id, status: 'exchanging' }, { $set: { status: 'failed' }, $unset: { pkceVerifier: 1, nonceHash: 1 } }).catch(() => {});
       if (flow.purpose === 'platform') error.platformSignIn = true;
+      if (iosLogin) error.iosGoogleSignIn = true;
       throw error;
     }
   }
@@ -250,4 +259,4 @@ function createSocialAuth({ models = require('./models'), service = require('./s
   }
   return { start, callback, complete, startPlatform: () => begin('google', 'platform') };
 }
-module.exports = { createSocialAuth, createIdTokenVerifier, providerConfig, publicProviderStatus, registrationMode, publicRegistration, frontendOrigin, digest, equalHash };
+module.exports = { createSocialAuth, createIdTokenVerifier, providerConfig, publicProviderStatus, registrationMode, publicRegistration, frontendOrigin, digest, equalHash, IOS_GOOGLE_CALLBACK };

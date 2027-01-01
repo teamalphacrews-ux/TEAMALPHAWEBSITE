@@ -264,6 +264,89 @@ test('start binds state, nonce, browser proof and S256 PKCE without requesting G
   assert.equal(flow.nonceHash, digest(url.searchParams.get('nonce'))); assert.ok(flow.expiresAt > time);
   assert.equal(JSON.stringify(flow).includes(started.browserProof), false);
 });
+function googleRoutes(f) {
+  const router = require('../saas/socialRoutes').createSocialRouter({ social: f.auth, env });
+  // Exercise Express routing and redirects with synthetic provider responses only.
+  const request = (method, url, data) => new Promise((resolve, reject) => {
+    const res = {
+      statusCode: 200,
+      set() { return this; },
+      status(code) { this.statusCode = code; return this; },
+      json(body) { resolve({ status: this.statusCode, body }); },
+      redirect(status, location) { resolve({ status, location }); },
+    };
+    router.handle({ method, url, headers: {}, [method === 'GET' ? 'query' : 'body']: data }, res,
+      error => reject(error || new Error('No OAuth route matched')));
+  });
+  return {
+    start: body => request('POST', '/google/start', body),
+    callback: query => request('GET', '/google/callback', query),
+    complete: body => request('POST', '/complete', body),
+  };
+}
+const iosCallback = 'com.studioxos.mobile.beta://oauth/google';
+test('iOS Google login keeps the registered Google redirect and hands back only a proof-bound single-use ticket', async () => {
+  const f = fixture({ account: { _id: 'existing', email: 'owner@example.com', state: 'active', oauthProvider: 'google', oauthSubject: 'provider-person-1' }, member: true });
+  const api = googleRoutes(f);
+  const { body } = await api.start({ purpose: 'login', channel: 'ios', redirect_uri: 'https://other.example.test/' });
+  assert.equal(body.channel, 'ios');
+  const url = new URL(body.authorizationUrl), flow = f.models.OAuthFlow.rows[0];
+  assert.equal(flow.channel, 'ios');
+  const { OAuthFlow } = require('../saas/models');
+  assert.equal(new OAuthFlow(flow).channel, 'ios', 'the persistence schema retains the server-selected channel');
+  assert.equal(flow.status, 'pending');
+  assert.equal(url.searchParams.get('redirect_uri'), env.SAAS_GOOGLE_REDIRECT_URI);
+  assert.equal(url.searchParams.get('scope'), 'openid email profile');
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal(url.searchParams.get('code_challenge'), crypto.createHash('sha256').update(flow.pkceVerifier).digest('base64url'));
+  assert.equal(flow.nonceHash, digest(url.searchParams.get('nonce')));
+  const state = url.searchParams.get('state');
+  const result = await api.callback({ state, code: 'test-code', channel: 'web', redirect: 'other://untrusted' });
+  assert.equal(result.status, 303);
+  const ticket = new URLSearchParams(new URL(result.location).hash.slice(1)).get('ticket');
+  assert.match(ticket, /^[a-f0-9]{64}$/);
+  assert.equal(result.location, iosCallback + '#ticket=' + ticket);
+  assert.equal(new URLSearchParams(f.calls[0].options.body).get('redirect_uri'), env.SAAS_GOOGLE_REDIRECT_URI);
+  assert.equal((await api.callback({ state, code: 'replay', channel: 'ios' })).location, env.FRONTEND_URL + '/studio-os/auth/callback#error=expired');
+  assert.equal(f.calls.length, 1);
+  assert.equal((await api.complete({ ticket, browserProof: 'f'.repeat(64) })).status, 401);
+  const proof = { ticket, browserProof: body.browserProof };
+  assert.equal((await api.complete(proof)).body.user.workspace.id, 'workspace-1');
+  assert.equal((await api.complete(proof)).status, 401);
+  assert.deepEqual(f.counts(), { provisions: 0, sessions: 1 });
+});
+test('only an identified iOS Google login returns fixed app errors, without reflecting provider details', async () => {
+  const f = fixture({ verifyFailure: true }), api = googleRoutes(f);
+  for (const [input, expected] of [[{ error: 'access_denied', error_description: 'raw detail' }, 'cancelled'], [{ code: 'bad-code' }, 'verification_failed']]) {
+    const { body } = await api.start({ purpose: 'login', channel: 'ios' });
+    const state = new URL(body.authorizationUrl).searchParams.get('state');
+    assert.deepEqual(await api.callback({ state, ...input }), { status: 303, location: iosCallback + '#error=' + expected });
+    assert.equal(f.models.OAuthFlow.rows.at(-1).status, 'failed');
+    assert.equal((await api.callback({ state, channel: 'ios', ...input })).location, env.FRONTEND_URL + '/studio-os/auth/callback#error=expired');
+  }
+  const { body } = await api.start({ purpose: 'login' });
+  assert.equal(Object.hasOwn(body, 'channel'), false);
+  const state = new URL(body.authorizationUrl).searchParams.get('state');
+  assert.equal((await api.callback({ state, channel: 'ios', error: 'cancelled' })).location, env.FRONTEND_URL + '/studio-os/auth/callback#error=cancelled');
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(f.counts(), { provisions: 0, sessions: 0 });
+});
+test('the iOS channel excludes other providers, signup, platform and arbitrary destinations', async () => {
+  const f = fixture(), api = googleRoutes(f);
+  for (const channel of ['other://oauth/google', ['ios'], { value: 'ios' }, null]) {
+    assert.equal((await api.start({ purpose: 'login', channel })).status, 400);
+  }
+  await assert.rejects(f.auth.start('apple', 'login', 'ios'), { status: 400 });
+  await assert.rejects(f.auth.start('google', 'signup', 'ios'), { status: 400 });
+  await assert.rejects(f.auth.start('google', 'platform', 'ios'), { status: 400 });
+  assert.equal(f.models.OAuthFlow.rows.length, 0);
+  const { body } = await api.start({ purpose: 'login', returnURL: iosCallback });
+  const state = new URL(body.authorizationUrl).searchParams.get('state');
+  const callback = await api.callback({ state, code: 'test-code', channel: 'ios', returnURL: iosCallback });
+  const destination = new URL(callback.location);
+  assert.equal(destination.origin + destination.pathname, env.FRONTEND_URL + '/studio-os/auth/callback');
+  assert.match(destination.hash, /^#ticket=[a-f0-9]{64}$/);
+});
 test('callback atomically consumes state, binds provider, expires and never stores provider tokens', async () => {
   const f = fixture(), { started, finished } = await ready(f), state = new URL(started.authorizationUrl).searchParams.get('state');
   assert.equal(finished.redirect, 'https://studio.example.com/studio-os/auth/callback#ticket=' + finished.ticket);
