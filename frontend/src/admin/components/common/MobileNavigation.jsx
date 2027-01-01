@@ -31,14 +31,15 @@ export default function MobileNavigation({ onMenuClick, menuOpen, onNavigate, ap
   const warmProjects = tabs.some(tab => tab.path === '/admin/studio-projects');
   useEffect(() => {
     // Warm code only, after first paint. The route still owns all account reads.
-    if (!commercialDock || !isIOSWorkspace() || navigator.connection?.saveData) return;
+    // Only the permanent dock warms routes. More mounts a second dock.
+    if (!commercialDock || !keepTabActive || !isIOSWorkspace() || navigator.connection?.saveData) return;
     const timer = setTimeout(() => {
       if (document.hidden) return;
       if (warmTasks) import('../../pages/PostProduction').catch(() => {});
       if (warmProjects) import('../../pages/StudioProjects').catch(() => {});
     }, 550);
     return () => clearTimeout(timer);
-  }, [commercialDock, warmTasks, warmProjects]);
+  }, [commercialDock, keepTabActive, warmTasks, warmProjects]);
   const renderIcon = (icon, tone, kind) => commercialDock
     ? <PhoneDockIcon kind={kind} className="studio-phone-dock-icon" />
     : <StudioAppIcon icon={icon} tone={tone} size={30} className="studio-mobile-tab-icon" />;

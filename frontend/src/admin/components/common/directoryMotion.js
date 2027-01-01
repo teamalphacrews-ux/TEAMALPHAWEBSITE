@@ -41,8 +41,8 @@ export function directoryMotion(nav, initial, enabled) {
   let pending;
   let origin = null;
 
-  // Only write transforms and opacity. Measurements and React updates happen
-  // at gesture boundaries, never in the animation loop.
+  // Reveal a page when it enters a swipe, and release it once fully out.
+  // No geometry reads or React updates inside the animation loop.
   function paint(value, axis, jump) {
     position = value;
     const { at, opacity } = railPoint(value, count);
@@ -61,6 +61,7 @@ export function directoryMotion(nav, initial, enabled) {
       const page = pages[i];
       const letter = letters[i];
       if (amount >= 1) {
+        if (page.style.contentVisibility) page.style.contentVisibility = '';
         if (letter.style.opacity !== '0') letter.style.opacity = '0';
         if (page.style.opacity !== '0') {
           page.style.opacity = '0';
@@ -68,6 +69,7 @@ export function directoryMotion(nav, initial, enabled) {
         }
         continue;
       }
+      if (!page.style.contentVisibility) page.style.contentVisibility = 'visible';
       letter.style.opacity = Math.max(0, 1 - (amount * 1.45) ** 2);
       letter.style.transform = 'translateY(' + distance * 94 + '%)';
       const nearest = amount < .5 || distance === .5;

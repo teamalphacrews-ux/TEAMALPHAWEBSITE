@@ -3,7 +3,7 @@ import axios from 'axios';
 import { operationAPI, operationAuth, operationError } from '../components/operations/operationsUtils';
 
 // Each collection can load and retry independently inside a single workspace.
-export default function useTaskCollection(path, failureMessage, tabReads = null, directEntry = false, verifyBeforeEdit = false) {
+export default function useTaskCollection(path, failureMessage, tabReads = null, directEntry = false, verifyBeforeEdit = false, pendingPress) {
   // Cached task rows are display-only until this visit's first GET succeeds.
   const verify = Boolean(tabReads && verifyBeforeEdit);
   const recent = directEntry ? undefined : tabReads?.get(path);
@@ -19,7 +19,8 @@ export default function useTaskCollection(path, failureMessage, tabReads = null,
     activeRead.current = read;
     const remember = tabReads?.begin(path);
     return axios.get(operationAPI + path, { ...operationAuth(), signal: read.controller.signal, timeout: 20000 })
-      .then(({ data }) => {
+      .then(async ({ data }) => {
+        if (pendingPress?.current) await pendingPress.current;
         if (activeRead.current !== read) return;
         if (!Array.isArray(data)) throw new Error('Expected a list of records.');
         // A slow GET may have captured its snapshot before a local write succeeded.
@@ -39,7 +40,7 @@ export default function useTaskCollection(path, failureMessage, tabReads = null,
           setLoading(false);
         }
       });
-  }, [path, failureMessage, tabReads, verify]);
+  }, [path, failureMessage, tabReads, verify, pendingPress]);
 
   const refresh = useCallback(() => {
     if (path) setLoading(true);

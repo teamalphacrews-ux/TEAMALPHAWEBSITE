@@ -135,8 +135,15 @@ export default function MoreDirectory({ cards: ordered, active, onSelect, prefer
     if (!nav) return;
     const page = nav.querySelector('[data-center]');
     if (!page) return;
-    page.scrollTop = 0;
-    const check = () => setScrolls(page.scrollHeight > page.clientHeight + 1);
+    // Read after layout, once the new page has a size. Even setting zero
+    // on a fresh scroll container can force synchronous layout in WebKit.
+    let entered = false;
+    const check = () => {
+      if (!page.clientHeight) return; // hidden while searching
+      if (!entered && page.scrollTop) page.scrollTop = 0;
+      entered = true;
+      setScrolls(page.scrollHeight > page.clientHeight + 1);
+    };
     const observer = new ResizeObserver(check);
     observer.observe(page);
     observer.observe(page.firstElementChild);

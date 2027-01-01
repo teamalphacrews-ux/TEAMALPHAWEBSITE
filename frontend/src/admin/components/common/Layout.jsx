@@ -37,6 +37,7 @@ import useMobileViewport from './useMobileViewport';
 import useIPhoneAppNavigation from './useIPhoneAppNavigation';
 import IPhoneMoreMenu from './IPhoneMoreMenu';
 import { isIOSWorkspace } from './workspaceMotion';
+import { watchPhonePosition } from './phoneScrollPosition';
 import useWorkspaceMotionPresence from './useWorkspaceMotionPresence';
 import '../../studio-phone.css';
 import '../../studio-control-polish.css';
@@ -212,10 +213,10 @@ function StudioLayout() {
       positions.set(location.key, viewport.scrollTop);
       if (positions.size > 60) positions.delete(positions.keys().next().value);
     };
-    window.addEventListener('scroll', remember, { passive: true });
+    const unwatch = watchPhonePosition(viewport, remember, isIOSWorkspace());
     return () => {
       stop();
-      window.removeEventListener('scroll', remember);
+      unwatch();
       window.removeEventListener('pointerdown', stop);
       window.removeEventListener('wheel', stop);
       window.removeEventListener('keydown', stop);

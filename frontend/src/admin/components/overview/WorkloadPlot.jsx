@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import useReducedStudioMotion from '../operations/useReducedStudioMotion';
 import { workloadTransition } from './workloadTransition';
+import { isIOSWorkspace } from '../common/workspaceMotion';
 
 function linePath(levels) {
   // Horizontal tangents keep the curve between the measured adjacent values.
@@ -43,7 +44,9 @@ export default function WorkloadPlot({ buckets, values, label, format, series })
       paint(targets);
       frame.current.started = true;
     }
-    if (reduced || document.hidden || (!initial && from.every((x, i) => x === targets[i]))) {
+    // The initial plot sits below the phone fold. Paint it once instead
+    // of rebuilding two SVG paths during the first swipe down Overview.
+    if (reduced || document.hidden || (initial && isIOSWorkspace()) || from.every((x, i) => x === targets[i])) {
       finish();
       return;
     }

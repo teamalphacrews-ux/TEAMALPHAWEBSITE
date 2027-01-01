@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { watchTaskPress } from '../src/admin/utils/taskPress.js';
 import { createTabReads } from '../src/admin/utils/tabReads.js';
 import { transformSync } from 'esbuild';
 
 const file = new URL('../src/admin/utils/useTaskCollection.js', import.meta.url);
 const code = transformSync(readFileSync(file, 'utf8'), { format: 'cjs' }).code;
 
-function collection(path = '/api/tasks', tabReads, directEntry, verifyBeforeEdit) {
+function collection(path = '/api/tasks', tabReads, directEntry, verifyBeforeEdit, press) {
   const requests = [];
   const values = [];
   let index = 0, cleanup;
@@ -30,7 +31,7 @@ function collection(path = '/api/tasks', tabReads, directEntry, verifyBeforeEdit
   } };
   const module = { exports: {} };
   runInNewContext(code, { module, AbortController, require: name => modules[name] });
-  const read = () => { index = 0; return module.exports.default(path, 'Unavailable', tabReads, directEntry, verifyBeforeEdit); };
+  const read = () => { index = 0; return module.exports.default(path, 'Unavailable', tabReads, directEntry, verifyBeforeEdit, press); };
   read();
   return { read, requests, unmount: () => cleanup() };
 }
@@ -116,4 +117,70 @@ test('a writable task list waits for current rows before enabling edits and drop
   assert.equal(retry.read().records.length, 0);
   assert.equal(reads.get(path), undefined);
   retry.unmount();
+});
+
+function pressFixture() {
+  const page = new EventTarget();
+  const press = { current: null };
+  const dispose = watchTaskPress(page, press);
+  const emit = (type, pointerType = 'touch', pointerId = 1) => {
+    const event = Object.assign(new Event(type), { pointerId, pointerType, isPrimary: true });
+    page.closest = () => true;
+    page.dispatchEvent(event);
+  };
+  return { press, emit, dispose };
+}
+
+test('a task read arriving during a tap waits for click and includes concurrent writes', async () => {
+  const { press, emit, dispose } = pressFixture();
+  const h = collection('/api/tasks', createTabReads(), true, true, press);
+  emit('pointerdown');
+  h.requests[0].resolve([{ _id:'loaded' }]);
+  await new Promise(setImmediate);
+  emit('pointerup');
+  assert.equal(h.read().loading, true);
+  assert.equal(h.read().records.length, 0);
+  h.read().applyChange(rows => [...rows, { _id:'created' }]);
+  emit('click');
+  await new Promise(setImmediate);
+  assert.deepEqual(Array.from(h.read().records, row => row._id), ['loaded','created']);
+  assert.equal(h.read().loading, false);
+  dispose();
+});
+
+test('task taps do not block other pointers, stale reads, or retries after cancellation', async () => {
+  const { press, emit, dispose } = pressFixture();
+  emit('pointerdown','mouse');
+  assert.equal(press.current, null);
+  const h = collection('/api/leads', null, true, false, press);
+  emit('pointerdown');
+  h.requests[0].resolve([{ _id: 'stale' }]);
+  await new Promise(setImmediate);
+  emit('pointercancel','touch',2);
+  assert.ok(press.current);
+  const retry = h.read().refresh();
+  h.requests[1].resolve([{ _id: 'current' }]);
+  emit('pointercancel');
+  await retry;
+  assert.equal(h.read().records[0]._id, 'current');
+  emit('pointerdown');
+  const read = h.read().refresh();
+  h.requests[2].resolve([{ _id: 'abandoned' }]);
+  await new Promise(setImmediate);
+  h.unmount();
+  dispose();
+  await read;
+  assert.equal(h.read().records[0]._id, 'current');
+  assert.equal(press.current, null);
+  emit('pointerdown');
+  assert.equal(press.current, null);
+});
+
+test('a lost WebKit click cannot leave the task list loading', async () => {
+  const { press, emit, dispose } = pressFixture();
+  emit('pointerdown');
+  emit('pointerup');
+  await press.current;
+  assert.equal(press.current, null);
+  dispose();
 });
