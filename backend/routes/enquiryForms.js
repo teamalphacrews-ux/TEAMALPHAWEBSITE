@@ -65,14 +65,22 @@ manage.get('/', handle(async (_req, res) => {
   res.json(await ownerView(await Form.findById('studio').select('+token +ownerWhatsApp').lean()));
 }));
 
-manage.post('/verify-whatsapp', handle(async (_req, res) => {
-  const ready = capabilities();
+async function verifyWhatsApp(ready) {
   if (!ready.whatsappSender || !ready.whatsappCallback || !await activeOwner())
     fail(409, 'Configure a unique studio sender and signed webhook first.');
-  const templates = await require('../services/studioArchiveGate').withShared(
-    () => require('../services/workspaceChannels').inspectTemplates(), { integrations: true, rejectPaused: true });
-  res.json({ templates });
-}, 'Could not verify the sender. Check the number, business account and Meta permissions.'));
+  try {
+    return await require('../services/studioArchiveGate').withShared(
+      () => require('../services/workspaceChannels').inspectTemplates(), { integrations: true, rejectPaused: true });
+  } catch {
+    fail(503, ready.whatsappProvider === 'telnyx'
+      ? 'Could not verify Telnyx. Check that coexistence is active, the number belongs to this business and the messaging profile webhook is configured.'
+      : 'Could not verify the sender. Check the number, business account and Meta permissions.');
+  }
+}
+
+manage.post('/verify-whatsapp', handle(async (_req, res) => {
+  res.json({ templates: await verifyWhatsApp(capabilities()) });
+}));
 
 manage.post('/verify-approval', handle(async (_req, res) => {
   if (!await activeOwner()) fail(409, 'An active studio owner is required.');
@@ -124,6 +132,22 @@ manage.put('/', handle(async (req, res) => {
   if (alertEnabled && !number) fail(400, 'Opt in with your own WhatsApp number before enabling enquiry alerts.');
   if (alertEnabled && !previous?.whatsappOwnerAlert && await blocked(number.slice(1)))
     fail(409, 'This number has opted out of studio messages.');
+  // A form can resume confirmations and alerts without toggling those
+  // switches. Check all transitions on the server, including older clients.
+  // Disabling an automation must still work during a provider outage.
+  if (support.whatsappProvider === 'telnyx') {
+    const enabling = Object.entries(rules).filter(([key, rule]) =>
+      (input[key] ?? previous?.[key]) && (!previous?.[key] ||
+        (rule.source === 'form' && input.enabled && !previous.enabled) ||
+        (key === 'whatsappOwnerAlert' && number !== ownerPhone(previous))));
+    if (enabling.some(([, rule]) => rule.source === 'form') && !input.enabled)
+      fail(409, 'Open the enquiry form before enabling enquiry messages.');
+    if (enabling.length) {
+      const templates = await verifyWhatsApp(support);
+      if (enabling.some(([key]) => !support[key] || templates[key] !== 'approved'))
+        fail(409, 'Confirm template approval in WhatsApp before enabling the selected automations.');
+    }
+  }
   const saved = await Form.findOneAndUpdate({ _id: 'studio', version: input.version },
     { $set: values, $inc: { version: 1 } }, { upsert: !previous, new: true, runValidators: true })
     .select('+token +ownerWhatsApp').lean().catch(error => { if (error.code === 11000) conflict(); throw error; });

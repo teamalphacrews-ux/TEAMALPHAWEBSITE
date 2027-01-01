@@ -15,6 +15,29 @@ const icons = [Inbox, CalendarCheck2, FileText, Users, ReceiptText, Images];
 const checks = [['whatsappSender', 'Studio sender'], ['whatsappCallback', 'Signed webhook'], ['httpsLinks', 'HTTPS website']];
 const validSettings = result => result?.form && result.channels && Array.isArray(result.recent);
 
+function SenderSetup({ channels }) {
+  const provider = channels.whatsappProvider;
+  const name = provider === 'telnyx' ? 'Telnyx' : provider === 'meta' ? 'Meta Cloud API' : '';
+  const needsSender = !channels.whatsappSender || !channels.whatsappCallback;
+  return <>
+    <h3>1. Connect WhatsApp Business</h3>
+    {name && <p>Provider · {name}</p>}
+    <ul>{checks.map(([key, label]) =>
+      <li key={key}>{channels[key] ? <Check size={15} aria-label="Configured" /> : <Circle size={12} aria-hidden />}{label}{!channels[key] && ' needed'}</li>)}</ul>
+    {!channels.whatsappSender && <p><strong>No sender is available for this studio.</strong> Linking WhatsApp Web only opens manual chats.</p>}
+    {channels.whatsappSender && !channels.whatsappCallback && <p>Automatic messages are paused until your administrator sets up the signed webhook.</p>}
+    {!channels.httpsLinks && <p>Ask your administrator to set the HTTPS website address for messages with links.</p>}
+    {needsSender && <details className="sx-wa-connect">
+      <summary>{name ? 'How to finish ' + name + ' setup' : 'How to connect your studio number'}</summary>
+      {provider !== 'meta' && <p><a href="https://portal.telnyx.com/" target="_blank" rel="noopener noreferrer">Telnyx <ArrowUpRight size={14} aria-hidden /></a>
+        {' '}· To keep your existing number on the WhatsApp Business app, use coexistence if eligible. Confirm the connection on your phone and check the messaging profile with your administrator.</p>}
+      {provider !== 'telnyx' && <p><strong>Meta Cloud API</strong> · Ask your administrator to check your business account, phone number ID and messaging permissions.</p>}
+      <p>Your administrator must assign the sender, signed webhook and approved templates to this studio on the server. Keep API keys and tokens out of chats.</p>
+      <p>After setup, select Refresh, then Verify sender &amp; templates.</p>
+    </details>}
+  </>;
+}
+
 function Activity({ recent }) {
   const [filter, setFilter] = useState('All');
   const rows = recent.filter(row => row.kind?.startsWith('whatsapp'));
@@ -125,20 +148,20 @@ export default function WhatsAppAutomation() {
   const ownerEdited = ownerChanged(form, draft);
   const changes = pending.length + Number(ownerEdited);
   const changed = changes > 0;
-  const reason = key => unavailableReason(key, channels, draft, templates);
+  const telnyx = channels.whatsappProvider === 'telnyx';
+  const reason = key => unavailableReason(key, channels, draft, templates, form);
   const blocked = pending.filter(key => draft[key] && reason(key));
   const incomplete = ownerEdited && !!draft.whatsappOwnerPhone && !ownerReady(draft);
   const count = automationKeys.filter(key => form[key]).length;
   const held = automationKeys.filter(key => form[key] && unavailableReason(key, channels, form, templates)).length;
   const verified = automationKeys.filter(key => templates?.[key] === 'approved').length;
   const available = scheduleKeys(channels, draft, true, templates);
-  const setup = checks.some(([key]) => !channels[key]);
   async function save() {
     if (busy || !changed || incomplete || blocked.length) return;
     setSaving(true); setError(''); setSaved(false);
     try {
       const payload = automationPreferences(form, draft);
-      const result = await axios.put(endpoint, payload, { ...studioAuth(), timeout: 15000 });
+      const result = await axios.put(endpoint, payload, { ...studioAuth(), timeout: telnyx ? 90000 : 15000 });
       if (!validSettings(result.data) || pending.some(key => result.data.form[key] !== payload[key]) ||
         (ownerEdited && ownerChanged(payload, result.data.form))) throw new Error();
       setData(result.data); setDraft(result.data.form); setSaved(true);
@@ -165,12 +188,9 @@ export default function WhatsAppAutomation() {
     {activity ? <Activity recent={data.recent} /> : <>
       <div className="sx-wa-setup">
         <div>
-          <h3>1. Connect WhatsApp Business</h3>
-          <ul>{checks.map(([key, label]) =>
-            <li key={key}>{channels[key] ? <Check size={15} aria-label="Configured" /> : <Circle size={12} aria-hidden />}{label}{!channels[key] && ' needed'}</li>)}</ul>
-          {setup && <p>Ask your administrator to configure the missing items for your studio’s Cloud API sender. WhatsApp Web handles manual chats separately.</p>}
+          <SenderSetup channels={channels} />
           <h3>2. Check approved templates</h3>
-          <p>Verify before selecting in bulk. This check sends no messages.</p>
+          <p>{telnyx ? 'Verify before turning on new automations.' : 'Verify before selecting in bulk.'} This check sends no messages.</p>
           <button className="studio-button small" disabled={busy || !channels.whatsappSender || !channels.whatsappCallback}
             onClick={verify}>{checking ? 'Checking…' : 'Verify sender & templates'}</button>
           {verifyError ? <p role="alert">{verifyError}</p> :
@@ -182,7 +202,7 @@ export default function WhatsAppAutomation() {
           <OwnerNumber draft={draft} change={change} busy={busy} />
         </div>
       </div>
-      <WhatsAppApprovalStatus status={data.approval} busy={busy} checking={checkingApproval} verify={verifyApproval} />
+      <WhatsAppApprovalStatus status={data.approval} telnyx={telnyx} busy={busy} checking={checkingApproval} verify={verifyApproval} />
       <div className="sx-wa-bulk">
         <h3>Choose messages</h3>
         <button type="button" className="studio-button small" disabled={busy || !automationKeys.some(key => available[key] && !draft[key])}

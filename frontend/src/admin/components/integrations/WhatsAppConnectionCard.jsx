@@ -12,23 +12,30 @@ import { wabbManualTextReady, whatsappConnectionLabel } from '../../../utils/wha
 export default function WhatsAppConnectionCard() {
   const { user } = useAuth();
   const preview = user?.isPreview === true;
-  const webOnly = IS_COMMERCIAL_DEPLOYMENT || Boolean(user?.workspace);
+  const commercial = IS_COMMERCIAL_DEPLOYMENT || Boolean(user?.workspace);
+  const canAutomate = !preview && (user?.workspaceRole || user?.workspace?.role) === 'owner' && user?.workspace?.planId !== 'free';
   const [status, setStatus] = useState(null), [error, setError] = useState('');
   useEffect(() => {
-    if (preview || webOnly) return;
+    if (preview || commercial) return;
     const controller = new AbortController();
     axios.get(API + '/api/integrations/whatsapp/status', { signal: controller.signal, timeout: 90000, headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } }).then(({ data }) => {
       if (typeof data?.connected !== 'boolean' || typeof data.configured !== 'boolean') throw new Error();
       setStatus(data); setError('');
     }).catch(() => { if (!controller.signal.aborted) setError('WhatsApp connection status is unavailable.'); });
     return () => controller.abort();
-  }, [preview, webOnly]);
-  if (webOnly) return <section className="studio-card studio-gmail-card studio-whatsapp-connection" aria-label="WhatsApp Web">
+  }, [preview, commercial]);
+  if (commercial) return <section className="studio-card studio-gmail-card studio-whatsapp-connection" aria-label={canAutomate ? 'WhatsApp Business' : 'WhatsApp Web'}>
     <IntegrationLogo brand="whatsapp-business" size={47} />
-    <div><h2>WhatsApp Web</h2><p>Open your chats in a desktop browser.</p><small>Use Linked devices in WhatsApp on your phone to link your computer.</small></div>
+    {canAutomate ? <div>
+      <h2>WhatsApp Business</h2>
+      <p>Connect a studio sender for automatic quotes, reminders and delivery updates.</p>
+      <small>Use WhatsApp Web for manual chats.</small>
+    </div> : <div><h2>WhatsApp Web</h2><p>Open your chats in a desktop browser.</p><small>Use Linked devices in WhatsApp on your phone to link your computer.</small></div>}
     <div className="studio-gmail-card-actions">
-      <Link className="studio-button" to="/admin/whatsapp">Linking instructions</Link>
-      <WhatsAppWebLink primary sameTab />
+      <Link className={'studio-button' + (canAutomate ? ' primary' : '')} to="/admin/whatsapp">
+        {canAutomate ? 'Manage automations' : 'Linking instructions'}
+      </Link>
+      <WhatsAppWebLink primary={!canAutomate} sameTab />
     </div>
   </section>;
   const wabb = status?.provider === 'wabb';
