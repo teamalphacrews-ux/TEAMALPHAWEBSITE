@@ -1,7 +1,7 @@
 export const productPolicies = {
   privacy: {
     title: 'Privacy Policy',
-    updated: '29 December 2026',
+    updated: '1 January 2027',
     intro: 'This policy explains how Studio X OS handles information about studio owners, team members and clients who open shared links.',
     sections: [
       {
@@ -32,11 +32,12 @@ export const productPolicies = {
       },
       {
         id: 'whatsapp',
-        title: 'WhatsApp Business pilot',
+        title: 'WhatsApp Business',
         paragraphs: [
-          'The direct WhatsApp Business pilot is limited to approved test studios and numbers. If you participate, Studio X OS uses Meta’s WhatsApp Cloud API to connect the studio’s sender, receive messages and show authorised staff the conversation and delivery status.',
-          'We store the studio’s business and sender identifiers, encrypted connection credentials, contact identifiers, messages, media references, timestamps and delivery information. When staff send a template they record the source, time and purpose of your permission. They may link the message where you gave that permission.',
-          'Meta processes messages and attachments for delivery. Studio X OS checks uploaded and downloaded pilot files before releasing them. The inbox stores file references and descriptions. Files that someone saves on a device remain on that device.',
+          'The WhatsApp Business pilot is limited to approved test studios and numbers. Where subscriber signup is available, the studio owner can authorise Studio X OS through Meta to manage the selected WhatsApp Business account and send and receive messages using Meta’s WhatsApp Cloud API.',
+          'With Coexistence, the studio keeps using its WhatsApp Business phone app. The owner and authorised administrators can see new one-to-one messages, replies sent from the phone and delivery updates in that studio’s inbox. Subscriber signup does not import earlier chats, group conversations or the phone’s address book.',
+          'We store the studio’s business and sender identifiers, encrypted connection credentials, contact identifiers, messages, media references, timestamps and delivery information. When staff send a template, they record the source, time and purpose of your permission. They may link the message where you gave that permission.',
+          'Meta processes messages and attachments for delivery. The inbox stores file references and descriptions. In Studio X OS, attachment uploads and downloads are disabled for subscribers. Studio X OS checks uploaded and downloaded pilot files before releasing them. Files that someone saves on a device remain on that device.',
           'You can reply STOP to the connected studio or tell the studio directly that you no longer want updates. A record of an opt-out may remain so that the studio can respect your choice.',
         ],
       },
@@ -45,7 +46,7 @@ export const productPolicies = {
         title: 'Request deletion of WhatsApp data',
         paragraphs: [
           'If you are a client, contact the studio you messaged. You can also email support@studioxos.com with the subject “WhatsApp data deletion”. Give the studio name and tell us which records you want removed. We may ask you to confirm your identity. Please keep passwords, verification codes, identity documents and chat screenshots out of the email.',
-          'If you manage the studio, email us from your account email address and identify the workspace. To stop the connection, open WhatsApp Business in the workspace, choose Disconnect and confirm. This removes the saved connection credentials and closes the inbox. Stored chats remain until they are removed separately.',
+          'If you manage the studio, email us from your account email address and identify the workspace. To stop the connection, open WhatsApp Business in the workspace, choose Disconnect and confirm. This removes the saved connection credentials and closes the inbox. Stored chats remain in that workspace until they are removed separately. An expired subscription prevents inbox access. The owner can still disconnect.',
           'Disconnection leaves Meta permissions and phone registration unchanged. You can review access in Meta Business Settings. Deleting records in Studio X OS does not erase copies held by Meta, recipients or anyone who downloaded a file.',
         ],
       },

@@ -5,6 +5,7 @@ import {
   metaNotice, prepareAttachment, replyBody, templateBody, templateCatalog, templatePreview,
 } from '../src/utils/metaCommercial.js';
 import { prepareSignup } from '../src/utils/metaSignupBrowser.js';
+import { productPolicies } from '../src/saas/productPolicies.js';
 
 const env = { DEV: true, VITE_STUDIO_META_CONNECT: 'true', VITE_STUDIO_DEPLOYMENT: 'commercial' };
 const user = { role: 'admin', workspaceRole: 'owner', id: 'test-owner', workspace: { id: 'studio-A' } };
@@ -453,4 +454,19 @@ test('opt-in fields reject future dates, arbitrary notes and references outside 
     assert.equal(build(linked, [{ ...message, ...change }]), null);
   assert.equal(build(linked, []), null);
   assert.doesNotMatch(JSON.stringify(build(linked)), /WhatsApp reminders/);
+});
+
+test('the public WhatsApp notice distinguishes subscriber sync, pilot attachments and local disconnection', () => {
+  const sections = productPolicies.privacy.sections;
+  const copy = id => sections.find(section => section.id === id).paragraphs.join(' ');
+  const inbox = copy('whatsapp'), deletion = copy('whatsapp-deletion');
+  assert.match(inbox, /authorised administrators/);
+  assert.match(inbox, /replies sent from the phone/);
+  assert.match(inbox, /does not import earlier chats/);
+  assert.match(inbox, /attachment uploads and downloads are disabled for subscribers/);
+  assert.match(inbox, /encrypted connection credentials/);
+  assert.match(inbox, /reply STOP/);
+  assert.match(deletion, /Stored chats remain/);
+  assert.match(deletion, /Meta permissions and phone registration unchanged/);
+  assert.match(deletion, /support@studioxos\.com/);
 });
