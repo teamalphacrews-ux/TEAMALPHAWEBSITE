@@ -11,6 +11,7 @@ const {
 } = require("../utils/quoteLifecycle");
 const { acceptedQuoteDestination } = require('../utils/acceptedQuoteDestination');
 const productionTemplates = require('../services/productionTemplates');
+const approval = require('../services/whatsappApproval');
 const router = express.Router();
 router.use((req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -22,6 +23,7 @@ const wrap = (fn) => async (req, res) => {
   try {
     await fn(req, res);
   } catch (error) {
+    if (error.approvalError) return res.status(error.status).json({ error: error.message });
     if (error?.feature === 'records') return res.status(403).json({
       error: 'Please contact the studio to complete this quotation.',
     });
@@ -86,6 +88,14 @@ router.get(
     res.json(publicQuote(q, await StudioConfig.findOne({ key: "studio" })));
   }),
 );
+router.post('/:token/approval-code', wrap(async (req, res) => {
+  if (!req.is('application/json') || Number(req.get('content-length')) > 2048)
+    return res.status(400).json({ error: 'Send a valid verification request.' });
+  const quote = await find(req.params.token);
+  if (!quote?.whatsappApproval || quote.status !== 'Sent')
+    return res.status(404).json({ error: 'Verification is unavailable for this quotation.' });
+  res.json(await approval.issue(quote, req.params.token, req.body));
+}));
 router.post(
   "/:token/accept",
   wrap(async (req, res) => {
@@ -106,6 +116,8 @@ router.post(
       return res
         .status(404)
         .json({ error: "This quotation link is unavailable." });
+    if (q.whatsappApproval && q.status === 'Accepted')
+      return res.status(409).json({ error: 'This quotation is already accepted. Refresh to open your project.' });
     let linkedEnquiry;
     if (q.status !== "Accepted") {
       if (expired(q))
@@ -118,6 +130,7 @@ router.post(
           error:
             "The quotation changed. Reload and review it before accepting.",
         });
+      const consume = q.whatsappApproval && await approval.authorize(q, req.params.token, body);
       const template = q.lead || q.studioProjectId
         ? productionTemplates.savedTemplate(await StudioConfig.findOne({ key: 'studio' }))
         : undefined;
@@ -128,6 +141,8 @@ router.post(
           status: "Sent",
           revision: body.revision,
           shareTokenHash: tokenHash(req.params.token),
+          whatsappApproval: q.whatsappApproval || null,
+          linkRevokedAt: null, $or: [{ linkExpiresAt: null }, { linkExpiresAt: { $gt: now } }],
           ...(q.expiryEnabled === false
             ? {}
             : {
@@ -139,6 +154,7 @@ router.post(
             status: "Accepted",
             acceptedAt: now,
             acceptedBy: body.acceptedBy.trim(),
+            ...(consume && { whatsappVerifiedAt: now }),
             ...(template ? { pendingProductionTemplate: template } : {}),
             ...(q.autoCreateInvoice === false
               ? {}
@@ -158,7 +174,11 @@ router.post(
       // an accepted quote but no invoice. Keep legacy retry handling below.
       const claimed = require('../saas/tenantContext').currentWorkspace()
         ? await Quotation.db.transaction(async session => {
+            if (consume) await consume(session);
             const accepted = await claim(session);
+            if (!accepted && consume) throw Object.assign(new Error('Review the latest quotation before accepting.'), {
+              status: 409, approvalError: true,
+            });
             if (!accepted) { linkedEnquiry = undefined; return null; }
             linkedEnquiry = await require('../services/enquiryPipeline').syncQuote(accepted, session);
             if (accepted.autoCreateInvoice === false) return accepted;

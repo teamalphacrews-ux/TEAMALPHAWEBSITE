@@ -1,4 +1,5 @@
 const { entitlements } = require('./entitlements');
+const { catalogFor, isFree } = require('./growthPlans');
 const TRIAL_DAYS = 14;
 function subscriptionBilling(env = process.env) {
   // Existing deployments infer the mode from the key. Pinning test mode must
@@ -21,7 +22,7 @@ const catalog = [
 
 // Older workspaces may still have the previous, larger limits stored.
 function planLimits(workspace) {
-  const plan = catalog.find(item => item.id === workspace.planId);
+  const plan = catalogFor(workspace, catalog).find(item => item.id === workspace.planId);
   if (!plan) throw Object.assign(new Error('This studio plan is unavailable. Contact support.'), { status: 409 });
   return { seatLimit: Math.min(workspace.seatLimit ?? plan.seatLimit, plan.seatLimit), deviceLimit: plan.deviceLimit };
 }
@@ -31,26 +32,26 @@ function configuredAmount(id, env = process.env) {
   return amount > 0 && Number.isSafeInteger(amount) && Number.isSafeInteger(amount * 100) ? amount : null;
 }
 
-function plans(env = process.env) {
+function plans(env = process.env, workspace = null) {
   const { checkoutReady } = subscriptionBilling(env);
-  return catalog.map(plan => {
+  return catalogFor(workspace, catalog).map(plan => {
     const planId = env[`RAZORPAY_${plan.id.toUpperCase()}_PLAN_ID`];
     return {
-      ...plan, ...entitlements(plan.id), currency: 'INR',
+      ...plan, ...entitlements(plan.id, workspace?.planEdition), currency: 'INR',
       features: ['Enquiries and projects', 'Quotes, invoices and smart links', 'Calendar and production tracking'],
-      configured: checkoutReady && configuredAmount(plan.id, env) === plan.monthlyAmount && /^plan_[A-Za-z0-9]+$/.test(planId || ''),
+      configured: plan.id !== 'free' && checkoutReady && configuredAmount(plan.id, env) === plan.monthlyAmount && /^plan_[A-Za-z0-9]+$/.test(planId || ''),
     };
   });
 }
 
 // The owner must see the amount attached to an existing mandate, even after a price change.
 function ownerPlans(workspace, checkout, env = process.env) {
-  const result = plans(env);
+  const result = plans(env, workspace);
   const pending = checkout?.status === 'pending';
   if (!pending && checkout?.status !== 'active' && !checkout?.billedPlanId) return result;
   const planId = pending ? workspace.pendingPlanId : (workspace.billedPlanId ?? workspace.planId);
   const plan = result.find(item => item.id === planId);
-  if (!plan) return result;
+  if (!plan || plan.id === 'free') return result;
   const paise = pending ? workspace.pendingRazorpayPlanAmountPaise : workspace.razorpayPlanAmountPaise;
   const providerId = pending ? workspace.pendingRazorpayPlanId : workspace.razorpayPlanId;
   if (providerId && Number.isSafeInteger(paise) && paise > 0 && paise % 100 === 0) {
@@ -62,6 +63,7 @@ function ownerPlans(workspace, checkout, env = process.env) {
 const bonusStatuses = ['trialing', 'cancelled', 'expired'];
 function accessStatus(workspace, now = Date.now()) {
   if (workspace.state !== 'active') return 'suspended';
+  if (isFree(workspace)) return 'active';
   if (workspace.subscriptionStatus === 'active') return 'active';
   if (workspace.subscriptionStatus === 'trialing' && new Date(workspace.trialEndsAt).getTime() > now) return 'trialing';
   if (bonusStatuses.includes(workspace.subscriptionStatus) && new Date(workspace.bonusUntil).getTime() > now) return 'trialing';
@@ -69,7 +71,7 @@ function accessStatus(workspace, now = Date.now()) {
 }
 // Same entitlement check at the atomic seat reservation boundary.
 function accessFilter(now = new Date()) {
-  return [{ subscriptionStatus: 'active' }, { subscriptionStatus: 'trialing', trialEndsAt: { $gt: now } },
+  return [{ planEdition: 'growth', planId: 'free', subscriptionStatus: 'free' }, { subscriptionStatus: 'active' }, { subscriptionStatus: 'trialing', trialEndsAt: { $gt: now } },
     { subscriptionStatus: { $in: bonusStatuses }, bonusUntil: { $gt: now } }];
 }
 module.exports = { plans, planLimits, ownerPlans, configuredAmount, TRIAL_DAYS, accessStatus, subscriptionBilling, accessFilter };

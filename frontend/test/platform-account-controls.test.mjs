@@ -61,3 +61,13 @@ test('change history uses named tiers and readable access states', () => {
   assert.match(history('starter', 'scale', true), /2026-01-10 · Studio X Starter → Studio X Pro/);
   assert.match(history('frozen', 'active', false), /2026-01-10 · Frozen → Active/);
 });
+
+test('an expanded Pro studio can use all ten Plus seats without offering Free as an admin downgrade', () => {
+  const example = { ...studio, planId: 'scale', seatsReserved: 10, planEdition: 'growth' };
+  const dialog = (planId, seatsReserved) => render(ConfirmChange, { change: { studio: { ...example, seatsReserved }, planId } });
+  assert.match(dialog('studio', 10), /10 users · 10 devices/);
+  assert.match(dialog('studio', 10), /Confirm downgrade/);
+  assert.match(dialog('studio', 11), /disabled="">Confirm plan/);
+  assert.doesNotMatch(dialog('studio', 10), /value="free"/);
+  assert.match(dialog('free', 1), /disabled="">Confirm plan/);
+});

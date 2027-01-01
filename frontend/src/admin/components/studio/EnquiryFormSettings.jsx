@@ -4,7 +4,7 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import { OperationsModal } from '../operations/OperationsUI';
 import { studioApi, studioAuth } from './leadUtils';
-import { messageLabels as actions, messageStates as statuses, activityPath } from './whatsappSchedules';
+import { messageLabels as actions, messageStates as statuses, activityPath, enquiryPreferences } from './whatsappSchedules';
 import './enquiryFormSettings.css';
 
 const endpoint = studioApi + '/api/studio/settings/enquiry-form';
@@ -37,7 +37,7 @@ function FormSettings({ onClose }) {
     if (!draft || busy) return;
     setBusy(true); setMessage('');
     try {
-      const { data } = await axios.put(endpoint, { ...draft, rotate }, { ...studioAuth(), timeout: 15000 });
+      const { data } = await axios.put(endpoint, enquiryPreferences(draft, rotate), { ...studioAuth(), timeout: 15000 });
       setData(data); setDraft(data.form); setRotate(false); setCopyFailed(false);
       toast.success(data.form.enabled ? 'Enquiry form saved' : 'Enquiry form closed');
     } catch (e) {
@@ -72,12 +72,12 @@ function FormSettings({ onClose }) {
         <button type="button" aria-pressed={activity} onClick={() => setActivity(true)}>Message activity</button>
       </div>
       {activity ? <>
-        <p>Latest confirmations, owner alerts and WhatsApp reminders. Provider acceptance does not confirm delivery.</p>
+        <p>Recent email and WhatsApp activity. Provider acceptance does not confirm delivery.</p>
         {data.recent.length === 0 && <strong>No messages yet</strong>}
         {data.recent.map(row => <div className="intake-option" key={row._id}>
-          <span><a href={activityPath(row)}>{actions[row.kind]} <ArrowUpRight size={13} /></a>
+          <span>{activityPath(row) ? <a href={activityPath(row)}>{actions[row.kind] || 'Message'} <ArrowUpRight size={13} /></a> : actions[row.kind] || 'Message'}
           <small>{new Date(row.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</small></span>
-          <strong>{statuses[row.state]}</strong>
+          <strong>{statuses[row.state] || statuses.unknown}</strong>
         </div>)}
       </> : <>
         {option('enabled', 'Accept online enquiries', 'Anyone with the link can enquire. Each new enquiry counts towards your plan.')}

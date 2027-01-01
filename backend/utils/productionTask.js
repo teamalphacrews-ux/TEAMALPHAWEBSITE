@@ -33,6 +33,28 @@ function deliveryUrl(value) {
   }
   fail("Delivery links must use HTTPS and must not contain login credentials");
 }
+// Proofs stay on the studio's delivery host. The API never retrieves a URL.
+function photoProofs(links, folder) {
+  if (links == null) return [];
+  if (!Array.isArray(links) || links.length > 24)
+    fail("Use up to 24 photo previews per delivery");
+  if (!links.length) return [];
+  const { validUrl } = require('../services/whatsappDeliverables');
+  if (!validUrl(folder)) fail("Add the HTTPS delivery link before adding photo previews");
+  const origin = new URL(folder).origin;
+  const result = links.map(value => {
+    const clean = validUrl(value);
+    if (clean) {
+      const url = new URL(clean);
+      if (url.origin === origin && !url.port && !url.hash &&
+          /\.(?:jpe?g|png|webp|avif)$/i.test(url.pathname)) return clean;
+    }
+    fail("Use direct JPG, PNG, WebP or AVIF links on the same website as the delivery");
+  });
+  if (new Set(result).size !== links.length) fail("Remove duplicate photo previews");
+  return result;
+}
+
 function taskValues(body, existing = {}) {
   const input = { ...existing, ...body };
   const title = text(input.title, 200);
@@ -69,6 +91,10 @@ function taskValues(body, existing = {}) {
     lead: input.lead?._id || input.lead || null,
     assignee: input.assignee?._id || input.assignee || null,
   };
+  if (input.photoProofs != null || existing.photoProofs?.length) {
+    const next = result.deliveryType === 'Photos' ? photoProofs(input.photoProofs, result.deliveryUrl) : [];
+    if (JSON.stringify(existing.photoProofs || []) !== JSON.stringify(next)) result.photoProofs = next;
+  }
   for (const key of ["lead", "assignee"])
     if (result[key] && !/^[a-f\d]{24}$/i.test(String(result[key])))
       fail("Invalid project or crew member");
@@ -115,7 +141,7 @@ async function createProductionTask(body, session) {
   return session ? save(session) : Task.db.transaction(save);
 }
 module.exports = {
-  taskValues,
+  taskValues, photoProofs,
   createProductionTask,
   validateTaskLinks,
   deliveryUrl,

@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Studio X OS</string>
+    <string name="err_title">Your studio is offline</string>
+    <string name="err_body">Check your connection and try again. Your work stays in your studio.</string>
+    <string name="retry">Try again</string>
+    <string name="locked">Studio X OS is locked</string>
+    <string name="unlock">Unlock studio</string>
+    <string name="unlock_body">Use your device screen lock or biometrics to continue.</string>
+    <string name="launch">Opening your workspace…</string>
+    <string name="shoot">Shoot day</string>
+    <string name="tasks">Tasks</string>
+    <string name="chat">Team chat</string>
+    <color name="midnight">#090C1C</color>
+    <style name="StudioTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/midnight</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">#829CFF</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

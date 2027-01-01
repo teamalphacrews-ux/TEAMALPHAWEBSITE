@@ -8,6 +8,7 @@ const { linkIsActive } = require('../utils/documentDefaults');
 const { tokenHash } = require('../utils/quoteLifecycle');
 const mail = require('./studioMailer');
 const { currentWorkspace } = require('../saas/tenantContext');
+const approval = require('./whatsappApproval');
 
 const consent = 'I have read these terms and agree to sign this version of the contract electronically.';
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
@@ -33,7 +34,7 @@ const fields = (body = {}) => {
 };
 const templateFilter = { type: 'Contract', status: 'Template', contactId: null, studioProjectId: null };
 async function templates() {
-  return { emailReady: configured(), templates: await Document.find(templateFilter)
+  return { emailReady: configured(), whatsappVerification: approval.requested('contract'), templates: await Document.find(templateFilter)
     .select('title content').sort({ title: 1 }).lean() };
 }
 async function saveTemplate(body) {
@@ -49,13 +50,16 @@ function member(req) {
     fail(403, 'A studio owner or administrator with full access is required.');
 }
 async function publish(body, actor) {
-  if (!configured()) fail(409, 'Set up outgoing studio email before publishing a contract for signing.');
+  const whatsapp = approval.requested('contract');
+  if (!whatsapp && !configured()) fail(409, 'Set up outgoing studio email before publishing a contract for signing.');
+  if (whatsapp !== (body?.whatsappVerification === true)) changed();
   if (body?.confirm !== true) fail(400, 'Review the contract and confirm publication.');
   const text = fields(body);
   const studioProjectId = identifier(body.studioProjectId, 'Project');
   const contactId = identifier(body.contactId, 'Client');
   const quoteId = identifier(body.quoteId, 'Quote');
   const target = { studioProjectId, contactId, type: 'Contract' };
+  if (whatsapp) await approval.verifySetup('contract');
   return Quote.db.transaction(async session => {
     // Serialize publication on the accepted quotation. A concurrent publisher
     // must retry and will see the pending/signed version before any insert.
@@ -75,6 +79,11 @@ async function publish(body, actor) {
       quote: quoteId, quoteNumber: quote.documentNumber, quoteRevision: quote.revision,
       version, consent, publishedAt: new Date(), publishedBy: actor, digest: digest(quote, version, text.title, text.content),
     } };
+    if (whatsapp) {
+      const destination = await approval.target(quote, values.agreement, session);
+      if (body.recipientPhone !== contact.phone) changed();
+      values.agreement.whatsappApproval = destination.binding;
+    }
     if (body.draftId) {
       if (typeof body.updatedAt !== 'string' || !Number.isFinite(Date.parse(body.updatedAt))) changed();
       const existing = await Document.findOneAndUpdate({
@@ -112,20 +121,23 @@ async function clientView(quote) {
   const { version, digest, publishedAt, signedBy, signedAt, consent } = record.agreement;
   return { title: record.title, content: record.content, status: record.status,
     quoteNumber: record.agreement.quoteNumber, version, digest, publishedAt, signedBy, signedAt, consent,
-    emailHint: address(quote).replace(/^(.).*@/, '$1•••@') };
+    ...(record.agreement.whatsappApproval
+      ? { whatsappVerification: true, verification: record.agreement.verification }
+      : { emailHint: address(quote).replace(/^(.).*@/, '$1•••@') }) };
 }
 async function pending(quote, body) {
   const workspace = currentWorkspace();
-  if (workspace && !['trialing', 'active'].includes(require('../saas/plans').accessStatus(workspace))) unavailable();
-  if (!configured()) unavailable();
   const record = await matching(quote);
   if (!record || record.status !== 'Pending' || body?.digest !== record.agreement.digest) changed();
+  if (!record.agreement.whatsappApproval &&
+      (!configured() || (workspace && !['trialing', 'active'].includes(require('../saas/plans').accessStatus(workspace))))) unavailable();
   if (!await Contact.exists({ _id: quote.contactId, email: address(quote), archived: { $ne: true } })) changed();
   return { record, filter: { _id: record._id, ...active(quote), status: 'Pending', 'agreement.digest': record.agreement.digest } };
 }
 const minute = 60000;
 async function issueCode(quote, token, body) {
   const { record, filter } = await pending(quote, body);
+  if (record.agreement.whatsappApproval) return approval.issue(quote, token, body, record);
   const time = Date.now();
   const nonce = crypto.randomBytes(16).toString('hex');
   const code = crypto.randomInt(1000000).toString().padStart(6, '0');
@@ -166,30 +178,39 @@ async function sign(quote, token, body) {
   const { record, filter } = await pending(quote, body);
   if (body.consent !== true || typeof body.name !== 'string' || !body.name.trim() ||
       body.name.length > 120 || /[\x00-\x1f]/.test(body.name)) fail(400, 'Enter your name and agree to the displayed contract.');
-  if (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code)) invalidCode();
-  const reservation = await Document.findOneAndUpdate({
-    ...filter, 'signingSecret.expiresAt': { $gt: new Date() }, 'signingSecret.remaining': { $gt: 0 },
-  }, { $inc: { 'signingSecret.remaining': -1 } }, { returnDocument: 'after', timestamps: false }).select('+signingSecret');
-  const saved = reservation?.signingSecret;
-  if (!saved || !/^[a-f0-9]{64}$/.test(saved.hash) || !crypto.timingSafeEqual(Buffer.from(saved.hash, 'hex'), challenge(record, token, saved.nonce, body.code))) invalidCode();
+  const whatsapp = record.agreement.whatsappApproval;
+  const consume = whatsapp && await approval.authorize(quote, token, body, record);
+  if (!whatsapp) {
+    if (typeof body.code !== 'string' || !/^\d{6}$/.test(body.code)) invalidCode();
+    const reservation = await Document.findOneAndUpdate({
+      ...filter, 'signingSecret.expiresAt': { $gt: new Date() }, 'signingSecret.remaining': { $gt: 0 },
+    }, { $inc: { 'signingSecret.remaining': -1 } }, { returnDocument: 'after', timestamps: false }).select('+signingSecret');
+    const saved = reservation?.signingSecret;
+    if (!saved || !/^[a-f0-9]{64}$/.test(saved.hash) || !crypto.timingSafeEqual(Buffer.from(saved.hash, 'hex'), challenge(record, token, saved.nonce, body.code))) invalidCode();
+    filter['signingSecret.nonce'] = saved.nonce;
+  }
   // Claim the quote in the same transaction, so revocation, revision or
   // rotation of the Smart Link cannot race a successful confirmation.
   const signedAt = new Date();
   await Quote.db.transaction(async session => {
+    if (consume) await consume(session);
     const claim = await Quote.updateOne({
       _id: quote._id, email: quote.email, status: 'Accepted', revision: quote.revision, agreementVersion: quote.agreementVersion,
       contactId: quote.contactId, studioProjectId: quote.studioProjectId, shareTokenHash: tokenHash(token),
       linkRevokedAt: null, $or: [{ linkExpiresAt: null }, { linkExpiresAt: { $gt: signedAt } }],
-    }, { $push: { timeline: { kind: 'contract', message: 'Contract signed by email verification.', at: signedAt } } }, { session });
+    }, { $push: { timeline: { kind: 'contract', message: whatsapp ? 'Contract signed by WhatsApp verification.' :
+      'Contract signed by email verification.', at: signedAt } } }, { session });
     if (!claim.matchedCount) changed();
-    const result = await Document.updateOne({ ...filter, 'signingSecret.nonce': saved.nonce,
-      'signingSecret.expiresAt': { $gt: new Date() }, title: record.title, content: record.content,
+    const result = await Document.updateOne({ ...filter, 'agreement.whatsappApproval': whatsapp || null,
+      ...(!whatsapp && { 'signingSecret.expiresAt': { $gt: new Date() } }),
+      title: record.title, content: record.content,
     }, { $unset: { signingSecret: 1 }, $set: {
       status: 'Signed', 'agreement.signedBy': body.name.trim(), 'agreement.signedAt': signedAt,
-      'agreement.verifiedEmail': address(quote), 'agreement.verification': 'Email code',
+      ...(whatsapp ? { 'agreement.verification': 'WhatsApp code' } :
+        { 'agreement.verifiedEmail': address(quote), 'agreement.verification': 'Email code' }),
     } }, { session });
     if (!result.matchedCount) changed();
   });
-  return { signedBy: body.name.trim(), signedAt, status: 'Signed' };
+  return { signedBy: body.name.trim(), signedAt, status: 'Signed', ...(whatsapp && { verification: 'WhatsApp code' }) };
 }
 module.exports = { member, templates, saveTemplate, removeTemplate, publish, withdraw, clientView, issueCode, sign };

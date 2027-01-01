@@ -1,0 +1,109 @@
+.project-profit {
+  --profit-space: clamp(14px, 2vw, 22px);
+  container: project-profit / inline-size;
+  min-width: 0;
+  color: var(--studio-text);
+  font-size: .875rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.project-profit > header,
+.project-profit > footer,
+.project-profit-detail { padding: var(--profit-space); }
+.project-profit h2 { margin: 0; font-size: 1.125rem; line-height: 1.3; font-weight: 650; }
+.project-profit p { margin: 4px 0 0; }
+.project-profit small,
+.project-profit > header p,
+.project-profit > footer,
+.project-profit-note { color: var(--studio-muted); font-size: .8125rem; }
+.project-profit-filters,
+.project-profit-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.project-profit-filters button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--studio-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--studio-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.project-profit-filters button[aria-pressed=true] {
+  border-color: var(--studio-control-accent, var(--studio-accent));
+  color: var(--studio-text);
+  background: var(--studio-surface-2);
+  font-weight: 600;
+}
+.project-profit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) repeat(5, minmax(0, 1fr)) 16px;
+  align-items: start;
+  gap: 14px;
+  padding: 16px var(--profit-space);
+  border-block-start: 1px solid var(--studio-border);
+}
+.project-profit-grid > span { min-width: 0; display: grid; gap: 2px; text-align: end; }
+.project-profit-grid > span:first-child { text-align: start; }
+.project-profit-totals { background: var(--studio-surface-2); font-size: 1rem; }
+.project-profit-review,
+.project-profit-result[data-loss] strong { color: var(--studio-danger, var(--studio-text)); }
+.project-profit-row summary { cursor: pointer; list-style: none; }
+.project-profit-row summary::-webkit-details-marker { display: none; }
+.project-profit-row[open] summary svg { transform: rotate(180deg); }
+.project-profit-row summary:is(:hover,:focus-visible) { background: var(--studio-surface-2); }
+.project-profit :is(summary,button):focus-visible { outline: 2px solid var(--studio-focus); outline-offset: -2px; }
+.project-profit-detail { padding-top: 0; }
+.project-profit-detail ul { list-style: none; margin: 12px 0; padding: 0; }
+.project-profit-detail li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--studio-border);
+}
+.project-profit-note { padding: 8px var(--profit-space) 12px; }
+.project-profit > footer { border-block-start: 1px solid var(--studio-border); }
+.project-profit > .studio-button { margin: 0 var(--profit-space) 12px; }
+@container project-profit (max-width: 52rem) {
+  .project-profit-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    position: relative;
+  }
+  .project-profit-grid > span { text-align: start; }
+  .project-profit-grid > span:first-child { grid-column: 1 / 3; }
+  .project-profit-grid .project-profit-result { grid-column: 3 / 5; grid-row: 1; text-align: end; padding-right: 22px; }
+  .project-profit-grid > svg { position: absolute; right: var(--profit-space); top: 18px; }
+}
+@container project-profit (max-width: 34rem) {
+  .project-profit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .project-profit-grid > span:first-child { grid-column: 1; }
+  .project-profit-grid .project-profit-result { grid-column: 2; }
+  .project-profit-filters button { flex: 1 1 40%; padding: 4px; min-height: 44px; font-size: .8125rem; }
+  .project-profit-actions > * { min-height: 44px; }
+}
+.project-profit-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  margin-top: 12px;
+}
+.project-profit-export .studio-button,
+.project-profit-export label { min-height: 44px; }
+.project-profit-export label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: .8125rem;
+}
+.project-profit-export input {
+  flex: 0 0 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--studio-text);
+}
+.project-profit-export [role="alert"] { flex-basis: 100%; color: var(--studio-danger, var(--studio-text)); }

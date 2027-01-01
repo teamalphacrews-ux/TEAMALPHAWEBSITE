@@ -43,7 +43,7 @@ function ContractRecord({ record, onClose, onSaved, manage }) {
       </>}
       {info.withdrawnAt && <p>Withdrawn {when(info.withdrawnAt)}</p>}
       {manage && record.status === 'Pending' && <>
-        <p>Available on the accepted quote’s Smart Link. Only the client with access to the linked email can complete signing.</p>
+        <p>Available on the accepted quote’s Smart Link. Signing requires a code sent to the linked {info.whatsappApproval ? 'WhatsApp number' : 'email address'}.</p>
         {confirm && <p role="alert">This removes the contract from the Smart Link and cancels outstanding codes. The studio keeps a copy.</p>}
         <StudioButton type="button" variant="destructive" loading={busy} onClick={confirm ? withdraw : () => setConfirm(true)}>
           {confirm ? 'Confirm withdrawal' : 'Withdraw contract'}
@@ -67,7 +67,9 @@ function ContractEditor({ record, onClose, onSaved, contact, projectId, quotatio
   const [quoteId, setQuoteId] = useState(choices.length === 1 ? choices[0]._id : '');
   const quote = choices.find(q => q._id === quoteId);
   const recipient = contact.email?.trim().toLowerCase();
-  const canPublish = !!(quote && recipient && library?.emailReady && title.trim() && content.trim());
+  const whatsapp = library?.whatsappVerification === true;
+  const ready = whatsapp ? contact.phone?.trim() : library?.emailReady;
+  const canPublish = !!(quote && recipient && ready && title.trim() && content.trim());
   const saving = mode === 'template';
   const publishing = mode === 'publish';
   const deleting = mode === 'remove';
@@ -94,6 +96,7 @@ function ContractEditor({ record, onClose, onSaved, contact, projectId, quotatio
         if (publishing) {
           await workspaceRequest('post', path + '/publish', {
             ...draft, quoteId, recipient, confirm: true, draftId: record?._id, updatedAt: record?.updatedAt,
+            ...(whatsapp && { whatsappVerification: true, recipientPhone: contact.phone }),
           });
         } else {
           await workspaceRequest(record ? 'patch' : 'post', '/api/contact-documents' + (record ? '/' + record._id : ''), draft);
@@ -136,8 +139,9 @@ function ContractEditor({ record, onClose, onSaved, contact, projectId, quotatio
           {choices.length ? <WorkspaceField label="Accepted quote" name="quote" value={quoteId}
             options={[{ value:'', label:'Select a quote' }, ...choices.map(q => ({value:q._id,label:[q.documentNumber,q.title].filter(Boolean).join(' · ')}))]}
             onChange={(_, value) => setQuoteId(value)} /> : <p>First link an accepted quote for the primary client.</p>}
-          {library && !library.emailReady && <p>Outgoing studio email must be configured to verify signatures.</p>}
-          {choices.length > 0 && library?.emailReady && <StudioButton type="button" icon={FileSignature}
+          {whatsapp && <p>Signing requires the primary client’s matching email and WhatsApp number with country code.</p>}
+          {library && !whatsapp && !library.emailReady && <p>Outgoing studio email must be configured to verify signatures.</p>}
+          {choices.length > 0 && (whatsapp || library?.emailReady) && <StudioButton type="button" icon={FileSignature}
             disabled={busy || !canPublish} onClick={() => go('publish')}>Review for signing</StudioButton>}
         </div>
       </> : <>
@@ -145,7 +149,8 @@ function ContractEditor({ record, onClose, onSaved, contact, projectId, quotatio
         <div className="sx-contract-terms">{deleting ? template?.content : content}</div>
         {publishing ? <>
           <strong>{quote?.documentNumber || quote?.title} · {recipient}</strong>
-          <p>Anyone with this Smart Link can read the published terms. Only the address above can receive the signing code. Publishing does not send an email.</p>
+          {whatsapp && <p>Confirm the client’s WhatsApp number <strong>{contact.phone}</strong> before publishing.</p>}
+          <p>Anyone with this Smart Link can read the published terms. Signing codes go to the {whatsapp ? 'WhatsApp number' : 'email address'} above only when requested.</p>
           <p>To make changes, withdraw the pending version first. Signed versions are locked.</p>
         </> : <p>{deleting ? 'Removing the template leaves existing contracts and drafts unchanged.' : 'This stores the displayed title and text for reuse across projects. Remove any client details before saving.'}</p>}
       </>}

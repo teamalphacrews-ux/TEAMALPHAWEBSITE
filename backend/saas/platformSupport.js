@@ -106,7 +106,7 @@ async function operatorTickets(rows, tickets = rows.map(ticketView)) {
   const [users, studios] = await Promise.all([
     Account.find({ _id: { $in: rows.map(row => row.accountId) } }).select('firstName lastName email').lean(),
     Workspace.find({ _id: { $in: rows.map(row => row.workspaceId) } })
-      .select('name state planId subscriptionStatus trialEndsAt bonusUntil').lean(),
+      .select('name state planId planEdition subscriptionStatus trialEndsAt bonusUntil').lean(),
   ]);
   return rows.map((row, index) => {
     const user = users.find(item => item._id.equals(row.accountId));

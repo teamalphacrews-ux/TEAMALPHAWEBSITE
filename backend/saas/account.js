@@ -46,7 +46,7 @@ async function verifySession(req, session) {
 }
 
 function billingBlocked(studio) {
-  return !['trialing', 'cancelled', 'expired'].includes(studio.subscriptionStatus) ||
+  return (!require('./growthPlans').isFree(studio) && !['trialing', 'cancelled', 'expired'].includes(studio.subscriptionStatus)) ||
     (studio.razorpaySubscriptionId && studio.subscriptionStatus !== 'cancelled') ||
     studio.pendingSubscriptionId || studio.pendingPlanId || studio.pendingRazorpayPlanId || studio.checkoutState ||
     studio.billingSyncUntil > new Date();

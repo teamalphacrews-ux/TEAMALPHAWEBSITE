@@ -6,6 +6,7 @@ export function isWorkspaceAccountFrozen(user) {
 
 export function isWorkspaceSubscriptionReadOnly(workspace, now = Date.now()) {
   const status = workspace?.subscriptionStatus || workspace?.status;
+  if (status === 'free' && workspace?.planId === 'free' && workspace.planEdition === 'growth') return false;
   return Boolean(status && status !== 'active' &&
     (status !== 'trialing' || !(new Date(workspace.trialEndsAt).getTime() > now)));
 }

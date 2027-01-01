@@ -86,7 +86,7 @@ async function reviewUpgrade(workspace, planId, env, timing) {
     if (!canResume(workspace, planId, mode) || (change.timing && change.timing !== timing) ||
         (change.replacingScheduled && timing !== 'now'))
       throw failure(409, 'An upgrade is already in progress. Check its status before continuing.');
-    const plan = await billing.approvedPlan(planId, env, billing.pendingPlanApproval(workspace));
+    const plan = await billing.approvedPlan(planId, env, billing.pendingPlanApproval(workspace), { workspace });
     const candidate = details(workspace, plan, change.startsAt, mode, timing);
     if (timing === 'now' && !change.timing) {
       const [scheduled, current] = await Promise.all([
@@ -105,7 +105,7 @@ async function reviewUpgrade(workspace, planId, env, timing) {
   }
   if (!upgradeEligible(workspace, env))
     throw failure(409, 'This subscription is unavailable for an automatic upgrade. Contact support.');
-  const [plan, current] = await Promise.all([billing.approvedPlan(planId, env), currentMandate(workspace, env)]);
+  const [plan, current] = await Promise.all([billing.approvedPlan(planId, env, {}, { workspace }), currentMandate(workspace, env)]);
   if (!validCurrentCycle(current))
     throw failure(409, 'This paid cycle cannot be upgraded. Check again after renewal or contact support.');
   return { candidate: details(workspace, plan, current.current_end, mode, timing), plan };
@@ -240,7 +240,7 @@ async function recoverReplacement(workspace, env) {
     }
     const plan = await billing.approvedPlan(latest.pendingPlanId, env, {
       providerId: latest.pendingRazorpayPlanId, amountPaise: latest.pendingRazorpayPlanAmountPaise,
-    });
+    }, { workspace: latest });
     const query = new URLSearchParams({
       plan_id: plan.providerId, from: String(Math.floor(new Date(latest.checkoutRequestedAt).getTime() / 1000) - 60), count: '100',
     });

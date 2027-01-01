@@ -9,6 +9,8 @@ const schema = new mongoose.Schema(
     clientLinkOptions: { type: require('./documentLinkOptions'), default: undefined },
     issuer: { type: new mongoose.Schema({ name: String, address: String, email: String, phone: String, website: String, taxId: String, logoUrl: String, paymentInstructions: String, bankDetails: String, upiId: String }, { _id: false }), default: undefined },
     acceptedAt: Date,
+    whatsappApproval: String,
+    whatsappVerifiedAt: Date,
     agreementVersion: Number,
     plannerSecret: { type: require('./weddingPlanner'), select: false, default: undefined },
     invoiceGeneratedAt: Date,
@@ -114,6 +116,7 @@ schema.index(
 );
 schema.index({ 'pendingProductionTemplate.id': 1 }, { sparse: true });
 schema.index({ sharedAt: 1, _id: 1 }, { partialFilterExpression: { sharedAt: { $type: 'date' } } });
+schema.index({ acceptedAt: 1, _id: 1 }, { partialFilterExpression: { status: 'Accepted' } });
 schema.index(
   { deliveryTasksCreatedAt: 1, _id: 1 },
   { partialFilterExpression: { status: "Accepted", autoCreateDeliveryTasks: true } },

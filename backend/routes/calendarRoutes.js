@@ -8,6 +8,7 @@ const { syncToGoogle, pollGoogleCalendar } = require('../services/googleCalendar
 const { calendarConnection, createCalendarSyncHandler } = require('../utils/calendarConnection');
 
 const { linkedEventFields, withAvailableCrew } = require('../utils/studioCalendar');
+const { eventMarkers } = require('../services/whatsappAssignments');
 const router = express.Router();
 
 router.use(auth, requireAdmin);
@@ -126,15 +127,20 @@ router.post('/', async (req, res) => {
 // Update event
 router.patch('/:id', async (req, res) => {
     try {
-        const current=await Event.findById(req.params.id);
+        const current=await Event.findById(req.params.id, '+whatsappAssignments');
         if(!current)return res.status(404).json({message:'Event not found'});
         if(current.isReadOnly)return res.status(403).json({message:'This Google-managed event is read only'});
         const values=await linkedEventFields(req.body,current.toObject());
-        const event = await withAvailableCrew(values, current._id, session => Event.findOneAndUpdate(
-            { _id: current._id, __v: current.__v ?? null, updatedAt: current.updatedAt ?? null },
-            { $set: { ...values, __v: (current.__v ?? 0) + 1 } },
-            { new: true, runValidators: true, session }
-        ));
+        const event = await withAvailableCrew(values, current._id, async session => {
+            const patch = { ...values, __v: (current.__v ?? 0) + 1 };
+            if (req.saas && JSON.stringify(values.teamMembers) !== JSON.stringify(current.teamMembers)) {
+                patch.whatsappAssignments = await eventMarkers({ ...values, origin: current.origin }, current, session);
+            }
+            return Event.findOneAndUpdate(
+                { _id: current._id, __v: current.__v ?? null, updatedAt: current.updatedAt ?? null },
+                { $set: patch }, { returnDocument: 'after', runValidators: true, session }
+            );
+        });
         if (!event) return res.status(409).json({ message: 'This event changed while you were editing. Reload and try again.' });
         const previousCrew = new Set(current.teamMembers);
         const newCrew = event.teamMembers.filter(name => !previousCrew.has(name));

@@ -17,6 +17,11 @@ const expiresAt = () => new Date(Date.now() + days(60));
 const keyFor = value => hash(currentWorkspace()._id + ':' + value);
 
 function capabilities() {
+  if (currentWorkspace()?.planId === 'free') return {
+    emailReply: false, ownerAlert: false, autoAssign: false, payment: false,
+    whatsappSender: false, whatsappCallback: false, httpsLinks: false,
+    ...Object.fromEntries(Object.keys(rules).map(key => [key, false])),
+  };
   const email = mail.mailerReady();
   const workspace = currentWorkspace();
   const payment = hasFeature(workspace, 'paymentReminders');
@@ -25,15 +30,15 @@ function capabilities() {
   const origin = secureOrigin();
   const whatsapp = Object.fromEntries(Object.entries(rules).map(([key, rule]) => [
     key, mapped && callback && !!channels.whatsAppConfig(rule.template) && (!rule.feature || hasFeature(workspace, rule.feature)) &&
-      (['whatsappReply', 'whatsappPayment'].includes(key) || !!origin),
+      (['whatsappReply', 'whatsappPayment'].includes(key) || rule.source === 'assignment' || !!origin),
   ]));
   return { emailReply: email, ownerAlert: email, autoAssign: hasFeature(workspace, 'team'), ...whatsapp, payment, sender: mail.senderAddress(),
     whatsappSender: mapped, whatsappCallback: callback, httpsLinks: !!origin };
 }
 
-function secureOrigin() {
+function secureOrigin(client = false) {
   try {
-    const origin = mail.frontendOrigin();
+    const origin = client ? mail.portalOrigin() : mail.frontendOrigin();
     return origin.startsWith('https://') ? origin : '';
   } catch { return ''; }
 }
@@ -51,13 +56,39 @@ async function authorizedSender(kind, digits, verify) {
   return !!(await verify() && !await blocked(digits));
 }
 
+// Bind evidence to this exact studio, sender, template and language. Token
+// rotation preserves it, replacing the sender or template does not.
+function deliveryRoute(kind, config) {
+  return keyFor(JSON.stringify([kind, config.businessAccountId, config.phoneNumberId, config.template, config.language]));
+}
+
+async function deliveryReceipts() {
+  const result = {};
+  const config = channels.channelConfig().whatsapp;
+  await Promise.all(Object.entries(rules).map(async ([key, rule]) => {
+    const route = channels.whatsAppConfig(rule.template, config);
+    if (!route) return;
+    const receipt = await Dispatch.findOne({ deliveryRoute: deliveryRoute(rule.template, route),
+      kind: key, state: { $in: ['read', 'delivered'] }, expiresAt: { $gt: new Date() } })
+      .select('state updatedAt').sort({ updatedAt: -1 }).lean();
+    if (receipt) result[key] = { state: receipt.state, at: receipt.updatedAt };
+  }));
+  return result;
+}
+
 async function submitWhatsApp(id, kind, digits, parameters, verify) {
-  const authorize = () => authorizedSender(kind, digits, verify);
+  const config = channels.whatsAppConfig(kind);
+  if (!config) return 'skipped';
+  const route = deliveryRoute(kind, config);
+  const authorize = () => {
+    const fresh = channels.whatsAppConfig(kind);
+    return !!fresh && deliveryRoute(kind, fresh) === route && authorizedSender(kind, digits, verify);
+  };
   if (!await authorize()) return 'skipped';
-  const result = await channels.submitTemplate(kind, digits, parameters, undefined, undefined, {
+  const result = await channels.submitTemplate(kind, digits, parameters, undefined, config, {
     authorize,
     accepted: messageId => Dispatch.updateOne({ _id: id, state: 'sending' },
-      { $set: { providerMessageKey: keyFor(messageId), state: 'submitted' } }),
+      { $set: { providerMessageKey: keyFor(messageId), deliveryRoute: route, state: 'submitted' } }),
   });
   return result?.skipped ? 'skipped' : 'submitted';
 }
@@ -68,9 +99,17 @@ async function activeOwner(workspace = currentWorkspace()) {
     frozen: { $ne: true } }).select('email').lean();
 }
 
+function alertTarget(form, owner) {
+  const target = form?.ownerWhatsApp;
+  if (!form?.enabled || !form.whatsappOwnerAlert || !target?.consentAt ||
+      !form.whatsappSince?.whatsappOwnerAlert || String(target.owner) !== String(owner?._id)) return null;
+  return { digits: target.digits, since: form.whatsappSince.whatsappOwnerAlert, consent: target.consentAt };
+}
+
 // Create the work in the same transaction as the enquiry. Delivery is never
 // attempted until the transaction commits, even if Mongo retries the callback.
 async function queueReplies({ lead, form, owner, session }) {
+  if (currentWorkspace()?.planId === 'free') return;
   const entries = [];
   for (const [kind, key] of Object.entries({ emailReply: lead.formEmailKey,
     whatsappReply: lead.whatsappConsentAt && lead.formPhoneKey, ownerAlert: keyFor(owner.email) })) {
@@ -78,6 +117,11 @@ async function queueReplies({ lead, form, owner, session }) {
     entries.push({ _id: kind + ':' + lead._id, kind, recipientKey: key,
       lead: lead._id, state: 'queued', expiresAt: expiresAt() });
   }
+  const alert = alertTarget(form, owner);
+  if (alert) entries.push({
+    _id: 'whatsappOwnerAlert:' + lead._id, kind: 'whatsappOwnerAlert',
+    recipientKey: keyFor(alert.digits), lead: lead._id, state: 'queued', expiresAt: expiresAt(),
+  });
   if (entries.length) await Dispatch.insertMany(entries, { session, ordered: true });
 }
 
@@ -107,6 +151,18 @@ async function invoicePhone(quote, session) {
 async function sendReply(row, owner, studio) {
   const lead = await Lead.findById(row.lead).select('+formPhoneKey +formEmailKey').lean();
   if (!lead || lead.status === 'Archived' || !await Form.exists({ _id: 'studio', enabled: true, [row.kind]: true })) return 'skipped';
+  if (row.kind === 'whatsappOwnerAlert') {
+    const origin = secureOrigin();
+    const target = alertTarget(await Form.findById('studio').select('+ownerWhatsApp').lean(), owner);
+    if (!origin || !target || row.createdAt < target.since || row.createdAt < target.consent ||
+        keyFor(target.digits) !== row.recipientKey) return 'skipped';
+    // The alert links to a protected workspace page. No client PII goes in the message.
+    return submitWhatsApp(row._id, 'ownerAlert', target.digits, [studio, origin + '/admin/crm?lead=' + lead._id], async () =>
+      secureOrigin() === origin && await Form.exists({ _id: 'studio', enabled: true, whatsappOwnerAlert: true,
+        'whatsappSince.whatsappOwnerAlert': target.since, 'ownerWhatsApp.owner': owner._id,
+        'ownerWhatsApp.digits': target.digits, 'ownerWhatsApp.consentAt': target.consent }) &&
+      await Lead.exists({ _id: lead._id, status: { $ne: 'Archived' } }));
+  }
   if (row.kind === 'whatsappReply') {
     const digits = optedInNumber(lead, lead.phone);
     if (!digits || keyFor(digits) !== row.recipientKey) return 'skipped';
@@ -138,9 +194,9 @@ async function finish(id, submit) {
 }
 
 async function runReplies() {
-  if (!currentWorkspace() || (!mail.mailerReady() && !channels.whatsAppConfig('acknowledgment'))) return;
+  if (!currentWorkspace() || (!mail.mailerReady() && !channels.whatsAppConfig('acknowledgment') && !channels.whatsAppConfig('ownerAlert'))) return;
   const pending = await Dispatch.exists({ state: 'queued' });
-  if (!pending) return;
+  if (!pending || currentWorkspace()?.planId === 'free') return;
   const owner = await activeOwner();
   if (!owner) return;
   const studio = await studioName();
@@ -198,6 +254,8 @@ async function recipient(event, paymentOnly = false) {
   if (!sameRecipient(lead, event.email) || (!paymentOnly && (!lead.whatsappUpdatesAt || lead.whatsappUpdatesAt > event.at)) ||
       (event.contactId && String(lead.contactId) !== String(event.contactId)) ||
       (event.projectId && String(lead.studioProjectId) !== String(event.projectId))) return '';
+  if (byTemplate.get(event.kind)?.source === 'booking' &&
+      (!lead.whatsappBookingAt || lead.whatsappBookingAt > event.at)) return '';
   const digits = optedInNumber(lead, event.phone || lead.phone);
   if (!digits) return '';
   if (lead.studioProjectId && !await require('../models/StudioProject').exists({
@@ -214,43 +272,78 @@ async function recipient(event, paymentOnly = false) {
   return digits;
 }
 
+// These event types have their own permission checks. Crew notifications never
+// use client contact details. Re-read the live assignment after provider checks.
+async function* weddingEvents(kind, since, now, origin) {
+  const tenant = currentWorkspace()._id, started = Date.now();
+  const assignment = byTemplate.get(kind).source === 'assignment';
+  const { assignmentCandidates, recheckAssignment } = assignment ? require('./whatsappAssignments') : {};
+  const { bookingCandidates, recheckBooking } = assignment ? {} : require('./whatsappBookings');
+  const scan = assignment ? assignmentCandidates : bookingCandidates;
+  const recheck = assignment ? recheckAssignment : recheckBooking;
+  for await (const candidate of await scan(kind, since, now, origin, tenant)) {
+    if (candidate.kind !== kind || !candidate.key || !candidate.phone ||
+        !(candidate.at > since && candidate.at <= now) ||
+        (assignment ? !candidate.photographerId : !candidate.leadId)) continue;
+    yield { ...candidate, async validate() {
+      if (currentWorkspace()?._id !== tenant) return false;
+      const fresh = await recheck(candidate, since, new Date(+now + Math.max(0, Date.now() - started)), origin, tenant);
+      return !!fresh && ['kind','key','phone','email','photographerId','leadId','contactId','projectId','quoteId','eventId','taskId']
+        .every(field => String(fresh[field] ?? '') === String(candidate[field] ?? '')) &&
+        JSON.stringify(fresh.parameters) === JSON.stringify(candidate.parameters);
+    } };
+  }
+}
+
+async function eventRecipient(event) {
+  if (byTemplate.get(event.kind)?.audience !== 'crew') return recipient(event);
+  try { return normalizePhone(event.phone, true); }
+  catch { return ''; }
+}
+
 async function runClientUpdates(now = new Date()) {
+  if (currentWorkspace()?.planId === 'free') return;
   if (!currentWorkspace() || !channels.channelConfig().whatsapp) return;
   const ready = capabilities();
   const form = await Form.findById('studio').lean();
   const enabled = new Map(eventRules.filter(([key]) => ready[key] && form?.[key] &&
     form.whatsappSince?.[key] instanceof Date).map(([key, rule]) => [rule.template, form.whatsappSince[key]]));
   if (!enabled.size || !await activeOwner()) return;
-  const origin = secureOrigin(), name = await studioName();
+  const origin = secureOrigin(true), name = await studioName();
   const since = new Date(Math.min(...enabled.values()));
   const sources = [];
-  if ([...enabled.keys()].some(kind => !kind.startsWith('delivery')))
-    sources.push(require('./whatsappDocuments').documentEvents);
-  if (enabled.has('delivery') || enabled.has('deliveryReminder'))
-    sources.push(require('./whatsappDeliverables').deliveryEvents);
-  for (const scan of sources) {
+  const types = new Set([...enabled.keys()].map(kind => byTemplate.get(kind).source || 'document'));
+  if (types.has('document')) sources.push(require('./whatsappDocuments').documentEvents({ since, now, origin }));
+  if (types.has('delivery')) sources.push(require('./whatsappDeliverables').deliveryEvents({ since, now, origin }));
+  for (const [kind, start] of enabled) {
+    if (['assignment', 'booking'].includes(byTemplate.get(kind).source))
+      sources.push(weddingEvents(kind, start, now, byTemplate.get(kind).source === 'assignment' ? secureOrigin() : origin));
+  }
+  for (const events of sources) {
     let claims = 0;
-    for await (const event of scan({ since, now, origin })) {
+    for await (const event of events) {
       if (!enabled.has(event.kind) || !(event.at > enabled.get(event.kind))) continue;
       const { key } = byTemplate.get(event.kind);
       const id = key + ':' + keyFor(event.key);
       if (await Dispatch.exists({ _id: id })) continue;
-      const digits = await recipient(event);
+      const digits = await eventRecipient(event);
       if (!digits || await blocked(digits)) continue;
       // Claim the event before any external submission. A crashed or uncertain
       // attempt stays reserved longer than the event's entire eligibility window.
       try {
         await Dispatch.create({ _id: id, kind: key, recipientKey: keyFor(digits), state: 'sending',
           lead: event.leadId, invoice: event.invoiceId, quotation: event.quoteId, task: event.taskId,
+          event: event.eventId || undefined, project: event.projectId || undefined, photographer: event.photographerId || undefined,
           expiresAt: expiresAt() });
       } catch (error) { if (error.code === 11000) continue; throw error; }
       await finish(id, () => submitWhatsApp(id, event.kind, digits, [name, ...event.parameters], async () =>
-        secureOrigin() === origin && await Form.exists({ _id: 'studio', [key]: true,
+        (byTemplate.get(event.kind).source === 'assignment' || secureOrigin(true) === origin) &&
+        await Form.exists({ _id: 'studio', [key]: true,
           ['whatsappSince.' + key]: enabled.get(event.kind) }) &&
-        await recipient(event) === digits && await event.validate()));
+        await eventRecipient(event) === digits && await event.validate()));
       if (++claims >= 25) break;
     }
   }
 }
 module.exports = { blocked, runClientUpdates, capabilities, activeOwner, queueReplies, runReplies, optedInNumber, studioName,
-  invoicePhone, paymentChannel, remindOnWhatsApp, keyFor };
+  invoicePhone, paymentChannel, remindOnWhatsApp, deliveryReceipts, keyFor };

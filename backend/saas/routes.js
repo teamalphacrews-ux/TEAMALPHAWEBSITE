@@ -5,6 +5,7 @@ const router = express.Router();
 const models = require('./models');
 const service = require('./service');
 const { publicProviderStatus, publicRegistration } = require('./socialAuth');
+const { freeSelection, offersFree, isFree } = require('./growthPlans');
 const { plans, planLimits, ownerPlans, TRIAL_DAYS, accessStatus, subscriptionBilling, accessFilter } = require('./plans');
 const { failure, validId } = require('./access');
 const { runInWorkspace } = require('./tenantContext');
@@ -45,16 +46,22 @@ router.get('/config', guarded(async (_req, res) => {
   res.set?.('Cache-Control', 'no-store');
   res.json({ authEnabled: process.env.SAAS_ENABLED === 'true', enabled: signupMode !== 'closed',
     passwordRecoveryEnabled: recovery.available(), emailCodeEnabled: emailCode.available(),
-    signupMode, approvalRequired, oauth: publicProviderStatus(), trialDays: TRIAL_DAYS, billingProvider: 'razorpay', plans: plans() });
+    ...(require('./ownerFeedback').publishingEnabled() && { studioStories: true }),
+    signupMode, approvalRequired, ...(signupMode !== 'closed' && offersFree() && { freePlanAvailable: true }), oauth: publicProviderStatus(), trialDays: TRIAL_DAYS, billingProvider: 'razorpay', plans: plans() });
+}));
+router.get('/studio-stories', enabled, guarded(async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await require('./ownerFeedback').publicStories());
 }));
 router.post('/signup', enabled, authLimit, guarded(async (req, res) => {
   const { signupMode: mode } = await publicRegistration();
   if (mode === 'google') throw failure(403, 'Use Continue with Google to register a new studio.');
   if (mode !== 'all') throw failure(503, 'New studio registration is currently invite-only. Please contact the Studio OS team.');
   const name = service.text(req.body.studioName, 'studio name');
+  const freePlan = freeSelection(req.body.freePlan);
   const account = await service.authenticateAccount(req.body, { create: true });
   if ((await publicRegistration()).signupMode !== 'all') throw failure(403, 'Registration has changed. Please start again.');
-  const { workspace, membership } = await service.provisionWorkspace(account, name);
+  const { workspace, membership } = await service.provisionWorkspace(account, name, { freePlan });
   res.status(201).json(await service.issueSession(account, workspace, membership, req));
 }));
 async function login(req, res, next, { legacyFallback = false } = {}) {
@@ -159,6 +166,12 @@ router.post('/billing/webhook', enabled, guarded(async (req, res) => {
 }));
 
 router.use(enabled, auth, (req, res, next) => req.saas ? next() : res.status(409).json({ msg: 'This is the existing Team Alpha account. Create a separate SaaS studio to use workspace management; existing records remain in the original studio.' }));
+router.use('/workspaces/:workspaceId/client-domain', require('./portalSetup').router(guarded));
+router.route('/workspaces/:workspaceId/feedback')
+  .all((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); })
+  .get(guarded(async (req, res) => res.json(await require('./ownerFeedback').read(req))))
+  .put(guarded(async (req, res) => res.json(await require('./ownerFeedback').save(req))))
+  .delete(guarded(async (req, res) => res.json(await require('./ownerFeedback').withdraw(req))));
 router.use('/account', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 router.get('/account', guarded(async (req, res) => res.json(await require('./account').getAccount(req))));
 router.patch('/account', guarded(async (req, res) => res.json(await require('./account').saveAccount(req))));
@@ -230,10 +243,11 @@ router.post('/workspace/reset', (req, res, next) => authLimit(req, res, next, re
 router.get('/workspaces', guarded(async (req, res) => {
   const memberships = await models.Membership.find({ accountId: req.saas.account._id, state: 'active' });
   const workspaces = await models.Workspace.find({ _id: { $in: memberships.map(item => item.workspaceId) }, state: 'active' });
-  res.json({ workspaces: workspaces.map(item => service.workspaceView(item, memberships.find(m => String(m.workspaceId) === String(item._id)))), activeWorkspaceId: String(req.saas.workspace._id) });
+  res.json({ ...(offersFree() && { freePlanAvailable: true }), workspaces: workspaces.map(item => service.workspaceView(item, memberships.find(m => String(m.workspaceId) === String(item._id)))), activeWorkspaceId: String(req.saas.workspace._id) });
 }));
 router.post('/workspaces', authLimit, guarded(async (req, res) => {
-  const result = await service.provisionWorkspace(req.saas.account, service.text(req.body.studioName, 'studio name'));
+  const result = await service.provisionWorkspace(req.saas.account, service.text(req.body.studioName, 'studio name'),
+    { freePlan: req.body.freePlan });
   res.status(201).json(await service.issueSession(req.saas.account, result.workspace, result.membership, req));
 }));
 router.post('/workspaces/:id/switch', guarded(async (req, res) => {
@@ -249,7 +263,7 @@ function subscriptionCheckout(workspace) {
     const status = workspace.subscriptionStatus === 'active' ? 'active' : 'review';
     return workspace.billedPlanId ? { status, billedPlanId: workspace.billedPlanId } : { status };
   }
-  if (!['trialing', 'cancelled', 'expired'].includes(workspace.subscriptionStatus)) return { status: 'review' };
+  if (!isFree(workspace) && !['trialing', 'cancelled', 'expired'].includes(workspace.subscriptionStatus)) return { status: 'review' };
   if (workspace.checkoutState === 'creating') return { status: 'preparing' };
   if (workspace.checkoutState === 'reconcile') return { status: 'review' };
   if (workspace.pendingSubscriptionId && workspace.pendingPlanId) {
@@ -269,7 +283,7 @@ router.get('/workspace', guarded(async (req, res) => {
   const accounts = await models.Account.find({ _id: { $in: members.map(item => item.accountId) } });
   const invitations = membership.role === 'owner' ? await models.Invitation.find({ workspaceId: workspace._id, state: 'pending', expiresAt: { $gt: new Date() } }) : [];
   const checkout = membership.role === 'owner' && subscriptionCheckout(workspace);
-  const catalog = checkout ? ownerPlans(workspace, checkout) : plans();
+  const catalog = checkout ? ownerPlans(workspace, checkout) : plans(process.env, workspace);
   const upgrade = membership.role === 'owner' && renewalUpgrade.upgradeView(workspace);
   const upgradeEligible = membership.role === 'owner' && !req.saas.account.frozen && renewalUpgrade.upgradeEligible(workspace);
   res.json({ workspace: service.workspaceView(workspace, membership), role: membership.role,
@@ -358,7 +372,7 @@ router.post('/billing/checkout', owner, guarded(async (req, res) => {
   if (checkout?.status === 'pending' && checkout.planId !== planId) {
     throw failure(409, 'Complete or cancel your existing pending subscription before choosing another plan.');
   }
-  const plan = await billing.approvedPlan(planId, process.env, billing.pendingPlanApproval(workspace));
+  const plan = await billing.approvedPlan(planId, process.env, billing.pendingPlanApproval(workspace), { workspace });
   if (monthlyAmount !== undefined && monthlyAmount !== plan.monthlyAmount) throw failure(409, 'The checkout price differs from the displayed plan. Refresh your plan or contact support.');
   if (workspace.razorpaySubscriptionId) {
     const previous = await billing.razorpay('subscriptions/' + workspace.razorpaySubscriptionId);

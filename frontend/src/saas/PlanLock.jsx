@@ -9,8 +9,8 @@ import { STUDIO_PLANS } from './signupIntent';
 import { planPrice } from './workspaceValues';
 import './planAccess.css';
 
-export function PlanBadge({ feature, workspace, used }) {
-  const tier = upgradePlan(workspace, feature, used);
+export function PlanBadge({ feature, workspace, used, module }) {
+  const tier = upgradePlan(workspace, feature, used, module);
   return <PlanEmblem planId={tier}><LockKeyhole aria-hidden="true" size={12} strokeWidth={2.25} /></PlanEmblem>;
 }
 
@@ -18,7 +18,7 @@ export function PlanLock({ feature, children, className = '', detail }) {
   const { user } = useAuth();
   return <button type="button" className={'studio-button small sx-plan-lock ' + className}
     onClick={() => requestUpgrade(feature, detail)}>
-    {children ?? planFeatures[feature]?.[1]} <PlanBadge feature={feature} workspace={user?.workspace} used={detail?.used} />
+    {children ?? planFeatures[feature]?.[1]} <PlanBadge feature={feature} workspace={user?.workspace} used={detail?.used} module={detail?.module} />
   </button>;
 }
 
@@ -29,15 +29,15 @@ export function LockedPage({ feature }) {
   </section>;
 }
 
-function upgradeCopy({ feature, module, resetsAt, timeZone }, planId) {
+function upgradeCopy({ feature, module, resetsAt, timeZone }, planId, planEdition) {
   if (planFeatures[feature]) return planFeatures[feature].slice(1);
-  const next = { planId };
+  const next = { planId, planEdition };
   if (feature === 'records') {
     const date = resetsAt && new Date(resetsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone });
-    const limit = recordLimit(next);
+    const limit = recordLimit(next, module);
     return ['Monthly limit reached', 'You can keep working on existing ' + (module || 'records') +
       '. Your allowance resets ' + (date ? 'on ' + date : 'on the first of next month') +
-      '. Upgrade for ' + (Number.isFinite(limit) ? limit + ' new records per module each month.' : 'unlimited records.')];
+      '. Upgrade for ' + (Number.isFinite(limit) ? limit + (planEdition === 'growth' ? ' new ' + (module || 'records') + ' each month.' : ' new records per module each month.') : 'unlimited records.')];
   }
   const kind = feature === 'quoteTemplates' ? 'quote' : 'production';
   const limit = templateLimit(next);
@@ -56,8 +56,8 @@ export function UpgradeDialog({ user }) {
     return () => window.removeEventListener(PLAN_UPGRADE_EVENT, show);
   }, [workspace]);
   if (!detail || !workspace) return null;
-  const plan = STUDIO_PLANS.find(item => item.id === upgradePlan(workspace, detail.feature, detail.used));
-  const [title, benefit] = upgradeCopy(detail, plan.id);
+  const plan = STUDIO_PLANS.find(item => item.id === upgradePlan(workspace, detail.feature, detail.used, detail.module));
+  const [title, benefit] = upgradeCopy(detail, plan.id, workspace.planEdition);
   const owner = (user.workspaceRole || workspace.role) === 'owner';
   const close = () => setDetail(null);
   return <OperationsModal title={title} description={benefit} onClose={close}

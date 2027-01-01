@@ -116,7 +116,7 @@ export const screenGroups = [
     ['set-notifications', 'Reminders', 'Choose how to hear about upcoming work and updates.'],
     ['integrations', 'Integrations', 'Review the services available to connect to your studio.'],
     ['email', 'Email', 'See the setup steps for your studio inbox.'],
-    ['whatsapp', 'WhatsApp', 'Automate updates for couples who opt in. Requires a WhatsApp Business sender and approved templates.'],
+    ['whatsapp', 'WhatsApp', 'Choose from 14 automations for couples, owners and crew. A configured WhatsApp Business sender, approved templates and recipient permission are required.'],
     ['drafts', 'Offline drafts', 'Find device copies of work you have saved locally.'],
     ['set-backups', 'Data management', 'Review backup and recovery options for your studio.'],
     ['activity', 'Activity', 'Look back at the latest changes in the workspace.'],

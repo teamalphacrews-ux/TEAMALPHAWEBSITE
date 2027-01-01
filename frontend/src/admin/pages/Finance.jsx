@@ -32,6 +32,7 @@ import { bookingCollections } from "../components/operations/insightData";
 import API from '../../utils/apiConfig';
 import CrewPayments from '../components/finance/CrewPayments';
 import PaymentChecks from '../components/finance/PaymentChecks';
+import ProjectProfitability from '../components/finance/ProjectProfitability.jsx';
 import { BookingPaymentDialog, FinanceEntryDialog, RemoveExpenseDialog, MatchPaymentDialog } from '../components/finance/FinanceDialogs';
 import {useAuth} from '../../context/AuthContext';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
@@ -58,6 +59,7 @@ function FinanceWorkspace({ user, token }) {
   const canViewBookings = hasModuleAccess(user, 'enquiries');
   const canViewInvoices = hasModuleAccess(user, 'invoices');
   const canReadProjects = hasModuleAccess(user, 'projects');
+  const canReadProfitability = reportsEnabled && canReadProjects && canViewBookings && canViewInvoices;
   const canViewCrew = canReadProjects && hasModuleAccess(user, 'crew') && hasModuleAccess(user, 'calendar') &&
     hasFeature(user?.workspace, 'crew');
   const canEditFinance = !IS_COMMERCIAL_DEPLOYMENT || canWriteWorkspaceModule(user, 'finance');
@@ -71,9 +73,11 @@ function FinanceWorkspace({ user, token }) {
     ...(canViewBookings ? [['bookings', 'Bookings']] : []),
     ...(canViewInvoices ? [['due', 'Due now'], ['invoices', 'Invoices']] : []),
     ['ledger', 'Ledger'],
+    ...(canReadProfitability ? [['profitability', 'Profitability']] : []),
   ];
   const requestedView = params.get('view');
   const tab = financeViews.some(([key]) => key === requestedView) ? requestedView : canViewBookings ? 'bookings' : 'ledger';
+  const fullWidth = tab === 'due' || tab === 'profitability';
   const query = params.get('search') || '';
   const wantedType = params.get('type');
   const ledgerType = tab === 'ledger' && ['income', 'expense'].includes(wantedType) ? wantedType : 'all';
@@ -309,6 +313,7 @@ function FinanceWorkspace({ user, token }) {
   const viewContent = {
     bookings: { title: 'Booking payments', searchLabel: 'Search clients or payment status', empty: 'No confirmed bookings yet', hint: 'Payment records for confirmed enquiries will appear here.' },
     due: { title: 'Due now', searchLabel: 'Search due invoices or clients' },
+    profitability: { title: 'Project profitability', searchLabel: 'Search projects, clients or invoices' },
     invoices: { title: 'Invoice balances', searchLabel: 'Search invoice number, client or status', empty: 'No invoices yet', hint: 'Invoices issued or saved by your studio will appear here.' },
     ledger: { title: 'Cash ledger', searchLabel: 'Search transactions or categories', empty: 'No transactions yet', hint: 'Recorded income and expenses will appear here.' },
   }[tab];
@@ -349,9 +354,9 @@ function FinanceWorkspace({ user, token }) {
           {label}
         </button>)}
       </nav>
-      <div className={tab === 'due' ? 'finance-due-layout' : 'finance-content-layout'}>
+      <div className={fullWidth ? 'finance-due-layout' : 'finance-content-layout'}>
         <section className="studio-card finance-register finance-main-register" aria-label={viewContent.title} aria-busy={loading}>
-          {tab !== 'due' && <header className="finance-main-register-heading">
+          {!fullWidth && <header className="finance-main-register-heading">
             <div>
               <h2>{viewContent.title}</h2>
               {!loading && !error && <p role="status">{visible.length} {tab === 'ledger' ? visible.length === 1 ? 'transaction' : 'transactions' : visible.length === 1 ? 'record' : 'records'}</p>}
@@ -369,6 +374,10 @@ function FinanceWorkspace({ user, token }) {
           <WorkspaceError error={error} retry={reload} />
           {loading && !financeSource.data.length ? <WorkspaceEmpty loading /> : error && !financeSource.data.length ? null
             : tab === 'due' ? <DuePayments rows={dueRows} query={query} timezone={timezone} invoiceLinkState={invoiceFinanceState} onClearSearch={() => setQuery('')} />
+            : tab === 'profitability' ? !error && <ProjectProfitability matches={matches} projects={projects} entries={entries}
+              leads={leads} query={query} recordDate={recordDate} invoiceState={invoiceFinanceState}
+              refreshing={loading || projectSource.loading}
+              onReview={canMatch ? review : null} onExpense={canEditFinance ? projectId => openEntry(null, projectId) : null} />
             : !visible.length ? (
               <WorkspaceEmpty title={term ? 'No matching financial records' : ledgerType !== 'all' ? 'No ' + (ledgerType === 'income' ? 'income entries' : 'expenses') : viewContent.empty}
                 description={term ? 'Try another search or clear the current search.' : ledgerType !== 'all' ? 'Choose All transactions to review other ledger entries.' : viewContent.hint} />
@@ -381,15 +390,15 @@ function FinanceWorkspace({ user, token }) {
               onRemoveLedger={row => { setDeleting(row); setSaveError(''); }} />
           )}
         </section>
-        {tab !== 'due' && <ExpenseBreakdown entries={entries} showBreakdown={reportsEnabled} loading={financeSource.loading} unavailable={Boolean(financeSource.error)}
+        {!fullWidth && <ExpenseBreakdown entries={entries} showBreakdown={reportsEnabled} loading={financeSource.loading} unavailable={Boolean(financeSource.error)}
           onCategory={category => {
             changeView('ledger', category, 'expense');
             document.querySelector('.finance-view-navigation')?.scrollIntoView({ block: 'start' });
           }} />}
       </div>
-      {tab !== 'due' && reportsEnabled && <FinanceAnalysis entries={entries} leads={leads} showBookings={canViewBookings} timezone={timezone} now={now}
+      {!fullWidth && reportsEnabled && <FinanceAnalysis entries={entries} leads={leads} showBookings={canViewBookings} timezone={timezone} now={now}
         loading={financeSource.loading} unavailable={Boolean(financeSource.error)} />}
-      {tab !== 'due' && (!reportsEnabled || !monthlyEnabled) && (
+      {!fullWidth && (!reportsEnabled || !monthlyEnabled) && (
         <div className="finance-report-upgrades" role="group" aria-label="Advanced reports">
           {!reportsEnabled && <PlanLock feature="financeReports">Business insights and expense reports</PlanLock>}
           {IS_COMMERCIAL_DEPLOYMENT && !monthlyEnabled && <PlanLock feature="monthlyAnalytics">Monthly cash flow</PlanLock>}

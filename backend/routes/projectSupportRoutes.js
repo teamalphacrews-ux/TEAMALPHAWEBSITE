@@ -137,7 +137,7 @@ router.get(
     if (quote.status === "Accepted" && quote.shareToken)
       try {
         clientUrl =
-          require("../services/studioMailer").frontendOrigin() +
+          require("../services/studioMailer").portalOrigin(quote.shareToken) +
           "/quote/" +
           quote.shareToken;
       } catch {

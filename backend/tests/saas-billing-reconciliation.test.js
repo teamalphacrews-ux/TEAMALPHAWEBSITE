@@ -274,3 +274,29 @@ test('a current subscription cancellation is recorded even above its seat limit'
   assert.deepEqual(state.updates[0].update, { $set: { subscriptionStatus: 'cancelled' } });
   assertReleased(state);
 });
+
+for (const status of ['active', 'expired']) {
+  test('a Free studio keeps its edition on ' + status + ' paid checkout and receives Plus seats only after activation', async t => {
+    const { refresh, state } = fixture(t, {
+      workspace: { planEdition: 'growth', planId: 'free', subscriptionStatus: 'free', seatsReserved: 1, seatLimit: 1 },
+      env: { ...env, SAAS_STUDIO_MONTHLY_INR: '399' },
+      subscription: { ...providerSubscription(), status },
+      plan: { ...providerPlan(), item: { currency: 'INR', amount: 39900 } },
+    });
+    const outcome = await refresh();
+    const { update, filter } = state.updates[0];
+    assert.deepEqual(update.$unset, pendingCheckoutFields);
+    if (status === 'active') {
+      assert.equal(outcome.subscriptionStatus, 'active');
+      assert.equal(update.$set.planId, 'studio');
+      assert.equal(update.$set.seatLimit, 10);
+      assert.equal(filter.seatsReserved.$lte, 10);
+      assert.equal(update.$set.razorpayPlanAmountPaise, 39900);
+      assert.equal(update.$set.planEdition, undefined);
+    } else {
+      assert.equal(outcome.subscriptionStatus, 'free');
+      assert.equal(update.$set, undefined);
+    }
+    assertReleased(state);
+  });
+}

@@ -1,0 +1,19 @@
+.sx-domain {
+  margin-block: 18px;
+  padding-inline: clamp(18px, 3vw, 28px);
+  color: var(--studio-text);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.sx-domain summary { cursor: pointer; padding-block: 18px; font-size: 16px; font-weight: 500; }
+.sx-domain :is(p, form, dl) { max-width: 64ch; margin: 0 0 14px; }
+.sx-domain p { color: var(--studio-muted); }
+.sx-domain :is(strong, [role="status"], [role="alert"]) { color: var(--studio-text); }
+.sx-domain label.studio-field { display: grid; gap: 7px; margin-bottom: 10px; }
+.sx-domain .studio-input { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+.sx-domain dt { font-size: 13px; color: var(--studio-muted); }
+.sx-domain dd { margin: 3px 0 12px; font: 14px/1.6 ui-monospace, monospace; user-select: all; -webkit-user-select: all; }
+.sx-domain .studio-button { min-height: 44px; white-space: normal; }
+.sx-domain-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.sx-domain > .studio-button { margin-bottom: 18px; }

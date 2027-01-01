@@ -26,6 +26,7 @@ function ineligible(studio) {
   if (studio.checkoutState || studio.pendingSubscriptionId || studio.pendingPlanId ||
       studio.pendingRazorpayPlanId || studio.pendingRazorpayPlanAmountPaise != null ||
       studio.billingSyncUntil > new Date()) return 'Wait for the billing update to finish.';
+  if (require('./growthPlans').isFree(studio)) return 'Studio X Free has no expiry. The owner can upgrade from the workspace.';
   if (!['trialing', 'active', 'expired', 'cancelled'].includes(studio.subscriptionStatus) ||
       (studio.subscriptionStatus === 'active' && !studio.razorpaySubscriptionId)) return 'The subscription needs review.';
   return '';
@@ -50,6 +51,7 @@ function view(studio, ownerReason = '') {
   ])).digest('hex');
   return {
     workspaceId: String(studio._id), name: studio.name, planId: studio.planId, state: studio.state,
+    ...(studio.planEdition && { planEdition: studio.planEdition }),
     billedPlanId, planRevision, planChanges: recent(studio.planChanges), seatsReserved: studio.seatsReserved ?? 1,
     planReason: reason || (studio.resetCleanupPending ? 'Wait for the studio reset to finish.' : ''),
     subscriptionStatus: studio.subscriptionStatus, eligible: !reason, reason, revision,

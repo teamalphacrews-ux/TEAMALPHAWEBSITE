@@ -8,6 +8,10 @@ const schema = new mongoose.Schema({
   invoice: { type: mongoose.Schema.Types.ObjectId, ref: 'Invoice' },
   quotation: { type: mongoose.Schema.Types.ObjectId, ref: 'Quotation' },
   task: { type: mongoose.Schema.Types.ObjectId, ref: 'Task' },
+  project: { type: mongoose.Schema.Types.ObjectId, ref: 'StudioProject' },
+  event: { type: mongoose.Schema.Types.ObjectId, ref: 'Event' },
+  photographer: { type: mongoose.Schema.Types.ObjectId, ref: 'Photographer' },
+  deliveryRoute: { type: String, select: false },
   providerMessageKey: { type: String, select: false },
   recipientKey: { type: String, select: false },
   state: { type: String, enum: ['queued', 'sending', 'submitted', 'sent', 'delivered', 'read', 'failed', 'unknown', 'skipped'] },
@@ -16,4 +20,5 @@ const schema = new mongoose.Schema({
 schema.index({ providerMessageKey: 1 }, { sparse: true });
 schema.index({ state: 1, createdAt: 1 });
 schema.index({ createdAt: -1 });
+schema.index({ deliveryRoute: 1, updatedAt: -1 }, { sparse: true });
 module.exports = mongoose.models.ClientDispatch || mongoose.model('ClientDispatch', schema);

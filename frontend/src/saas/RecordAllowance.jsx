@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { saasRequest, workspaceId } from './api';
-import { requestUpgrade } from './planAccess';
+import { moduleLimit, requestUpgrade } from './planAccess';
 import './recordAllowance.css';
 
 export function useRecordAllowance(workspace, revision = 0) {
@@ -62,14 +62,15 @@ export function useRecordCreation(module, enabled, revision) {
   const { user } = useAuth();
   const { usage, refresh } = useRecordAllowance(enabled ? user?.workspace : null, revision);
   const used = usage?.used?.[module];
-  const capped = Number.isInteger(usage?.limit) && Number.isInteger(used);
-  const atLimit = capped && used >= usage.limit;
+  const limit = moduleLimit(usage, module);
+  const capped = Number.isInteger(limit) && Number.isInteger(used);
+  const atLimit = capped && used >= limit;
   const resets = capped && new Date(usage.resetsAt).toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', timeZone: usage.timeZone,
   });
   const meter = capped && <div className="sx-record-allowance" data-full={atLimit}>
-    <span className="sx-record-track" aria-hidden="true"><i style={{ width: Math.min(100, used * 100 / usage.limit) + '%' }} /></span>
-    <span><strong>{used} of {usage.limit}</strong> created this month</span>
+    <span className="sx-record-track" aria-hidden="true"><i style={{ width: Math.min(100, used * 100 / limit) + '%' }} /></span>
+    <span><strong>{used} of {limit}</strong> created this month</span>
     <span>Resets {resets}</span>
   </div>;
 
@@ -79,7 +80,8 @@ export function useRecordCreation(module, enabled, revision) {
     event?.preventDefault?.();
     const latest = await refresh();
     if (latest === undefined) return; // Unmounted or superseded.
-    if (!Number.isInteger(latest?.limit) || !(latest.used?.[module] >= latest.limit)) return action();
+    const latestLimit = moduleLimit(latest, module);
+    if (!Number.isInteger(latestLimit) || !(latest.used?.[module] >= latestLimit)) return action();
     requestUpgrade('records', { module, used: latest.used[module], resetsAt: latest.resetsAt, timeZone: latest.timeZone });
   };
   return { guard, atLimit, meter };

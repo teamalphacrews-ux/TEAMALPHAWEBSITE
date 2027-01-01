@@ -64,6 +64,10 @@ async function shareQuote(id, expectedRevision, draftFilter) {
     return { token: quote.shareToken, quote };
   }
   const token = quote.shareToken || require("../saas/publicTokens").createShareToken();
+  const approval = require('./whatsappApproval');
+  const protectedQuote = approval.requested('quote') || !!quote.whatsappApproval;
+  if (protectedQuote) await approval.verifySetup('quote');
+  const binding = protectedQuote && (await approval.target(quote)).binding;
   const options = require('../utils/documentDefaults').clientLinkOptions({}, quote.clientLinkOptions);
   const updated = await Quotation.findOneAndUpdate(
     {
@@ -76,6 +80,7 @@ async function shareQuote(id, expectedRevision, draftFilter) {
     {
       $set: {
         status: "Sent",
+        ...(binding && { whatsappApproval: binding }),
         shareToken: token,
         shareTokenHash: tokenHash(token),
         sharedAt: quote.sharedAt || new Date(),
@@ -115,6 +120,7 @@ function safeQuote(q) {
   const value = q.toObject ? q.toObject() : { ...q };
   delete value.shareToken;
   delete value.shareTokenHash;
+  delete value.whatsappApproval;
   return value;
 }
 async function queueEmail(quote, body, scheduledFor) {
@@ -123,7 +129,7 @@ async function queueEmail(quote, body, scheduledFor) {
       "Studio email sending is not set up yet. Share the client link now, or finish outgoing email setup in Settings → Email & messages.",
       503,
     );
-  mailer.frontendOrigin();
+  mailer.portalOrigin();
   if (!["Draft", "Sent"].includes(quote.status) || expired(quote))
     throw fail("Only open quotations can be sent.");
   const dueAt = scheduledFor ? new Date(scheduledFor) : new Date();
@@ -157,9 +163,10 @@ async function queueEmail(quote, body, scheduledFor) {
   return record;
 }
 async function queueConfirmation(quote) {
+  if (currentWorkspace()?.planId === 'free') return 'unavailable';
   if (!mailer.mailerReady()) return "unavailable";
   try {
-    mailer.frontendOrigin();
+    mailer.portalOrigin();
     const key = `confirmation:${quote._id}:${quote.revision}`;
     const job = await QuoteDelivery.findOneAndUpdate(
       { key },
@@ -191,6 +198,7 @@ async function queueConfirmation(quote) {
 // Apply the same filter when scanning and claiming queued jobs. A paused
 // reminder must never crowd out scheduled emails or acceptance confirmations.
 function eligibleDeliveries() {
+  if (currentWorkspace()?.planId === 'free') return { kind: 'email' };
   return hasFeature(currentWorkspace(), 'quoteReminders') ? {} : { kind: { $ne: 'reminder' } };
 }
 async function processDelivery(id) {
@@ -245,7 +253,7 @@ async function deliver(job, approved) {
     const token =
       quote.shareToken ||
       (await Quotation.findById(quote._id).select("+shareToken")).shareToken;
-    const link = `${mailer.frontendOrigin()}/quote/${token}`;
+    const link = `${mailer.portalOrigin(token)}/quote/${token}`;
     const studio = await StudioConfig.findOne({ key: "studio" });
     const brand = studio?.studioName || currentWorkspace()?.name || "Team Alpha";
     const h = mailer.escapeHtml;

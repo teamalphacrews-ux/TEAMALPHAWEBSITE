@@ -34,3 +34,11 @@ test('workspace pages and record-specific handoffs open documented steps', () =>
   assert.equal(workspaceGuideTarget('/admin/unknown'), null);
   assert.equal(workspaceGuideTarget('/quote/private-token'), null);
 });
+
+test('commercial WhatsApp help opens automation setup and personal inbox help keeps provider-specific steps', () => {
+  const setup = workspaceGuideTarget('/admin/whatsapp', '', true);
+  assert.equal(setup, 'whatsapp#automatic-updates');
+  assert.ok(DOC_GUIDES.find(guide => guide.slug === 'whatsapp').sections.some(section => section.id === 'automatic-updates' && section.steps.length));
+  assert.equal(workspaceGuideTarget('/admin/whatsapp'), 'whatsapp#identify-route');
+  assert.equal(workspaceGuideTarget('/admin/whatsapp', '?conversation=example'), 'whatsapp#send-review');
+});

@@ -19,9 +19,25 @@ export const capabilityRank = id => ['starter', 'studio', 'scale'].indexOf(id);
 export function hasFeature(workspace, key) {
   return Object.hasOwn(planFeatures, key) && (!workspace || capabilityRank(workspace.planId) >= capabilityRank(planFeatures[key][0]));
 }
-export const recordLimit = workspace => !workspace || workspace.planId === 'scale' ? Infinity : workspace.planId === 'studio' ? 60 : 20;
+export function recordLimit(workspace, module = 'enquiries') {
+  if (!workspace || workspace.planId === 'scale') return Infinity;
+  if (workspace.planEdition === 'growth') {
+    const [enquiries, projects] = { free: [60, 20], starter: [100, 30], studio: [300, 100] }[workspace.planId] || [0, 0];
+    return ['projects', 'invoices'].includes(module) ? projects : enquiries;
+  }
+  return workspace.planId === 'studio' ? 60 : 20;
+}
+export const moduleLimit = (usage, module) => Object.hasOwn(usage?.limits || {}, module) ? usage.limits[module] : usage?.limit;
+export const canInvite = workspace => hasFeature(workspace, 'team') ||
+  (workspace?.planEdition === 'growth' && workspace.planId === 'starter');
 export const templateLimit = workspace => !workspace || workspace.planId === 'scale' ? Infinity : workspace.planId === 'studio' ? 10 : 2;
-export function upgradePlan(workspace, key, used) {
+export function upgradePlan(workspace, key, used, module) {
+  if (workspace?.planEdition === 'growth') {
+    if (key === 'team' && workspace.planId === 'free') return 'starter';
+    if (key === 'records') return ['starter', 'studio', 'scale'].find(planId =>
+      capabilityRank(planId) > capabilityRank(workspace.planId) &&
+      (used ?? 0) < recordLimit({ planId, planEdition: 'growth' }, module)) || 'scale';
+  }
   // A studio downgraded from Pro may already exceed the Plus allowance.
   const plus = { planId: 'studio' };
   if (key === 'records' && used >= recordLimit(plus)) return 'scale';

@@ -45,6 +45,7 @@ import ClientPaymentDialog from './ClientPaymentDialog';
 import useClientPayment from './useClientPayment';
 import { paymentOptions } from '../utils/clientPayment';
 import { clientDashboardSummary, clientPaymentRows } from '../utils/clientDashboardData';
+import PhotoProofGallery from './PhotoProofGallery';
 import "./clientProjectWorkspace.css";
 import './clientSmartDashboard.css';
 import './studioClientGlass.css';
@@ -623,6 +624,17 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
                   </span>
                 )}
               </div>
+              {visibility.showDeliverables !== false && task.url && task.photoProofs?.length > 0 &&
+                <PhotoProofGallery key={JSON.stringify(task.photoProofs)} task={task}
+                  onDraft={chatEnabled && !sending ? message => {
+                    const draft = [text.trim(), message].filter(Boolean).join('\n');
+                    if (draft.length > 2000) return false;
+                    setText(draft);
+                    requestId.current = '';
+                    stickToLatest.current = true;
+                    setChatOpen(true);
+                    return true;
+                  } : null} />}
               {visibility.showDeliverables !== false && task.url && (
                 <a
                   className="cp-button secondary"
@@ -850,7 +862,7 @@ export default function ClientProjectWorkspace({ token, quote, children }) {
         {project?.agreement && <ProjectSection
           id="project-contract"
           title="Your contract"
-          subtitle={'Version ' + project.agreement.version + ' · Email verification'}
+          subtitle={'Version ' + project.agreement.version + ' · ' + (project.agreement.whatsappVerification ? 'WhatsApp' : 'Email') + ' verification'}
           icon={FileSignature}
           badge={project.agreement.status === 'Signed' ? 'Signed' : 'Review & sign'}
           good={project.agreement.status === 'Signed'}

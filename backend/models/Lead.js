@@ -20,6 +20,8 @@ const leadSchema = new mongoose.Schema({
     whatsappConsentAt: Date,
     // Legacy consent covered confirmations and payment reminders only.
     whatsappUpdatesAt: Date,
+    // Booking v3 adds welcome links and pre-event confirmations.
+    whatsappBookingAt: Date,
     whatsappConsentSource: { type: String, enum: ['form', 'written', 'inPerson'] },
     whatsappRecordedBy: { type: mongoose.Schema.Types.ObjectId, select: false },
     whatsappRevokedAt: Date,

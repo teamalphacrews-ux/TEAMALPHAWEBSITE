@@ -66,6 +66,11 @@ function frontendOrigin() {
     throw failure("FRONTEND_URL must use HTTPS.");
   return parsed.origin;
 }
+// Only client document links opt in. Owner alerts, invitations, OAuth,
+// enquiry forms and account management keep their existing canonical origin.
+function portalOrigin(token) {
+  return require('../saas/portalHosts').verifiedOrigin(token) || module.exports.frontendOrigin();
+}
 async function sendStudioMailUnlocked({ to, subject, text, html, cc, messageId, muse }) {
   if (!mailerReady({ muse: !!muse }))
     throw failure(
@@ -129,4 +134,4 @@ async function sendStudioMailUnlocked({ to, subject, text, html, cc, messageId, 
 function sendStudioMail(values) {
   return require('./studioArchiveGate').withShared(() => sendStudioMailUnlocked(values), { integrations: true, rejectPaused: true });
 }
-module.exports = { mailerReady, frontendOrigin, sendStudioMail, escapeHtml, senderAddress, singleAddress };
+module.exports = { mailerReady, frontendOrigin, portalOrigin, sendStudioMail, escapeHtml, senderAddress, singleAddress };

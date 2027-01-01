@@ -109,6 +109,10 @@ function createPlatformRouter({
     const row = await policy.reviewRequest(req.params.id, req.body.decision, req.operator.actorId);
     return { status: row.status };
   }));
+  router.get('/client-domains', reply(req => require('./portalSetup').pending(req.query)));
+  router.get('/feedback', reply(req => require('./ownerFeedback').queue(req.query)));
+  router.post('/feedback/:id', reply(req => require('./ownerFeedback').review(req.params.id, req.body, req.operator.actorId)));
+  router.post('/feedback/:id/publication', reply(req => require('./ownerFeedback').publish(req.params.id, req.body, req.operator.actorId)));
   router.use('/help', support.createOperatorRouter());
   router.use((_req, res) => res.status(404).json({ msg: 'Unknown platform action.' }));
   return router;

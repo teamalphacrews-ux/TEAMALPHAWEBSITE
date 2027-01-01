@@ -31,10 +31,11 @@ const safeWebhook = value => { try { const u = new URL(value); return !u.usernam
 export default function WhatsAppInbox() {
   const { user } = useAuth();
   if (IS_COMMERCIAL_DEPLOYMENT || user?.workspace) return <div className="studio-whatsapp-page">
-    <WorkspaceHeader title="WhatsApp" description="Manage client updates and open your chats.">
+    <WorkspaceHeader title="WhatsApp" description="Manage client and team messages and open your chats.">
       <Link className="studio-button" to="/admin/integrations"><ArrowLeft size={15} aria-hidden="true" />Integrations</Link>
     </WorkspaceHeader>
-    {(user?.workspaceRole || user?.workspace?.role) === 'owner' && !user?.isPreview && <WhatsAppAutomation />}
+    {(user?.workspaceRole || user?.workspace?.role) === 'owner' && !user?.isPreview && (user?.workspace?.planId === 'free' ?
+      <p className="studio-muted">Free includes manual chats. Upgrade for automated WhatsApp messages.</p> : <WhatsAppAutomation />)}
     <WhatsAppWebHandoff webOnly />
   </div>;
   return <ProviderWhatsAppInbox user={user} />;

@@ -25,14 +25,14 @@ test('WhatsApp document events use actual issue records and verified ledger post
   Object.assign(process.env, { FRONTEND_URL: origin,
     SAAS_WHATSAPP_APP_SECRET: 'simulated-app-secret-for-test', SAAS_WHATSAPP_VERIFY_TOKEN: 'simulated-verify-token-for-test',
     SAAS_STUDIO_CHANNELS: JSON.stringify({ [workspace.id]: { whatsapp: {
-      invoice: 'new_invoice', receipt: 'receipt', invoiceReminder: 'invoice_review',
+      invoice: 'new_invoice', payment: 'payment_due', receipt: 'receipt', invoiceReminder: 'invoice_review',
       phoneNumberId: '1234567', businessAccountId: '7654321', language: 'en_US', version: 'v22.0',
       token: 'fake-provider-for-local-tests',
     } } }),
   });
   await withStudio(() => require('../models/EnquiryForm').create({ _id: 'studio', whatsappInvoice: true,
-    whatsappInvoiceReminder: true, whatsappReceipt: true, whatsappSince: {
-      whatsappInvoice: since, whatsappInvoiceReminder: since, whatsappReceipt: since,
+    whatsappInvoiceReminder: true, whatsappReceipt: true, whatsappPayment: true, whatsappSince: {
+      whatsappPayment: since, whatsappInvoice: since, whatsappInvoiceReminder: since, whatsappReceipt: since,
     } }));
   const posts = [];
   let beforeSubmit;
@@ -172,6 +172,24 @@ test('WhatsApp document events use actual issue records and verified ledger post
   });
 
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  await t.test('scheduled instalments use the due amount once, independent of provider acceptance', async () => {
+    const delivery = require('../services/invoiceDelivery');
+    const runDue = () => withStudio(() => delivery.runInvoiceDeliveryJobs());
+    await patch(Invoice, invoice.id, { 'paymentSchedule.0.dueDate': new Date(today), reminderOffsets: [0] });
+    const before = posts.length;
+    await Promise.all([runDue(), runDue()]);
+    await runDue();
+    assert.equal(posts.length, before + 1);
+    const payment = posts[before];
+    assert.equal(payment.template.name, 'payment_due');
+    assert.equal(payment.to, '12025550123');
+    assert.deepEqual(payment.template.components[0].parameters.slice(1).map(p => p.text), ['INR 45000.00', today]);
+    const saved = await withStudio(() => Invoice.findById(invoice.id));
+    assert.equal(saved.advancePaid || 0, 0);
+    assert.equal(saved.status, 'Pending');
+    await patch(Invoice, invoice.id, { 'paymentSchedule.0.dueDate': invoice.paymentSchedule[0].dueDate });
+  });
+
   const post = async (paidPaise, values = {}) => {
     const summary = await call('studio/finance');
     return call('studio/booking-payments/' + lead.id + '/reconcile', {
@@ -187,11 +205,10 @@ test('WhatsApp document events use actual issue records and verified ledger post
     assert.equal(receipt.parameters[1], 'INR 45000.00');
     assert.equal(await check(receipt), true);
     await race();
-    assert.equal(posts.length, 2);
-    assert.equal(posts[1].template.name, 'receipt');
-    assert.deepEqual(posts[1].template.components[0].parameters.slice(1).map(p => p.text), receipt.parameters);
+    assert.deepEqual(posts.map(p => p.template.name), ['new_invoice', 'payment_due', 'receipt']);
+    assert.deepEqual(posts.at(-1).template.components[0].parameters.slice(1).map(p => p.text), receipt.parameters);
     const log = await withStudio(() => Dispatch.find({ state: 'submitted' }).lean());
-    assert.equal(log.length, 2);
+    assert.deepEqual(log.map(row => row.kind).sort(), ['whatsappInvoice', 'whatsappPayment', 'whatsappReceipt']);
     for (const value of [lead.email, '12025550123', origin, 'fictional-message']) assert.ok(!JSON.stringify(log).includes(value));
     assert.deepEqual(await keys({ since: receipt.at }), []);
     assert.deepEqual(await keys({ now: new Date(+receipt.at + 2 * day) }), []);
@@ -211,8 +228,8 @@ test('WhatsApp document events use actual issue records and verified ledger post
     assert.equal(new Set(rows.map(item => item.key)).size, 2);
     assert.equal(await check(rows[1]), true);
     await race();
-    assert.equal(posts.length, 4);
-    assert.deepEqual(posts.slice(2).map(body => body.template.components[0].parameters[2].text).sort(),
+    assert.deepEqual(posts.map(p => p.template.name), ['new_invoice', 'payment_due', 'receipt', 'receipt', 'receipt']);
+    assert.deepEqual(posts.slice(-2).map(body => body.template.components[0].parameters[2].text).sort(),
       ['INR 0.29', 'INR 103999.71']);
     await patch(Lead, lead.id, { paymentStatus: 'Deposit Paid', depositAmount: 149999 });
     assert.equal(await check(rows[1]), false);

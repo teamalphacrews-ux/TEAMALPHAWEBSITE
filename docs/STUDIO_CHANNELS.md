@@ -32,7 +32,12 @@ Configure SAAS_STUDIO_CHANNELS in the backend secrets manager as one JSON object
       "invoiceReminder": "studio_invoice_review",
       "receipt": "studio_payment_recorded",
       "delivery": "studio_delivery",
-      "deliveryReminder": "studio_album_review"
+      "deliveryReminder": "studio_album_review",
+      "ownerAlert": "studio_new_enquiry",
+      "welcome": "studio_booking_welcome",
+      "crewAssignment": "studio_crew_assigned",
+      "editorAssignment": "studio_edit_assigned",
+      "eventReminder": "studio_event_brief"
     }
   }
 }
@@ -59,6 +64,11 @@ Configure SAAS_STUDIO_CHANNELS in the backend secrets manager as one JSON object
 | receipt | Studio, invoice number, amount newly received in INR, invoice link | A newly posted, reconciled payment |
 | delivery | Studio, deliverable type, action, delivery Smart Link | A visible item is published or updated with an eligible link |
 | deliveryReminder | Studio, deliverable type, action, delivery Smart Link | An open album review still awaits a response after 48 hours |
+| ownerAlert | Studio, authenticated inbox link | A new form entry, even if the client declines WhatsApp |
+| welcome | Studio, accepted quote Smart Link | First acceptance with an active, linked booking |
+| crewAssignment | Studio, session type, start in local time | A new personal assignment to a local calendar event |
+| editorAssignment | Studio, deliverable type, due date or “No due date” | A new personal assignment to a pending production task |
+| eventReminder | Studio, shoot date, Smart Link | Once per project and date, 15 days before the shoot, from 09:00 until 18:00 studio time |
 
 ### Draft messages for Meta review
 
@@ -75,22 +85,33 @@ These English drafts match the names in the example configuration. Submit only t
 | studio_payment_recorded | A payment update from {{1}} for invoice {{2}}. We recorded a payment of {{3}}. View your updated invoice at {{4}}. Reply STOP to stop updates. |
 | studio_delivery | An update from {{1}} about your project. Deliverable · {{2}}. Status · {{3}}. Open your private link at {{4}}. Reply STOP to stop updates. |
 | studio_album_review | Your album at {{1}} is awaiting feedback. Deliverable · {{2}}. Status · {{3}}. Approve the layout or request changes at {{4}}. Reply STOP to stop updates. |
+| studio_new_enquiry | A new enquiry has arrived at {{1}}. Sign in to view it at {{2}}. Reply STOP to stop alerts. |
+| studio_booking_welcome | Your booking with {{1}} has been confirmed. Review the agreed details at {{2}}. Reply STOP to stop updates. |
+| studio_crew_assigned | {{1}} assigned you to a session. Session type is {{2}} and start is {{3}}. Open your studio calendar for details. Reply STOP to stop alerts. |
+| studio_edit_assigned | {{1}} assigned you a production task for {{2}}. Deadline is {{3}}. Open Tasks to review it. Reply STOP to stop alerts. |
+| studio_event_brief | Your shoot with {{1}} is on {{2}}. Confirm timing and location in the conversation at {{3}}. Reply STOP to stop updates. |
 
 ### Controls and limits
 
+- Each of the 14 switches defaults to off. To receive enquiry alerts, the owner confirms their own international number separately. The public form never displays that number. Disabling intake stops both enquiry messages. Queued alerts cannot follow a number change.
+- Crew and editor messages require Plus or Pro. The owner records the crew member’s permission for their number in Crew. Changes of number, duplicate identities, a revoked grant or an archived record prevent delivery. Assignments older than 24 hours are excluded. A signed STOP also clears matching crew and owner grants.
+- The welcome and shoot reminder require explicit consent that includes these new messages. Older clients need to grant it before a new booking event. The shoot reminder requires Plus or Pro, a linked local shoot, open conversation and an outstanding brief. A submitted brief for that date suppresses it.
 - Clients can consent on the public form. For an existing enquiry, only the owner can record permission the client already gave for booking messages. Enter the international number with a plus sign. Older confirmation and payment consent does not authorize private links. A signed STOP callback suppresses the number across the studio. The local Stop WhatsApp reminders button stops that booking. Neither action recalls submitted requests. Ordinary chat replies stay in WhatsApp.
 - Quote and invoice follow-ups require their respective reminder settings and a Plus or Pro plan. A payment reminder uses the invoice schedule, including existing enabled invoices, with Asia/Kolkata calendar dates. Invoice follow-ups skip scheduled reminder days. Resolve a balance mismatch in Finance first. A requested deposit, an edit, linking historical income and a test checkout do not generate a receipt. A receipt confirms a studio ledger entry. It does not independently verify a bank transfer.
 - The worker checks each minute. A new issue, payment post or public delivery is eligible during its first 24 hours. Follow-ups run once at 48–72 hours. Enabling these switches does not backfill earlier shares, payments or deliveries. The original lead, contact and linked records must agree. Sharing a client link may trigger WhatsApp even when you copy the link yourself. Do not send a second copy manually. Drafts, expired or revoked links, internal updates and changed recipients are excluded.
+- The Delivery receipts panel counts only signed delivered or read callbacks matched to the current business account, sending number, template name and language. New routes start without evidence. Earlier sends without this route metadata remain in Activity. A changed message body using the same name cannot be distinguished by this history.
 - Activity shows WhatsApp attempts from the last 40 client dispatches. Logs expire after 60 days. Provider acceptance precedes delivery. Sent, delivered, read and failed require provider callbacks. An uncertain attempt is never resubmitted automatically. Verify its outcome with the provider before any manual follow-up. The callback supports numeric WhatsApp IDs.
 - The independent WhatsApp Web link only opens manual chats. No inbox history is imported. To isolate a studio during an incident, disable the switches, pause integrations through recovery controls and rotate affected credentials.
 
 
 ## Verification
 
+First run the local checks below. They use a fake provider. To verify an actual route, use a separate opt-in test workspace with authorized recipients and check any provider charges before sending. Verify sender and templates, then enable only the workflow being checked. Use a new fictional event after enabling. Check that Activity progresses from submitted to delivered or read and the receipt appears for that workflow. Confirm the test device received one correct message. Repeat the worker tick and confirm there is no duplicate. Use a dedicated number for the STOP check because it suppresses that number across the workspace. Disable the test switches afterwards.
+
 Run from backend. Supply only the port of a disposable local MongoDB replica set. The integration test provisions two fictional studios and intercepts both transports.
 
 ```sh
 node --test tests/workspace-channels.test.js tests/client-project.test.js tests/studio-automation.test.js
-STUDIO_AUDIT_MONGOD=<local-executable> node --test tests/clientWhatsAppAutomation.test.js tests/whatsappDocuments.integration.test.js tests/whatsapp-deliverables.test.js tests/studioWhatsAppWebhook.test.js tests/enquiry-assignment.test.js
+STUDIO_AUDIT_MONGOD=<local-executable> node --test tests/whatsapp-owner.test.js tests/whatsapp-assignments.test.js tests/whatsappBookings.test.js tests/clientWhatsAppAutomation.test.js tests/whatsappDocuments.integration.test.js tests/whatsapp-deliverables.test.js tests/studioWhatsAppWebhook.test.js tests/enquiry-assignment.test.js
 STUDIO_AUDIT_MONGO_PORT=<local-replica-port> node --test tests/enquiryForms.integration.test.js
 ```

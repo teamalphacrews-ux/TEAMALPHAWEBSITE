@@ -34,6 +34,9 @@ test('owner switches → original recipient → published quote → signed statu
     return result.json();
   }
   const origin = 'https://studio.example.test';
+  const portal = 'https://couples.example.test';
+  process.env.SAAS_ENABLED = 'true';
+  process.env.SAAS_VERIFIED_CLIENT_PORTALS = JSON.stringify([[studio.id, portal]]);
   Object.assign(process.env, { FRONTEND_URL: origin, SAAS_WHATSAPP_APP_SECRET: randomUUID(),
     SAAS_WHATSAPP_VERIFY_TOKEN: randomUUID(), SAAS_STUDIO_CHANNELS: JSON.stringify({ [studio.id]: { whatsapp: {
       phoneNumberId: '1234567', businessAccountId: '6543210', version: 'v22.0', language: 'en_US',
@@ -79,7 +82,7 @@ test('owner switches → original recipient → published quote → signed statu
   await Promise.all([tick(),tick()]);
   assert.equal(posts.length,1);
   assert.equal(posts[0].to,'12025550102');
-  assert.equal(posts[0].template.components[0].parameters[2].text,origin + '/quote/' + token);
+  assert.equal(posts[0].template.components[0].parameters[2].text,portal + '/quote/' + token);
   const later = new Date(Date.now() + 2 * day);
   await tick(later); await tick(later);
   assert.deepEqual(posts.map(p => p.template.name), ['quote','follow_up']);
@@ -91,9 +94,19 @@ test('owner switches → original recipient → published quote → signed statu
     const response = await fetch(server.base + hook, { method:'POST', headers:{'content-type':'application/json','x-hub-signature-256':'sha256=' + signature}, body });
     assert.equal(response.status,200);
   };
+  assert.deepEqual((await send(settings)).delivery, {}, 'provider submission alone is not a receipt');
   await callback({statuses:[{status:'delivered',recipient_id:'12025550102',id:'wamid.outgoing1', timestamp:String(Math.floor(Date.now()/1000))}]});
   const history = await send(settings);
   assert.equal(history.recent.find(v=>v.kind==='whatsappQuote').state,'delivered');
+  assert.deepEqual(Object.keys(history.delivery), ['whatsappQuote']);
+  assert.equal(history.delivery.whatsappQuote.state, 'delivered');
+  assert.ok(Date.parse(history.delivery.whatsappQuote.at));
+  const originalMapping = process.env.SAAS_STUDIO_CHANNELS;
+  const remapped = JSON.parse(originalMapping);
+  remapped[studio.id].whatsapp.quote = 'replacement';
+  process.env.SAAS_STUDIO_CHANNELS = JSON.stringify(remapped);
+  assert.deepEqual((await send(settings)).delivery, {}, 'a replacement template needs a fresh receipt');
+  process.env.SAAS_STUDIO_CHANNELS = originalMapping;
   for (const secret of [token,input.email,'12025550102','wamid.outgoing','fake-whatsapp']) assert.ok(!JSON.stringify(history).includes(secret));
   await callback({messages:[{from:'12025550102',id:'wamid.received',type:'text',text:{body:'STOP'}}]});
   assert.ok((await run(() => Lead.findById(lead.id))).whatsappRevokedAt);

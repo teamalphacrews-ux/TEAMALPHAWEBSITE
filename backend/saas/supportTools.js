@@ -178,7 +178,7 @@ async function permission({ ctx, module }) {
 async function seatSnapshot(workspaceId, now) {
   const [workspace, members, pending, accepting, stale] = await Promise.all([
     Workspace.findOne({ _id: workspaceId, state: 'active', resetCleanupPending: { $ne: true } })
-      .select('seatsReserved seatLimit planId state subscriptionStatus trialEndsAt bonusUntil setupStep').lean(),
+      .select('seatsReserved seatLimit planId planEdition state subscriptionStatus trialEndsAt bonusUntil setupStep').lean(),
     Membership.countDocuments({ workspaceId, state: 'active' }),
     Invitation.countDocuments({ workspaceId, state: 'pending' }),
     Invitation.exists({ workspaceId, state: 'accepting' }),

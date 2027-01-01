@@ -6,6 +6,8 @@ const gate = require('../services/studioArchiveGate');
 const { Workspace } = require('../saas/models');
 const Dispatch = require('../models/ClientDispatch');
 const Lead = require('../models/Lead');
+const Photographer = require('../models/Photographer');
+const Form = require('../models/EnquiryForm');
 const OptOut = require('../models/WhatsAppOptOut');
 
 const router = express.Router();
@@ -103,6 +105,16 @@ async function apply({ blocked, updates }) {
     } })), { ordered: false });
     await Lead.updateMany({ formPhoneKey: { $in: keys }, whatsappRevokedAt: null },
       { $set: { whatsappRevokedAt: revokedAt } }).maxTimeMS(3000);
+    // Retire the matching assignment permission and owner destination, too.
+    // Removing each binding makes repeated callbacks idempotent. Incrementing
+    // the revisions prevents an in-flight profile or settings edit undoing STOP.
+    await Photographer.updateMany({ 'whatsappAssignmentPermission.phoneKey': { $in: keys } },
+      { $set: { whatsappAssignmentPermission: { revokedAt } }, $inc: { __v: 1 } }).maxTimeMS(3000);
+    await Form.updateOne({ _id: 'studio', 'ownerWhatsApp.digits': { $in: [...blocked] } }, {
+      $set: { whatsappOwnerAlert: false },
+      $unset: { ownerWhatsApp: 1, 'whatsappSince.whatsappOwnerAlert': 1 },
+      $inc: { version: 1 },
+    }).maxTimeMS(3000);
   }
   if (updates.length) {
     // A status may beat the API response. If a matching submission is still

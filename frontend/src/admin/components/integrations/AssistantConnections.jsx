@@ -11,6 +11,9 @@ import { assertWorkspaceContext, captureWorkspaceContext } from '../../../native
 import StudioButton from '../common/StudioButton';
 import StudioSelect from '../common/StudioSelect';
 import { OperationsModal } from '../operations/OperationsUI';
+import { weeklyPlan, planSummary } from './weddingPlanner';
+import { hasModuleAccess } from '../../../utils/moduleAccess';
+import { useStudioIdentity } from '../../../utils/studioIdentity';
 import IntegrationLogo from './IntegrationLogo';
 import { driveConnectionHandoff } from './connectionHandoff';
 import './assistantConnections.css';
@@ -23,6 +26,9 @@ const providers = [
 const tasks = [
   { id: 'reply', title: 'Client reply', hint: 'Paste the client’s question and the facts you want included. Omit private details you do not need to share.', placeholder: 'The client asked about delivery. Photo selection is complete; editing is in progress. We will confirm the delivery date after review.' },
   { id: 'quotation', title: 'Quotation wording', hint: 'Include confirmed coverage, deliverables, prices and terms. The assistant writes wording; it does not create or change a quotation.', placeholder: 'Wedding coverage: photography and cinematography, 2 days. Include an album. Use only these agreed inclusions and leave unconfirmed prices blank.' },
+  { id: 'studio-week', title: 'Weekly studio plan', hint: 'Review workload and deadline clusters. Add your staffing constraints and priorities.', placeholder: 'Two crews are available on Saturday. Which tasks should we review first?' },
+  { id: 'shoot-brief', title: 'Wedding day briefing', hint: 'List event times, coverage, venue changes, roles and equipment. Use roles instead of names.', placeholder: 'Ceremony at 10 am. Second crew covers family portraits from 11 am. Allow time for the move to the reception.' },
+  { id: 'wedding-review', title: 'Wedding handover review', hint: 'Add confirmed deliverables, payment status and unresolved approvals. Omit private identifiers.', placeholder: 'Album layout sent. Awaiting selection. Advance requested but receipt unconfirmed.' },
   { id: 'project-update', title: 'Project update', hint: 'Describe the current stage, completed work and the next confirmed step.', placeholder: 'Photo editing is complete. Album design is in progress. Next step: share the first album layout for client review.' },
 ];
 const assistantModel = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$/;
@@ -98,12 +104,92 @@ export default function AssistantConnections() {
   const identity = [user?._id || user?.id, user?.workspace?._id || user?.workspace?.id || 'personal', user?.workspace?.planId, user?.workspaceRole, token, sessionVerified].join(':');
   return <AssistantWorkspace key={identity} user={user} token={token} sessionVerified={sessionVerified} />;
 }
+function WeeklyPlanPanel({ call, token, timezone, busy, onAdd, onReview }) {
+  const [plan, setPlan] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const current = useRef(null);
+  useEffect(() => () => { current.current = null; }, []);
+  const build = async () => {
+    if (busy || current.current) return;
+    const request = Symbol();
+    current.current = request;
+    setError('');
+    setPlan(null);
+    setLoading(true);
+    onReview();
+    try {
+      if (token !== localStorage.getItem('token')) throw new Error();
+      const [tasks, events] = await Promise.all([call('/api/tasks?view=overview'), call('/api/calendar?view=overview')]);
+      if (current.current !== request) return;
+      if (token !== localStorage.getItem('token')) throw new Error();
+      setPlan(weeklyPlan(tasks, events, timezone));
+    } catch {
+      if (current.current === request) setError('Could not load both Tasks and Calendar. Check your access and try again.');
+    } finally {
+      if (current.current === request) { current.current = null; setLoading(false); }
+    }
+  };
+  const stepItem = step => <li key={step.title}>
+    <div><strong>{step.title}</strong><p>{step.detail}</p></div>
+    <Link to={step.to}>{step.action}<ArrowUpRight aria-hidden="true" size={15} /></Link>
+  </li>;
+  return <section className="assistant-week" aria-label="Weekly studio plan">
+    <header>
+      <div><h3>Weekly studio plan</h3>
+        <p>Prioritise deadlines and shoots on this device. No assistant connection needed.</p></div>
+      <StudioButton type="button" size="sm" icon={RefreshCw} disabled={busy} loading={loading}
+        onClick={build}>{plan ? 'Refresh plan' : 'Build weekly plan'}</StudioButton>
+    </header>
+    {error && <p role="alert">{error}</p>}
+    {plan && <>
+      <p role="status">From {plan.today} · {plan.timezone} · {plan.total} open {plan.total === 1 ? 'task' : 'tasks'}</p>
+      <div className="assistant-week-columns">
+        <div>
+          <h4>What to do first</h4>
+          {plan.steps.length ? <>
+            <ol>{plan.steps.slice(0, 3).map(stepItem)}</ol>
+            {plan.steps.length > 3 && <details>
+              <summary>More actions ({plan.steps.length - 3})</summary>
+              <ol start={4}>{plan.steps.slice(3).map(stepItem)}</ol>
+            </details>}
+          </> : <p>No outstanding deadlines or upcoming events in these seven days.
+            {' '}<Link to="/admin/post-production?status=pending&view=list">Check open tasks</Link></p>}
+        </div>
+        <div>
+          <h4>Seven-day agenda</h4>
+          <p>Events spanning several days appear on each day.</p>
+          <ul>{plan.week.map(day => <li key={day.start}>
+            <Link to={day.to}>
+              <strong>{day.label}</strong>
+              <span>{day.tasks} {day.tasks === 1 ? 'deadline' : 'deadlines'} · {day.sessions} {day.sessions === 1 ? 'event' : 'events'}
+                {day.overlap && <small>Overlapping times</small>}</span>
+              <ArrowUpRight aria-hidden="true" size={15} />
+            </Link>
+          </li>)}</ul>
+        </div>
+      </div>
+      <footer>
+        <StudioButton type="button" size="sm" variant="ghost" disabled={busy}
+          onClick={() => { setPlan(null); setError(''); }}>Close plan</StudioButton>
+        {onAdd && <StudioButton type="button" size="sm" disabled={busy}
+          onClick={() => setError(onAdd(planSummary(plan)))}>Add counts to weekly draft</StudioButton>}
+      </footer>
+      {onAdd && <p>Only dates, time zone and counts go into the editable draft. Review it separately before sharing.</p>}
+    </>}
+  </section>;
+}
+
 function AssistantWorkspace({ user, token, sessionVerified }) {
   const preview = user?.isPreview === true;
   const commercial = IS_COMMERCIAL_DEPLOYMENT || Boolean(user?.workspace);
   const owner = commercial ? Boolean((user?.workspace?.id || user?.workspace?._id) && user.workspace.role === 'owner' && user.workspaceRole === 'owner') : user?.studioOwner === true || user?.owner === true;
   const enabled = owner && !preview && sessionVerified;
+  const { identity } = useStudioIdentity();
   const canDraft = hasFeature(user?.workspace, 'aiDrafting');
+  const canPlan = enabled && canDraft && !user.frozen && !user.workspace?.setupRequired &&
+    (user.studioOwner === true || (!commercial && user.owner === true)) &&
+    hasModuleAccess(user, 'production') && hasModuleAccess(user, 'calendar');
   const availableProviders = commercial ? providers.filter(item => item.id !== 'openclaw') : providers;
   const call = useConnectionRequest(token);
   const [status, setStatus] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(enabled);
@@ -159,6 +245,21 @@ function AssistantWorkspace({ user, token, sessionVerified }) {
     catch (failure) { if (mounted.current && !axios.isCancel(failure)) { setVerified(value => ({ ...value, [id]: '' })); setTestErrors(value => ({ ...value, [id]: messageFor(failure) })); } }
     finally { lock.current = false; if (mounted.current) setBusy(''); }
   };
+  const draftInput = useRef(null), previousSummary = useRef('');
+  const addWorkload = snapshot => {
+    if (!canPlan || !active || lock.current || token !== localStorage.getItem('token')) return 'Reopen your workspace and try again.';
+    if (context.trim() && task !== 'studio-week') return 'Choose Weekly studio plan under Draft type first, or clear your other draft.';
+    const previous = previousSummary.current;
+    const value = previous && context.includes(previous) ? context.replace(previous, snapshot)
+      : context.includes(snapshot) ? context : [context.trim(), snapshot].filter(Boolean).join('\n\n');
+    if (value.length > draftLimit) return 'Shorten your notes to make room for the seven-day summary.';
+    previousSummary.current = snapshot;
+    setTask('studio-week');
+    setConsent(false);
+    setContext(value);
+    requestAnimationFrame(() => draftInput.current?.focus());
+    return '';
+  };
   const generate = async event => {
     event.preventDefault(); if (lock.current || !ready || !consent || context.trim().length < 10) return;
     lock.current = true; setBusy('draft'); setError(''); setCopied(false);
@@ -172,6 +273,9 @@ function AssistantWorkspace({ user, token, sessionVerified }) {
   return <section className="assistant-connections" id="assistants" aria-labelledby="assistant-title" tabIndex={-1}>
     <header className="connections-section-heading"><div><span className="connections-eyebrow">Writing assistants</span><h2 id="assistant-title">A clearer message. A little less admin.</h2><p>Draft client replies, quotation wording and project updates, then review every word.</p></div>{enabled && <StudioButton type="button" icon={RefreshCw} size="sm" onClick={refresh} disabled={loading || Boolean(busy)} loading={loading}>Refresh status</StudioButton>}</header>
     {(preview || !owner || !sessionVerified || status?.preview || (enabled && commercial && status && !status.connectionStorageAvailable)) && <p className="connections-notice" role="note"><ShieldCheck size={18} aria-hidden="true" />{preview || status?.preview ? 'Preview only. Connections and AI requests are disabled for sample records.' : !owner ? 'The studio owner manages assistant connections and API usage.' : !sessionVerified ? 'Reconnect to your studio to manage assistant connections.' : 'Secure key storage is unavailable. Contact your Studio X OS administrator to enable assistant setup.'}</p>}
+    {canPlan && !status?.preview && <WeeklyPlanPanel key={identity?.timezone} call={call} token={token}
+      timezone={identity?.timezone} busy={loading || Boolean(busy)} onReview={() => setConsent(false)}
+      onAdd={active ? addWorkload : null} />}
     {canDraft && commercial && enabled && !status?.preview && <p className="assistant-connection-copy">Connect your own API account. Testing sends a sample prompt, and API usage may be billed by your provider.</p>}
     {!canDraft && <PlanLock feature="aiDrafting">Draft with ChatGPT or Claude</PlanLock>}
     {visibleProviders.length > 0 && <div className="assistant-provider-list">{visibleProviders.map(item => {
@@ -197,7 +301,7 @@ function AssistantWorkspace({ user, token, sessionVerified }) {
     {canDraft && <div className="assistant-draft-workspace"><div className="assistant-draft-intro"><FileText size={20} /><div><h3>Draft with your assistant</h3><p>Only the text you enter below is sent. Your studio records are not attached automatically.</p></div></div>
       <form onSubmit={generate} className="assistant-draft-form">
         <div className="assistant-draft-options"><label><span>Assistant</span><StudioSelect title="Assistant" className="studio-input" value={provider} disabled={!active || Boolean(busy)} onChange={event => { setProvider(event.target.value); setConsent(false); }}>{availableProviders.map(item => <option key={item.id} value={item.id} disabled={item.id === 'openclaw'}>{item.name}{item.id === 'openclaw' ? ' — connection only' : ''}</option>)}</StudioSelect></label><label><span>Write a</span><StudioSelect title="Draft type" className="studio-input" value={task} disabled={!active || Boolean(busy)} onChange={event => { setTask(event.target.value); setConsent(false); }}>{tasks.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</StudioSelect></label><label><span>Tone</span><StudioSelect title="Writing tone" className="studio-input" value={tone} disabled={!active || Boolean(busy)} onChange={event => { setTone(event.target.value); setConsent(false); }}><option value="professional">Professional</option><option value="warm">Warm</option><option value="concise">Concise</option></StudioSelect></label></div>
-        <label className="assistant-context"><span>What should it include?</span><textarea className="studio-input" value={context} disabled={!active || Boolean(busy)} minLength={10} maxLength={draftLimit} required rows={5} placeholder={purpose.placeholder} aria-describedby="assistant-context-help" onChange={event => { setContext(event.target.value); setConsent(false); }} /><small id="assistant-context-help">{purpose.hint} · {context.length.toLocaleString()} / {draftLimit.toLocaleString()}</small></label>
+        <label className="assistant-context"><span>What should it include?</span><textarea ref={draftInput} className="studio-input" value={context} disabled={!active || Boolean(busy)} minLength={10} maxLength={draftLimit} required rows={5} placeholder={purpose.placeholder} aria-describedby="assistant-context-help" onChange={event => { setContext(event.target.value); setConsent(false); }} /><small id="assistant-context-help">{purpose.hint} · {context.length.toLocaleString()} / {draftLimit.toLocaleString()}</small></label>
         <label className="assistant-consent"><input type="checkbox" checked={consent} disabled={!ready || Boolean(busy)} onChange={event => setConsent(event.target.checked)} /><span>Send this text to {selected.name} to generate a draft. I have reviewed the details I’m sharing.</span></label>
         <div className="assistant-draft-footer"><p>{preview ? 'This sample preview does not connect to providers or generate drafts.' : !ready ? 'Connect and configure an assistant above to enable drafting.' : 'Review the result before using it. No messages or documents are sent.'}</p><StudioButton type="submit" variant="primary" icon={Sparkles} loading={busy === 'draft'} disabled={!ready || !consent || context.trim().length < 10 || Boolean(busy)} loadingLabel="Generating your draft">Generate draft</StudioButton></div>
       </form>

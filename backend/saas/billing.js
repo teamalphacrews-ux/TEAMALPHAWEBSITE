@@ -10,8 +10,9 @@ async function razorpay(path, { method = 'GET', body, env = process.env, fetchIm
   if (!(method === 'GET' ? config.apiReady : config.checkoutReady)) throw failure(503, 'Razorpay subscriptions have not been configured.');
   return requestRazorpay(path, { method, body, fetchImpl, keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET });
 }
-async function approvedPlan(planId, env = process.env, recorded = {}, { reconciling = false } = {}) {
-  const plan = plans(env).find(item => item.id === planId);
+async function approvedPlan(planId, env = process.env, recorded = {}, { reconciling = false, workspace } = {}) {
+  if (planId === 'free') throw failure(400, 'Free access has no billing mandate.');
+  const plan = plans(env, workspace).find(item => item.id === planId);
   // Reconciliation can use a legacy deployment price. New checkouts must match the public catalog.
   const amountInr = plan && configuredAmount(plan.id, env);
   const priceApproved = amountInr && (reconciling || amountInr === plan.monthlyAmount);
@@ -58,7 +59,7 @@ async function reconcileSubscription(workspace, subscriptionId, { models, env, l
   const planId = isPending ? workspace.pendingPlanId : (workspace.billedPlanId ?? workspace.planId);
   const recorded = isPending ? pendingPlanApproval(workspace)
     : { providerId: workspace.razorpayPlanId, amountPaise: workspace.razorpayPlanAmountPaise };
-  const plan = await approvedPlan(planId, env, recorded, { reconciling: true });
+  const plan = await approvedPlan(planId, env, recorded, { reconciling: true, workspace });
   if (!matchesSubscription(subscription, subscriptionId, plan.providerId, workspace._id)) throw failure(403, 'The subscription could not be matched to this studio.');
   const active = subscription.status === 'active';
   if (isPending && active && !matchesCheckoutTerms(subscription)) {

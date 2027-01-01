@@ -1,3 +1,4 @@
+import FreePlanChoice from './FreePlanChoice';
 import { PlanName } from './PlanEmblem';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
@@ -18,21 +19,29 @@ export function SignupPage() {
   const { config, loading, slow, error: configError, retry } = usePublicConfig();
   const signupMode = loading || configError ? 'closed' : publicSignupMode(config);
   const plan = useSignupPlan();
+  const wantsFree = plan === 'free';
+  const [useFree, chooseFree] = useState(false);
+  const freePlan = config?.freePlanAvailable === true && useFree;
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [providerBusy, setProviderBusy] = useState(false);
   const submitting = useRef(false);
   const beginProvider = useCallback(() => { if (submitting.current) return false; submitting.current = true; setProviderBusy(true); return true; }, []);
   const finishProvider = useCallback(() => { submitting.current = false; setProviderBusy(false); }, []);
   const [form, setForm] = useState({ studioName: '', firstName: '', lastName: '', email: '', password: '' });
-  if (token && user?.workspace) return <Navigate to="/admin" replace />;
+  if (token && user?.workspace) return <Navigate to={wantsFree ? '/admin/subscription?start=free' : '/admin'} replace />;
+  if (wantsFree && !loading && !configError && (signupMode === 'closed' || config.freePlanAvailable !== true))
+    return <SignupFrame title="Free registration is unavailable.">
+      <p className="saas-info">No studio has been created. <a href="/studio-os#plans">Check current plans</a></p>
+    </SignupFrame>;
   const change = event => setForm(previous => ({ ...previous, [event.target.name]: event.target.value }));
   const submit = async event => {
     event.preventDefault(); if (submitting.current || signupMode !== 'all') return;
+    if (wantsFree && !freePlan) { setError('Confirm Studio X Free before creating your studio.'); return; }
     submitting.current = true; setBusy(true); setError('');
     try {
-      // The chosen plan is retained as an interest; the server provisions a Starter trial.
+      // A paid plan preference never activates billing at signup.
       const result = await saasRequest('/signup', { method: 'POST', publicRequest: true, body: {
-        ...form, studioName: form.studioName.trim(), firstName: form.firstName.trim(),
+        ...form, ...(freePlan && { freePlan }), studioName: form.studioName.trim(), firstName: form.firstName.trim(),
         lastName: form.lastName.trim(), email: form.email.trim().toLowerCase(),
       } });
       if (!isWorkspaceSession(result)) throw new Error('Your studio session could not be confirmed. Please sign in.');
@@ -44,28 +53,30 @@ export function SignupPage() {
   const approvalRequired = signupMode === 'google' && config.approvalRequired === true;
   return <SignupFrame plan={plan} showOverview={closed} title={closed ? 'Studio registration' : approvalRequired ? 'Request a studio.' : 'Create your studio.'}
     description={closed ? 'From the first enquiry to the final delivery.' : approvalRequired ? 'Verify your Google account, then send your studio details for review.' : 'Keep bookings, payments and delivery in one workspace.'}>
-    <div className="xh-choice" aria-label="Selected plan">
+    {!freePlan && (!wantsFree || config?.freePlanAvailable === true) && <div className="xh-choice" aria-label="Selected plan">
       <strong><PlanName planId={plan} /></strong>
       <a href="/studio-os#plans">Compare plans <ArrowRight size={15}/></a>
       <small>{signupPlanSummary(plan)}</small>
-    </div>
+    </div>}
     <PublicConfigStatus loading={loading} slow={slow} error={configError} retry={retry} />
     {closed ? <div className="saas-info">
       <h2>Registration is closed.</h2>
       <p>Existing members can sign in. If you’re new, you can explore the sample studio without an account.</p>
       <a className="xh-btn xh-big" href="/studio-os#product-demo">Explore the workspace <ArrowRight size={16} /></a>
     </div> : signupMode !== 'closed' && <>
-      <div className="saas-trial-note">
+      {!wantsFree && !freePlan && <div className="saas-trial-note">
         <span><ShieldCheck size={17}/>{Number(config.trialDays) || 14}-day Starter trial</span>
         <small>{approvalRequired && 'Your trial starts when you create your studio after approval. '}Try Starter with 1 user on 1 device. No payment details required.{plan !== 'starter' && ' Your plan choice is saved. No paid plan is activated.'}</small>
-      </div>
+      </div>}
+      {hasProvider && config.freePlanAvailable === true && <p className="saas-form-help">You can choose Studio X Free with no expiry after verification{approvalRequired && ' and approval'}.</p>}
       {hasProvider && <>
-        <SocialAuthButtons config={config} loading={loading} plan={plan} purpose="signup" disabled={busy || providerBusy} onStart={beginProvider} onFinish={finishProvider} />
+        <SocialAuthButtons config={config} loading={loading} plan={freePlan ? 'free' : plan} purpose="signup" disabled={busy || providerBusy} onStart={beginProvider} onFinish={finishProvider} />
         {signupMode === 'all' && <div className="saas-auth-divider"><span>or continue with email</span></div>}
       </>}
     </>}
     {signupMode === 'all' && <form onSubmit={submit} className="saas-auth-form">
       <fieldset disabled={busy || providerBusy}>
+        {config.freePlanAvailable === true && <FreePlanChoice checked={freePlan} onChange={chooseFree} required={wantsFree} />}
         <label className="saas-field"><span>Studio name</span><input name="studioName" value={form.studioName} onChange={change} required minLength={2} maxLength={120} autoComplete="organization" placeholder="Your creative studio" /></label>
         <div className="saas-form-grid">
           <label className="saas-field"><span>First name</span><input name="firstName" value={form.firstName} onChange={change} required maxLength={120} autoComplete="given-name" /></label>
@@ -74,7 +85,7 @@ export function SignupPage() {
         <label className="saas-field"><span>Work email</span><input name="email" type="email" value={form.email} onChange={change} required maxLength={254} autoComplete="email" placeholder="you@yourstudio.com" /></label>
         <PasswordField value={form.password} onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} description="Use at least 12 characters. You’ll be the studio owner." />
         {error && <p className="saas-error" role="alert">{error}</p>}
-        <button className="saas-primary" type="submit" disabled={busy || providerBusy} aria-busy={busy}>{busy ? 'Creating your studio…' : 'Create my studio'}<ArrowRight size={16} /></button>
+        <button className="saas-primary" type="submit" disabled={busy || providerBusy} aria-busy={busy}>{busy ? 'Creating your studio…' : wantsFree || freePlan ? 'Create my Free studio' : 'Create my studio'}<ArrowRight size={16} /></button>
       </fieldset>
     </form>}
   </SignupFrame>;

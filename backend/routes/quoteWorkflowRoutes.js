@@ -160,7 +160,7 @@ router.get(
       throw fail("The existing client link cannot be recovered. Regenerate it from Actions to create a new link.", 409);
     // Reading an accepted quote must reuse its capability without invoking Share,
     // rotating tokens, updating its timeline or marking support messages as read.
-    res.json({ url: `${require("../services/studioMailer").frontendOrigin()}/quote/${token}` });
+    res.json({ url: `${require("../services/studioMailer").portalOrigin(token)}/quote/${token}` });
   }),
 );
 router.get(
@@ -179,9 +179,10 @@ router.post(
   "/quotations/:id/share",
   studioAdmin,
   wrap(async (req, res) => {
-    const origin = require("../services/studioMailer").frontendOrigin();
+    const { portalOrigin } = require("../services/studioMailer");
+    portalOrigin();
     const result = await workflow.shareQuote(req.params.id);
-    res.json({ token: result.token, url: `${origin}/quote/${result.token}`, quote: workflow.safeQuote(result.quote) });
+    res.json({ token: result.token, url: `${portalOrigin(result.token)}/quote/${result.token}`, quote: workflow.safeQuote(result.quote) });
   }),
 );
 router.get(
@@ -203,7 +204,7 @@ router.delete('/quotations/:id/share', studioAdmin, wrap(async (req, res) => {
   res.json({ quote: workflow.safeQuote(quote), message: 'Client link revoked. Existing copies can no longer open this project.' });
 }));
 router.post('/quotations/:id/share/regenerate', studioAdmin, wrap(async (req, res) => {
-  const origin = require('../services/studioMailer').frontendOrigin();
+  const origin = require('../services/studioMailer').portalOrigin();
   const q = await getQuote(req.params.id);
   if (!['Sent', 'Accepted'].includes(q.status)) throw fail('Share an open quotation before regenerating its client link.', 409);
   const token = require('../saas/publicTokens').createShareToken();

@@ -1,5 +1,6 @@
 // Only the resolved workspace sets an entitlement. A null workspace denotes the
 // standalone deployment, which does not have a Studio X OS subscription.
+const { growthLimits } = require('./growthPlans');
 const requirements = Object.freeze({
   team: 'studio', crew: 'studio', shootDay: 'studio', googleCalendar: 'studio',
   quoteReminders: 'studio', paymentReminders: 'studio',
@@ -19,12 +20,18 @@ function assertFeature(workspace, feature) {
   });
 }
 
-const recordLimit = workspace => !workspace || workspace.planId === 'scale' ? Infinity : workspace.planId === 'studio' ? 60 : 20;
+function recordLimit(workspace, key = 'enquiries') {
+  const limits = growthLimits(workspace);
+  if (limits && Object.hasOwn(limits, key)) return limits[key] ?? Infinity;
+  return !workspace || workspace.planId === 'scale' ? Infinity : workspace.planId === 'studio' ? 60 : 20;
+}
 const templateLimit = workspace => !workspace || workspace.planId === 'scale' ? Infinity : workspace.planId === 'studio' ? 10 : 2;
 
-function entitlements(planId) {
-  const workspace = { planId };
+function entitlements(planId, planEdition) {
+  const workspace = { planId, planEdition };
+  const limits = growthLimits(workspace);
   return {
+    ...(limits && { recordLimits: limits }),
     recordLimit: Number.isFinite(recordLimit(workspace)) ? recordLimit(workspace) : null,
     templateLimit: Number.isFinite(templateLimit(workspace)) ? templateLimit(workspace) : null,
     enabledFeatures: Object.keys(requirements).filter(key => hasFeature(workspace, key)),

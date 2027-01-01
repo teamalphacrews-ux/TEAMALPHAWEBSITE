@@ -58,6 +58,7 @@ export function workspaceGuideTarget(pathname, search = '', commercial = false) 
   if (page === 'quotations' && params.has('quote')) return 'quotations#review-share';
   if (page === 'finance' && params.get('view') === 'ledger') return 'finance#transactions';
   if (page === 'chats' && params.has('quote')) return 'client-support#reply';
+  if (page === 'whatsapp' && commercial) return 'whatsapp#automatic-updates';
   if (page === 'whatsapp' && params.has('conversation')) return 'whatsapp#send-review';
   if (page === 'email' && params.get('gmail') === 'connected') return 'email#read';
   if (['workspace', 'subscription', 'users'].includes(page)) {

@@ -68,14 +68,14 @@ async function changeStatus(id, operator, input) {
 async function changePlan(id, operator, input) {
   const key = confirmation(id, operator, input);
   const { workspaceId, planId, revision } = input;
-  if (!validId(workspaceId) || !Workspace.schema.path('planId').enumValues.includes(planId))
+  if (!validId(workspaceId) || planId === 'free' || !Workspace.schema.path('planId').enumValues.includes(planId))
     throw failure(400, 'Choose a studio and a valid plan.');
-  const { seatLimit, deviceLimit } = planLimits({ planId });
   await mongoose.connection.transaction(async session => {
     const studio = await Workspace.findOne({ _id: workspaceId, ownerAccountId: id })
       .select('+bonusGrants +planChanges').session(session).lean();
     if (!studio || !await Membership.exists({ accountId: id, workspaceId, role: 'owner', state: 'active' }).session(session))
       throw failure(404, 'This account does not own the selected studio.');
+    const { seatLimit, deviceLimit } = planLimits({ planId, planEdition: studio.planEdition });
     const current = view(studio);
     const planChanges = transition(studio.planChanges, key, studio.planId, planId, current.planRevision, revision);
     if (!planChanges) return;

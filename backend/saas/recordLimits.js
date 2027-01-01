@@ -1,5 +1,6 @@
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { recordLimit } = require('./entitlements');
+const { growthLimits } = require('./growthPlans');
 const { currentWorkspace } = require('./tenantContext');
 const { DEFAULT_STUDIO_TIMEZONE } = require('../utils/studioDay');
 
@@ -65,7 +66,7 @@ async function usage(req) {
   const { hasModule } = require('../utils/moduleAccess');
   const workspace = await require('./models').Workspace.findOne({
     _id: req.saas.workspace._id, databaseName: currentWorkspace().databaseName, state: 'active',
-  }).select('planId +recordUsage +recordTimeZone').lean();
+  }).select('planId planEdition +recordUsage +recordTimeZone').lean();
   if (!workspace) throw new Error('Record workspace is unavailable.');
   const limit = recordLimit(workspace);
   const period = await currentPeriod(workspace);
@@ -74,7 +75,8 @@ async function usage(req) {
     if (!hasModule(req.user, key === 'clients' ? 'contacts' : key)) return;
     used[key] = workspace.recordUsage?.[period.key]?.[key] ?? await existing(require('../models/' + model), period);
   }));
-  return { limit: Number.isFinite(limit) ? limit : null, used, resetsAt: period.resetsAt, timeZone: period.timeZone };
+  const limits = growthLimits(workspace);
+  return { ...(limits && { limits }), limit: Number.isFinite(limit) ? limit : null, used, resetsAt: period.resetsAt, timeZone: period.timeZone };
 }
 
 // A studio reset clears raw tenant collections. Seed any missing usage before
@@ -110,7 +112,7 @@ async function lockWorkspace(Model, session) {
   const workspace = await Workspace.findOneAndUpdate(
     { _id: identity._id, databaseName: identity.databaseName, state: 'active' },
     { $inc: { recordRevision: 1 } }, { session, new: true, timestamps: false },
-  ).select('planId +recordUsage +recordTimeZone').lean();
+  ).select('planId planEdition +recordUsage +recordTimeZone').lean();
   if (!workspace) throw new Error('Record workspace is unavailable.');
   return workspace;
 }
@@ -122,7 +124,7 @@ async function meteredWrite(Model, method, args, options, write, session) {
   const key = modules[Model.modelName];
   const stored = workspace.recordUsage?.[period.key]?.[key];
   const used = stored ?? await existing(Model, period, session);
-  const limit = recordLimit(workspace);
+  const limit = recordLimit(workspace, key);
   const isFindUpsert = method === 'findOneAndUpdate' || method === 'findOneAndReplace';
   const restoring = method === 'insertMany' && recovery.getStore();
   const added = method === 'insertOne' ? 1 : method === 'insertMany' && !restoring ? args[0].length : 0;

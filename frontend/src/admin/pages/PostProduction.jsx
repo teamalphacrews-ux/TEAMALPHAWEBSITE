@@ -622,6 +622,7 @@ function TaskEditorHost({ ref, canWrite, canCrew, crewLocked, dueFor, projectFil
       productionStage: task?.productionStage || "Not started",
       clientUpdate: task?.clientUpdate || "",
       deliveryUrl: task?.deliveryUrl || "",
+      previewLinks: task?.photoProofs?.join('\n') || '',
       assignee: task?.assignee?._id || task?.assignee || "",
     });
     setFormError("");
@@ -652,6 +653,10 @@ function TaskEditorHost({ ref, canWrite, canCrew, crewLocked, dueFor, projectFil
         title: form.title.trim(),
         dueDate: form.dueDate || null,
       };
+      delete body.previewLinks;
+      if (form.deliveryType === 'Photos' && (form.previewLinks || editing?.photoProofs?.length)) {
+        body.photoProofs = form.previewLinks.split(/\r?\n/).map(url => url.trim()).filter(Boolean);
+      }
       if (editing && form.productionStage === (editing.productionStage || 'Not started')) delete body.productionStage;
       if (!canCrew || editing?.chatAssignment || (editing && (editing.assignee?._id || editing.assignee || '') === form.assignee)) delete body.assignee;
       if (!form.clientVisible && form.deliveryUrl && !deliveryHref(form.deliveryUrl)) delete body.deliveryUrl;

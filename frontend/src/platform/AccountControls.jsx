@@ -1,5 +1,5 @@
 import { Ban, Snowflake, UserCheck } from 'lucide-react';
-import { planAllowance, STUDIO_PLANS, SIGNUP_PLAN_NAMES } from '../saas/signupIntent';
+import { planAllowance, STUDIO_PLANS, EXPANDED_PLANS, SIGNUP_PLAN_NAMES } from '../saas/signupIntent';
 
 const accessLabels = {
   active: 'Active',
@@ -91,6 +91,9 @@ export function AccountAccess({ account, begin }) {
   );
 }
 
+const paidPlans = studio => studio?.planEdition === 'growth'
+  ? EXPANDED_PLANS.filter(plan => plan.id !== 'free') : STUDIO_PLANS;
+
 function PlanChoices({ studio, planId, select, busy }) {
   const { name, seatsReserved, planId: current } = studio;
   return (
@@ -101,7 +104,7 @@ function PlanChoices({ studio, planId, select, busy }) {
         {Number.isInteger(seatsReserved) && ` · ${seatsReserved} ${seatsReserved === 1 ? 'seat' : 'seats'} reserved`}
       </p>
       <fieldset className="radioGroup planChoices" aria-label="New plan" disabled={busy}>
-        {STUDIO_PLANS.filter((plan) => plan.id !== current).map((plan) => {
+        {paidPlans(studio).filter((plan) => plan.id !== current).map((plan) => {
           const overLimit = seatsReserved > plan.seatLimit;
           return (
             <label key={plan.id}>
@@ -143,8 +146,9 @@ function PlanChoices({ studio, planId, select, busy }) {
 
 export function ConfirmChange({ change, account, select, cancel, save, busy }) {
   const { state, studio, planId } = change;
-  const target = STUDIO_PLANS.find((plan) => plan.id === planId);
-  const current = STUDIO_PLANS.find((plan) => plan.id === studio?.planId);
+  const choices = paidPlans(studio);
+  const current = choices.find(plan => plan.id === studio?.planId);
+  const target = current && choices.find(plan => plan.id === planId && plan.id !== current.id && !(studio.seatsReserved > plan.seatLimit));
   const planAction = !target
     ? 'Confirm plan'
     : target.seatLimit > current.seatLimit

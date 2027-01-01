@@ -70,6 +70,8 @@ test('the first response includes the actual tour, prices, guides and policies',
   assert.match(home, /Provider setup is required and API usage may cost extra/);
   assert.match(home, /Each email request needs a configured studio mailbox and owner approval/);
   assert.match(home, /WhatsApp Business setup and client opt-in/);
+  assert.match(home, /14 WhatsApp automations/);
+  assert.match(home, /Team alerts require separate permission/);
   assert.match(home, /Start with your/);
   assert.match(home, /14 days free · No card needed/);
   assert.match(home, /href="\/signup" class="fx-cta"/);

@@ -1,8 +1,10 @@
 import { PlanName } from './PlanEmblem';
 import { PlanLock } from './PlanLock';
-import { hasFeature } from './planAccess';
+import { canInvite } from './planAccess';
 import { PlanHighlights } from './PlanHighlights';
 import { MonthlyUsage } from './MonthlyUsage';
+import OwnerFeedback from './OwnerFeedback';
+import ClientDomain from './ClientDomain';
 import { TeamDesk, TeamProfile } from './TeamDesk';
 import { signedInMember } from './teamDirectory';
 import { MemberPermissions } from './MemberPermissions';
@@ -52,7 +54,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
         setUnpaidUpgrade(null);
         if (result.workspace.planId && result.workspace.planId !== activeWorkspace.planId &&
             workspaceId(result.workspace) === workspaceId(activeWorkspace))
-          updateUser({ workspace: { ...activeWorkspace, planId: result.workspace.planId } }, token);
+          updateUser({ workspace: { ...activeWorkspace, ...result.workspace } }, token);
         if (result.billing?.upgrade || result.billing?.checkout?.status !== 'pending') setAwaitingActivation(false);
         setError('');
         return result;
@@ -221,7 +223,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
       if (mounted.current) setBusy('');
     }
   };
-  const requiresSupport = Boolean(upgrade) || awaitingActivation || !['trial', 'trialing', 'cancelled', 'expired'].includes(workspace?.subscriptionStatus) ||
+  const requiresSupport = Boolean(upgrade) || awaitingActivation || !['free', 'trial', 'trialing', 'cancelled', 'expired'].includes(workspace?.subscriptionStatus) ||
     Boolean(checkoutInfo && !pendingPlan);
   const canSubscribe = plan => billingOwner && !loading && !requiresSupport &&
     (!pendingPlan || pendingPlan.id === plan.id) && data.billing?.configured && (testBilling || billingMode === 'live') &&
@@ -370,7 +372,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
   const teamView = IS_COMMERCIAL_DEPLOYMENT && currentTab === 'team';
   const showProfile = teamView && workspace;
   const self = teamView ? signedInMember(members, user, data?.role) : null;
-  const inviteAction = owner && workspace && !hasFeature(workspace, 'team')
+  const inviteAction = owner && workspace && !canInvite(workspace)
     ? <PlanLock feature="team">Invite a member</PlanLock>
     : <button type="button" className="studio-button primary" onClick={openInvite} disabled={previewMode || !canManage || Boolean(busy) || seatsTaken >= seatLimit}><MailPlus size={16} />Invite a member</button>;
   return <div className={'saas-workspace-page' + (teamView ? ' sx-team-desk' : '')}>
@@ -378,6 +380,10 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
       {!canCheckStatus && !canCheckUpgrade && <button type="button" className="studio-button" onClick={refresh} disabled={previewMode || loading || Boolean(busy)}>Refresh<RefreshCw size={15} /></button>}
     </WorkspaceHeader>}
     {previewMode && <aside className="saas-preview-notice" role="note"><ShieldCheck size={20} aria-hidden="true" /><div><strong>SaaS design preview</strong><p>Sample studio, team and trial data. Explore the tabs below. Accounts, invitations and payments are disabled.</p></div><Link className="studio-button small" to="/admin">Back to overview<ArrowRight size={14} /></Link></aside>}
+    {params.get('start') === 'free' && !previewMode && <aside className="saas-preview-notice" role="note">
+      <Building2 size={20} aria-hidden="true" /><div><strong>{workspace?.planId === 'free' ? 'You’re on Studio X Free.' : 'Free is for new studios.'}</strong>
+        <p>To start a separate studio, open the studio picker and choose Create another studio. Select Free if offered. Your current plan stays the same.</p></div>
+    </aside>}
     <WorkspaceError error={error} retry={refresh} />
     {loading && !data ? <WorkspaceEmpty loading /> : !workspace ? <WorkspaceEmpty headingLevel={2} title="Studio details are unavailable" description="Reconnect to load your workspace and team." /> : <>
       <div className={showProfile ? 'team-panel team-heading' : undefined}>
@@ -404,6 +410,12 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
           </section>
           <div className="saas-summary-grid"><article className="studio-card saas-summary"><span>Your plan</span><strong><PlanName planId={workspace.planId} name={plan?.name || workspace.planId || 'Not selected'} /></strong><small>{subscriptionLabel}</small></article><article className="studio-card saas-summary"><span>Studio seats</span><strong>{seatsTaken}<em> / {seatLimit || '—'}</em></strong><small>{plan?.deviceLimit ? planAllowance(plan) : 'Seats in use'}</small></article><article className="studio-card saas-summary"><span>{hasBonus ? 'Access remaining' : isTrial ? 'Trial remaining' : 'Team members'}</span><strong>{remainingDays ?? members.length}<em>{remainingDays !== null ? ' days' : ''}</em></strong><small>{remainingDays !== null ? 'Until ' + safeDate(hasBonus ? workspace.bonusUntil : workspace.trialEndsAt) : 'Working together in this studio'}</small></article></div>
           <div className="saas-overview-grid"><section className="studio-card saas-content-card"><span className="saas-section-icon"><UsersRound size={21} /></span><h3>Bring your people together.</h3><p>Invite the people behind your projects and give each person their own sign-in.</p><div className="saas-avatar-stack" aria-label={members.length + ' studio members'}>{members.slice(0, 5).map(member => <span key={workspaceId(member)} title={memberName(member)}>{(member.firstName?.[0] || member.email?.[0] || '?').toUpperCase()}</span>)}</div><button type="button" className="studio-button" onClick={() => selectTab('team')}>Manage studio team<ArrowRight size={15} /></button></section><section className="studio-card saas-content-card"><span className="saas-section-icon"><ShieldCheck size={21} /></span><h3>A workspace of your own.</h3><p>Your branding, clients, documents and connected tools belong to this studio. Switch studios from the sidebar to open a different workspace.</p><Link className="studio-button" to="/admin/settings">Open studio settings<ArrowRight size={15} /></Link></section></div>
+          {IS_COMMERCIAL_DEPLOYMENT && owner && user?.studioOwner && !user.isPreview && token &&
+            workspaceId(workspace) === workspaceId(activeWorkspace) &&
+            <>
+              <ClientDomain key={'domain-' + workspaceId(workspace)} studioId={workspaceId(workspace)} token={token} frozen={!canManage} />
+              <OwnerFeedback key={workspaceId(workspace)} studioId={workspaceId(workspace)} token={token} frozen={!canManage} />
+            </>}
         </>}
         {currentTab === 'team' && <>
           {invitationLink && owner && <section className="studio-card saas-created-invite" role="status"><div><Check size={19} /><h2>Your invitation is ready.</h2></div>
@@ -496,7 +508,7 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
           <div className="saas-plan-grid">{plans.map(item => {
             const price = planPrice(item), current = item.id === workspace.planId;
             const extras = featuresOf(item).filter(feature => !included.includes(feature));
-            const showAction = data.billing?.configured && !requiresSupport && (!pendingPlan || pendingPlan.id === item.id);
+            const showAction = item.id !== 'free' && data.billing?.configured && !requiresSupport && (!pendingPlan || pendingPlan.id === item.id);
             return <article id={'compare-' + item.id} className={'studio-card saas-plan' + (current ? ' is-current' : '') + (item.id === selectedPlan ? ' is-suggested' : '')} key={item.id}>
               <header>
                 <h3><PlanName planId={item.id} name={item.name} /></h3>
@@ -504,9 +516,9 @@ export default function WorkspacePage({ initialTab = 'overview' }) {
                 {current && <span className="saas-plan-current">{billedPlan ? 'Access' : 'Current'}</span>}
                 {item === billedPlan && <span className="saas-plan-current">Billed</span>}
               </header>
-              <div className="saas-plan-price">{price ? <><strong>{price}</strong><span> / month</span></> : <strong className="saas-price-pending">Price unavailable</strong>}</div>
+              <div className="saas-plan-price">{item.id === 'free' ? <strong>₹0</strong> : price ? <><strong>{price}</strong><span> / month</span></> : <strong className="saas-price-pending">Price unavailable</strong>}</div>
               <p>{item.deviceLimit ? planAllowance(item) : item.seatLimit + ' studio seats'}</p>
-              <PlanHighlights planId={item.id} />
+              <PlanHighlights planId={item.id} limits={item.recordLimits} />
               {extras.length > 0 && <ul>{extras.map(feature => <li key={feature}><Check size={15} />{feature}</li>)}</ul>}
               {!upgrade && canUpgrade(item, 'now') && <button type="button" className="studio-button primary saas-upgrade-button"
                 aria-haspopup="dialog" disabled={Boolean(busy)} onClick={() => reviewUpgrade(item, 'now')}>

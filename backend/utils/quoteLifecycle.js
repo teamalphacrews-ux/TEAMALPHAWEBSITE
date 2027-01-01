@@ -117,6 +117,7 @@ function publicQuote(q, studio) {
     sharedAt: q.sharedAt,
     acceptedAt: q.acceptedAt,
     acceptedBy: q.acceptedBy,
+    ...(q.whatsappApproval && { whatsappVerification: true, verificationConsent: require('../services/whatsappApproval').quoteConsent }),
     validUntil: q.validUntil,
     expiresAt: q.expiryEnabled === false ? null : expiryAt(q.validUntil),
     status:

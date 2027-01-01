@@ -1,0 +1,10 @@
+.sxPlatform .sx-review-desk { padding: clamp(14px, 3vw, 28px); overflow-wrap: anywhere; }
+.sx-review-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.sxPlatform .sx-review-actions button { padding: 8px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 14px; }
+.sxPlatform .sx-review-actions button[aria-pressed="true"] { border-color: currentColor; color: var(--link); }
+.sxPlatform .sx-review-desk article { border-top: 1px solid var(--line); padding: 20px 0; }
+.sxPlatform .sx-review-desk :is(p,blockquote,dl) { max-width: 66ch; margin: 14px 0; }
+.sxPlatform .sx-review-desk blockquote { white-space: pre-wrap; }
+.sx-review-desk dt { font-weight: 650; text-transform: capitalize; }
+.sx-review-desk dd { margin: 4px 0 14px; }
+.sx-review-desk code { user-select: all; }
