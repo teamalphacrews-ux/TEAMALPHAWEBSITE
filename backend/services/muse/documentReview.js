@@ -110,7 +110,7 @@ function snapshot(kind, doc, studio) {
     ? defaults.message.trim() + '\n\n' + (studio.studioName || 'Team Alpha') + '\n' + (doc.documentNumber || 'Quotation')
     : defaults.message;
   const revision = createHash('sha256').update(stableJSON({
-    kind, document, number, sender, subject, message, origin: mailer.frontendOrigin(),
+    kind, document, number, sender, subject, message, origin: mailer.portalOrigin(),
     workspace: currentWorkspace()?._id, studioName: studio.studioName, communication: studio.communication,
     issuer: invoiceIssuer(studio, document.issuer || {}),
   })).digest('hex');
@@ -144,7 +144,7 @@ async function checkDelivery({ kind, id, revision, url }, studio, to, subject, t
   const quote = kind === 'quote';
   const token = url.split('/').at(-1);
   if (!doc || (quote ? doc.status !== 'Sent' : doc.documentStatus !== 'Draft') ||
-      parseShareWorkspaceId(token) !== currentWorkspace()?._id || url !== mailer.frontendOrigin() + '/' + kind + '/' + token ||
+      parseShareWorkspaceId(token) !== currentWorkspace()?._id || url !== mailer.portalOrigin() + '/' + kind + '/' + token ||
       !doc.shareTokenHash || tokenHash(token) !== doc.shareTokenHash) throw conflict();
   const current = snapshot(kind, doc, studio);
   const expectedText = current.message + (quote ? '\n' : '\n\nView invoice: ') + url;

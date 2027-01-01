@@ -5,7 +5,7 @@ const { deliveryUrl, deliveryTypes } = require('../utils/productionTask');
 
 const day = 86400000;
 const stages = ['Ready', 'Uploaded to Drive', 'Delivered', 'Awaiting your selection'];
-const visibleFields = ['lead','clientVisible','deliveryType','productionStage','deliveryUrl','clientTitle','clientUpdate'];
+const visibleFields = ['lead','clientVisible','deliveryType','productionStage','deliveryUrl','photoProofs','clientTitle','clientUpdate'];
 
 // A task's updatedAt also changes on internal edits. Record publication only
 // when the client-facing content changes, using a server-controlled timestamp.

@@ -17,11 +17,12 @@ function find(node, predicate) {
   if (predicate(node)) return node;
   for (const child of [node.props?.children].flat(Infinity)) { const found = find(child, predicate); if (found) return found; }
 }
-function harness({ config = ready, loading = false, error = '', hash = '', now = Date.now, request = async () => { throw new Error('unavailable'); } } = {}) {
+function harness({ plan = 'scale', config = ready, loading = false, error = '', hash = '', now = Date.now, request = async () => { throw new Error('unavailable'); } } = {}) {
   const requests = [], sessions = [], storage = new Map(), navigations = [], listeners = new Map(), cleanups = [];
   const hooks = { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}], useRef: initial => ({ current: initial }), useCallback: callback => callback, useId: () => 'test-id', useEffect: callback => { cleanups.push(callback()); } };
   const window = { history: { replaceState() { window.location.hash = ''; } }, setTimeout: () => 1, clearTimeout() {}, addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name), location: { hash, assign: value => navigations.push(value) } };
   const mocks = {
+    './FreePlanChoice': component('FreePlanChoice'),
     react: hooks, 'react/jsx-runtime': require('react/jsx-runtime'),
     'react-router-dom': { Link: component('Link'), Navigate: component('Navigate'), useParams: () => ({}), useNavigate: () => (path, options) => { navigations.push({ path, replace: options?.replace }); window.location.hash = ''; } },
     'lucide-react': Object.fromEntries(['ArrowRight', 'ArrowUpRight', 'LoaderCircle', 'LockKeyhole', 'ShieldCheck'].map(name => [name, component(name)])),
@@ -34,7 +35,7 @@ function harness({ config = ready, loading = false, error = '', hash = '', now =
     './usePublicConfig': { usePublicConfig: () => ({ config, loading, error, retry() {} }) },
     './publicConfigService': { getPublicConfig: ({ signal }) => mocks['./api'].saasRequest('/config', { signal, publicRequest: true }) },
     './productLinks': { PRODUCT_HELP_LINKS: { support: 'https://example.test/support' } },
-    './PublicConfigStatus': { default: component('PublicConfigStatus') }, './useSignupPlan': { useSignupPlan: () => 'scale' }, './release': { IS_COMMERCIAL_DEPLOYMENT: true }, './saas.css': {},
+    './PublicConfigStatus': { default: component('PublicConfigStatus') }, './useSignupPlan': { useSignupPlan: () => plan }, './release': { IS_COMMERCIAL_DEPLOYMENT: true }, './saas.css': {},
   };
   const load = name => {
     const module = { exports: {} };
@@ -59,7 +60,8 @@ function harness({ config = ready, loading = false, error = '', hash = '', now =
   const renderRecovery = (reset = false) => render(recovery, { reset });
   const renderLogin = props => render(social.ProductLoginPage, props);
   const renderCallback = () => render(social.SocialCallbackPage);
-  return { ...social, ...load('AuthPages'), renderCallback, renderLogin, renderRecovery, requests, sessions, storage, navigations, listeners, cleanup: () => cleanups.forEach(cleanup => cleanup?.()) };
+  const pagesAuth = load('AuthPages');
+  return { ...social, ...pagesAuth, renderSignup: () => render(pagesAuth.SignupPage), renderCallback, renderLogin, renderRecovery, requests, sessions, storage, navigations, listeners, cleanup: () => cleanups.forEach(cleanup => cleanup?.()) };
 }
 const submitEvent = () => ({ preventDefault() {} });
 const googleSignup = { ...ready, signupMode: 'google' };
@@ -96,10 +98,10 @@ test('Google registration offers only Google and the Starter trial even when App
   h.cleanup();
 });
 
-async function googleCallback(request, purpose = 'signup') {
+async function googleCallback(request, purpose = 'signup', plan = 'scale') {
   const h = harness({ request, config: { ...googleSignup, approvalRequired: true }, hash: '#ticket=' + 'a'.repeat(64) });
   h.storage.set(socialFlow.SOCIAL_FLOW_KEY, JSON.stringify({
-    browserProof: 'b'.repeat(64), purpose, provider: 'google', createdAt: Date.now(), plan: 'scale',
+    browserProof: 'b'.repeat(64), purpose, provider: 'google', createdAt: Date.now(), plan,
   }));
   h.renderCallback();
   await new Promise(resolve => setImmediate(resolve));
@@ -498,6 +500,90 @@ test('a reset link clears browser history, checks confirmation and submits only 
     assert.equal(find(result, node => node.type === 'form'), undefined);
     assert.equal(h.storage.size, 0);
     assert.equal(h.sessions.length, 0);
+    h.cleanup();
+  }
+});
+
+test('permanent Free requires a fresh affirmative choice on a signup that offers it', async () => {
+  const result = { token: 'test', user: { workspace: { id: 'sample' } } };
+  for (const [available, choose] of [[false, false], [true, false], [true, true]]) {
+    const h = harness({ config: { ...ready, freePlanAvailable: available }, request: async () => result });
+    const choice = () => find(h.renderSignup(), node => node.type?.name === 'FreePlanChoice');
+    assert.equal(Boolean(choice()), available);
+    if (available) assert.equal(choice().props.checked, false);
+    if (choose) choice().props.onChange(true);
+    await find(h.renderSignup(), node => node.type === 'form').props.onSubmit(submitEvent());
+    assert.equal(h.requests[0].body.freePlan, choose || undefined);
+    assert.equal(h.requests[0].body.planEdition, undefined);
+    h.cleanup();
+  }
+});
+
+test('verified social signup offers Free at workspace creation and never during approval', async () => {
+  for (const approvalRequired of [false, true]) {
+    const h = await googleCallback(async (_path, { body }) => body.studioName
+      ? { pendingApproval: true } : { ...details, approvalRequired, freePlanAvailable: true });
+    const form = () => find(h.renderCallback(), node => node.type === 'form');
+    const choice = find(form(), node => node.type?.name === 'FreePlanChoice');
+    assert.equal(Boolean(choice), !approvalRequired);
+    if (choice) choice.props.onChange(true);
+    find(form(), node => node.props?.name === 'studioName').props.onChange({ target: { name: 'studioName', value: 'Example' } });
+    await form().props.onSubmit(submitEvent());
+    assert.equal(h.requests[0].body.freePlan, undefined);
+    assert.equal(h.requests[1].body.freePlan, approvalRequired ? undefined : true);
+    h.cleanup();
+  }
+});
+
+test('a Free pricing link can never silently create a trial or confirm a signup', async () => {
+  for (const available of [true, false]) {
+    const h = harness({ plan: 'free', config: { ...ready, freePlanAvailable: available },
+      request: async () => ({ token: 'test', user: { workspace: { id: 'sample' } } }) });
+    const page = () => h.renderSignup();
+    const form = () => find(page(), node => node.type === 'form');
+    assert.doesNotMatch(textContent(page()), /Starter trial/);
+    if (available) {
+      const choice = find(form(), node => node.type?.name === 'FreePlanChoice');
+      assert.equal(choice.props.checked, false);
+      assert.equal(choice.props.required, true);
+      await form().props.onSubmit(submitEvent());
+      assert.equal(h.requests.length, 0);
+      choice.props.onChange(true);
+      await form().props.onSubmit(submitEvent());
+      assert.equal(h.requests[0].body.freePlan, true);
+      assert.equal(h.sessions.length, 1);
+    } else {
+      assert.equal(form(), undefined);
+      assert.match(page().props.title, /Free registration is unavailable/);
+    }
+    h.cleanup();
+  }
+});
+
+test('a verified Google account still confirms Free after a pricing link, and cannot enrol after rollback', async () => {
+  for (const available of [true, false]) {
+    const h = await googleCallback(async (_path, { body }) => body.studioName
+      ? { token: 'test', user: { workspace: { id: 'example' } } }
+      : { ...details, freePlanAvailable: available }, 'signup', 'free');
+    const form = () => find(h.renderCallback(), node => node.type === 'form');
+    assert.equal(h.requests.length, 1);
+    assert.equal(h.requests[0].body.freePlan, undefined);
+    if (!available) {
+      assert.equal(form(), undefined);
+      assert.match(h.renderCallback().props.title, /Free registration is unavailable/);
+    } else {
+      assert.doesNotMatch(textContent(h.renderCallback()), /Starter trial/);
+      const choice = find(form(), node => node.type?.name === 'FreePlanChoice');
+      assert.equal(choice.props.checked, false);
+      assert.equal(choice.props.required, true);
+      find(form(), node => node.props?.name === 'studioName').props.onChange({ target: { name: 'studioName', value: 'Demo' } });
+      await form().props.onSubmit(submitEvent());
+      assert.equal(h.requests.length, 1);
+      choice.props.onChange(true);
+      await form().props.onSubmit(submitEvent());
+      assert.equal(h.requests[1].body.freePlan, true);
+      assert.equal(h.sessions.length, 1);
+    }
     h.cleanup();
   }
 });

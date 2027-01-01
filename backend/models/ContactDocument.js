@@ -24,6 +24,7 @@ const schema = new mongoose.Schema(
         quoteNumber: String, quoteRevision: Number, version: Number, digest: String,
         publishedAt: Date, publishedBy: mongoose.Schema.Types.ObjectId, withdrawnAt: Date,
         signedAt: Date, signedBy: String, consent: String, verification: String, verifiedEmail: String,
+        whatsappApproval: String,
       }, { _id: false }),
       default: undefined,
     },

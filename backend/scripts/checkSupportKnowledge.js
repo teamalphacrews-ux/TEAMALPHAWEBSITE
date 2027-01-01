@@ -7,6 +7,8 @@ const nonErrors = new Set('ANTHROPIC_API_KEY ANTHROPIC_MODEL CLIENT_ID INSERT_RO
 // Known events, payload fields, successful states and provider settings. Keep
 // this list case sensitive. A new spelling must be reviewed on release.
 const ordinaryValues = new Set([
+  // Fields from the Meta authentication template button.
+  'otp_type', 'COPY_CODE',
   // Reviewed private connector action names, not error codes.
   'check_connection','get_request_status','list_leads','get_lead','create_lead','update_lead',
   'convert_lead_to_project','list_contacts','get_contact','create_contact','update_contact',

@@ -9,8 +9,8 @@ const { createShareToken } = require('../saas/publicTokens');
 const { accessFilter } = require('../saas/plans');
 const { normalizePhone } = require('../services/whatsappService');
 const { singleAddress } = require('../services/studioMailer');
-const { rules, eventRules } = require('../utils/whatsappRules');
-const { keyFor, blocked, capabilities, activeOwner, queueReplies, studioName } = require('../services/clientDispatch');
+const { rules } = require('../utils/whatsappRules');
+const { keyFor, blocked, capabilities, deliveryReceipts, activeOwner, queueReplies, studioName } = require('../services/clientDispatch');
 // Form dates are calendar values. Add days to the studio's local YYYY-MM-DD,
 // then store UTC midnight like the existing enquiry editor.
 function followUpDate(now, timezone, days) {
@@ -24,9 +24,16 @@ const unavailable = 'This enquiry form is closed. Please contact the studio dire
 const unavailableService = 'We could not confirm your enquiry. Please retry with the same details.';
 const fail = (status, message) => { throw Object.assign(new Error(message), { intakeStatus: status }); };
 const fields = ['enabled', 'emailReply', 'ownerAlert', 'autoAssign', ...Object.keys(rules)];
-const offersWhatsApp = (form, ready) => Object.keys(rules).some(key => form[key] && ready[key]);
+const offersWhatsApp = (form, ready) => Object.entries(rules).some(([key, rule]) =>
+  !rule.audience && form[key] && ready[key]);
+function ownerPhone(form) {
+  const target = form?.ownerWhatsApp;
+  return target?.consentAt && String(target.owner) === String(currentWorkspace().ownerAccountId)
+    ? '+' + target.digits : '';
+}
 const safeForm = form => ({ version: form?.version ?? 0, followUpDays: form?.followUpDays ?? 1,
   ...Object.fromEntries(fields.map(key => [key, !!form?.[key]])),
+  whatsappOwnerPhone: ownerPhone(form), whatsappOwnerConsent: !!ownerPhone(form),
   path: form?.enabled ? '/enquiry/' + form.token : '' });
 
 function handle(action, fallback) {
@@ -47,14 +54,15 @@ manage.use(require('../middleware/auth'), require('../middleware/requireAdmin'),
 });
 
 async function ownerView(form) {
-  const recent = await Dispatch.find().sort({ createdAt: -1 }).limit(40).select('kind state createdAt updatedAt lead invoice quotation task').lean();
+  const recent = await Dispatch.find().sort({ createdAt: -1 }).limit(40).select('kind state createdAt updatedAt lead invoice quotation task event project photographer').lean();
   for (const row of recent) {
     if (row.state === 'sending' && Date.now() - row.updatedAt > 180000) row.state = 'unknown';
   }
-  return { form: safeForm(form), channels: capabilities(), recent };
+  return { form: safeForm(form), channels: capabilities(), delivery: await deliveryReceipts(), recent,
+    approval: require('../services/whatsappApproval').ownerStatus() };
 }
 manage.get('/', handle(async (_req, res) => {
-  res.json(await ownerView(await Form.findById('studio').select('+token').lean()));
+  res.json(await ownerView(await Form.findById('studio').select('+token +ownerWhatsApp').lean()));
 }));
 
 manage.post('/verify-whatsapp', handle(async (_req, res) => {
@@ -66,16 +74,23 @@ manage.post('/verify-whatsapp', handle(async (_req, res) => {
   res.json({ templates });
 }, 'Could not verify the sender. Check the number, business account and Meta permissions.'));
 
+manage.post('/verify-approval', handle(async (_req, res) => {
+  if (!await activeOwner()) fail(409, 'An active studio owner is required.');
+  const approval = await require('../services/studioArchiveGate').withShared(
+    () => require('../services/whatsappApproval').inspectForOwner(), { integrations: true, rejectPaused: true });
+  res.json({ approval });
+}, 'Could not check WhatsApp verification. Try again later.'));
+
 manage.put('/', handle(async (req, res) => {
   const input = req.body;
   // Older clients can change form preferences without resetting the new schedules.
-  if (!input || fields.some(key => !((key === 'autoAssign' || eventRules.some(([name]) => name === key)) && input[key] === undefined) &&
+  if (!input || fields.some(key => !((key === 'autoAssign' || (rules[key] && !['whatsappReply', 'whatsappPayment'].includes(key))) && input[key] === undefined) &&
       typeof input[key] !== 'boolean') ||
       !Number.isSafeInteger(input.version) || input.version < 0 ||
       !Number.isInteger(input.followUpDays) || input.followUpDays < 0 || input.followUpDays > 14 ||
       (input.rotate !== undefined && typeof input.rotate !== 'boolean')) fail(400, 'Check your enquiry form preferences.');
   const support = capabilities();
-  const previous = await Form.findById('studio').select('+token').lean();
+  const previous = await Form.findById('studio').select('+token +ownerWhatsApp').lean();
   const conflict = () => fail(409, 'Another session changed these preferences. Reopen the form settings.');
   if ((previous?.version || 0) !== input.version) conflict();
   for (const key of fields.slice(1)) {
@@ -87,9 +102,31 @@ manage.put('/', handle(async (req, res) => {
     values[key] = input[key];
     if (rules[key] && input[key] && !previous?.[key]) values['whatsappSince.' + key] = new Date();
   }
+  const ownerFields = input.whatsappOwnerConsent !== undefined || input.whatsappOwnerPhone !== undefined;
+  const alertEnabled = input.whatsappOwnerAlert ?? previous?.whatsappOwnerAlert;
+  let number = ownerPhone(previous);
+  if (ownerFields) {
+    if (typeof input.whatsappOwnerConsent !== 'boolean' || typeof input.whatsappOwnerPhone !== 'string')
+      fail(400, 'Confirm your own WhatsApp number for studio alerts.');
+    if (!input.whatsappOwnerConsent) {
+      number = '';
+      values.ownerWhatsApp = null;
+    } else {
+      try { number = '+' + normalizePhone(input.whatsappOwnerPhone, true); }
+      catch { fail(400, 'Include your country code in the studio alert number.'); }
+      if (number !== ownerPhone(previous)) {
+        if (await blocked(number.slice(1))) fail(409, 'This number has opted out of studio messages.');
+        values.ownerWhatsApp = { owner: currentWorkspace().ownerAccountId, digits: number.slice(1), consentAt: new Date() };
+        if (alertEnabled) values['whatsappSince.whatsappOwnerAlert'] = new Date();
+      }
+    }
+  }
+  if (alertEnabled && !number) fail(400, 'Opt in with your own WhatsApp number before enabling enquiry alerts.');
+  if (alertEnabled && !previous?.whatsappOwnerAlert && await blocked(number.slice(1)))
+    fail(409, 'This number has opted out of studio messages.');
   const saved = await Form.findOneAndUpdate({ _id: 'studio', version: input.version },
     { $set: values, $inc: { version: 1 } }, { upsert: !previous, new: true, runValidators: true })
-    .select('+token').lean().catch(error => { if (error.code === 11000) conflict(); throw error; });
+    .select('+token +ownerWhatsApp').lean().catch(error => { if (error.code === 11000) conflict(); throw error; });
   if (!saved) conflict();
   res.json(await ownerView(saved));
 }));
@@ -99,6 +136,7 @@ manage.put('/', handle(async (req, res) => {
 const recordPermission = handle(async (req, res) => {
   if (!currentWorkspace() || req.saas?.membership.role !== 'owner' || req.museOperation ||
       !/^[a-f0-9]{24}$/.test(req.params.id)) fail(403, 'Only the studio owner can record permission.');
+  const expanded = req.body?.whatsappScope === 'booking-v3';
   const { source, confirmed, phone, email } = req.body || {};
   if (!['written','inPerson'].includes(source) || confirmed !== true || !singleAddress(email))
     fail(400, 'Confirm the client has requested booking messages at this number.');
@@ -108,12 +146,12 @@ const recordPermission = handle(async (req, res) => {
   if (await blocked(digits)) fail(409, 'This number has opted out of studio messages.');
   const now = new Date();
   const lead = await Lead.findOneAndUpdate({ _id: req.params.id, phone, email,
-    whatsappRevokedAt: null, whatsappUpdatesAt: null, status: { $ne: 'Archived' } },
-    { $set: { whatsappConsentAt: now, whatsappUpdatesAt: now, whatsappRecordedBy: currentWorkspace().ownerAccountId,
+    whatsappRevokedAt: null, [expanded ? 'whatsappBookingAt' : 'whatsappUpdatesAt']: null, status: { $ne: 'Archived' } },
+    { $set: { whatsappConsentAt: now, whatsappUpdatesAt: now, ...(expanded && { whatsappBookingAt: now }), whatsappRecordedBy: currentWorkspace().ownerAccountId,
       whatsappConsentSource: source, formPhoneKey: keyFor(digits), formEmailKey: keyFor(email.toLowerCase()) } },
-    { new: true }).select('whatsappConsentAt whatsappUpdatesAt whatsappConsentSource');
+    { new: true }).select('whatsappConsentAt whatsappUpdatesAt whatsappBookingAt whatsappConsentSource');
   if (!lead) fail(409, 'Permission or contact details changed. Reopen this enquiry.');
-  res.json({ whatsappConsentAt: now, whatsappUpdatesAt: now, whatsappConsentSource: source });
+  res.json({ whatsappConsentAt: now, whatsappUpdatesAt: now, ...(expanded && { whatsappBookingAt: now }), whatsappConsentSource: source });
 });
 
 const stopWhatsApp = handle(async (req, res) => {
@@ -159,7 +197,7 @@ function parseEnquiry(input, now = new Date(), timezone) {
 async function publicContext(req) {
   const workspace = currentWorkspace();
   if (!workspace || !req.workspace || String(req.workspace._id) !== workspace._id) fail(404, unavailable);
-  const form = await Form.findOne({ _id: 'studio', enabled: true, token: req.params.token }).lean();
+  const form = await Form.findOne({ _id: 'studio', enabled: true, token: req.params.token }).select('+ownerWhatsApp').lean();
   if (!form) fail(404, unavailable);
   const owner = await activeOwner();
   if (!owner) fail(404, unavailable);
@@ -190,9 +228,10 @@ publicForm.post('/:token', handle(async (req, res) => {
   const ready = capabilities();
   const optIn = req.body.whatsapp && offersWhatsApp(form, ready);
   // Cached form clients only asked for confirmation and payment reminders.
-  const fullScope = req.body.whatsappScope === 'booking-v2';
+  const expanded = req.body.whatsappScope === 'booking-v3';
+  const fullScope = expanded || req.body.whatsappScope === 'booking-v2';
   const receipt = 'form:' + keyFor(req.params.token + ':' + req.body.requestId);
-  const formSubmissionKey = keyFor(JSON.stringify([fields, req.body.whatsapp, ...(fullScope && req.body.whatsapp ? ['booking-v2'] : [])]));
+  const formSubmissionKey = keyFor(JSON.stringify([fields, req.body.whatsapp, ...(fullScope && req.body.whatsapp ? [req.body.whatsappScope] : [])]));
   const emailKey = keyFor(fields.email), phoneKey = fields.phone && keyFor(fields.phone.slice(1));
   const accepted = () => res.status(202).json({ received: true });
   // The shared form row serializes retries, rotations and duplicate submissions
@@ -213,7 +252,7 @@ publicForm.post('/:token', handle(async (req, res) => {
     if (phoneKey) await takeSlot('phone:' + phoneKey, 3, 86400000, session, now);
     const lead = new Lead({ ...fields, webhookEventId: receipt, formSubmissionKey, formEmailKey: emailKey, formPhoneKey: phoneKey || undefined,
       ...(optIn && !await blocked(fields.phone.slice(1), session) && { whatsappConsentAt: now,
-        whatsappConsentSource: 'form', ...(fullScope && { whatsappUpdatesAt: now }) }), followUpDate: followUpDate(now, timezone, form.followUpDays) });
+        whatsappConsentSource: 'form', ...(fullScope && { whatsappUpdatesAt: now }), ...(expanded && { whatsappBookingAt: now }) }), followUpDate: followUpDate(now, timezone, form.followUpDays) });
     if (form.autoAssign) lead.salesOwner = await require('../services/enquiryAssignment').nextOwner(session);
     await lead.save({ session });
     await Notification.insertMany([{ title: 'New enquiry', type: 'Lead', eventKey: 'intake:' + lead._id,

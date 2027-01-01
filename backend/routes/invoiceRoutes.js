@@ -15,7 +15,7 @@ const {
   shareInvoice,
   sendInvoiceEmail,
 } = require("../services/invoiceDelivery");
-const { mailerReady } = require("../services/studioMailer");
+const { mailerReady, portalOrigin } = require("../services/studioMailer");
 const router = express.Router();
 router.use(auth, requireAdmin);
 const wrap = (fn) => async (req, res) => {
@@ -268,11 +268,12 @@ router.post('/:id/share/regenerate', require('../services/studioSecurity').requi
   const invoice = await load(req.params.id);
   if (invoice.status === 'Cancelled' || invoice.documentStatus !== 'Sent') return res.status(409).json({ error: 'Issue this invoice before regenerating its link.' });
   const token = require('../saas/publicTokens').createShareToken();
+  const origin = portalOrigin(token);
   const options = require('../utils/documentDefaults').clientLinkOptions(await StudioConfig.findOne({ key: 'studio' }) || {});
   if (!options.showPayments) return res.status(409).json({ error: 'Enable client payment visibility in studio settings before regenerating this invoice link.' });
   const result = await Invoice.updateOne({ _id: invoice._id, documentStatus: 'Sent', status: { $ne: 'Cancelled' } }, { $set: { shareToken: token, shareTokenHash: require('../utils/quoteLifecycle').tokenHash(token), clientLinkOptions: options, sharedAt: new Date(), ...(options.linkExpiryDays ? { linkExpiresAt: new Date(Date.now() + options.linkExpiryDays * 86400000) } : {}) }, $unset: { linkRevokedAt: 1, ...(options.linkExpiryDays ? {} : { linkExpiresAt: 1 }) } });
   if (!result.matchedCount) return res.status(409).json({ error: 'Invoice changed. Reload before regenerating its link.' });
-  res.json({ url: `${require('../services/studioMailer').frontendOrigin()}/invoice/${token}`, message: 'New invoice link created. The previous link is no longer valid.' });
+  res.json({ url: `${origin}/invoice/${token}`, message: 'New invoice link created. The previous link is no longer valid.' });
 }));
 router.post(
   "/:id/send",

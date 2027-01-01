@@ -57,8 +57,11 @@ const readiness = createRuntimeReadiness({
 });
 app.use(compression()); // Compress all responses
 const server = require('http').createServer(app);
+const portals = require('./saas/portalHosts').createPortalPolicy();
+app.use(portals.guard);
 const io = require('socket.io')(server, {
-    cors: { origin: "*", methods: ["GET", "POST", "PATCH"] }
+    allowRequest: (req, done) => done(null, !portals.matches(req.headers.origin)),
+    cors: { origin: (origin, done) => done(null, portals.matches(origin) ? false : "*"), methods: ["GET", "POST", "PATCH"] }
 });
 const workspaceRealtime = require('./saas/realtime').createWorkspaceRealtime(io);
 const scopedIO = workspaceRealtime.scoped;
@@ -115,6 +118,8 @@ app.use((req, res, next) => {
     // Only this exact callback bypasses CORS; the one-use state and verified token
     // are still mandatory, and browser proof is required before issuing a session.
     if (req.method === 'POST' && req.path === '/api/saas/oauth/apple/callback') return next();
+    // Client portals already passed the narrower, credential-free guard.
+    if (portals.matches(req.headers.origin)) return next();
     return studioCors(req, res, next);
 });
 

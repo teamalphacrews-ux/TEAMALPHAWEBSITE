@@ -52,7 +52,7 @@ function Enquiry({ token }) {
     try {
       const result = await formRequest(token, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({ ...data, contactConsent: data.contactConsent === 'on', whatsapp, whatsappScope: 'booking-v2', requestId }) });
+        body: JSON.stringify({ ...data, contactConsent: data.contactConsent === 'on', whatsapp, whatsappScope: 'booking-v3', requestId }) });
       if (result.received !== true) throw new Error();
       setStep(3);
     } catch (e) {
@@ -103,7 +103,7 @@ function Enquiry({ token }) {
               </label>
               <input type="hidden" name="website" value="" />
               <label className="wide sx-permit"><input type="checkbox" name="contactConsent" required={step === 2} />I agree to the studio storing my details and contacting me about this enquiry.</label>
-              {info.whatsapp && <label className="wide sx-permit"><input type="checkbox" checked={whatsapp} onChange={e => setWhatsapp(e.target.checked)} />Send me WhatsApp updates and reminders from {info.studio} about this enquiry, quotes, invoices, payments and deliveries. I can reply STOP at any time.</label>}
+              {info.whatsapp && <label className="wide sx-permit"><input type="checkbox" checked={whatsapp} onChange={e => setWhatsapp(e.target.checked)} />Send me WhatsApp updates and reminders from {info.studio} about my enquiry, quotes, booking and project link, upcoming events, invoices, payments and deliveries. I can reply STOP at any time.</label>}
             </fieldset>
             {alert}
             <div className="sx-intake-actions">

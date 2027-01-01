@@ -1,3 +1,4 @@
+import { moduleLimit } from '../src/saas/planAccess.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -27,7 +28,7 @@ function fixture() {
       if (data.unavailable) throw new Error('Unavailable');
       return structuredClone(data);
     } },
-    './planAccess': { requestUpgrade: (key, detail) => upgrades.push({ key, ...detail }) },
+    './planAccess': { moduleLimit, requestUpgrade: (key, detail) => upgrades.push({ key, ...detail }) },
   };
   const module = { exports: {} };
   runInNewContext(code, { module, require: name => mocks[name] || {}, AbortController });
@@ -74,4 +75,20 @@ test('creation at the cap rechecks current usage before showing the upgrade dial
   assert.equal(opens, 2);
   assert.equal(read().usage, null);
   assert.ok(read().error);
+});
+
+test('monthly project caps use the module allowance even when enquiries still have room', async () => {
+  const { data, upgrades, read, creation } = fixture();
+  data.limits = { enquiries: 60, projects: 20 };
+  data.used.projects = 20;
+  await read().refresh();
+  assert.equal(creation('enquiries').atLimit, false);
+  assert.equal(creation('projects').atLimit, true);
+  let opened = 0;
+  await creation('projects').guard(() => { opened++; })();
+  assert.equal(opened, 0);
+  assert.equal(upgrades[0].module, 'projects');
+  data.limits.projects = null;
+  await read().refresh();
+  assert.equal(creation('projects').atLimit, false);
 });

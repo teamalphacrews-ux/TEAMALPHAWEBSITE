@@ -102,3 +102,21 @@ test('provider errors preserve restart intent without disclosing provider proof 
   assert.equal(result.plan, 'scale');
   assert.match(result.error, /cancelled/);
 });
+
+test('Free pricing links preserve intent across identity checks without opting in another signup', async () => {
+  const { EXPANDED_PLANS } = await import('../src/saas/signupIntent.js');
+  const { plans } = await import('../../backend/saas/plans.js');
+  const server = plans({}, { planId: 'free', planEdition: 'growth' });
+  const summary = ({ id, monthlyAmount, seatLimit, deviceLimit, name, currency }) => ({ id, monthlyAmount, seatLimit, deviceLimit, name, currency });
+  assert.deepEqual(EXPANDED_PLANS.map(summary), server.map(summary));
+  assert.equal(signupHref('free'), '/signup?plan=free');
+  assert.equal(readSignupPlan('?plan=free'), 'free');
+  assert.equal(signupPlanSummary('free'), '₹0 · No expiry · 1 user · 1 device');
+  const flow = { purpose: 'signup', plan: 'free', browserProof: 'a'.repeat(64), createdAt: 1000 };
+  assert.equal(readSocialFlow(JSON.stringify(flow), 1500).plan, 'free');
+  assert.equal(readSignupPlan('', JSON.stringify(flow), 1500), 'starter');
+  const storage = new Map();
+  retainSignupPlan({ setItem: (key, value) => storage.set(key, value) }, 'free', 1000);
+  assert.equal(storage.size, 0);
+  assert.equal(STUDIO_PLANS.some(plan => plan.id === 'free'), false);
+});

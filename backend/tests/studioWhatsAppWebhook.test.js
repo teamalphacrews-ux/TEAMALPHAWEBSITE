@@ -101,6 +101,7 @@ test('signed callbacks restrict STOP and status updates to each workspace, numbe
   const { runInWorkspace, workspaceDatabase } = require('../saas/tenantContext');
   const Lead = require('../models/Lead'), Dispatch = require('../models/ClientDispatch');
   const OptOut = require('../models/WhatsAppOptOut');
+  const Photographer = require('../models/Photographer'), Form = require('../models/EnquiryForm');
   const { keyFor, blocked } = require('../services/clientDispatch');
   const kinds = Object.keys(require('../utils/whatsappRules').rules);
   const first = new mongoose.Types.ObjectId(), other = new mongoose.Types.ObjectId();
@@ -112,8 +113,16 @@ test('signed callbacks restrict STOP and status updates to each workspace, numbe
     [first]: settings('1234567', '998877'), [other]: settings('6543210', '112233'),
   });
   for (const ws of [a, b]) await scope(ws, async () => {
-    await Promise.all([Lead.init(), Dispatch.init(), OptOut.init()]);
+    await Promise.all([Lead.init(), Dispatch.init(), OptOut.init(), Photographer.init(), Form.init()]);
     const recipientKey = keyFor(number);
+    const consentAt = new Date();
+    await Form.create({ _id: 'studio', whatsappOwnerAlert: true, whatsappCrewAssignment: true,
+      whatsappSince: { whatsappOwnerAlert: consentAt, whatsappCrewAssignment: consentAt },
+      ownerWhatsApp: { owner: ws.ownerAccountId, digits: number, consentAt } });
+    await Photographer.insertMany([number, '12025550109'].map((digits, i) => ({
+      name: 'Fictional crew ' + i, email: 'crew' + i + '@example.test', phone: '+' + digits,
+      whatsappAssignmentPermission: { grantedAt: consentAt, phoneKey: keyFor(digits) },
+    })));
     await Lead.insertMany(['a', 'b'].map(name => ({ name, email: name + '@example.test', formPhoneKey: recipientKey,
       whatsappConsentAt: new Date() })));
     await Lead.create({ name: 'Other', email: 'another@example.test', formPhoneKey: keyFor('12025550109') });
@@ -128,6 +137,8 @@ test('signed callbacks restrict STOP and status updates to each workspace, numbe
     assert.equal(await OptOut.countDocuments(), 0);
     assert.equal(await blocked(number), false);
     assert.equal(await Lead.countDocuments({ whatsappRevokedAt: { $ne: null } }), 0);
+    assert.equal(await Photographer.countDocuments({ 'whatsappAssignmentPermission.grantedAt': { $ne: null } }), 2);
+    assert.ok(await Form.exists({ _id: 'studio', version: 0, whatsappOwnerAlert: true, 'ownerWhatsApp.digits': number }));
     assert.equal(await Dispatch.countDocuments({ state: 'submitted' }), kinds.length + 1);
   });
   await verifyUntouched(a);
@@ -153,6 +164,16 @@ test('signed callbacks restrict STOP and status updates to each workspace, numbe
     assert.equal(await blocked('12025550109'), false);
     assert.equal(await Lead.countDocuments({ whatsappRevokedAt: record.revokedAt }), 2);
     assert.equal(await Lead.countDocuments({ whatsappRevokedAt: null }), 1);
+    const member = await Photographer.findOne({ phone: '+' + number }).select('+whatsappAssignmentPermission').lean();
+    assert.deepEqual(member.whatsappAssignmentPermission, { revokedAt: record.revokedAt });
+    assert.equal(await Photographer.countDocuments({ 'whatsappAssignmentPermission.grantedAt': { $ne: null } }), 1);
+    const form = await Form.findById('studio').select('+ownerWhatsApp').lean();
+    assert.equal(form.whatsappOwnerAlert, false);
+    assert.equal(form.ownerWhatsApp, undefined);
+    assert.equal(form.whatsappSince.whatsappOwnerAlert, undefined);
+    assert.equal(form.whatsappCrewAssignment, true);
+    assert.ok(form.whatsappSince.whatsappCrewAssignment);
+    assert.equal(form.version, 1);
     assert.equal((await Dispatch.findById(kinds[0])).state, 'sent');
     return +record.revokedAt;
   });
@@ -161,6 +182,8 @@ test('signed callbacks restrict STOP and status updates to each workspace, numbe
   await scope(a, async () => {
     assert.equal(await OptOut.countDocuments(), 1);
     assert.equal(+(await OptOut.findOne()).revokedAt, timestamp);
+    assert.ok(await Form.exists({ _id: 'studio', version: 1, whatsappOwnerAlert: false }));
+    assert.ok(await Photographer.exists({ phone: '+' + number, 'whatsappAssignmentPermission.revokedAt': new Date(timestamp) }));
     assert.equal((await Dispatch.findById(kinds[0])).state, 'delivered');
   });
   await verifyUntouched(b);

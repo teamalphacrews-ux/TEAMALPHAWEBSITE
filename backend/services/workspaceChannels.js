@@ -34,9 +34,11 @@ function studioSmtp(config = channelConfig().smtp) {
 }
 
 function whatsAppConfig(kind, config = channelConfig().whatsapp) {
-  const template = config?.[kind];
-  if (!byTemplate.has(kind) ||
-      ![template, config?.version, config?.language, config?.phoneNumberId, config?.businessAccountId].every(v => typeof v === 'string') ||
+  return byTemplate.has(kind) ? senderConfig(config, config?.[kind]) : null;
+}
+
+function senderConfig(config, template) {
+  if (![template, config?.version, config?.language, config?.phoneNumberId, config?.businessAccountId].every(v => typeof v === 'string') ||
       !/^\d{5,30}$/.test(config?.phoneNumberId) || !/^\d{5,30}$/.test(config?.businessAccountId) ||
       typeof config?.token !== 'string' || !/^\S{20,10000}$/.test(config.token) ||
       !/^v\d{1,3}\.\d{1,2}$/.test(config.version) || !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(config.language || '') ||
@@ -110,4 +112,5 @@ async function submitTemplate(kind, to, parameters, graph = createGraphRequest()
   return { submitted: true };
 }
 
-module.exports = { channelConfig, singleAddress, studioSmtp, whatsAppConfig, submitTemplate, inspectTemplates };
+module.exports = { channelConfig, singleAddress, studioSmtp, whatsAppConfig, submitTemplate, inspectTemplates,
+  senderConfig, checkSender };

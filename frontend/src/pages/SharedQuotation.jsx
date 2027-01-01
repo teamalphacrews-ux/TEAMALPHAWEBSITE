@@ -37,6 +37,60 @@ const date = (v) =>
         timeZone: "Asia/Kolkata",
       })
     : "—";
+function WhatsAppApproval({ quote, token, busy, accept }) {
+  const [acceptedBy, setName] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [wait, setWait] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const ready = consent && acceptedBy.trim() && !busy && !sending;
+  useEffect(() => {
+    if (!wait) return;
+    const timer = setTimeout(() => setWait(seconds => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+  const request = async () => {
+    if (wait || !ready) return;
+    setSending(true);
+    setError('');
+    setCode('');
+    try {
+      await axios.post(API_BASE_URL + '/api/quotes/' + token + '/approval-code', {
+        revision: quote.revision, acceptedBy: acceptedBy.trim(), consent, requestWhatsApp: true,
+      });
+      setSent(true);
+      setWait(60);
+    } catch (err) {
+      setError(err.response?.data?.error || 'We could not send the code. Please contact the studio.');
+    } finally { setSending(false); }
+  };
+  return <form className="sq-change-form sq-approval" onSubmit={event => {
+    event.preventDefault();
+    if (ready && sent && code.length === 6) accept({ acceptedBy: acceptedBy.trim(), consent, code });
+  }}>
+    <label>Full name
+      <input required disabled={busy || sending} maxLength={120} autoComplete="name" value={acceptedBy}
+        onChange={event => { setName(event.target.value); setCode(''); setSent(false); }} />
+    </label>
+    <label className="sq-approval-consent"><input type="checkbox" checked={consent} required disabled={busy || sending}
+      onChange={event => setConsent(event.target.checked)} />{quote.verificationConsent}</label>
+    <p>Request a six-digit WhatsApp code at the number you gave the studio. Use the same name when accepting. Never share your code.</p>
+    <button type="button" disabled={!ready || wait > 0} onClick={request}>
+      {sending ? 'Sending…' : wait ? 'Resend in ' + wait + 's' : sent ? 'Resend WhatsApp code' : 'Send my WhatsApp code'}
+    </button>
+    {!sent && ready && <button type="button" onClick={() => setSent(true)}>I already have a code</button>}
+    {sent && <>
+      <p role="status">Use the latest code within five minutes of requesting it.</p>
+      <label>WhatsApp code<input inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" maxLength={6}
+        disabled={busy || sending} value={code} required onChange={event => setCode(event.target.value.replace(/\D/g, ''))} /></label>
+      <button type="submit" disabled={!ready || code.length !== 6}>{busy ? 'Accepting…' : 'Accept quote'}</button>
+    </>}
+    {error && <p role="alert">{error}</p>}
+  </form>;
+}
+
 function QuoteDecision({ quote, token, preview, busy, accept, onRequested }) {
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
@@ -76,10 +130,12 @@ function QuoteDecision({ quote, token, preview, busy, accept, onRequested }) {
     {quote.changeRequested && !preview ? <p role="status" className="sq-change-received">
       <strong>Change request sent</strong>
       Your studio has your note. Accepting now confirms the current quote without the requested changes.
-    </p> : <p>By selecting Accept Quote, you agree to the services, total and terms above.</p>}
-    <button type="button" disabled={preview || busy} onClick={accept}>
-      {busy ? 'RECORDING ACCEPTANCE…' : 'ACCEPT QUOTE'}
-    </button>
+    </p> : !quote.whatsappVerification && <p>By selecting Accept Quote, you agree to the services, total and terms above.</p>}
+    {quote.whatsappVerification && !preview
+      ? <WhatsAppApproval quote={quote} token={token} busy={busy} accept={accept} />
+      : <button type="button" disabled={preview || busy} onClick={() => accept()}>
+          {busy ? 'RECORDING ACCEPTANCE…' : 'ACCEPT QUOTE'}
+        </button>}
     {!preview && quote.canRequestChanges && !quote.changeRequested &&
       <button type="button" className="sq-change-open" disabled={busy} onClick={() => setEditing(true)}>Request changes</button>}
   </div>;
@@ -138,7 +194,7 @@ export default function SharedQuotation() {
     quote.expiryEnabled !== false &&
     quote.expiresAt &&
     now >= Date.parse(quote.expiresAt)));
-  const accept = async () => {
+  const accept = async verification => {
     if (preview || busy || expired) return;
     setBusy(true);
     setError("");
@@ -149,6 +205,7 @@ export default function SharedQuotation() {
           acceptedBy: quote.acceptedBy || quote.clientName,
           consent: true,
           revision: quote.revision,
+          ...verification,
         },
       );
       setData({ ...q, requestKey: key });
@@ -358,8 +415,8 @@ export default function SharedQuotation() {
                   <p>
                     Accepted by {quote.acceptedBy} on {date(quote.acceptedAt)}.
                   </p>
-                  {quote.autoCreateInvoice !== false && !quote.invoiceReady && (
-                    <button onClick={accept} disabled={preview || busy}>
+                  {!quote.whatsappVerification && quote.autoCreateInvoice !== false && !quote.invoiceReady && (
+                    <button onClick={() => accept()} disabled={preview || busy}>
                       Finish invoice generation
                     </button>
                   )}

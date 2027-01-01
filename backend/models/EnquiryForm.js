@@ -8,6 +8,12 @@ const schema = new mongoose.Schema({
   emailReply: Boolean,
   ownerAlert: Boolean,
   autoAssign: Boolean,
+  // Owner-only destination. Bind permission to this owner and this exact number.
+  ownerWhatsApp: { type: new mongoose.Schema({
+    owner: { type: mongoose.Schema.Types.ObjectId, required: true },
+    digits: { type: String, required: true },
+    consentAt: { type: Date, required: true },
+  }, { _id: false }), select: false },
   lastAssignedTo: { type: mongoose.Schema.Types.ObjectId, select: false },
   ...Object.fromEntries(Object.keys(rules).map(key => [key, Boolean])),
   // Clients cannot supply these timestamps. Reactivating a switch starts a new window.

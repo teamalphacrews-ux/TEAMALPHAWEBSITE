@@ -1,0 +1,11 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="shoot" android:shortcutShortLabel="@string/shoot" android:icon="@drawable/ic_shoot">
+    <intent android:action="com.studioxos.SHOOT" android:targetPackage="com.studioxos.mobile.beta" android:targetClass="com.studioxos.mobile.beta.StudioActivity"/>
+  </shortcut>
+  <shortcut android:shortcutId="tasks" android:shortcutShortLabel="@string/tasks" android:icon="@drawable/ic_tasks">
+    <intent android:action="com.studioxos.TASKS" android:targetPackage="com.studioxos.mobile.beta" android:targetClass="com.studioxos.mobile.beta.StudioActivity"/>
+  </shortcut>
+  <shortcut android:shortcutId="chat" android:shortcutShortLabel="@string/chat" android:icon="@drawable/ic_chat">
+    <intent android:action="com.studioxos.CHAT" android:targetPackage="com.studioxos.mobile.beta" android:targetClass="com.studioxos.mobile.beta.StudioActivity"/>
+  </shortcut>
+</shortcuts>

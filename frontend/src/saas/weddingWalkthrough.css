@@ -1,0 +1,98 @@
+.xh.fx-home .ws-sample {
+  width: min(100%, 960px);
+  margin: 32px auto 0;
+  padding: 18px clamp(20px, 3vw, 42px) 24px;
+  color: var(--fx-ink);
+  background: var(--fx-panel);
+  border: 1px solid var(--site-line);
+  border-radius: 16px;
+  font: 500 16px/1.5 var(--fx-display);
+  text-align: left;
+}
+.ws-sample :is(header, footer), .ws-sample footer > div, .ws-rows > div,
+.xh .ws-sample button, .ws-sample li, .ws-rows label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ws-sample :is(header, footer), .ws-rows > div { justify-content: space-between; }
+.ws-sample header strong { font-size: 18px; letter-spacing: -.02em; }
+.ws-sample header span::before { content: ' · '; }
+.ws-sample header span, .ws-sample footer > span, .ws-rows small {
+  font-size: 14px;
+  color: var(--site-copy);
+  font-weight: 500;
+}
+.xh .ws-sample button {
+  justify-content: center;
+  font-weight: 700;
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 10px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.xh .ws-sample button:hover { background: var(--fx-tile); }
+.xh .ws-sample button:focus-visible, .ws-sample input:focus-visible { outline: 2px solid var(--fx-accent); outline-offset: 3px; }
+.ws-sample ol {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0 0;
+  padding: 0;
+  gap: 6px;
+}
+.ws-sample li {
+  justify-content: center;
+  gap: 5px;
+  padding-block: 8px;
+  border-bottom: 3px solid var(--site-line);
+  font-weight: 600;
+  color: var(--site-muted);
+  font-size: 14px;
+}
+.ws-sample li[data-done=true] { border-color: var(--fx-accent); color: var(--site-copy); }
+.ws-sample li[aria-current] { border-color: var(--fx-accent); color: var(--fx-accent); font-weight: 800; }
+.ws-body {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(20px, 5vw, 64px);
+  min-height: 310px;
+  padding-block: 30px;
+}
+.xh.fx-home .ws-sample h3 { color: var(--fx-ink); font-size: clamp(26px, 3vw, 40px); line-height: 1.12; letter-spacing: -.035em; }
+.xh.fx-home .ws-sample h3:focus { outline: none; }
+.xh.fx-home .ws-sample p { margin-top: 14px; color: var(--site-copy); line-height: 1.55; }
+.ws-rows > div { min-height: 44px; padding-block: 8px; }
+.ws-rows strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws-rows small { display: block; font-size: 13px; }
+.ws-rows label { cursor: pointer; min-height: 44px; }
+.ws-rows label strong { margin-left: auto; }
+.ws-rows input { margin: 0; width: 19px; height: 19px; accent-color: var(--fx-accent); cursor: pointer; }
+.ws-rows .ws-total { margin-top: 10px; border-top: 1px solid var(--site-line); padding-top: 16px; font-weight: 700; }
+.ws-total strong { color: var(--fx-accent); font-size: 22px; letter-spacing: -.02em; }
+.ws-sample footer { padding-top: 18px; border-top: 1px solid var(--site-line); }
+.xh .ws-sample .ws-action { background: var(--fx-button); color: var(--fx-on-button); padding: 12px 18px; }
+.xh .ws-sample .ws-action:hover { background: var(--fx-button); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 780px) {
+  .ws-body { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-block: 22px; min-height: 0; }
+  .xh.fx-home .ws-sample { padding: 12px 18px 18px; font-size: 15px; }
+  .ws-sample header span { display: block; }
+  .ws-sample header span::before { content: none; }
+  .ws-sample li { font-size: clamp(12px, 3.3vw, 14px); }
+  .xh.fx-home .ws-sample p { margin-top: 8px; }
+  .ws-sample footer { flex-direction: column; align-items: stretch; gap: 12px; text-align: center; }
+  .ws-sample footer > div { justify-content: center; }
+  .xh .ws-sample .ws-action { flex: 1; max-width: 320px; padding: 11px 8px; }
+  .ws-sample :is(button,li) svg { flex-shrink: 0; }
+}
+@media (max-width: 450px) {
+  .ws-sample li svg { display: none; }
+  .ws-sample ol { gap: 3px; margin-top: 10px; }
+  .ws-sample header strong { font-size: 17px; }
+  .ws-sample footer > span { font-size: 13px; }
+  .xh.fx-home .ws-sample { padding-inline: 13px; }
+  .ws-sample .ws-total strong { font-size: 19px; }
+  .xh .ws-sample button { font-size: 14px; }
+}

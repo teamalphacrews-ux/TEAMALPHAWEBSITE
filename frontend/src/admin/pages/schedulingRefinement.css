@@ -162,3 +162,8 @@
   #sx-workspace-shell .scheduling-crew .ops-crew-table .ops-person { gap: 8px; }
   #sx-workspace-shell .shoot-day-zone { margin-block: 10px 16px; }
 }
+
+#crew-profile-form .ops-crew-permission { font-size:14px; line-height:1.5; }
+#crew-profile-form .ops-crew-permission label { display:flex; align-items:flex-start; gap:10px; min-height:44px; }
+#crew-profile-form .ops-crew-permission input { flex:none; width:19px; height:19px; margin-top:2px; accent-color:var(--studio-control-accent); }
+#crew-profile-form .ops-crew-permission small { display:block; font-size:13px; color:var(--studio-muted); margin-left:29px; }

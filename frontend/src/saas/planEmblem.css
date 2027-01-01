@@ -1,3 +1,4 @@
+:is(.sx-plan-emblem, .sx-profile-plan)[data-tier="free"] { --rim: #6287a7; --glint: #d2efff; }
 :is(.sx-plan-emblem, .sx-profile-plan)[data-tier="starter"] { --rim: #20b898; --glint: #84fbd7; }
 :is(.sx-plan-emblem, .sx-profile-plan)[data-tier="studio"] { --rim: #9658ff; --glint: #f0baff; }
 :is(.sx-plan-emblem, .sx-profile-plan)[data-tier="scale"] { --rim: #3386ff; --glint: #bebaff; }

@@ -33,6 +33,14 @@
   padding: 10px;
 }
 .sq-document .sq-change-form textarea::placeholder { color: var(--sq-paper-copy); }
+.sq-document .sq-approval { text-align: start; }
+.sq-document .sq-approval label { display: grid; gap: 6px; font-size: .9375rem; }
+.sq-document .sq-approval input:not([type=checkbox]) {
+  box-sizing: border-box; min-width: 0; width: 100%; min-height: 46px; padding: 10px;
+  font: inherit; font-size: 1rem; color: inherit; background: transparent; border: 1px solid var(--sq-paper-line); border-radius: 10px;
+}
+.sq-document .sq-approval label.sq-approval-consent { grid-template-columns: auto 1fr; align-items: start; font-weight: 500; }
+.sq-document .sq-approval-consent input { width: 18px; height: 18px; margin: 2px 4px 0 0; }
 .sq-document .sq-change-form div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 8px; }
 .sq-document .sq-change-form button {
   border: 1px solid var(--sq-paper-line);

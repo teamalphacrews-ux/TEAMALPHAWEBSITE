@@ -6,11 +6,11 @@ const { deliveryCandidates } = require("./deliveryCandidates");
 const { currentWorkspace } = require("../saas/tenantContext");
 const { hasFeature, assertFeature } = require("../saas/entitlements");
 const mailer = require("./studioMailer");
-const { frontendOrigin, escapeHtml } = mailer;
+const { portalOrigin, escapeHtml } = mailer;
 const number = (i) =>
   i.documentNumber || `INV-${String(i._id).slice(-8).toUpperCase()}`;
 async function shareInvoice(invoice, { markSent = true, draftFilter } = {}) {
-  const origin = frontendOrigin();
+  const origin = portalOrigin();
   for (let attempt = 0; attempt < 4; attempt++) {
     const current = await Invoice.findById(invoice._id).select(
       "+shareToken +shareTokenHash",
@@ -28,6 +28,7 @@ async function shareInvoice(invoice, { markSent = true, draftFilter } = {}) {
     if (!require('../utils/documentDefaults').linkIsActive(current)) throw Object.assign(new Error('This invoice link expired or was revoked. Regenerate it before sharing.'), { status: 409 });
     if (current.shareToken && current.shareTokenHash) {
       if (draftFilter) throw Object.assign(new Error("Invoice was already shared."), { status: 409 });
+      const existingOrigin = portalOrigin(current.shareToken);
       if (markSent) {
         const update = await Invoice.updateOne(
           {
@@ -40,7 +41,7 @@ async function shareInvoice(invoice, { markSent = true, draftFilter } = {}) {
         );
         if (!update.matchedCount) continue;
       }
-      return `${origin}/invoice/${current.shareToken}`;
+      return `${existingOrigin}/invoice/${current.shareToken}`;
     }
     const token = require('../saas/publicTokens').createShareToken();
     const options = require('../utils/documentDefaults').clientLinkOptions({}, current.clientLinkOptions);

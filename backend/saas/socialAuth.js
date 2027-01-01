@@ -199,10 +199,11 @@ function createSocialAuth({ models = require('./models'), service = require('./s
     if (!existing && !body.studioName) {
       const access = await requireWorkspaceRegistration(flow, account);
       if (access.pendingApproval) return { pendingApproval: true };
-      return { needsWorkspace: true, ...(access.approvalRequired && { approvalRequired: true }),
+      return { needsWorkspace: true, ...(require('./growthPlans').offersFree(env) && { freePlanAvailable: true }), ...(access.approvalRequired && { approvalRequired: true }),
         profile: { email: flow.profile.email, firstName: flow.profile.firstName, lastName: flow.profile.lastName } };
     }
     // Validate before claiming, so a mistyped display name can be corrected safely.
+    const freePlan = !existing && require('./growthPlans').freeSelection(body.freePlan, env);
     const name = !existing ? service.text(body.studioName, 'studio name') : null;
     const firstName = !existing ? service.text(body.firstName || flow.profile.firstName, 'first name') : null;
     const lastNameInput = body.lastName ?? flow.profile.lastName ?? '';
@@ -244,7 +245,7 @@ function createSocialAuth({ models = require('./models'), service = require('./s
             await consume();
             return { pendingApproval: true };
           }
-          existing = await service.provisionWorkspace(account, name, admission);
+          existing = await service.provisionWorkspace(account, name, freePlan ? { ...admission, freePlan } : admission);
         }
       }
       if (!await models.Account.exists({ _id: account._id, state: 'active' })) throw failure(403, 'This account is not available.');

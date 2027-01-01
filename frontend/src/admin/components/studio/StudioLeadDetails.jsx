@@ -126,6 +126,7 @@ export default function StudioLeadDetails({ lead: initialLead, onClose, onUpdate
 
   const sync = (updated) => {
     const next = mergeLead(lead, updated);
+    if (lead.phone !== next.phone || lead.email !== next.email) setPermission('');
     setLead(next); onUpdate(next);
   };
   const patch = async (payload, success) => {
@@ -200,7 +201,7 @@ export default function StudioLeadDetails({ lead: initialLead, onClose, onUpdate
     setSaving(true);
     try {
       const result = await axios.post(studioApi + '/api/leads/' + lead._id + '/whatsapp-permission',
-        { source: permission, confirmed: true, phone: lead.phone, email: lead.email }, studioAuth());
+        { source: permission, confirmed: true, phone: lead.phone, email: lead.email, whatsappScope: 'booking-v3' }, studioAuth());
       sync({ ...lead, ...result.data });
       setPermission('');
       toast.success('WhatsApp permission recorded');
@@ -208,15 +209,15 @@ export default function StudioLeadDetails({ lead: initialLead, onClose, onUpdate
     finally { setSaving(false); }
   }
   const owner = IS_COMMERCIAL_DEPLOYMENT && (user?.workspaceRole || user?.workspace?.role) === 'owner' && !user?.isPreview;
-  const canRecord = owner && canUpdate && lead.status !== 'Archived' && !lead.whatsappRevokedAt && !lead.whatsappUpdatesAt;
+  const canRecord = owner && canUpdate && lead.status !== 'Archived' && !lead.whatsappRevokedAt && !lead.whatsappBookingAt;
   const formDetails = (lead.source || lead.whatsappConsentAt || canRecord) && <div className="studio-crm-brief">
     {lead.source && <><small>ENQUIRY SOURCE</small><p>{lead.source}{lead.enquiryBudget && ' · Budget ' + lead.enquiryBudget}</p></>}
     {lead.whatsappConsentAt && (lead.whatsappRevokedAt ? <p>WhatsApp messages stopped</p> :
-      <><p>{lead.whatsappUpdatesAt ? 'WhatsApp booking permission recorded' : 'WhatsApp confirmations and payment reminders only'}</p>
+      <><p>{lead.whatsappBookingAt ? 'WhatsApp booking and event permission recorded' : lead.whatsappUpdatesAt ? 'WhatsApp updates exclude booking links and event reminders' : 'WhatsApp confirmations and payment reminders only'}</p>
         {canUpdate && <button type="button" className="studio-button small" onClick={stopWhatsApp} disabled={saving}>Stop WhatsApp reminders</button>}</>)}
     {canRecord && <details className="sx-wa-permission">
       <summary>Record WhatsApp permission</summary>
-      <p>Only confirm if this client requested WhatsApp updates and reminders for quotes, invoices, payments and deliveries at {lead.phone || 'their phone number'}. Save the number with its country code first.</p>
+      <p>Only confirm if this client requested WhatsApp updates and reminders for quotes, booking links, upcoming events, invoices, payments and deliveries at {lead.phone || 'their phone number'}. Save the number with its country code first.</p>
       <label>Permission received
         <select className="studio-input" value={permission} onChange={e => setPermission(e.target.value)}>
           <option value="">Choose how</option><option value="written">In writing</option><option value="inPerson">In person</option>

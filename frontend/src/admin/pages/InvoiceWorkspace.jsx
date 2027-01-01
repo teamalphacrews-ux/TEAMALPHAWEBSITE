@@ -3,6 +3,7 @@ import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/w
 import RecordDeleteDialog from "../components/operations/RecordDeleteDialog";
 import { draftScope } from '../../offline/draftVault';
 import { invoiceEditorKey, loadInvoiceRecord } from '../components/operations/invoiceNavigation';
+import { invoicePayment } from '../components/operations/invoicePayment';
 import { invoiceCreationKey, invoiceEdits, rebaseInvoiceEdits } from '../components/operations/invoiceSave';
 import { useAuth } from '../../context/AuthContext';
 import { hasFeature } from '../../saas/planAccess';
@@ -540,7 +541,17 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
     discount +
     tax +
     Math.round(Number(draft.extraCharges || 0) * 100);
-  const nextStep = IS_COMMERCIAL_DEPLOYMENT && loaded && !error
+  const { balancePaise, error: paymentError } = invoicePayment(draft, totalPaise);
+  const paymentAlert = useRef(null);
+  const showPaymentError = useCallback(() => {
+    // The Actions menu or approval dialog may still be restoring focus.
+    setModal(current => current === 'approve' ? '' : current);
+    requestAnimationFrame(() => {
+      paymentAlert.current?.focus({ preventScroll: true });
+      paymentAlert.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+  }, []);
+  const nextStep = IS_COMMERCIAL_DEPLOYMENT && loaded && !error && !paymentError
     ? invoiceNextStep(draft, totalPaise, !canWriteWorkspaceModule(user, 'invoices')) : null;
   const accumulated = draft.paymentSchedule
     .slice(0, -1)
@@ -566,11 +577,14 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
     taxAmount: tax / 100,
     studio: draft.issuer || studioIssuer(context.studio),
   };
-  const balanceDue = draft.status === 'Paid' ? 0 : Math.max(0, totalPaise / 100 - Number(draft.advancePaid || 0));
   const invoiceTitle = id ? 'Invoice ' + (draft.documentNumber || 'INV-' + id.slice(-8).toUpperCase()) : 'New invoice';
   const issuedStatus = draft.documentStatus === 'Sent' ? 'Issued' : draft.documentStatus;
   const save = useCallback(async () => {
     if (!canEdit || !mounted.current || !initialized.current || saving.current || busy || conflict) return null;
+    if (paymentError) {
+      showPaymentError();
+      return null;
+    }
     if (savedId.current && !dirty.current) return editBase.current;
     saving.current = true;
     const v = version.current;
@@ -640,7 +654,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       saving.current = false;
       setBusy(false);
     }
-  }, [busy, canEdit, canRemind, conflict, draft, schedule, id, navigate, onPromote, scope, invoiceSourceState]);
+  }, [busy, canEdit, canRemind, conflict, draft, schedule, id, navigate, onPromote, scope, invoiceSourceState, paymentError, showPaymentError]);
 
   const reviewLatest = async (discard = false) => {
     setBusy(true);
@@ -676,6 +690,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       !loaded ||
       !id ||
       !dirty.current ||
+      paymentError ||
       conflict ||
       busy ||
       ["delete", "cancel", "send", "confirm-link", "approve"].includes(modal)
@@ -685,7 +700,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
       if (dirty.current && version.current !== savedVersion.current) save();
     }, 1800);
     return () => clearTimeout(timer);
-  }, [draft, loaded, id, busy, conflict, save, modal]);
+  }, [draft, loaded, id, busy, conflict, save, modal, paymentError]);
   const itemChange = (index, key, value) =>
     change(
       "items",
@@ -975,6 +990,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
         loadingLabel="Saving invoice">Save invoice</StudioButton>}
       {shareButton({ phone: true })}
       <StudioButton type="button" data-document-action="preview" icon={Eye} onClick={event => {
+        if (paymentError) return showPaymentError();
         const scrollsPage = IS_COMMERCIAL_DEPLOYMENT && window.matchMedia('(max-width: 680px)').matches;
         previewOrigin.current = { trigger: event.currentTarget, scrollTop: scrollsPage ? window.scrollY : null };
         setModal("preview");
@@ -989,6 +1005,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             <button
               onClick={() => {
                 setActions(false);
+                if (paymentError) return showPaymentError();
                 downloadInvoice(current).catch(() =>
                   setError(
                     "PDF download failed. Open Preview and use Print to save a PDF.",
@@ -1476,6 +1493,9 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                 min="0"
                 max={totalPaise / 100}
                 step="0.01"
+                inputMode="decimal"
+                aria-invalid={paymentError ? true : undefined}
+                aria-describedby={paymentError ? 'invoice-payment-warning' : undefined}
                 value={draft.advancePaid}
                 onChange={(v) => change("advancePaid", Number(v))}
               />
@@ -1488,6 +1508,8 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
                 onChange={(v) => change("extraCharges", Number(v))}
               />
             </div>
+            {paymentError && <p className="invoice-allocation-warning" id="invoice-payment-warning"
+              role="alert" tabIndex={-1} ref={paymentAlert}>{paymentError}</p>}
           </section>
         </div>
         <aside className="invoice-editor-settings document-editor-sidebar" aria-label={phoneEditor ? "Invoice summary" : "Invoice summary and settings"}>
@@ -1501,7 +1523,7 @@ function InvoiceEditor({ id, user, scope, canEdit, registerSearch, registerPages
             />
             <div className="invoice-builder-balance">
               <span>Balance due</span>
-              <strong>{draft.documentStatus === 'Cancelled' ? '—' : money(balanceDue)}</strong>
+              <strong>{draft.documentStatus === 'Cancelled' || balancePaise === null ? '—' : money(balancePaise / 100)}</strong>
             </div>
             {showDraftSave && !phoneEditor && <div className="invoice-builder-sharing">
               <h3>Client access</h3>

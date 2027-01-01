@@ -34,6 +34,8 @@ const isRead = method => ['GET', 'HEAD', 'OPTIONS'].includes(method);
 function allowedWhileFrozen(method, path) {
   // The legacy calendar sync endpoint mutates events, including on HEAD via Express.
   if (method === 'DELETE' && path === '/api/integrations/muse') return true;
+  // Even a frozen studio owner may revoke their optional feedback permissions.
+  if (method === 'DELETE' && /^\/api\/saas\/workspaces\/[a-f\d]{24}\/feedback$/.test(path)) return true;
   if (isRead(method)) return !/^\/api\/calendar\/sync-now\/?$/i.test(path);
   // Allow only session maintenance and switching between existing memberships.
   return method === 'POST' && /^\/api\/(?:studio\/security\/(?:activity|logout)|saas\/workspaces\/[a-f\d]{24}\/switch)\/?$/i.test(path);

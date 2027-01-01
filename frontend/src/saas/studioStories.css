@@ -1,0 +1,26 @@
+.xh .sx-stories {
+  display: grid;
+  gap: clamp(26px,5vw,80px);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  overflow-wrap: anywhere;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.xh .sx-stories h2 { font-size: clamp(32px,4vw,68px); text-align: start; }
+.xh .sx-stories p { max-width: 32ch; margin: 18px 0; line-height: 1.55; font-size: 17px; }
+.xh .sx-stories blockquote {
+  margin: 12px 0 28px;
+  font: 500 clamp(22px,2.1vw,34px)/1.35 'Studio Display', sans-serif;
+  white-space: pre-wrap;
+}
+.xh .sx-stories dl { margin: 0; }
+.xh .sx-stories dt { font-weight: 700; }
+.xh .sx-stories dd { margin: 4px 0 18px; line-height: 1.55; }
+.xh .sx-stories-controls { display: flex; gap: 14px; align-items: center; }
+.xh .sx-stories-controls button {
+  width: 44px; height: 44px; cursor: pointer; display: grid; place-items: center;
+  color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 50%;
+}
+@media (max-width: 700px) {
+  .xh .sx-stories { grid-template-columns: minmax(0,1fr); }
+  .xh .sx-stories p { max-width: none; }
+}

@@ -5,24 +5,76 @@ const Lead = require('../models/Lead');
 const Task = require('../models/Task');
 const { fail } = require('../services/studioSecurity');
 const { withRecordDeletion } = require('../services/studioArchiveGate');
+const { currentWorkspace } = require('../saas/tenantContext');
+const { phoneDigits, optedIn } = require('../services/whatsappAssignments');
+
+const projection = '+whatsappAssignmentPermission';
+const normalized = value => String(value || '').trim().toLowerCase();
+
+function publicProfile(row) {
+    const { whatsappAssignmentPermission: permission, ...profile } = row.toObject();
+    if (permission) {
+        profile.whatsappAssignmentConsentAt = optedIn(row) ? permission.grantedAt : null;
+        profile.whatsappAssignmentRevokedAt = permission.revokedAt || null;
+    }
+    return profile;
+}
+
+async function profileValues(req, current) {
+    const body = req.body || {};
+    const fields = ['name', 'email', 'phone', 'specialty', 'status', 'profileImage'];
+    const patch = Object.fromEntries(fields.filter(key => Object.hasOwn(body, key)).map(key => [key, body[key]]));
+    if (Object.values(patch).some(value => typeof value !== 'string'))
+        throw fail('Use text for crew details.', 400);
+    const consent = body.whatsappAssignmentConsent;
+    const workspace = currentWorkspace();
+    const role = req.saas?.membership?.role;
+    if (consent !== undefined) {
+        if (typeof consent !== 'boolean') throw fail('Choose whether assignment alerts are permitted.', 400);
+        if (!workspace || req.museOperation || !(consent ? role === 'owner' : ['owner', 'admin'].includes(role)))
+            throw fail('Only the studio owner can grant permission for assignment alerts.', 403);
+    }
+    const status = patch.status ?? current?.status ?? 'Active';
+    const changed = current && (status !== 'Active' ||
+        (Object.hasOwn(patch, 'phone') && phoneDigits(patch.phone) !== phoneDigits(current.phone)) ||
+        ['name', 'email'].some(key => Object.hasOwn(patch, key) && normalized(current[key]) !== normalized(patch[key])));
+    if (consent === true) {
+        const digits = phoneDigits(patch.phone);
+        if (!digits || status !== 'Active') throw fail('Use an active crew member and a phone number starting with + and the country code.', 400);
+        const { blocked, keyFor } = require('../services/clientDispatch');
+        if (await blocked(digits)) throw fail('This number has opted out of studio messages.', 409);
+        if (changed || !optedIn(current)) {
+            patch.whatsappAssignmentPermission = { grantedAt: new Date(), recordedBy: workspace.ownerAccountId, phoneKey: keyFor(digits) };
+        }
+    } else if ((changed || consent === false) && current?.whatsappAssignmentPermission?.grantedAt) {
+        patch.whatsappAssignmentPermission = { revokedAt: new Date(), recordedBy: req.saas?.account?._id };
+    }
+    return patch;
+}
+
+function profileError(error, res) {
+    if (error.status) return res.status(error.status).json({ message: error.message });
+    if (error.code === 11000) return res.status(409).json({ message: 'This email address is already in the roster.' });
+    if (error.name === 'ValidationError') return res.status(400).json({ message: 'Check the crew member’s name, email, role and status.' });
+    return res.status(500).json({ message: 'The crew profile could not be saved.' });
+}
 
 const getPhotographers = async (req, res) => {
     try {
-        const photographers = await Photographer.find().sort({ createdAt: -1 });
-        res.status(200).json(photographers);
+        const photographers = await Photographer.find().select(projection).sort({ createdAt: -1 });
+        res.status(200).json(photographers.map(publicProfile));
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
 };
 
 const createPhotographer = async (req, res) => {
-    const photographer = req.body;
-    const newPhotographer = new Photographer(photographer);
     try {
+        const newPhotographer = new Photographer(await profileValues(req));
         await newPhotographer.save();
-        res.status(201).json(newPhotographer);
+        res.status(201).json(publicProfile(newPhotographer));
     } catch (error) {
-        res.status(409).json({ message: error.message });
+        profileError(error, res);
     }
 };
 
@@ -52,12 +104,21 @@ const deletePhotographer = async (req, res) => {
 
 const updatePhotographer = async (req, res) => {
     const { id } = req.params;
-    const { name, email, phone, specialty, status } = req.body;
+    if (!mongoose.isObjectIdOrHexString(id)) return res.status(400).json({ message: 'Invalid crew member id.' });
     try {
-        const updatedPhotographer = await Photographer.findByIdAndUpdate(id, { name, email, phone, specialty, status, _id: id }, { new: true });
-        res.status(200).json(updatedPhotographer);
+        const current = await Photographer.findById(id, projection);
+        if (!current) return res.status(404).json({ message: 'Crew member not found.' });
+        const patch = await profileValues(req, current);
+        // A concurrent phone edit or revocation must win over stale permission.
+        const updated = await Photographer.findOneAndUpdate(
+            { _id: id, __v: current.__v ?? null, updatedAt: current.updatedAt ?? null },
+            { $set: patch, $inc: { __v: 1 } },
+            { returnDocument: 'after', runValidators: true }
+        ).select(projection);
+        if (!updated) return res.status(409).json({ message: 'This profile changed. Refresh before saving.' });
+        res.status(200).json(publicProfile(updated));
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        profileError(error, res);
     }
 };
 

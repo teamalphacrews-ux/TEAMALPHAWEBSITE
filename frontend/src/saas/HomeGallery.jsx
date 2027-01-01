@@ -1,5 +1,5 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Gift, ChevronDown, ChevronLeft, ChevronRight, Layers3, Maximize2, Moon, Monitor, Smartphone, Sun, Tablet, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowRight, Gift, ChevronDown, ChevronLeft, ChevronRight, Layers3, Maximize2, Moon, Monitor, Smartphone, Sun, Tablet, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { captureMode, commercialScreenGroups, hasVisionCapture, heroImageSet, homeImage, screenGroups as legacyGroups } from './homeScreens';
 import './homeGallery.css';
 import ProductFullPhoneCapture from './ProductFullPhoneCapture';
@@ -112,6 +112,35 @@ const journey = [
   ['clientDelivery', 'Delivery', 'See what the couple receives'],
 ];
 
+// Keep the simulation out of the initial homepage bundle. The screenshot
+// catalogue below stays available even if the optional module cannot load.
+function SampleBooking() {
+  const hydrated = useHydrated();
+  const launcher = useRef(null);
+  const [Tour, setTour] = useState(null);
+  const [status, setStatus] = useState('ready');
+  async function open() {
+    setStatus('loading');
+    try {
+      const module = await import('./WeddingWalkthrough');
+      setTour(() => module.default);
+      setStatus('ready');
+    } catch { setStatus('error'); }
+  }
+  function close() {
+    setTour(null);
+    requestAnimationFrame(() => launcher.current?.focus());
+  }
+  if (!hydrated) return null;
+  if (Tour) return <Tour close={close}/>;
+  return <div className="fx-centered">
+    <button ref={launcher} type="button" className="fx-cta" onClick={open} disabled={status === 'loading'}>
+      {status === 'loading' ? 'Opening sample…' : 'Try a sample wedding'}<ArrowRight size={18} aria-hidden="true"/>
+    </button>
+    {status === 'error' && <p role="alert">The sample couldn’t load. Try again or explore the screens below.</p>}
+  </div>;
+}
+
 export function WorkspaceGallery({ mode, onModeChange }) {
   const [index, setIndex] = useState(() => commercial ? screens.findIndex(([id]) => id === journey[0][0]) : 0);
   const [device, setDevice] = useDevice();
@@ -158,6 +187,7 @@ export function WorkspaceGallery({ mode, onModeChange }) {
       </div> : <>
       <h2 id="xh-workspace">Inside the workspace.</h2>
       <p className="xh-lead">See how a photography studio in India tracks enquiries, schedules shoots and delivers albums.</p></>}
+      {commercial && <SampleBooking/>}
       {commercial && <div className="fx-targets" aria-hidden="true">
         {screens.map(([id]) => <span key={id} id={'tour-' + id}/>)}
       </div>}

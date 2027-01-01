@@ -40,7 +40,13 @@ function publicTask(task, visibility = clientLinkOptions()) {
       /* old unsafe URLs stay private */
     }
   }
+  let previews;
+  if (visibility.showDeliverables && task.clientVisible && task.deliveryType === 'Photos' && task.lead && url && task.photoProofs?.length) {
+    try { previews = require('../utils/productionTask').photoProofs(task.photoProofs, url); }
+    catch { /* Keep a malformed legacy collection private. */ }
+  }
   return {
+    ...(previews?.length ? { photoProofs: previews } : {}),
     id: task._id,
     title: task.clientTitle || task.deliveryType || "Project delivery",
     type: task.deliveryType || "Other",

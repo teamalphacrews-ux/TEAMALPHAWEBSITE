@@ -1,0 +1,50 @@
+.sx-owner-feedback {
+  margin-block: 18px;
+  padding-inline: clamp(18px, 3vw, 28px);
+  color: var(--studio-text);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.sx-owner-feedback summary {
+  padding-block: 18px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sx-owner-feedback :is(summary, textarea):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.sx-owner-feedback :is(p, form, [role="alert"]) {
+  max-width: 65ch;
+  margin: 0 0 18px;
+}
+.sx-owner-feedback p { color: var(--studio-muted); }
+.sx-owner-feedback [role="status"] { color: var(--studio-text); }
+.sx-owner-feedback fieldset {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  gap: 16px;
+}
+.sx-owner-feedback label.studio-field { display: grid; gap: 7px; font-size: 14px; }
+.sx-owner-feedback .studio-input { width: 100%; max-width: 100%; min-height: 44px; font-size: 16px; }
+.sx-owner-feedback textarea.studio-input { resize: vertical; height: auto; min-height: 108px; }
+.sx-owner-feedback label:not(.studio-field) {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+.sx-owner-feedback input[type="checkbox"] {
+  flex: 0 0 19px;
+  height: 19px;
+  margin: 2px 0;
+  accent-color: var(--studio-text);
+}
+.sx-feedback-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.sx-feedback-actions .studio-button { min-height: 44px; }

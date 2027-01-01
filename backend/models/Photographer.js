@@ -4,6 +4,18 @@ const photographerSchema = new mongoose.Schema({
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
     phone: String,
+    // Consent is scoped to the studio and number. Never accept a timestamp or
+    // phone key from the roster form, or carry it over in a restored backup.
+    whatsappAssignmentPermission: {
+        type: new mongoose.Schema({
+            grantedAt: Date,
+            revokedAt: Date,
+            recordedBy: mongoose.Schema.Types.ObjectId,
+            phoneKey: String,
+        }, { _id: false }),
+        select: false,
+        default: undefined,
+    },
     specialty: {
         type: String,
         enum: [
@@ -28,5 +40,6 @@ const photographerSchema = new mongoose.Schema({
     },
     profileImage: String,
 }, { timestamps: true });
+photographerSchema.index({ 'whatsappAssignmentPermission.phoneKey': 1 }, { sparse: true });
 
 module.exports = mongoose.models.Photographer || mongoose.model('Photographer', photographerSchema);

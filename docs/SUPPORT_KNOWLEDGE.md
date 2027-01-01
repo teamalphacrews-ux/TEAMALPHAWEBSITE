@@ -80,7 +80,7 @@ subscriptions | subscriptions | settings | owner, admin, staff | Full | /docs/te
 team | team | team | owner, admin | Full | /docs/team-access#invitations · Use alternate account controls only when displayed → Follow the displayed account form → Review permissions → Remove access carefully
 connection | integrations | integrations | owner, admin | Read | /docs/integrations-ai#readiness · Read connection status first → Open Integrations → Save the provider connection → Test the configured connection
 email | email | email | owner, admin | Read | /docs/email#connect · Connect the mailbox when available → Open Email → Choose Connect Gmail → Verify the account
-whatsapp | whatsapp | whatsapp | owner, admin, staff | Read | /docs/whatsapp#automatic-updates · Set up automatic client messages → Choose your updates → Record permission → Set reminders → Check delivery or stop
+whatsapp | whatsapp | whatsapp | owner, admin, staff | Read | /docs/whatsapp#automatic-updates · Set up automatic messages → Check your sender → Collect client permission → Choose who hears about enquiries → Prepare for the shoot → Choose document and payment updates → Share the finished work → Review and save → Check activity or stop
 team-chat | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
 chat-members | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
 team-chat-storage | team-chat | teamChat | owner, admin, staff | Read | /docs/team-access#team-chat · Talk with your team → Choose who can read your message → Keep project decisions together → Assign a task → Plan a meeting → Share a file or voice note → React or save a message → Call a teammate → Start or join a group call
@@ -341,10 +341,12 @@ File | Message fingerprints requiring review
 saas/access.js | 1a6195cbcd0e, 2e1d18330b89, 3bff28680370, 4ad30f072260, 8985ac224e06, a9f6cdb559fe, bf7cec370901, c43737ac1346, ca3ddad8e7b0, f609f8189d42, f7776737645e
 saas/account.js | 29d2d84fe3fd, 4a6a08943e2a, 586855a300cf, bd7f87117180, edb89d96f56d
 saas/accountMail.js | 58919ef6bee3
-saas/billing.js | 3886e260719c, 4207664d8976, 5f95d0d90397, 60796d64ec3b, 685be0b405a6, 8a7bff8b2d63, b57caa2cb7b6, c02fe7d548ea, d2e359e38f25, dfbdaf591313, f6280955d582, ffb72fe7c62f
+saas/billing.js | 3886e260719c, 4207664d8976, 5f95d0d90397, 60796d64ec3b, 685be0b405a6, 8a7bff8b2d63, b57caa2cb7b6, c02fe7d548ea, ce3d480ac5fc, d2e359e38f25, dfbdaf591313, f6280955d582, ffb72fe7c62f
 saas/deviceSessions.js | 573b0897b264, b0bb34e5d466, c43737ac1346, ea6e4b260aae
 saas/emailCode.js | 6d5c2dfcec90, 8a966af884a0, b8cabde0d6ad, d068940d6351
 saas/memberPermissions.js | 137f6001d164, 33d8bce5c7d7, 465f4bc73dbb, 6dd071d3d494, 6f1b74df7b2d, d12affeb3359, f91ad2f21ebf
+saas/ownerFeedback.js | 053545316548, 3c29dd1edacb, 3fc7d5b2f5c1, 5cff80e3ce93, 89dd9a171237, 97aa101e5a2e, 995c6976f8df, a9861e82fb2f, d0c8445b70e6
+saas/ownerScope.js | 9711aec53c31
 saas/passwordRecovery.js | 8a966af884a0, 9a5e98d14f4e, fa4d6d7c56da
 saas/platform.js | 0201b3814ce3, 24a2700b4532, 4cd0d7ef6ce4, 5cc1295f9b0a, 6f6f63d0607a, b7705f089475
 saas/platformAccess.js | 016010ecfaf5, 066a041e5cfa, 3fede10043b6, 58326d533d62, c3956e3bd5b0
@@ -353,6 +355,7 @@ saas/platformControls.js | 27194e346b67, 3fede10043b6, 48aaf9382166, 50d8a4a385d
 saas/platformHistory.js | 4cae45b9c84b, efd9e2104bb0
 saas/platformMetrics.js | dffcee4e04ba
 saas/platformSupport.js | 00fed7a6459a, 01fd48523863, 0eec4a45900f, 134025721db1, 1d174814bac2, 284f86d457f7, 321d2affbdb9, 56e6745a3238, 5c4ed483d718, 7f32ef84c57b, b5a919087205, b998ebb25b96, ce7f5ef8f849, d0d8cd378dae, deb232104ecb, e1ced6e602e7, e2e0e9339691, f081e2176bdb, fd0dc5f8a3a5
+saas/portalSetup.js | 088273526a49, 0e87833c5b32, 2e0cef2e24a2, 3ca1ab427ec2, 43fab354e1bb, 50900ed35609, c6e89ed4a78d, de8e10985dd1
 saas/publicTokens.js | 50d35bcd35c8, 6702ca1c3868, e40b35a90383
 saas/realtime.js | 3f2f05cc6495, 5dae3db8d440, 8a12611e92b6
 saas/recordLimits.js | 2ddf7e457023, 78a1e88cceee
@@ -371,7 +374,7 @@ saas/workspaceReset.js | 1346ce341111, 2a358be4a794, 44b620c95031, 5d3329feedb4,
 saas/workspaceResetAssets.js | 243b89bf5c0e, 6203ad1fe948, 6351fc45c1fc, 6d6c5c8ba127, 7fd3e4a64511, 9ebb3b2885cb, d9501efbd4f6, f7d638ec78e8
 saas/workspaceResetBackupFile.js | b5cfe1dea781
 saas/workspaceSetup.js | 1ba4cf85d1e2, 643df2418e6d, 6857a61eb5d6, 791cabf9c499, 7be282cd27b3, af5b60980127, bc29c530eb8b, bd7403dd21a5, c361ac71e9fe, cb07820652ea, cf0f0e19e2d3, daa3b08972e7, dedaa8ed59a1, fe7d4dec2850
-controllers/photographerController.js | 089912a6acaa
+controllers/photographerController.js | 089912a6acaa, 4431931036a0, 992d6db4f787, d8fa1b5a66d8, f1ed90454ac1, f91032a22dd4
 middleware/auth.js | 400924f9f4df, 4bd499d08bad, 6871a8d92cf9, cd8edcd35ed6, e2de00da6906, f683b0d8579d
 middleware/requireAdmin.js | 0f91956af6fa, 0fcfb12dfad0
 middleware/requireTeamChat.js | e47a01780c6b
@@ -383,7 +386,7 @@ routes/contactRoutes.js | 07b76f61c7fd, 14142ac45346, 1504878bc384, 1680a891e63e
 routes/dashboardRoutes.js | 716b8432f344, db0743629829
 routes/documentCoverRoutes.js | 0a3aee7319f5, 0acb5ceea628, 4f05906ed0ce, 5abde2387158, 6bf1a603bc6f, 97a457e3a75e, 9de3af380bd2, db45c4738071, ff8fc94faacb
 routes/driveGalleryRoutes.js | 35062b24d0f2, 44f0185fca2f, 491af06d35e4, 5aeb4e270ad1, 5bc8f861d8b9, 67e11c5d1265, 6bee3b1fbad1, 7aeae1412484, 7dc1de5b9065, 859f7ce67005, 8e645169ac45, 937b0929f1ba, cc13977912e1, f799592b3922
-routes/enquiryForms.js | 1a833ae6c55c, 394da0caed72, 48c863d23526, 5f517fe1a2ea, 62f9db89fa91, 65358a6c67d5, 6a1c9109c7c9, 6f82a1d832cb, 8a966af884a0, 8c0471824ec2, 8e70ded1f09e, b254b5fe9a92, b275a4eeeb0f, b6aeb3f664b9, b80c45ba2fd2, c557178516e5, c64fa3888db5, d3362048b932, d8fa1b5a66d8, f87f5f3902f6
+routes/enquiryForms.js | 1a833ae6c55c, 2eee3b038fc7, 394da0caed72, 48c863d23526, 49ffaf2217b5, 5f517fe1a2ea, 62f9db89fa91, 65358a6c67d5, 6a1c9109c7c9, 6d3a2e28007d, 6f82a1d832cb, 8a966af884a0, 8c0471824ec2, 8e70ded1f09e, 9cca38e80572, b254b5fe9a92, b275a4eeeb0f, b6aeb3f664b9, b80c45ba2fd2, c557178516e5, c64fa3888db5, d3362048b932, d8fa1b5a66d8, f87f5f3902f6
 routes/financeRoutes.js | 0a8d8b16302b, 11410319f0b3, 1fa57d227300, 35c149b1d942, 7242e2d36dda, 86272f164889, 8a0a97aa760f, a18fc79e125d, ef588e7d4122, f8f50964f74a
 routes/galleryRoutes.js | 022f1dea9dc9, 187e0a8b66d6, 27c99b880142, 2d018a5d221c, 2fe32e2ead0e, 4616e2816a68, 5b2e04c0e108, 5b4061901626, 8011efc7b38e, 8dcc718b55bf, 9282463ac42d, 9b43e5b5b9d5, aabdf91e57c6, d4f50856e992, d86881393f4b, e44e52d29b1d, ef702fb956e0, f01514cec676
 routes/invoicePayments.js | 177454454dc1, c844bfda92c4
@@ -394,7 +397,7 @@ routes/museRoutes.js | 0c5e1f3a7199, 35c02c551004, 3a091d174c23, 3a869f6521f6, 6
 routes/notificationRoutes.js | 737ba958b5b8, c01306670dd5, ebd6aab95c82
 routes/projectSupportRoutes.js | df9e7f4406a3
 routes/publicInvoiceRoutes.js | 76b9ba344b9e, f58d9969f4fa, f9e9d2811345
-routes/publicQuoteRoutes.js | 3f7d486fcc09, 3fa2050273f7, 5988da701459, 6bc5ae8dd880, 8550fbc5b514, 8a5c0f376a40, 8f0dcdece7e1, 90ed4c83ec17, d9cb85d94f2b, db6c6d3f530c
+routes/publicQuoteRoutes.js | 3f7d486fcc09, 3fa2050273f7, 45368b8aea55, 4df8757d6ca9, 5988da701459, 6bc5ae8dd880, 8550fbc5b514, 8a5c0f376a40, 8ddd108858e7, 8f0dcdece7e1, 90ed4c83ec17, d9cb85d94f2b, db6c6d3f530c
 routes/quoteWorkflowRoutes.js | 080be7326ad6, 0e7d97fc3bd6, 1585f8348ef4, 3f6214100cda, 42ee8144d711, 552a74e5cd2f, 64dff9871f3c, 6f18bb2d6e07, 749e4025e2bb, 779b2cb2b5c7, 8a5d6d0dec59, 98ac44df5a8d, a9555107ef12, ad0e60ed2d6f, b6638faedde1, b77e65749bbc, c4186be7d2a8, c5bbb962b7be, c7b943bc9f2e, c884b79adda3, d5b224d71200, d67907c502a9, dc339167185d, fbfd0c86ed6a
 routes/receiptRoutes.js | 3a15cba237e8, 48f58bba29c0, de75e6bdff12
 routes/studioArchiveRoutes.js | 0d490d2046af, 47e12cde13de, 9cd4080cb628
@@ -446,6 +449,7 @@ services/teamChatStorage.js | cdb1b1b76785
 services/teamChatTasks.js | 8c81707c891e, bccd75283fee, cec097f85b4c, d6757704ef6e
 services/wabbService.js | 09da79152653, 2b8326c13d76, 31179eace712, 5d77c7dccd0d, 624bc26dbb13, 6c9b2c57f3b4, 7fb14386cffa, 890da919165c, 89fea6a8ba57, 9d7f7b52ef89, a372fdd76d38, bece60c6585d, c2938bf22bc4, e58f30e209be, f289602c6c85, f86ce0c09f12, fd1daa4e7a8b
 services/weddingPlanner.js | 29673b2412b3, 2cdc9b5d9048, 3bd94d20f0ee, 4c7487bb38d4, 62ae3360b6e2, 6899c7e30dac, 98367e2f1ddf, a022f02fe671, a438301cb448, b9d5aec6deac, d4a49bcd4cad, dbd4044d0478
+services/whatsappApproval.js | 221174445a38, 2773e73b0510, 3a3e6ac9d8d6, 43f359c5e262, 682fec937fda, e735ad1cc266
 services/whatsappService.js | 15051832bcf3, 156e2d9c63f2, 17faf00b33ae, 37ec5ecf73a2, 41357f53b76c, 433c10312084, 4c4bc7a5018d, 5defd87f307d, 6179d6aa898a, 624bc26dbb13, 6d5e2445b189, 6d6505c48871, 6e68555dc67a, 70c2bc93ed4a, 78fcb5e1a668, 7a2c36554922, 7b112c9b3e09, 865bdc700c9c, 906b62718210, 951d4b59c40e, 9f1e87251daa, a0518d186b37, a31226609774, a490d8da013f, a84e09113b1f, af8087ee81e2, c1ccf97203a6, d02f6f88e4fb, d120726a4bbe, d1aa37b3c4b7, d1b1fc0b4785, d7427dd0f614, e5049d8a2e3d, e58f30e209be, e6fc88c8d946, e77c143042f7, e8ee197c65ca, e9ed7034d547, fa20ff74fca6, fa738f24d78e
 services/workspaceChannels.js | 80da63a3b03d, c62b03ba7808, d049bded5a6c, d6040d5209fd
 utils/adminBootstrap.js | 2e7fd0536dc6, 3d1cff402294, ccebe87ea026
@@ -459,7 +463,7 @@ utils/invoiceValues.js | 122b0a6bd22c, 13c875b0c9b2, 148609ab80fa, 2044325b2dc3,
 utils/manualCreation.js | 0dca84824b93, 2ecbead4a8a9, 645866585bf8, ad02d16e6bc1, b02b0dc6798c, ba59731ff7f6, bae9dc0e30ba, dd5291e06258
 utils/moduleAccess.js | 0b3bd76505d8, 147bf9896b68, 166e64ddbdc7, 4d1020c9a949, 501c0c10c9d0, 6c0df62fe1b0, 728f3ba9d7f3, 9eab7588bf66, a459a5b256e0, c2350995d7ae, e590ead31f55
 utils/oauthState.js | 2e8014e603b2
-utils/productionTask.js | 05d8ebedd61f, 17282f3a5e0d, 4c7fdf3902dd, 535889492fa6, 627d2eeb0626, 834e892f3f6e, 9da20d638467, a27d5edd6840, b32997fb1429, b46c10a6c603, cf426e51dd12, ea552b8b6f0f
+utils/productionTask.js | 05d8ebedd61f, 17282f3a5e0d, 31e6e9d9119c, 3c886f397f1d, 4c7fdf3902dd, 535889492fa6, 627d2eeb0626, 72d841987092, 834e892f3f6e, 9da20d638467, a27d5edd6840, b32997fb1429, b46c10a6c603, cf426e51dd12, da1e582f0618, ea552b8b6f0f
 utils/runtimeReadiness.js | 2e9f6cd4b262, 3a43838d5865, f992a8bb9e34
 utils/studioSettings.js | 0204cd47ee7a, 0ba8751fe565, 0f0fe9b8e9c1, 23f6941b1bbb, 271cd96bb5e5, 3466f502ea0d, 365911b72155, 59a565ba9831, 5c98931e9f0d, 5d1a7c523e4d, 5e9160ab052d, 6188e0812b6d, 6b867d084195, 6e225165bbb8, 73713ad5b242, a2914dc49dc7, a84899f6fec0, b502027900f3, ba093aa62668, c0a0e7af5d26, dfcf9741d104, ea61bdb74b6a, f4dc031141e4
 utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f1f, 15ab5be9c525, 1acb2b0ffa3b, 1c4030e93e42, 34b68e331375, 40353a16f526, 405c052a0899, 445f5c37f0b1, 4d5e3da06e2f, 4d60a6244347, 5a51ecc597cc, 67f5b1814a3e, 6d44c1d07598, 78a4858a49f1, 7c85e51385a1, 7e69f38beb87, 838b0f1081db, 8636422be777, 9133acdfe028, 937ea4ede3c8, 9972c4d261ed, 9a6445386ceb, 9bf53d3ba140, a1d14b6ad9b8, aa71a9456cb1, afa3fd4a90b8, b292d42f80a7, c5a9d24ed8ee, c81dea373fb4, c98572712c42, db3b5fc8bdd6, de3f6573a691, e1c2406dc040, f3078f4c013b
@@ -483,13 +487,17 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/admin/components/crm/task-planning/taskService.js | 1c1dcb97012e, 2f1420830a14, 3c0e31f36945, 3efb407c171e, 58f4898789c8, c2136041656b, d088fdf60fe1, dcd586d87447, e64d07276638
 ../frontend/src/admin/components/finance/CrewPayments.jsx | 6fffe4ebf39c
 ../frontend/src/admin/components/finance/OverviewFinanceCard.jsx | 7fdc091843a9
+../frontend/src/admin/components/finance/ProjectProfitability.jsx | 70122a1ba117
+../frontend/src/admin/components/finance/profitabilityExport.js | 1e2802ea14f7, 5be4e692f334
 ../frontend/src/admin/components/gallery/ClientCollectionForm.jsx | 51ea17f650fc, a5efd89f1610
 ../frontend/src/admin/components/gallery/CreateEventModal.jsx | 16f9abf14139
 ../frontend/src/admin/components/gallery/UploadModal.jsx | 0605abcabb34, b3c6eb7d4f5a, e91b14b814a4
 ../frontend/src/admin/components/gallery/protectedDrive.js | 4c1670df9f0e, 5c084218a576
-../frontend/src/admin/components/integrations/AssistantConnections.jsx | 4cc84519308d
+../frontend/src/admin/components/integrations/AssistantConnections.jsx | 2d24179b5ae2, 4cc84519308d
 ../frontend/src/admin/components/integrations/WhatsAppConnectionCard.jsx | 0d0c5d9c2667
+../frontend/src/admin/components/integrations/weddingPlanner.js | 6ba196976bcd, eb02fb0e630d
 ../frontend/src/admin/components/operations/invoiceNavigation.js | 9a139633e645
+../frontend/src/admin/components/operations/invoicePayment.js | 1d1f81590637, 5e80769c551a, 62007abe87c9, f2691460f9b0
 ../frontend/src/admin/components/operations/recordDeletion.js | e4fbe0d88623
 ../frontend/src/admin/components/overview/OverviewDaySchedule.jsx | 562a34889881
 ../frontend/src/admin/components/projects/CrewBriefControl.jsx | 3ccf8f88b76c, e5c6832c7e76
@@ -549,13 +557,15 @@ utils/workspaceArchive.js | 00a437c9551b, 03f6336946f1, 0e6bd6c67e63, 1351ad6e6f
 ../frontend/src/public/StudioEnquiry.jsx | 665dd63e4d4e, cb349f73f1cc
 ../frontend/src/public/content.jsx | 9b3b20cada56
 ../frontend/src/public/enquiryData.js | 849ad81a5cab
-../frontend/src/saas/AuthPages.jsx | 65028c353c37, 7246104d4a0f
+../frontend/src/saas/AuthPages.jsx | 65028c353c37, 7246104d4a0f, a8b6d6330c0f
+../frontend/src/saas/ClientDomain.jsx | c4fcb8102a88
 ../frontend/src/saas/EmailCodeForm.jsx | 50ebaa0ae973, 5b916c03ee87, 8a966af884a0, c28e494cd31a
 ../frontend/src/saas/EmblemDust.jsx | 7f4e054c6c5b, 8a403a2cc56c, b7547586cdf7, f0853a306c6d, f29d6c8f1994
 ../frontend/src/saas/MemberPermissions.jsx | 63a115cba7ef
+../frontend/src/saas/OwnerFeedback.jsx | 551c15d9e5b5, a31ec9f676fa
 ../frontend/src/saas/PasswordRecoveryPage.jsx | 19da21028193, 50ebaa0ae973, a7c96f25c376
 ../frontend/src/saas/RecordAllowance.jsx | 13c1328c9afb
-../frontend/src/saas/SocialAuth.jsx | 22ea4eb13239, 29902ee243ad, 345c120344ca, 493844a3b3c0, 8f2f3b05fb52, 9efc649f73ce, ae6c9c11af90, b3f2fe63c159, c715fae8a994
+../frontend/src/saas/SocialAuth.jsx | 22ea4eb13239, 29902ee243ad, 345c120344ca, 493844a3b3c0, 8f2f3b05fb52, 9efc649f73ce, a8b6d6330c0f, ae6c9c11af90, b3f2fe63c159, c715fae8a994
 ../frontend/src/saas/StudioSetup.jsx | 1c846977a116, 29dd90819342, 4fe4412e25bd, 7a7165cfab94, b2dbdcace86f, c5830e171618, d208f8718854
 ../frontend/src/saas/StudioSetupRoute.jsx | ee13745ccd88
 ../frontend/src/saas/WorkspacePage.jsx | 08f9f1cbb82e, 4c689551eec4, 6d296689d6a1, a7903a002e56, add42b065ba7, ddb099e9793e, e9669d28d70c, edeb43c4f9e2, f58db6deb03f, f70f90e85619

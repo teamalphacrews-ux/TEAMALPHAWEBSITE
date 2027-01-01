@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const assignments = require('../services/whatsappAssignments');
 
 const eventSchema = new mongoose.Schema({
     title: { type: String, required: true },
@@ -23,6 +24,7 @@ const eventSchema = new mongoose.Schema({
     origin: { type: String, enum: ['local', 'google'], default: 'local' },
     description: String
 }, { timestamps: true });
+assignments.trackAssignments(eventSchema, assignments.markEvent);
 eventSchema.index({ start: 1 });
 eventSchema.index({ end: 1 });
 // Keep both sides of the production schedule's linked-session lookup indexed.

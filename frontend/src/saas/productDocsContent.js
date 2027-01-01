@@ -780,7 +780,7 @@ export const DOC_GUIDES = [
         "deployment": "commercial",
         "title": "Share shoot details, sign terms and review an album",
         "paragraphs": [
-          "If the studio has published a contract, read the current terms on the accepted quotation’s Smart Link. Request the code at the client email shown on the page, confirm consent and keep a copy of the signed version. Ask the studio to fix incorrect details before signing.",
+          "If the studio has published a contract, read the current terms on the accepted quotation’s Smart Link. Request a code through the email or WhatsApp option shown, confirm consent and keep a copy of the signed version. Ask the studio to fix incorrect details before signing.",
           "When support is enabled, you can send the event plan, venue and creative references to the studio for review. Everyone with this link can see the conversation. Share personal details only with permission.",
           "Open the shared album in Post-production & delivery, check the layout and choose Approve this layout or Request changes. Include the page numbers in your notes. The studio receives the feedback with the version reference. Confirm printing arrangements separately."
         ],
@@ -1419,23 +1419,27 @@ export const DOC_GUIDES = [
   },
   {
     "slug": "whatsapp",
-    "title": "Automate WhatsApp updates for your clients",
-    "summary": "Send wedding quotes, invoices, payment and delivery updates through a configured studio sender. Check opt-ins, reminders and delivery status.",
+    "title": "Set up WhatsApp for clients, owners and crew",
+    "summary": "Choose from 14 automatic messages, record permission for each recipient and review delivery status.",
     "category": "communication",
     "sections": [
       {
         "id": "automatic-updates",
-        "title": "Set up automatic client messages",
+        "title": "Set up automatic messages",
         "paragraphs": [
-          "Open Communication → WhatsApp as the studio owner. Your administrator must configure a dedicated WhatsApp Business Cloud API sender, secure callbacks and approved templates. WhatsApp Web is separate. Provider fees may apply."
+          "Open Communication → WhatsApp as the studio owner. Ask your administrator to configure a dedicated WhatsApp Business Cloud API sender, signed webhook, HTTPS website and approved utility templates. Provider fees may apply."
         ],
         "steps": [
-          { "title": "Choose your updates", "body": "Under Client automation, select the messages you want and save. Quotes and invoices go out on first share. A draft stays private. Payment receipts cover new money posted during reconciliation. Publish a client-visible delivery link to notify the couple." },
-          { "title": "Record permission", "body": "Clients can opt in on the enquiry form. For an existing enquiry, only record permission if the client requested these messages at the saved international phone number. The quote, invoice and booking must be linked and agree on the recipient." },
-          { "title": "Set reminders", "body": "On Plus or Pro, enable reminders on each applicable quote and invoice. The 48-hour follow-up is separate from scheduled instalment reminders. An unanswered album review can receive one follow-up after 48 hours. Review payment differences in Finance first." },
-          { "title": "Check delivery or stop", "body": "Open Activity and refresh. Provider accepted is the first step. Delivered and Read need provider callbacks. Check uncertain sends before trying manually. Replying STOP disables studio messages for that phone number. Stop WhatsApp reminders on an enquiry disables that booking." }
+          { "title": "Check your sender", "body": "Click Verify sender & templates. This checks your configuration without sending a message. Fix any missing approvals, language or fields before selecting those templates." },
+          { "title": "Collect client permission", "body": "Clients can opt in on your enquiry form. In Enquiries, record permission only when the client has requested updates at the saved international phone number. Booking links and event reminders require permission that explicitly includes them." },
+          { "title": "Choose who hears about enquiries", "body": "Open your online form in Enquiries. Enquiry confirmation thanks the client. For owner alerts, add your own number with its country code, agree to receive alerts and switch on Owner alert. Email alerts have a separate setting." },
+          { "title": "Prepare for the shoot", "body": "Booking welcome shares the Smart Link after the first accepted quote for a booked project. With Smart Link chat enabled, Event reminder requests missing shoot details 15 days ahead from 9 am studio time. It skips dates with a matching client brief and sends at most once per project and date. In Crew, the owner records permission on each active profile before enabling event or editing assignments. These assignments and the event reminder require Plus or Pro." },
+          { "title": "Choose document and payment updates", "body": "Quote and invoice links go out on first share. On Plus or Pro, turn on reminders separately for each quote or invoice. The 48-hour follow-ups are separate from scheduled instalment reminders. Payment receipts cover new amounts posted during reconciliation." },
+          { "title": "Share the finished work", "body": "A delivery update shares the Smart Link after you publish the work. An unanswered album review can receive one follow-up after 48 hours." },
+          { "title": "Review and save", "body": "Choose individual switches or use Select verified for all eligible templates. Review the changes and click Save automation. To pause all 14, choose Turn all off and save." },
+          { "title": "Check activity or stop", "body": "Expand Delivery confirmed to see which automations have a Delivered or Read receipt for the current sender and template. Open Activity and refresh to check individual attempts. Filter by recipient or choose Needs review. Provider accepted means the provider received the request. Delivered and Read require callbacks. Check uncertain attempts before sending manually. Replying STOP blocks studio messages to that number." }
         ],
-        "tips": ["A signed webhook processes status changes and STOP. Open your WhatsApp chats separately to read or answer other messages."]
+        "tips": ["Uncheck owner permission and save to remove the number. Revoke assignment permission in Crew or stop client reminders in Enquiries. Use WhatsApp Web separately to read and answer chats."]
       },
       {
         "id": "identify-route",
@@ -1539,6 +1543,7 @@ export const DOC_GUIDES = [
         "id": "drafts",
         "title": "Review assistant drafts when enabled",
         "paragraphs": [
+          "For a weekly studio plan, choose Add seven-day workload to insert dates and counts from Tasks and Calendar. Check the summary before sharing. Use Wedding day briefing to plan coverage or Wedding handover review to flag open decisions.",
           "The selected provider receives the text you enter after you confirm sharing it. Your studio records stay separate. Review and copy the draft yourself when it is ready."
         ],
         "steps": [

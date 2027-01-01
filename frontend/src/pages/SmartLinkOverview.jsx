@@ -61,7 +61,8 @@ function NextAction({ agreement, quote, summary, openSection, money, paymentActi
   } else if (signing) {
     action = {
       Icon: FileText, label: 'Your contract', title: 'Ready to sign',
-      detail: 'Review the terms and confirm with a code sent to your email.',
+      detail: agreement.whatsappVerification ? 'Review the terms and confirm with a WhatsApp code.' :
+        'Review the terms and confirm with a code sent to your email.',
       button: 'Review contract', section: 'contract',
     };
   } else if (payable) {

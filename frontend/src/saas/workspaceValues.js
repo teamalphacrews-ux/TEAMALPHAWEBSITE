@@ -4,7 +4,7 @@ export function workspaceId(value) {
 }
 export const isWorkspaceSession = value => typeof value?.token === 'string' && value.token.trim().length > 0 && value.user?.role === 'admin' && Boolean(workspaceId(value.user?.workspace));
 const roles = { owner: 'Owner', admin: 'Administrator', staff: 'Team member', removed: 'Removed' };
-const states = { trialing: 'Free trial', trial: 'Free trial', active: 'Active', past_due: 'Payment due', paused: 'Paused', cancelled: 'Cancelled', canceled: 'Cancelled', expired: 'Trial ended', suspended: 'Suspended', pending: 'Pending activation', incomplete: 'Pending activation', created: 'Pending activation', authenticated: 'Pending activation', halted: 'Payment due', completed: 'Completed' };
+const states = { free: 'Free · No expiry', trialing: 'Free trial', trial: 'Free trial', active: 'Active', past_due: 'Payment due', paused: 'Paused', cancelled: 'Cancelled', canceled: 'Cancelled', expired: 'Trial ended', suspended: 'Suspended', pending: 'Pending activation', incomplete: 'Pending activation', created: 'Pending activation', authenticated: 'Pending activation', halted: 'Payment due', completed: 'Completed' };
 export const roleLabel = role => Object.hasOwn(roles, role) ? roles[role] : 'Team member';
 export const statusLabel = value => Object.hasOwn(states, value) ? states[value] : 'Pending activation';
 export const safeDate = value => {

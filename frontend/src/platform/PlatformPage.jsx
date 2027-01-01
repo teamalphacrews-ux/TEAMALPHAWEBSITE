@@ -31,6 +31,7 @@ import { SIGNUP_PLAN_NAMES, signupPlanId } from '../saas/signupIntent';
 import { safeAuthorizationUrl, validSocialCode, callbackParameters } from '../saas/socialAuthFlow';
 import { AccessBadge, AccountAccess, ChangeHistory, ConfirmChange } from './AccountControls';
 import SupportConsole from './SupportConsole';
+import StudioReviews from './StudioReviews';
 import { VisionAppearance } from '../saas/VisionAppearance';
 import './platform.css';
 import './visionPlatform.css';
@@ -41,8 +42,8 @@ const policies = {
   approval: ['Approval required', 'Review new Google registrations before creating a studio.', Clock3],
   paused: ['Signup paused', 'Stop public signups until you reopen registration.', Pause],
 };
-const sections = { overview: 'Overview', tickets: 'Tickets', updates: 'Updates & offers' };
-const sectionIcons = { overview: LayoutDashboard, tickets: Tickets, updates: Megaphone };
+const sections = { overview: 'Overview', tickets: 'Tickets', reviews: 'Reviews', updates: 'Updates & offers' };
+const sectionIcons = { overview: LayoutDashboard, tickets: Tickets, reviews: CircleCheck, updates: Megaphone };
 const states = {
   registered: 'Registered',
   active: 'Active now',
@@ -1029,7 +1030,7 @@ function Dashboard({ request, clear }) {
       ? 'Registration overview'
       : section === 'tickets'
         ? 'Support tickets'
-        : 'Updates & offers';
+        : section === 'reviews' ? 'Studio reviews and domains' : 'Updates & offers';
   const person = dialog?.person;
   const policyLabel =
     policy &&
@@ -1109,7 +1110,8 @@ function Dashboard({ request, clear }) {
           </Notice>
         )}
         {!data && !error && <p role="status">Loading platform data…</p>}
-        {section !== 'overview' && (
+        {section === 'reviews' && <StudioReviews request={request} />}
+        {['tickets', 'updates'].includes(section) && (
           <SupportConsole key={section} section={section} request={request} refresh={refresh} onChanged={reload} />
         )}
         {section === 'overview' && data && (

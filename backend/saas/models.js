@@ -32,13 +32,43 @@ const account = new Schema({
   statusChanges: { type: [platformChange], select: false, default: undefined },
 }, { timestamps: true });
 account.index({ oauthProvider: 1, oauthSubject: 1 }, { unique: true, partialFilterExpression: { oauthProvider: { $exists: true }, oauthSubject: { $exists: true } } });
+// Product feedback is private control-plane data. Never load it with a studio session.
+const ownerFeedback = new Schema({
+  accountId: { type: Schema.Types.ObjectId, required: true },
+  rating: { type: Number, min: 1, max: 5, required: true, validate: Number.isInteger },
+  message: { type: String, required: true, maxlength: 1000 },
+  submittedAt: { type: Date, required: true },
+  publicSharingAt: Date, caseStudyContactAt: Date,
+  story: { type: new Schema({
+    challenge: { type: String, maxlength: 320, required: true },
+    change: { type: String, maxlength: 320, required: true },
+    outcome: { type: String, maxlength: 320, required: true },
+    consentAt: { type: Date, required: true },
+  }, { _id: false }) },
+  publishedAt: Date, publicationActor: String, publicationVersion: Number,
+  status: { type: String, enum: ['private', 'pending', 'approved', 'declined'], required: true },
+  reviewedAt: Date, reviewedBy: String,
+}, { _id: false });
+// An owner challenge can prove DNS control, but never chooses a trusted origin.
+const portalChallenge = new Schema({
+  accountId: { type: Schema.Types.ObjectId, required: true },
+  host: { type: String, required: true, maxlength: 240 },
+  value: { type: String, required: true },
+  expiresAt: { type: Date, required: true },
+  verifiedAt: Date,
+}, { _id: false });
 const workspace = new Schema({
+  portalChallenge: { type: portalChallenge, select: false },
+  portalLastLookup: { type: Date, select: false },
   name: { type: String, required: true }, slug: { type: String, required: true, unique: true },
   databaseName: { type: String, required: true, unique: true, immutable: true },
   ownerAccountId: { type: Schema.Types.ObjectId, required: true, ref: 'SaaSAccount' },
   state: { type: String, enum: ['provisioning', 'active', 'suspended', 'failed'], default: 'provisioning' },
+  ownerFeedback: { type: ownerFeedback, select: false },
+  ownerFeedbackRevision: { type: Number, select: false, min: 0, validate: Number.isSafeInteger },
   provisioningExpiresAt: Date,
-  planId: { type: String, enum: ['starter', 'studio', 'scale'], default: 'starter' },
+  planId: { type: String, enum: ['free', 'starter', 'studio', 'scale'], default: 'starter' },
+  planEdition: { type: String, enum: ['growth'], immutable: true },
   // Only present when a platform access change differs from the existing mandate.
   billedPlanId: { type: String, enum: ['starter', 'studio', 'scale'] },
   planChangeVersion: { type: Number, min: 0, validate: Number.isSafeInteger },
@@ -51,8 +81,8 @@ const workspace = new Schema({
   resetCleanupPending: { type: Boolean, default: false },
   lastResetAt: Date,
   untrackedHostedAssets: { type: Number, default: 0, min: 0 },
-  subscriptionStatus: { type: String, enum: ['trialing', 'pending', 'active', 'past_due', 'cancelled', 'expired'], default: 'trialing' },
-  trialEndsAt: { type: Date, required: true }, seatLimit: { type: Number, default() { return require('./plans').planLimits({ planId: this.planId || 'starter' }).seatLimit; } },
+  subscriptionStatus: { type: String, enum: ['free', 'trialing', 'pending', 'active', 'past_due', 'cancelled', 'expired'], default: 'trialing' },
+  trialEndsAt: { type: Date, required() { return this.planEdition !== 'growth' || this.subscriptionStatus === 'trialing'; } }, seatLimit: { type: Number, default() { return require('./plans').planLimits({ planId: this.planId || 'starter', planEdition: this.planEdition }).seatLimit; } },
   recordUsage: { type: Schema.Types.Mixed, select: false },
   recordTimeZone: { type: String, select: false },
   recordRevision: { type: Number, select: false },

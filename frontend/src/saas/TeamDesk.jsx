@@ -3,7 +3,7 @@ import { ArrowDown, ChevronLeft, ChevronRight, Plus, RefreshCw, Search, Trash2, 
 import StudioProductBrand from '../components/StudioProductBrand';
 import { MemberPermissions } from './MemberPermissions';
 import { PlanLock } from './PlanLock';
-import { hasFeature } from './planAccess';
+import { canInvite } from './planAccess';
 import { roleLabel, safeDate, workspaceId } from './workspaceValues';
 import { directoryMatches, memberInitials, memberName, selectedMember } from './teamDirectory';
 import folds from './teamFolds.svg';
@@ -154,7 +154,7 @@ export function TeamDesk({ data, self, canManage, preview, busy, refreshing, ref
     directory.current.scrollIntoView({ block: 'start' });
   };
   const full = seatLimit > 0 && seatsTaken >= seatLimit;
-  const locked = owner && !hasFeature(workspace, 'team');
+  const locked = owner && !canInvite(workspace);
   const invite = locked
     ? <PlanLock className="team-invite-lock" feature="team"><span className="team-add"><Plus size={26} /></span><span>Invite<span className="team-sr"> a member</span></span></PlanLock>
     : owner && <button type="button" className="team-choice team-invite" disabled={disabled || !canManage || seatsTaken >= seatLimit}

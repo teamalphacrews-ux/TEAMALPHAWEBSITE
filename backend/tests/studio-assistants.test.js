@@ -345,3 +345,17 @@ test('a commercial owner request requires the same verified workspace and passes
   assert.equal(gated, 3);
   assert.equal(calls.length, 0);
 });
+
+test('wedding planning tasks require reviewed context and cannot execute actions', async () => {
+  for (const task of ['studio-week', 'shoot-brief', 'wedding-review']) {
+    const { service, calls } = fixture();
+    assert.throws(() => draftInput({ ...input, task, consent:false }));
+    await service.draft('openai', { ...input, task }, id);
+    assert.equal(calls.length, 1);
+    const body = JSON.parse(calls[0].options.body);
+    assert.equal(body.tools, undefined);
+    assert.equal(body.store, false);
+    assert.match(body.input, /seven-day|wedding-day|wedding handover/);
+    assert.match(body.instructions, /Never send messages/);
+  }
+});

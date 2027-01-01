@@ -123,6 +123,14 @@ export function TaskEditorDialog({
               ? 'Enter an HTTPS link without an embedded username or password.'
               : 'Clients can open this link when the deliverable is ready, uploaded, delivered, or awaiting their selection.'}</small>
           </label>
+          {form.deliveryType === 'Photos' && <label className="studio-field task-form-wide">
+            <span>Photo previews (optional)</span>
+            <textarea name="previewLinks" className="studio-input" rows={3} maxLength={48024} spellCheck={false}
+              placeholder="One direct image link per line" value={form.previewLinks || ''}
+              onChange={event => change('previewLinks', event.currentTarget.value)} />
+            <small>Add up to 24 JPG, PNG, WebP or AVIF previews from the delivery website. Use shareable proofs only.
+              Anyone with the Smart Link can see them when the delivery is ready. Changing the delivery type removes the previews.</small>
+          </label>}
         </>}
       </fieldset>
       <FormFeedback error={error} />

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const assignments = require('../services/whatsappAssignments');
 
 const taskSchema = new mongoose.Schema({
     title: { type: String, required: true },
@@ -12,6 +13,7 @@ const taskSchema = new mongoose.Schema({
     deliveryType: { type: String, enum: ['Photos', 'Album', 'Traditional video', 'Cinematic video', 'Other'], default: 'Other' },
     productionStage: { type: String, enum: ['Not started', 'In progress', 'Editing', 'In review', 'Awaiting your selection', 'Ready', 'Uploaded to Drive', 'Delivered'], default: 'Not started' },
     clientUpdate: { type: String, default: '' },
+    photoProofs: { type: [String], default: undefined },
     deliveryUrl: { type: String, default: '' },
     assignee: { type: mongoose.Schema.Types.ObjectId, ref: 'Photographer', default: null },
     // Workspace memberships and production crew belong to different directories.
@@ -26,6 +28,7 @@ const taskSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 taskSchema.pre('save', require('../services/whatsappDeliverables').markPublication);
+assignments.trackAssignments(taskSchema, assignments.markEditor);
 taskSchema.index({ deliveryPublishedAt: 1, _id: 1 }, {
     partialFilterExpression: { clientVisible: true, deliveryPublishedAt: { $type: 'date' } },
 });

@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const models = require('./models');
 const { runInWorkspace, workspaceDatabase, currentWorkspace } = require('./tenantContext');
+const { freeSelection } = require('./growthPlans');
 const { TRIAL_DAYS, plans } = require('./plans');
 const { failure } = require('./access');
 const archiveGate = require('../services/studioArchiveGate');
@@ -39,6 +40,7 @@ async function authenticateAccount(body, { create = false } = {}) {
 }
 function workspaceView(workspace, membership) {
   return { id: String(workspace._id), name: workspace.name, slug: workspace.slug, role: membership?.role,
+    ...(workspace.planEdition && { planEdition: workspace.planEdition }),
     planId: workspace.planId, subscriptionStatus: workspace.subscriptionStatus, status: workspace.subscriptionStatus,
     ...(workspace.bonusUntil && { bonusUntil: workspace.bonusUntil }),
     ...(workspace.bonusQueuedMs > 0 && { queuedDays: Math.ceil(workspace.bonusQueuedMs / 86400000) }),
@@ -66,7 +68,8 @@ async function lockWorkspaceOwnership(accountId, session) {
     { $inc: { workspaceProvisionRevision: 1 } }, { session, timestamps: false });
   if (!locked.matchedCount) throw failure(403, 'This account is not available.');
 }
-async function provisionWorkspace(account, name, { registrationRequestId } = {}) {
+async function provisionWorkspace(account, name, { registrationRequestId, freePlan } = {}) {
+  const free = freeSelection(freePlan);
   const id = new mongoose.Types.ObjectId(), plan = plans()[0];
   const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'studio';
   const workspace = await mongoose.connection.transaction(async session => {
@@ -78,8 +81,10 @@ async function provisionWorkspace(account, name, { registrationRequestId } = {})
     }).session(session);
     if (owned + pending >= MAX_OWNED_WORKSPACES) throw failure(409, 'Contact support to create more than five studios.');
     const [reserved] = await models.Workspace.create([{ _id: id, name, slug: `${slugBase}-${String(id).slice(-8)}`,
-      databaseName: workspaceDatabase(id), ownerAccountId: account._id, setupStep: 1, planId: plan.id, seatLimit: plan.seatLimit,
-      trialEndsAt: new Date(now + TRIAL_DAYS * 86400000), state: 'provisioning',
+      databaseName: workspaceDatabase(id), ownerAccountId: account._id, setupStep: 1,
+      ...(free ? { planEdition: 'growth', planId: 'free', subscriptionStatus: 'free', seatLimit: 1 }
+        : { planId: plan.id, seatLimit: plan.seatLimit, trialEndsAt: new Date(now + TRIAL_DAYS * 86400000) }),
+      state: 'provisioning',
       provisioningExpiresAt: new Date(now + PROVISIONING_WINDOW_MS) }], { session });
     return reserved;
   });

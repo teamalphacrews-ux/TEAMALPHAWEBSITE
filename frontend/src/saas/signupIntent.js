@@ -7,13 +7,21 @@ export const STUDIO_PLANS = Object.freeze([
   { id: 'studio', name: 'Studio X Plus', monthlyAmount: 399, seatLimit: 3, deviceLimit: 6, currency: 'INR' },
   { id: 'scale', name: 'Studio X Pro', monthlyAmount: 699, seatLimit: 20, deviceLimit: 30, currency: 'INR' },
 ]);
-export const SIGNUP_PLAN_NAMES = Object.freeze(Object.fromEntries(STUDIO_PLANS.map(({ id, name }) => [id, name])));
+// The new edition is displayed only after the registration service confirms
+// availability, or for a studio already enrolled. Keep offline pricing unchanged.
+const free = { id: 'free', name: 'Studio X Free', monthlyAmount: 0, seatLimit: 1, deviceLimit: 1, currency: 'INR' };
+const seats = { starter: 2, studio: 10, scale: 30 };
+export const EXPANDED_PLANS = Object.freeze([free, ...STUDIO_PLANS.map(plan => ({
+  ...plan, seatLimit: seats[plan.id], deviceLimit: Math.max(seats[plan.id], plan.deviceLimit),
+}))]);
+export const SIGNUP_PLAN_NAMES = Object.freeze(Object.fromEntries(EXPANDED_PLANS.map(({ id, name }) => [id, name])));
 
 export function planAllowance({ seatLimit, deviceLimit }) {
   return `${seatLimit} ${seatLimit === 1 ? 'user' : 'users'} · ${deviceLimit} ${deviceLimit === 1 ? 'device' : 'devices'}`;
 }
 
 export function signupPlanSummary(id) {
+  if (id === 'free') return '₹0 · No expiry · ' + planAllowance(free);
   const plan = STUDIO_PLANS.find(item => item.id === id);
   return plan ? `${planPrice(plan)}/month · ${planAllowance(plan)}` : '';
 }
@@ -27,7 +35,7 @@ export function readSignupPlan(search = '', saved = null, now = Date.now()) {
   if (params.has('plan')) return signupPlanId(params.get('plan')) || 'starter';
   try {
     const intent = JSON.parse(saved);
-    if (signupPlanId(intent?.plan) && Number.isFinite(intent.createdAt)
+    if (intent?.plan !== 'free' && signupPlanId(intent?.plan) && Number.isFinite(intent.createdAt)
       && intent.createdAt <= now && now - intent.createdAt <= INTENT_MAX_AGE) return intent.plan;
   } catch { /* An unavailable or expired preference starts at Starter. */ }
   return 'starter';
@@ -38,7 +46,7 @@ export function signupHref(plan) {
 }
 
 export function retainSignupPlan(storage, plan, now = Date.now()) {
-  if (!signupPlanId(plan)) return;
+  if (!signupPlanId(plan) || plan === 'free') return;
   try { storage.setItem(SIGNUP_PLAN_KEY, JSON.stringify({ plan, createdAt: now })); }
   catch { /* The URL still preserves the choice when browser storage is blocked. */ }
 }

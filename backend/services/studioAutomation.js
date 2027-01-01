@@ -50,6 +50,7 @@ function createAutomationRunner({ Config, Notification, Quotation, Invoice, Task
 }
 const runningStudios = new Set();
 async function runStudioAutomation() {
+  if (currentWorkspace()?.planId === 'free') return;
   const studio = currentWorkspace()?.databaseName || 'legacy';
   if (runningStudios.has(studio)) return;
   runningStudios.add(studio);
