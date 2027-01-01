@@ -13,19 +13,28 @@ function createRuntimeReadiness({
     function initialize(startWorkers = () => {}) {
         if (!initialization) {
             initialization = (async () => {
+                let phase = 'connect';
                 try {
                     await connect();
                     if (getConnectionState() !== 1) throw new Error('Database unavailable');
                     // createIndexes adds declared indexes; it never removes existing indexes.
                     // Await every model before admitting requests or starting delivery jobs.
-                    for (const model of models) await model.createIndexes();
+                    for (const model of models) {
+                        phase = /^[A-Za-z][A-Za-z0-9]{0,64}$/.test(model.modelName || '') ? 'indexes ' + model.modelName : 'indexes';
+                        await model.createIndexes();
+                    }
+                    phase = 'workers';
                     if (getConnectionState() !== 1) throw new Error('Database unavailable');
                     await startWorkers();
                     initialized = true;
                     return isReady();
-                } catch {
+                } catch (error) {
                     initialized = false;
-                    logger.error('Studio API initialization failed. Verify database access and index configuration.');
+                    // Never expose URI, document values or raw driver output.
+                    const code = Number.isSafeInteger(error?.code) ? error.code : 'unavailable';
+                    const limit = code === 8000 && /collection(?:s)? (?:limit|quota)|\d+ collections? (?:of|out of|allowed)|maximum (?:number of |\d+ )?collections|cannot create a new collection/i.test(String(error?.errmsg || error?.message || ''));
+                    logger.error('Studio API initialization failed during ' + phase + ' (code ' + code +
+                        (limit ? ', collection capacity' : '') + '). Verify database access and index configuration.');
                     return false;
                 }
             })();
