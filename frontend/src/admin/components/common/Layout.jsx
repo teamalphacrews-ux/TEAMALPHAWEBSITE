@@ -116,7 +116,9 @@ function IPhoneNavigation({ routeKey }) {
   const showMenu = present && menu !== null;
   useEffect(() => {
     const viewport = document.scrollingElement;
-    if (!IS_COMMERCIAL_DEPLOYMENT || showMenu || !viewport) return;
+    // The installed iOS dock has fixed geometry. Avoid reading document
+    // dimensions on every scroll event just to re-render the same controls.
+    if (!IS_COMMERCIAL_DEPLOYMENT || showMenu || !viewport || document.documentElement.dataset.studioNative === 'ios') return;
     // Clamp rubber-band scrolling and wait for a sustained change of direction.
     const scrollPosition = () => Math.max(0, Math.min(viewport.scrollTop, viewport.scrollHeight - viewport.clientHeight));
     // Measure from the furthest scroll position in the current state so small

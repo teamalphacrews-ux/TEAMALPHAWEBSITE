@@ -17,6 +17,19 @@ export function cancelStudioThemeTransition(doc = document) {
 
 /** Reveal the new commercial appearance as a single snapshot, without moving controls. */
 export async function transitionCommercialTheme({ commit, origin, reduceMotion = false, doc = document, win = window }) {
+  // The iOS status bar sits outside WebKit's snapshot. Update both surfaces
+  // together and keep motion on the control instead of masking the whole page.
+  if (doc.documentElement.dataset?.studioNative === 'ios') {
+    cancelStudioThemeTransition(doc);
+    commit();
+    if (!reduceMotion && !doc.hidden && !win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      try {
+        origin?.animate?.([{ transform: 'scale(.92)' }, { transform: 'scale(1)' }],
+          { duration: 180, easing: 'cubic-bezier(.2,.8,.25,1)' });
+      } catch { /* The new appearance is already applied. */ }
+    }
+    return;
+  }
   // A full-page snapshot can swallow the next tap on an accent. Use the
   // live ripple on both appearance editors and keep their controls stationary.
   if (doc.querySelector?.('[data-studio-palette-preview]')) {

@@ -28,6 +28,9 @@ import { formatWorkspaceDate } from '../../../utils/workspaceLocale';
 import { useSupport } from './useSupport';
 import { commercialNavSections, workspaceMobileTabs, workspaceNavTarget, workspacePrimaryItems as allPrimaryItems, workspaceNavigationGroups as allNavigationGroups, workspaceIconTones } from './workspaceNavigation';
 
+// The sheet already animates away, just like the bottom dock.
+const phoneRouteState = IS_COMMERCIAL_DEPLOYMENT ? { studioPhoneDock: true } : undefined;
+
 export default function IPhoneMoreMenu({ onClose, leaving = false }) {
   const support = useSupport();
   const { user, logout } = useAuth();
@@ -128,7 +131,7 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
     const feature = pathFeature(item.path);
     const locked = feature && !hasFeature(user?.workspace, feature);
     return (
-      <NavLink key={target} to={target} aria-current={filterMatches ? 'page' : false} end={item.exact} data-plan-locked={locked || undefined}
+      <NavLink key={target} to={target} state={phoneRouteState} aria-current={filterMatches ? 'page' : false} end={item.exact} data-plan-locked={locked || undefined}
         onClick={event => {
           if (locked) { event.preventDefault(); requestUpgrade(feature); }
           onClose();
@@ -160,7 +163,7 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
       <button type="button" className="studio-more-signout" title={t('Sign out')} onClick={() => { onClose(); logout(); }}><LogOut size={19} aria-hidden="true" /><span>{t('Sign out')}</span></button>
     </div>
   </div>;
-  const settingsLink = canOpenSettings && <NavLink to="/admin/settings" onClick={onClose} className="studio-more-settings">{IS_COMMERCIAL_DEPLOYMENT ? <Settings size={20} aria-hidden="true" /> : <StudioAppIcon icon={Settings} tone="slate" size={28} />}<span>{t('Settings')}</span><ChevronRight size={17} aria-hidden="true" /></NavLink>;
+  const settingsLink = canOpenSettings && <NavLink to="/admin/settings" state={phoneRouteState} onClick={onClose} className="studio-more-settings">{IS_COMMERCIAL_DEPLOYMENT ? <Settings size={20} aria-hidden="true" /> : <StudioAppIcon icon={Settings} tone="slate" size={28} />}<span>{t('Settings')}</span><ChevronRight size={17} aria-hidden="true" /></NavLink>;
   const supportLabel = t('Support');
   const supportLink = support.enabled
     ? <button type="button" className="studio-more-settings" aria-haspopup="dialog" aria-label={t('Help & Support')}
@@ -200,7 +203,7 @@ export default function IPhoneMoreMenu({ onClose, leaving = false }) {
               onChange={event => setQuery(event.target.value)} />
           </label> : IS_COMMERCIAL_DEPLOYMENT ? <div className="sx-more-welcome">
             <h2 id="studio-more-title" aria-label="More">
-              <NavLink className="studio-more-profile" to={profileTarget} onClick={onClose} aria-label={fullName + ' · ' + t('My workspace')}>
+              <NavLink className="studio-more-profile" to={profileTarget} state={phoneRouteState} onClick={onClose} aria-label={fullName + ' · ' + t('My workspace')}>
                 <span className="studio-more-avatar" aria-hidden="true">{initials}</span>
                 <span className="sx-more-profile-copy">
                   <bdi>{preferences.language === 'en' && 'Hello, '}{user?.firstName || fullName}</bdi>
