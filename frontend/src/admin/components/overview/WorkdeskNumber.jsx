@@ -1,15 +1,24 @@
+import { isIOSWorkspace } from '../common/workspaceMotion';
 import { useLayoutEffect, useRef } from 'react';
 import useReducedStudioMotion from '../operations/useReducedStudioMotion';
 import { formatWorkspaceNumber } from '../../../utils/workspaceLocale';
 
 export default function WorkdeskNumber({ value, numberFormat, currency, suffix = '' }) {
-  const reduced = useReducedStudioMotion();
-  const visual = useRef(null);
-  const current = useRef(0);
   const valid = typeof value === 'number' && Number.isFinite(value);
   const formatted = formatWorkspaceNumber(value, { numberFormat }, currency
     ? { style: 'currency', currency, maximumFractionDigits: 0 } : {}) + (valid ? suffix : '');
 
+  return <span className="sx-desk-figure">
+    {isIOSWorkspace() ? <span aria-hidden="true">{formatted}</span>
+      : <AnimatedNumber {...{ value, numberFormat, currency, suffix, formatted, valid }} />}
+    <span className="sr-only">{formatted}</span>
+  </span>;
+}
+
+function AnimatedNumber({ value, numberFormat, currency, suffix, formatted, valid }) {
+  const reduced = useReducedStudioMotion();
+  const visual = useRef(null);
+  const current = useRef(0);
   useLayoutEffect(() => {
     if (!valid) { current.current = 0; return; }
     const node = visual.current;
@@ -52,5 +61,5 @@ export default function WorkdeskNumber({ value, numberFormat, currency, suffix =
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [value, valid, formatted, suffix, numberFormat, currency, reduced]);
-  return <span className="sx-desk-figure"><span ref={visual} aria-hidden="true">{formatted}</span><span className="sr-only">{formatted}</span></span>;
+  return <span ref={visual} aria-hidden="true">{formatted}</span>;
 }

@@ -1,4 +1,4 @@
-import { workspaceMotionAllowed } from './workspaceMotion';
+import { isIOSWorkspace, workspaceMotionAllowed } from './workspaceMotion';
 
 // Animate the live page. App navigation and persistence remain owned by the router.
 const panels = [
@@ -112,6 +112,9 @@ function changedElements(record) {
 
 export function enterWorkspacePage(main, direction, { fromPhoneDock = false } = {}) {
   if (!motionAllowed()) return;
+  // The iOS shell swaps the route immediately. Keep one short entrance,
+  // independent of how many rows or asynchronous cards the page renders.
+  const phone = isIOSWorkspace();
   const animated = new Set();
   const animations = [];
   let page, observer, unwatch, timeout;
@@ -143,13 +146,13 @@ export function enterWorkspacePage(main, direction, { fromPhoneDock = false } = 
         // Start the collection window when content lands, even on a slow connection.
         clearTimeout(timeout);
         timeout = setTimeout(endCollection, 1800);
-        const distance = fromPhoneDock ? 8 : 26;
+        const distance = phone ? 4 : fromPhoneDock ? 8 : 26;
         animations.push(play(page, 'enter', [
-          {translate: direction ? (direction * distance) + 'px 0' : '0 30px'}, {translate:'0px 0px'},
-        ], {duration: fromPhoneDock ? 195 : direction ? 700 : 1000, easing:expoOut}));
+          {translate: direction ? (direction * distance) + 'px 0' : phone ? '0 4px' : '0 30px'}, {translate:'0px 0px'},
+        ], {duration: phone ? 135 : fromPhoneDock ? 195 : direction ? 700 : 1000, easing:expoOut}));
       }
       // The dock and self-animated views need only the initial page entrance.
-      if (fromPhoneDock || page.matches(selfAnimated) || page.querySelector(selfAnimated)) {
+      if (phone || fromPhoneDock || page.matches(selfAnimated) || page.querySelector(selfAnimated)) {
         endCollection();
         return;
       }
@@ -175,6 +178,7 @@ export function enterWorkspacePage(main, direction, { fromPhoneDock = false } = 
 const primaryActions = ':is(.sx-desk-new,.reference-button,.studio-button.primary,.qw-primary,.invoice-primary,[data-variant="primary"]):not(:disabled,[aria-disabled="true"],.danger,.secondary,.ghost)';
 
 export function followPrimaryAction(main) {
+  if (isIOSWorkspace()) return;
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
   let active, bounds;
   function reset() {

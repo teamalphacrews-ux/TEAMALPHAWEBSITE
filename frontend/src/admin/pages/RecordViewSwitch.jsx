@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import useReducedStudioMotion from '../components/operations/useReducedStudioMotion';
+import { isIOSWorkspace } from '../components/common/workspaceMotion';
 import SectionSelectionIndicator from './SectionSelectionIndicator';
 
 function cancelExit(transition) {
@@ -36,8 +37,8 @@ export default function RecordViewSwitch({ value, onChange, views, label, classN
   const select = next => {
     cancelExit(pending.current);
     pending.current = null;
-    if (reduced || document.hidden) { onChange(next); return; }
     if (value === next) return;
+    if (isIOSWorkspace() || reduced || document.hidden) { onChange(next); return; }
     const region = controls.current.closest('.record-desk,.record-enquiries,.sx-task-page');
     const surface = [...region.querySelectorAll(surfaceSelector)].find(element => element.getClientRects().length);
     if (!surface?.animate) { onChange(next); return; }

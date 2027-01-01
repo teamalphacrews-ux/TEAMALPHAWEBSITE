@@ -1,3 +1,4 @@
+import { isIOSWorkspace } from '../components/common/workspaceMotion';
 import { useLayoutEffect, useRef } from 'react';
 import { recordPositions, settleRecordPositions } from './recordTransitions';
 import useReducedStudioMotion from '../components/operations/useReducedStudioMotion';
@@ -88,7 +89,9 @@ function TaskProgress({ tasks, project }) {
   if (!tasks?.total) return null;
   const percent = Math.round(100 * tasks.done / tasks.total);
   return <div className="project-record-progress">
-    <div><span>{tasks.done} / {tasks.total} tasks</span><ProjectPercent value={percent} /></div>
+    <div><span>{tasks.done} / {tasks.total} tasks</span>
+      {isIOSWorkspace() ? <strong aria-hidden="true">{percent}%</strong> : <ProjectPercent value={percent} />}
+    </div>
     <progress max={tasks.total} value={tasks.done} aria-label={'Completed tasks for ' + (project.name || 'Untitled project')} />
   </div>;
 }

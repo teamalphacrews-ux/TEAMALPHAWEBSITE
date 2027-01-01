@@ -14,6 +14,7 @@ test('switching the requested client remounts the draft, while unrelated query o
   const clients = ['a', 'b'].map(_id => ({ _id, firstName: _id }));
   const mocks = {
     react: {
+      useContext: () => null,
       useState: value => [typeof value === 'function' ? value() : value, () => {}],
       useMemo: compute => compute(),
     },

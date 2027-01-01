@@ -1,6 +1,7 @@
 import { LockedPage, UpgradeDialog } from '../../../saas/PlanLock';
 import { hasFeature, pathFeature } from '../../../saas/planAccess';
 import { useState, useRef, useEffect, useLayoutEffect, Suspense, lazy } from 'react';
+import { TabReads, useTabReads } from '../../utils/useTabReads';
 import { Outlet, Link, useLocation, useNavigationType } from 'react-router-dom';
 import { workspacePageNames } from './workspaceNavigation';
 import { studioText } from '../../../utils/studioTranslations';
@@ -35,6 +36,7 @@ import MobileNavigation from './MobileNavigation';
 import useMobileViewport from './useMobileViewport';
 import useIPhoneAppNavigation from './useIPhoneAppNavigation';
 import IPhoneMoreMenu from './IPhoneMoreMenu';
+import { isIOSWorkspace } from './workspaceMotion';
 import useWorkspaceMotionPresence from './useWorkspaceMotionPresence';
 import '../../studio-phone.css';
 import '../../studio-control-polish.css';
@@ -112,7 +114,7 @@ function IPhoneNavigation({ routeKey }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [menu, routeKey]);
-  const { present, leaving } = useWorkspaceMotionPresence(open, 210, menu !== null);
+  const { present, leaving } = useWorkspaceMotionPresence(open, isIOSWorkspace() ? 135 : 210, menu !== null);
   const showMenu = present && menu !== null;
   useEffect(() => {
     const viewport = document.scrollingElement;
@@ -172,6 +174,7 @@ function StudioLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isFocusMode, setIsFocusMode] = useState(false);
   const location = useLocation();
+  const tabReads = useTabReads(location.pathname);
   const navigationType = useNavigationType();
   const mainRef = useRef(null);
   const lastArrival = useRef(null);
@@ -308,11 +311,13 @@ function StudioLayout() {
       </div>}
       {!IS_COMMERCIAL_DEPLOYMENT && <div className="studio-preview-label" hidden={!user?.isPreview}>DESIGN PREVIEW · SAMPLE DATA · Changes in this local preview are temporary.</div>}
         <main ref={mainRef} id="studio-main" className={"studio-main" + (["/admin/users", "/admin/activity-log"].includes(location.pathname) ? " studio-legacy-page" : "")} tabIndex={-1}>
+        <TabReads.Provider value={tabReads}>
         <Suspense fallback={<div className="studio-loading" role="status"><span className="studio-loader" /> Opening your workspace…</div>}>
           {!canAccessStudioPath(user, location.pathname) ? <section className="studio-card studio-empty" role="status"><h1>Module unavailable</h1><p>Your account has not been assigned access to this area.</p><HelpWithError /><Link className="studio-button" to="/admin">Open your workspace</Link></section> :
             feature && !hasFeature(user?.workspace, feature) ? <LockedPage feature={feature} /> :
             StudioControlReview && new URLSearchParams(location.search).get('controls') === 'review' ? <StudioControlReview /> : <StudioOutlet key={outletKey} setIsFocusMode={setIsFocusMode} phoneLayout={smallScreen} />}
         </Suspense>
+        </TabReads.Provider>
       </main>
       {!isFocusMode && <footer className="studio-footer"><span className="studio-product-footer-identity"><StudioProductBrand /><span>{user?.workspace?.name || 'Team Alpha'}</span></span>{IS_COMMERCIAL_DEPLOYMENT && user?.isPreview ? <span className="studio-preview-label">Sample workspace · Changes in this preview are temporary.</span> : <span>Made for the stories you create.</span>}</footer>}
     </div>

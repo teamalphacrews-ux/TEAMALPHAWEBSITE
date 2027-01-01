@@ -3,9 +3,12 @@ import axios from 'axios';
 import { operationAPI, operationAuth, operationError } from '../components/operations/operationsUtils';
 
 // Each collection can load and retry independently inside a single workspace.
-export default function useTaskCollection(path, failureMessage) {
-  const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(Boolean(path));
+export default function useTaskCollection(path, failureMessage, tabReads = null, directEntry = false, verifyBeforeEdit = false) {
+  // Cached task rows are display-only until this visit's first GET succeeds.
+  const verify = Boolean(tabReads && verifyBeforeEdit);
+  const recent = directEntry ? undefined : tabReads?.get(path);
+  const [records, setRecords] = useState(recent ?? []);
+  const [loading, setLoading] = useState(Boolean(path) && (!recent || verify));
   const [error, setError] = useState('');
   const activeRead = useRef(null);
 
@@ -14,16 +17,21 @@ export default function useTaskCollection(path, failureMessage) {
     activeRead.current?.controller.abort();
     const read = { controller: new AbortController(), changes: [] };
     activeRead.current = read;
+    const remember = tabReads?.begin(path);
     return axios.get(operationAPI + path, { ...operationAuth(), signal: read.controller.signal, timeout: 20000 })
       .then(({ data }) => {
         if (activeRead.current !== read) return;
         if (!Array.isArray(data)) throw new Error('Expected a list of records.');
         // A slow GET may have captured its snapshot before a local write succeeded.
-        setRecords(read.changes.reduce((rows, update) => update(rows), data));
+        const rows = read.changes.reduce((rows, update) => update(rows), data);
+        if (!read.changes.length) remember?.(rows);
+        setRecords(rows);
         setError('');
       })
       .catch(failure => {
-        if (activeRead.current === read) setError(operationError(failure, failureMessage));
+        if (activeRead.current !== read) return;
+        if (verify || [401, 403].includes(failure.response?.status)) setRecords([]);
+        setError(operationError(failure, failureMessage));
       })
       .finally(() => {
         if (activeRead.current === read) {
@@ -31,7 +39,7 @@ export default function useTaskCollection(path, failureMessage) {
           setLoading(false);
         }
       });
-  }, [path, failureMessage]);
+  }, [path, failureMessage, tabReads, verify]);
 
   const refresh = useCallback(() => {
     if (path) setLoading(true);
@@ -39,16 +47,20 @@ export default function useTaskCollection(path, failureMessage) {
   }, [path, requestRecords]);
 
   useEffect(() => {
-    requestRecords();
+    const defer = tabReads && !directEntry && !verify;
+    const cancel = defer ? tabReads.revalidate(path, requestRecords) : undefined;
+    if (!defer) requestRecords();
     return () => {
+      cancel?.();
       activeRead.current?.controller.abort();
       activeRead.current = null;
     };
-  }, [requestRecords]);
+  }, [requestRecords, tabReads, path, directEntry, verify]);
 
   const applyChange = useCallback(update => {
+    tabReads?.clear();
     activeRead.current?.changes.push(update);
     setRecords(update);
-  }, []);
+  }, [tabReads]);
   return { records, loading, error, refresh, applyChange };
 }

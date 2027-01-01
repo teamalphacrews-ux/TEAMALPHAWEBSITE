@@ -117,3 +117,17 @@ test('the short dock path excludes browser history and other navigation', () => 
   assert.equal(isPhoneDockNavigation(tapped, 'POP'), false);
   assert.equal(isPhoneDockNavigation({ state: null }, 'PUSH'), false);
 });
+
+test('iOS links use a single short entrance without measuring incoming rows', t => {
+  const s = fixture();
+  s.document.documentElement.dataset.studioNative = 'ios';
+  s.main.children = [new s.Element('.workspace')];
+  s.cards.push(new s.Element('.studio-card'));
+  t.after(s.enterWorkspacePage(s.main, 1));
+  assert.equal(s.animations.length, 1);
+  assert.ok(s.animations[0].timing.duration <= 150);
+  assert.equal(s.observers.has(s.main), false);
+  const before = s.reads();
+  s.mutate(s.cards);
+  assert.equal(s.reads(), before);
+});

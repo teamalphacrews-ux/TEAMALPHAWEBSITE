@@ -1,8 +1,9 @@
+import { isIOSWorkspace } from './workspaceMotion';
 import { IS_COMMERCIAL_DEPLOYMENT } from '../../../saas/release';
 
 // Keep real spaces and whole non-Latin words so names wrap and shape correctly.
 export default function WorkspaceMotionTitle({ children, ...props }) {
-  if (!IS_COMMERCIAL_DEPLOYMENT || typeof children !== 'string' || !children.trim()) {
+  if (!IS_COMMERCIAL_DEPLOYMENT || isIOSWorkspace() || typeof children !== 'string' || !children.trim()) {
     return <h1 {...props}>{children}</h1>;
   }
   let index = 0;

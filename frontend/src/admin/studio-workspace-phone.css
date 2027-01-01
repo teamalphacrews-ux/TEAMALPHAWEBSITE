@@ -262,6 +262,25 @@ html[data-studio-appearance=dark] :is(#sx-workspace-shell, .studio-commercial-gl
     }
   }
 }
+/* On iOS fade the whole sheet once. The panel only translates, so labels
+   remain legible throughout the transition and the dock can reverse it. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-studio-native=ios]:not([data-studio-motion=reduced]) .studio-commercial-glass.studio-iphone-more-overlay {
+    transition-duration: 120ms;
+    & #studio-iphone-more .studio-more-panel {
+      transition: transform 145ms var(--more-ease);
+    }
+    & #studio-iphone-more > .studio-phone-dock { transition-duration: 120ms; }
+    &[data-leaving] #studio-iphone-more .studio-more-panel {
+      opacity: 1;
+      transform: translate3d(0,8px,0);
+      transition-duration: 115ms;
+    }
+    @starting-style {
+      & #studio-iphone-more .studio-more-panel { transform: translate3d(0,8px,0); opacity: 1; }
+    }
+  }
+}
 html[data-studio-motion=reduced] .studio-phone-dock[data-dock-dragging] .studio-phone-dock-highlight {
   --dock-slide-tab: var(--dock-preview-tab, var(--dock-active-tab));
   transform: translateX(var(--dock-snap-x));

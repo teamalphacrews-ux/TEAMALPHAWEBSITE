@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 import { hasModuleAccess } from '../../utils/moduleAccess';
 import { canDeleteWorkspaceModule, canWriteWorkspaceModule } from '../../utils/workspaceActions';
 import { newRecordCreationKey } from "../../utils/recordCreationKey.js";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useState, useRef } from "react";
+import { TabReads } from '../utils/useTabReads';
+import { memo, useContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useState, useRef } from "react";
 import axios from "axios";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -42,7 +43,7 @@ import { IS_COMMERCIAL_DEPLOYMENT } from '../../saas/release';
 import './studioCommercialTasks.css';
 import './studioRecordDesk.css';
 import './taskClientGroups.css';
-import TaskRecords, { TaskClientHeading } from './TaskRecords';
+import TaskRecordList, { TaskClientHeading } from './TaskRecords';
 import TaskRegisterToolbar from './TaskRegisterToolbar';
 import { recordPositions, settleRecordPositions } from './recordTransitions';
 import TaskDeadlines, { TaskWorkload } from '../components/operations/TaskDeadlines';
@@ -69,16 +70,24 @@ export default function PostProduction() {
   return <TaskWorkspace key={scope} user={user} canWrite={canWrite} canDelete={canDelete} canCrew={canCrew} canEnquiries={canEnquiries}/>;
 }
 
+// Typing in a dialog must not rebuild every task card and its action menu.
+const TaskRecords = memo(TaskRecordList);
+
 function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
   const [search, setSearch] = useSearchParams();
   const canContacts = hasModuleAccess(user, 'contacts');
+  const tabReads = useContext(TabReads);
+  // A linked task or new-task form should always resolve against current records.
+  // Keep the read policy stable when the editor consumes its URL parameters.
+  const [directEntry] = useState(() => search.has('task') || search.has('new'));
   const taskPath = IS_COMMERCIAL_DEPLOYMENT && canContacts ? '/api/tasks?clientNames=1' : '/api/tasks';
   const { records: tasks, loading, error: loadError, refresh: retryTasks, applyChange: setTasks } =
-    useTaskCollection(taskPath, "We couldn't load your production tasks.");
+    useTaskCollection(taskPath, "We couldn't load your production tasks.", tabReads, directEntry, canWrite || canDelete);
+  const verifyingTasks = Boolean(tabReads && loading && tasks.length);
   const { records: leads, loading: projectsLoading, error: projectError, refresh: retryProjects } =
-    useTaskCollection(canEnquiries ? '/api/leads' : null, 'Project choices could not be loaded.');
+    useTaskCollection(canEnquiries ? '/api/leads' : null, 'Project choices could not be loaded.', tabReads, directEntry);
   const { records: crew, loading: crewLoading, error: crewError, refresh: retryCrew } =
-    useTaskCollection(canCrew ? '/api/photographers' : null, 'Crew choices could not be loaded.');
+    useTaskCollection(canCrew ? '/api/photographers' : null, 'Crew choices could not be loaded.', tabReads, directEntry);
   const query = search.get('search') || '';
   const statusParam = search.get('status');
   const filter = ['pending', 'completed', 'overdue'].includes(statusParam) ? statusParam : 'all';
@@ -161,7 +170,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
     leads, canContacts, canEnquiries, filter, projectFilter, query, sort, today, timezone, preferences,
     scopeDeadlines: IS_COMMERCIAL_DEPLOYMENT,
   }), [tasks, leads, canContacts, canEnquiries, filter, projectFilter, query, sort, today, timezone, preferences]);
-  const openEditor = (task = null, newLeadId = undefined) => {
+  const openEditor = useCallback((task = null, newLeadId = undefined) => {
     setEditing(task);
     setLinkNotice("");
     setForm({
@@ -178,7 +187,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
       assignee: task?.assignee?._id || task?.assignee || "",
     });
     setFormError("");
-  };
+  }, [dueFor, projectFilter]);
   const openedTask=useRef('');
   useEffect(()=>{
     const id=search.get('task');
@@ -279,7 +288,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
       setSaving(false);
     }
   };
-  const updateTaskStage = async (task, changes, feedback) => {
+  const updateTaskStage = useCallback(async (task, changes, feedback) => {
     if (!canWrite || changingTask.current || submittingTask.current) return;
     changingTask.current = true;
     if (IS_COMMERCIAL_DEPLOYMENT) {
@@ -305,18 +314,18 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
       changingTask.current = false;
       setBusyId("");
     }
-  };
-  const toggleTask = task => updateTaskStage(task,
+  }, [canWrite, setTasks]);
+  const toggleTask = useCallback(task => updateTaskStage(task,
     { status: task.status === 'completed' ? 'pending' : 'completed' },
-    task.status === 'completed' ? 'Task reopened.' : 'Task completed.');
-  const moveTask = (task, lane) => updateTaskStage(task,
+    task.status === 'completed' ? 'Task reopened.' : 'Task completed.'), [updateTaskStage]);
+  const moveTask = useCallback((task, lane) => updateTaskStage(task,
     lane.id === 'complete' ? { status: 'completed' } : { productionStage: lane.stages[0] },
-    'Task moved to ' + lane.title.toLowerCase() + '.');
-  const requestDelete = task => {
+    'Task moved to ' + lane.title.toLowerCase() + '.'), [updateTaskStage]);
+  const requestDelete = useCallback(task => {
     if (!canDelete || changingTask.current || submittingTask.current) return;
     setDeleting(task);
     setFormError('');
-  };
+  }, [canDelete]);
   const deleteTask = async () => {
     if (!deleting || !canDelete || changingTask.current || submittingTask.current) return;
     changingTask.current = true;
@@ -359,7 +368,8 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
         <div>
           <WorkspaceMotionTitle>{IS_COMMERCIAL_DEPLOYMENT ? 'Tasks' : 'Post-production'}</WorkspaceMotionTitle>
           <p className="task-register-count">
-            {!loading && !loadError && `${pending.length} open ${pending.length === 1 ? 'task' : 'tasks'} · ${overdue.length ? overdue.length + ' overdue' : dueSoon.length + ' due in the next 7 days'}`}
+            {(!loading || verifyingTasks) && !loadError && `${pending.length} open ${pending.length === 1 ? 'task' : 'tasks'} · ${overdue.length ? overdue.length + ' overdue' : dueSoon.length + ' due in the next 7 days'}`}
+            {verifyingTasks && <span role="status"> · Updating…</span>}
           </p>
         </div>
         {canWrite && <div className="task-register-header-actions workspace-register-actions">
@@ -429,7 +439,7 @@ function TaskWorkspace({ user, canWrite, canDelete, canCrew, canEnquiries }) {
             <OperationsLoading label="Loading production tasks…" />
           ) : loadError && !tasks.length ? null : filteredTasks.length ? (
             IS_COMMERCIAL_DEPLOYMENT ? <TaskRecords view={taskView} groups={taskGroups} getProject={getProject} crew={crew} canCrew={canCrew} dueFor={dueFor}
-              busyId={busyId} openEditor={openEditor} toggleTask={toggleTask} canWrite={canWrite} canDelete={canDelete}
+              busyId={verifyingTasks ? 'refreshing' : busyId} openEditor={openEditor} toggleTask={toggleTask} canWrite={canWrite} canDelete={canDelete}
               moveTask={moveTask} requestDelete={requestDelete} /> : <div className="ops-table-scroll">
               <table role="table" aria-label="Production tasks" className="studio-table ops-task-table studio-phone-record-table">
                 <thead role="rowgroup">

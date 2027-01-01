@@ -8,6 +8,7 @@ import { studioAccountTheme } from './utils/studioBrowserTheme';
 import StudioProductMetadata from './components/StudioProductMetadata';
 import StudioProductBrand from './components/StudioProductBrand';
 import useProductPhoneWidth from './saas/useProductPhoneWidth';
+import { isIOSWorkspace } from './admin/components/common/workspaceMotion';
 import { workspaceId } from './saas/workspaceValues';
 
 // The marketing surface authors its own motion. Load the personal site's route
@@ -121,7 +122,7 @@ function App() {
   const { user, loading } = useAuth();
   const location = useLocation();
   const inWorkspace = /^\/admin(?:\/|$)/.test(location.pathname);
-  const StudioRoutes = IS_COMMERCIAL_DEPLOYMENT && inWorkspace && user?.role === 'admin' ? WorkspaceMotionRoutes : Routes;
+  const StudioRoutes = IS_COMMERCIAL_DEPLOYMENT && inWorkspace && user?.role === 'admin' && !isIOSWorkspace() ? WorkspaceMotionRoutes : Routes;
   const waitingForWorkspace = IS_COMMERCIAL_DEPLOYMENT && loading && inWorkspace && user?.role === 'admin' &&
     user.workspace?.setupRequired !== true && !/^\/admin\/setup\/?$/.test(location.pathname);
   const openingOverview = /^\/admin\/?$/.test(location.pathname);
