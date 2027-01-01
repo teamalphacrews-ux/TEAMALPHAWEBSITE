@@ -1,6 +1,12 @@
 # WhatsApp Business for subscribing studios
 
-**Release status on 31 December 2026** — Branch only. No customer rollout, production configuration change or Meta approval is implied. The original Meta app is published. Business verification currently shows **Pending submission**. The old callback for client automation stays disconnected.
+**Release status on 1 January 2027** — Meta approved business verification for the original published app's portfolio. Both WhatsApp permissions still showed **Ready for testing**. Subscriber signup remains disabled in production. Keep the existing client automation callback disconnected.
+
+### How to check Meta approval
+
+Check the original app under **App Review → Submissions** and **WhatsApp → Permissions and features**. On 1 January the onboarding summary showed **In review**, while the actual submission showed **Not submitted** and the submit button was disabled. The messaging API test was complete and the management API test showed 0 of 1 calls. Keep the rollout off until Meta grants advanced access to both `whatsapp_business_messaging` and `whatsapp_business_management`. A test call, publication or business approval alone cannot authorise customer onboarding.
+
+Meta [retired separate Access Verification](https://developers.facebook.com/documentation/development/release/access-verification). Follow the current App Review checklist for the original app. Before submitting, confirm the management test, separate template creation and send/receive recordings, permitted uses, processor locations including remote access, and the reviewer's access instructions. Keep recordings and temporary credentials out of Git.
 
 ## What studio owners can do after release
 
@@ -12,7 +18,7 @@ Each workspace gets one account and one number. The authenticated session select
 
 ## Before any commercial cutover
 
-1. Complete business verification, Tech Provider access verification and App Review for the original published application. Confirm advanced access for both WhatsApp permissions. Verify the real Embedded Signup configuration, the exact HTTPS site origin and allowed redirect settings. Complete processor disclosures, retention and deletion handling and obtain release approval. Keep the QA app unpublished.
+1. Confirm the business remains verified, Tech Provider onboarding is complete, and App Review granted advanced access for both WhatsApp permissions on the original published app. Verify the real Embedded Signup configuration, the exact HTTPS site origin and allowed redirect settings. Complete processor disclosures, retention and deletion handling and obtain release approval. Keep the QA app unpublished.
 2. Validate a separate commercial deployment with a trusted TLS replica set, transactions and session support. Confirm backup coverage and credential key management. Use a distinct platform database name that matches the database selected in the Mongo URI. Never connect these checks to production.
 3. The backend policy requires production mode, SaaS enabled, explicit `STUDIO_META_ENABLED`, `STUDIO_META_ROLLOUT=subscribers`, the original app ID, its v5 configuration ID, independent secret and verification token, the credential keyring and active key ID, `STUDIO_META_PLATFORM_DB`, `FRONTEND_URL` and `API_PUBLIC_URL`. Only an operator who has verified Meta's decision should set `STUDIO_META_REVIEWED_APP_ID` to the approved original ID. This acknowledgement does not query Meta or confer permissions. Omit all test pins, sandbox markers, workspace lists and simulation flags. Keep media and history disabled.
 4. After separate approval to receive events, verify the dedicated signed callback at `/api/studio-connect/webhook` and the required WhatsApp fields, including message, echo and account updates. The legacy automation path is different. Set `STUDIO_META_CALLBACK_VERIFIED` only after testing callback ownership and delivery. Keep Graph, signup, coexistence, sends and templates individually disabled until their checks pass.
