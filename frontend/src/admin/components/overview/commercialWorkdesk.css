@@ -320,6 +320,18 @@ html[data-studio-appearance="dark"] #sx-workspace-shell .sx-desk-account > butto
 }
 
 @media (max-width: 768px) {
+  /* Keep the painted gradients and glass rims. Sampling a fixed backdrop
+     again for every scrolling panel is particularly expensive in WebKit. */
+  html[data-studio-native=ios] #sx-workspace-shell.studio-overview-shell {
+    background-attachment: scroll !important;
+  }
+  html[data-studio-native=ios] #sx-workspace-shell .sx-studio-desk :is(.sx-up-next, .overview-day-schedule, .overview-workspace-card, .studio-quick-action, .sx-folder-pocket) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html[data-studio-native=ios] .sx-phone-totals .sx-folder-pocket {
+    background: linear-gradient(130deg, #d2e3fa, #43506b 48%, #abbad4);
+  }
   #sx-workspace-shell .sx-studio-desk :is(.sx-desk-card, .sx-desk-account, .overview-workspace-card, .overview-day-schedule, .sx-up-next, .ov-welcome) {
     padding: var(--workspace-phone-card-pad);
     border: 1px solid var(--desk-line);

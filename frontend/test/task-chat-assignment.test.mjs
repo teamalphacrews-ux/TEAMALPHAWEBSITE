@@ -70,3 +70,21 @@ test('a teammate tag remains searchable across edits and completion', () => {
     }
   }
 });
+
+test('task editor keeps all project choices for creation and skips unrelated options for locked edits', () => {
+  const leads = [{ _id: 'a', projectName: 'Portraits' }, { _id: 'b', projectName: 'Wedding' }];
+  const form = { title: 'Edit album', lead: 'b', dueDate: '', deliveryType: 'Album', productionStage: 'Editing' };
+  const create = render(TaskEditorDialog, { form, leads });
+  assert.match(create, /<option value="a">Portraits<\/option>/);
+  assert.match(create, /<option value="b" selected="">Wedding<\/option>/);
+  assert.doesNotMatch(create, /fixed after creation/);
+
+  const fixed = render(TaskEditorDialog, { form, task: { lead: 'b' }, projectLabel: 'Wedding', leads });
+  assert.match(fixed, /name="lead"[^>]*disabled=""/);
+  assert.match(fixed, /<option value="b" selected="">Wedding<\/option>/);
+  assert.doesNotMatch(fixed, /Portraits/);
+  assert.match(fixed, /fixed after creation/);
+
+  const missing = render(TaskEditorDialog, { form, task: { lead: 'b' }, leads: [] });
+  assert.match(missing, /<option value="b" selected="">Linked project<\/option>/);
+});

@@ -117,10 +117,24 @@ export default function Topbar({ onMenuClick, nativeNavigation, navOpen, onToggl
   useLayoutEffect(() => {
     if (!IS_COMMERCIAL_DEPLOYMENT) return;
     const header = panelRef.current;
+    // Only the wide navigation bar changes its surface on scroll.
+    const wide = window.matchMedia('(min-width: 1101px)');
     const sync = () => header?.toggleAttribute('data-pinned', window.scrollY > 8);
-    sync();
-    window.addEventListener('scroll', sync, { passive: true });
-    return () => window.removeEventListener('scroll', sync);
+    const listen = () => {
+      if (wide.matches) {
+        sync();
+        window.addEventListener('scroll', sync, { passive: true });
+      } else {
+        window.removeEventListener('scroll', sync);
+        header?.removeAttribute('data-pinned');
+      }
+    };
+    listen();
+    wide.addEventListener('change', listen);
+    return () => {
+      wide.removeEventListener('change', listen);
+      window.removeEventListener('scroll', sync);
+    };
   }, []);
   const mode = preferences.theme === 'system' ? resolvedTheme : preferences.theme;
   const ModeIcon = mode === 'light' ? Sun : mode === 'dark' ? Moon : Layers3;

@@ -11,8 +11,9 @@ export function installStudioMobileViewport(win, doc) {
   const root = doc.documentElement;
   const previous = properties.map(name => root.style.getPropertyValue(name));
   const previousKeyboard = root.hasAttribute('data-studio-keyboard');
-  let width = positive(win.innerWidth, root.clientWidth || 390);
-  let baseline = Math.max(positive(win.innerHeight, root.clientHeight || 1), positive(viewport?.height, 1));
+  let width = positive(win.innerWidth) || root.clientWidth || 390;
+  let baseline = Math.max(positive(win.innerHeight) || root.clientHeight || 1, positive(viewport?.height, 1));
+  let lastTop, lastHeight, lastScale;
   let keyboard = false, frame = null, settle = null, disposed = false, resetBaseline = false;
   const publish = (name, value) => {
     if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
@@ -20,11 +21,14 @@ export function installStudioMobileViewport(win, doc) {
   const update = () => {
     frame = null;
     if (disposed) return;
-    const nextWidth = positive(win.innerWidth, root.clientWidth || width);
-    const layoutHeight = positive(win.innerHeight, root.clientHeight || baseline);
-    const visibleHeight = positive(viewport?.height, layoutHeight);
-    const top = Math.max(0, Number(viewport?.offsetTop) || 0);
-    const zoomed = Math.abs(positive(viewport?.scale, 1) - 1) > .04;
+    const nextWidth = positive(win.innerWidth) || root.clientWidth || width;
+    const layoutHeight = positive(win.innerHeight) || root.clientHeight || baseline;
+    lastTop = viewport?.offsetTop;
+    lastHeight = viewport?.height;
+    lastScale = viewport?.scale;
+    const visibleHeight = positive(lastHeight, layoutHeight);
+    const top = Math.max(0, Number(lastTop) || 0);
+    const zoomed = Math.abs(positive(lastScale, 1) - 1) > .04;
     const field = doc.activeElement;
     const editing = Boolean(field && !field.disabled && !field.readOnly && (field.isContentEditable || field.matches?.(editableSelector)));
     // Rotation must not compare a new landscape height with the portrait baseline.
@@ -55,8 +59,12 @@ export function installStudioMobileViewport(win, doc) {
     settle = win.setTimeout(schedule, 350);
   };
   const orientation = () => { resetBaseline = true; afterFocus(); };
+  // A moving page can leave all keyboard and viewport geometry unchanged.
+  const onPan = () => {
+    if (frame === null && (viewport.offsetTop !== lastTop || viewport.height !== lastHeight || viewport.scale !== lastScale)) schedule();
+  };
   viewport?.addEventListener('resize', schedule);
-  viewport?.addEventListener('scroll', schedule);
+  viewport?.addEventListener('scroll', onPan, { passive: true });
   win.addEventListener('resize', schedule);
   win.addEventListener('orientationchange', orientation);
   doc.addEventListener('focusin', afterFocus);
@@ -66,7 +74,7 @@ export function installStudioMobileViewport(win, doc) {
     if (disposed) return;
     disposed = true;
     viewport?.removeEventListener('resize', schedule);
-    viewport?.removeEventListener('scroll', schedule);
+    viewport?.removeEventListener('scroll', onPan);
     win.removeEventListener('resize', schedule);
     win.removeEventListener('orientationchange', orientation);
     doc.removeEventListener('focusin', afterFocus);

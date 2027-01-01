@@ -1,5 +1,5 @@
 import { PlanLock } from "../../saas/PlanLock";
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import StudioButton from '../components/common/StudioButton';
 import { focusInlineError } from '../components/common/fieldValidation';
@@ -22,6 +22,21 @@ function FormFeedback({ error }) {
 function ChatAssignee({ assignment }) {
   return <div className="task-form-wide"><dt>Assigned in Team chat</dt><dd>@{assignment.name}</dd></div>;
 }
+
+// The project is immutable after creation. Render only its selection for edits
+// and keep the searchable choices for new tasks stable while typing.
+const ProjectField = memo(function ProjectField({ leadId, fixed, unavailable, leads, projectLabel, setForm }) {
+  return <label className="studio-field"><span>Project</span>
+    <StudioSelect title="Project" name="lead" className="studio-input" value={leadId}
+      disabled={fixed || unavailable}
+      onChange={event => { const lead = event.target.value; setForm(current => ({ ...current, lead, clientVisible: Boolean(lead && current.clientVisible) })); }}>
+      <option value="">Studio task</option>
+      {leadId && (fixed || !leads.some(item => item._id === leadId)) && <option value={leadId}>{projectLabel || 'Linked project'}</option>}
+      {!fixed && leads.map(lead => <option key={lead._id} value={lead._id}>{taskProjectLabel({ lead }, lead)}</option>)}
+    </StudioSelect>
+    {fixed && <small>The project is fixed after creation.</small>}
+  </label>;
+});
 
 export function TaskEditorDialog({
   task, form, setForm, onSave, onClose, saving, error, linkNotice, leads, projectLabel,
@@ -52,16 +67,8 @@ export function TaskEditorDialog({
             aria-invalid={invalidTitle || undefined} aria-describedby={invalidTitle ? id + '-title-error' : undefined} />
           {invalidTitle && <small id={id + '-title-error'} className="task-field-error">Enter a task title.</small>}
         </label>
-        <label className="studio-field"><span>Project</span>
-          <StudioSelect title="Project" name="lead" className="studio-input" value={form.lead}
-            disabled={Boolean(task || projectError || projectsLoading)}
-            onChange={event => { const lead = event.target.value; setForm(current => ({ ...current, lead, clientVisible: Boolean(lead && current.clientVisible) })); }}>
-            <option value="">Studio task</option>
-            {form.lead && !leads.some(item => item._id === form.lead) && <option value={form.lead}>{projectLabel || 'Linked project'}</option>}
-            {leads.map(lead => <option key={lead._id} value={lead._id}>{taskProjectLabel({ lead }, lead)}</option>)}
-          </StudioSelect>
-          {task && <small>The project is fixed after creation.</small>}
-        </label>
+        <ProjectField leadId={form.lead} fixed={Boolean(task)} unavailable={Boolean(projectError || projectsLoading)}
+          leads={leads} projectLabel={projectLabel} setForm={setForm} />
         <label className="studio-field"><span>Due date</span>
           <input className="studio-input" type="date" name="dueDate" value={form.dueDate} onChange={event => change('dueDate', event.currentTarget.value)} />
         </label>

@@ -37,11 +37,12 @@ test('the letter stays on the track and does not cross unrelated stops on wrapar
   assert.equal(sectionOffset(1, -.1, 2), 1.1);
 });
 
-function simulate(t, enabled = true) {
+function simulate(t, enabled = true, direction = 'ltr') {
+  let measurements = 0;
   let nextFrame = 0;
   const frames = new Map();
   const simulation = {
-    getComputedStyle: () => ({ direction: 'ltr' }),
+    getComputedStyle: () => { measurements++; return { direction }; },
     requestAnimationFrame: fn => { frames.set(++nextFrame, fn); return nextFrame; },
     cancelAnimationFrame: id => frames.delete(id),
   };
@@ -71,8 +72,19 @@ function simulate(t, enabled = true) {
     assert.deepEqual(visible(thumb.children), [index]);
     assert.equal(frames.size, 0);
   }
-  return { motion, frames, tick, landed, thumb, visiblePages: () => visible(pages) };
+  return { motion, frames, tick, landed, thumb, pages, measurements: () => measurements, visiblePages: () => visible(pages) };
 }
+
+test('direction is measured once on horizontal interaction and a right-to-left swipe is mirrored', t => {
+  const { motion, tick, measurements, pages } = simulate(t, true, 'rtl');
+  assert.equal(measurements(), 0);
+  motion.swipe(0, .25, 'x');
+  tick();
+  assert.match(pages[0].style.transform, /^translate3d\(25%,/);
+  motion.settle(1, 'x');
+  tick(500);
+  assert.equal(measurements(), 1);
+});
 
 test('the index slides without stretching the letters and lands exactly after a reversal', t => {
   const { motion, tick, thumb, landed } = simulate(t);

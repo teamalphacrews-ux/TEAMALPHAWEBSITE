@@ -25,11 +25,14 @@ function SectionRail({ labels, index, motion, select, language }) {
       if (!close.offsetWidth) return;
       const dock = close.parentElement;
       const left = dock.offsetParent.getBoundingClientRect().left + dock.offsetLeft + close.offsetLeft;
-      menu.style.setProperty('--rail-x', (left + close.offsetWidth / 2 - menu.getBoundingClientRect().left) + 'px');
-      menu.style.setProperty('--rail-width', close.offsetHeight + 'px');
-      menu.style.setProperty('--rail-length', close.parentElement.offsetWidth + 'px');
+      const x = left + close.offsetWidth / 2 - menu.getBoundingClientRect().left;
+      const width = close.offsetHeight, length = dock.offsetWidth;
+      menu.style.setProperty('--rail-x', x + 'px');
+      menu.style.setProperty('--rail-width', width + 'px');
+      menu.style.setProperty('--rail-length', length + 'px');
     }
-    align();
+    // The initial observation runs before paint, after layout. A separate
+    // synchronous alignment here would force a second layout on every open.
     const resize = new ResizeObserver(align);
     for (const item of [menu, close, close.parentElement]) resize.observe(item);
     return () => resize.disconnect();
@@ -167,7 +170,7 @@ export default function MoreDirectory({ cards: ordered, active, onSelect, prefer
               {card.path ? renderShortcut(card, { heading }) : heading}
             </h3>
             <div className="sx-dir-links">
-              {card.links.map(link => renderShortcut(link, { compact: true }))}
+              {card.links.map(link => renderShortcut(link, { textOnly: true }))}
             </div>
           </div>
         </section>;
