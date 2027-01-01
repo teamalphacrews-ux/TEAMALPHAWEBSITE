@@ -5,6 +5,19 @@ const origins = new Set(['https://www.facebook.com', 'https://web.facebook.com']
 const businessApp = 'whatsapp_business_app_onboarding';
 const supported = (version, mode) => ['v4', 'v5'].includes(version) && ['new', 'coexistence'].includes(mode);
 
+// Report only known reasons from the verified popup. Never display or persist
+// the provider's free-form message, session ID or other error details.
+function signupFailure(code) {
+  if (typeof code !== 'number' && typeof code !== 'string') return 'provider';
+  switch (String(code)) {
+    case '3441128': return 'samePortfolio';
+    case '2655111':
+    case '3441107':
+    case '3441126': return 'providerAccess';
+    default: return 'provider';
+  }
+}
+
 export function signupOptions(configId, mode, version = 'v4') {
   if (!validId(configId) || !supported(version, mode)) throw new Error('Invalid signup configuration.');
   const extras = { setup: {} };
@@ -73,7 +86,7 @@ export function signupSession({ state, expiresAt, mode, version = 'v4', popup, c
       try { payload = JSON.parse(event.data); } catch { return false; }
       if (payload?.type !== 'WA_EMBEDDED_SIGNUP') return false;
       if (payload.event === 'CANCEL') return stop('cancelled');
-      if (payload.event === 'ERROR') return stop('provider');
+      if (payload.event === 'ERROR') return stop(signupFailure(payload.data?.error_code));
       const kind = mode === 'new' ? 'FINISH' : 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING';
       if (payload.event !== kind) return false;
       const next = readAssets(payload.data, version, mode);

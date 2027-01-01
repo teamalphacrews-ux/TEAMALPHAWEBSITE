@@ -12,6 +12,8 @@ const labels = {
 const signupNotices = {
   cancelled: 'Meta signup was cancelled. No connection was saved.',
   provider: 'Meta reported a signup error. Check the business account and its permissions in Meta.',
+  samePortfolio: 'The same Meta business portfolio owns this WhatsApp account and the StudioXOS app. Meta blocks this connection. Keep your number in WhatsApp Business and manage it in WhatsApp Manager.',
+  providerAccess: 'Meta has not granted StudioXOS the WhatsApp permissions required for signup. Keep using your Business app. You do not need to change your number.',
   expired: 'Signup expired. Start again.',
   conflict: 'Meta returned different signup details. Start again and select just one messaging account.',
   incomplete: 'Signup was incomplete. Start again and select Finish in Meta.',
@@ -186,7 +188,11 @@ export default function MetaConnection({ api, connection, owner, studioName, ini
             <option value="new">New Cloud API number</option>
           </select>
         </label>}
-        {existing && <p className="wa-dialog-help">Keep the Business app open. You may need to relink devices. Existing broadcasts become read-only and you can’t create new lists. Disappearing messages, view-once media and live location are disabled in individual chats. Groups, calls and Status stay in the phone app.</p>}
+        {existing && <>
+          <p className="wa-dialog-help">Meta blocks signup if the same business portfolio owns both the WhatsApp account and the StudioXOS app. If Meta asks you to delete or migrate your number, cancel signup.</p>
+          <p className="wa-dialog-help">Keep WhatsApp Business open. Your phone app stays active and new individual messages sync with StudioXOS. Meta unlinks all companion devices. You can relink supported devices afterwards.</p>
+          <p className="wa-dialog-help">Broadcast lists become read-only and you can’t create new lists. Individual chats lose disappearing messages, view-once media and live location. Groups, calls and Status stay in the phone app.</p>
+        </>}
         {!subscriber && existing && connection.canHistory === true && <label className="wa-permission-check">
           <input type="checkbox" checked={history} onChange={event => setHistory(event.target.checked)} />
           Request contacts and eligible chat history from Meta within 24 hours.

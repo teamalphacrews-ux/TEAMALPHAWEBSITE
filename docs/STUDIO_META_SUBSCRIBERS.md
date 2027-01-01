@@ -8,6 +8,12 @@ Check the original app under **App Review → Submissions** and **WhatsApp → P
 
 Meta [retired separate Access Verification](https://developers.facebook.com/documentation/development/release/access-verification). Follow the current App Review checklist for the original app. Before submitting, confirm the management test, separate template creation and send/receive recordings, permitted uses, processor locations including remote access, and the reviewer's access instructions. Keep recordings and temporary credentials out of Git.
 
+## Check account ownership before Coexistence
+
+In Meta Business Settings, compare the owners of the original app and the WhatsApp Business App messaging account. If the same portfolio owns both, stop before signup. Meta [blocks this pairing with error 3441128](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/errors). App Review cannot resolve the ownership conflict. Manage that number in WhatsApp Manager. Do not delete, deregister, move or re-register the number to retry. Errors 3441107, 3441126 and 2655111 instead indicate missing provider access. Confirm both permissions in the original app.
+
+For an eligible pairing, [Coexistence](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users/) keeps the mobile app active but changes the live account. It unlinks companion devices and mirrors new individual messages. Confirm these effects with the owner before proceeding. Keep real numbers out of the isolated branch tests.
+
 ## What studio owners can do after release
 
 Open **Settings → Connections → WhatsApp Business**, or **Integrations → WhatsApp Business → Manage connection**. Check the studio name, review the changes to the existing phone app, and choose **Prepare signup**. Continue with Meta and select the one eligible WhatsApp Business account and number for that studio. Meta controls eligibility. Use **Refresh status** after returning to StudioXOS. An existing provider or conflicting sender requires a separate migration decision. Never delete or deregister a number to make signup work.

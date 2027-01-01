@@ -50,6 +50,26 @@ const v5Message = (event, data = v5Data, source = popup) => ({
 const coexisting = 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING';
 const sessionArgs = { state: 'x'.repeat(43), expiresAt: 5000, clock: () => 4000, mode, popup, version: 'v5' };
 
+test('Coexistence errors close signup without exchanging a code or sharing provider details', () => {
+  for (const [error_code, expected] of [
+    [3441128, 'samePortfolio'], ['3441128', 'samePortfolio'],
+    [3441107, 'providerAccess'], ['3441126', 'providerAccess'], [2655111, 'providerAccess'],
+    [undefined, 'provider'], [['3441128'], 'provider'], ['3441128 other', 'provider'],
+  ]) {
+    const reasons = [];
+    const flow = signupSession({ ...sessionArgs, finish: assert.fail, stopped: reason => reasons.push(reason) });
+    const error = v5Message('ERROR', { error_code, error_message: 'private provider text', session_id: 'private' });
+    flow.login(code);
+    flow.message({ ...error, source: {} });
+    flow.message({ ...error, origin: 'https://unrelated.example.invalid' });
+    assert.deepEqual(reasons, []);
+    flow.message(error);
+    flow.message(v5Message(coexisting));
+    flow.login(code);
+    assert.deepEqual(reasons, [expected]);
+  }
+});
+
 test('v5 requests the correct product and exchanges only the single approved Messaging account', () => {
   for (const selected of ['new', 'coexistence']) {
     const business = selected === 'coexistence';
