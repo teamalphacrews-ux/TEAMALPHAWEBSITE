@@ -8,6 +8,7 @@ const panels = [
   '.sx-desk-card', '.sx-desk-account', '.record-project-tile', '.record-person', '.sx-task-lane',
 ].join(',');
 const headings = '.studio-page-heading, .reference-heading, .settings-page-title, .sx-desk-header, .record-views, .reference-tabs, .studio-page-tabs';
+const selfAnimated = '.sx-studio-desk,.record-desk,.sx-task-page';
 const expoOut = 'cubic-bezier(.16,1,.3,1)';
 const powerIn = 'cubic-bezier(.55,.055,.675,.19)';
 
@@ -50,11 +51,14 @@ function watchMotion(stop) {
 
 function visiblePanels(root) {
   const limit = window.innerHeight + 40;
-  return [...root.querySelectorAll(panels)].filter(node => {
-    if (node.parentElement?.closest(panels)) return false;
+  const visible = [];
+  for (const node of root.querySelectorAll(panels)) {
+    if (node.parentElement?.closest(panels)) continue;
     const box = node.getBoundingClientRect();
-    return box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < limit;
-  }).slice(0, 12);
+    if (box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < limit) visible.push(node);
+    if (visible.length === 12) break;
+  }
+  return visible;
 }
 
 function play(node, id, frames, timing) {
@@ -99,16 +103,31 @@ export function leaveWorkspacePage(main, direction, commit) {
   return () => { if (!done) { done = true; clear(); } };
 }
 
+function changedElements(record) {
+  // Counters replace text nodes on every frame. They cannot introduce a card.
+  for (const node of record.addedNodes) if (node.nodeType === 1) return true;
+  for (const node of record.removedNodes) if (node.nodeType === 1) return true;
+  return false;
+}
+
 export function enterWorkspacePage(main, direction, { fromPhoneDock = false } = {}) {
   if (!motionAllowed()) return;
   const animated = new Set();
   const animations = [];
   let page, observer, unwatch, timeout;
-  function stop() {
+  function endCollection() {
     clearTimeout(timeout);
-    observer?.disconnect();
+    observer.disconnect();
+  }
+  function stop() {
+    endCollection();
     unwatch?.();
+    document.removeEventListener('focusin', checkFocus);
     for (const animation of animations) animation.cancel();
+  }
+  function checkFocus(event) {
+    // A dialog may take focus after the page has stopped collecting new cards.
+    if (event.target.closest?.('[aria-modal="true"], .quote-builder, .studio-focus-mode')) stop();
   }
   function reveal() {
     // Menus and modal editors keep their viewport positioning and focus ownership.
@@ -123,15 +142,17 @@ export function enterWorkspacePage(main, direction, { fromPhoneDock = false } = 
         page = next;
         // Start the collection window when content lands, even on a slow connection.
         clearTimeout(timeout);
-        timeout = setTimeout(() => observer.disconnect(), 1800);
+        timeout = setTimeout(endCollection, 1800);
         const distance = fromPhoneDock ? 8 : 26;
         animations.push(play(page, 'enter', [
           {translate: direction ? (direction * distance) + 'px 0' : '0 30px'}, {translate:'0px 0px'},
         ], {duration: fromPhoneDock ? 195 : direction ? 700 : 1000, easing:expoOut}));
       }
-      if (fromPhoneDock) return;
-      // Overview and the record views own their card sequences, including data that arrives later.
-      if (page.matches('.sx-studio-desk,.record-desk,.sx-task-page') || page.querySelector('.sx-studio-desk,.record-desk,.sx-task-page')) return;
+      // The dock and self-animated views need only the initial page entrance.
+      if (fromPhoneDock || page.matches(selfAnimated) || page.querySelector(selfAnimated)) {
+        endCollection();
+        return;
+      }
       const arriving = visiblePanels(page).filter(node => !animated.has(node));
       arriving.forEach((card, i) => {
         animated.add(card);
@@ -141,9 +162,12 @@ export function enterWorkspacePage(main, direction, { fromPhoneDock = false } = 
     } catch { stop(); }
   }
   // Routes and data-backed cards can finish mounting after the Suspense fallback.
-  observer = new MutationObserver(reveal);
+  observer = new MutationObserver(records => {
+    if (records.some(changedElements)) reveal();
+  });
   observer.observe(main, { childList:true, subtree:true });
   unwatch = watchMotion(stop);
+  document.addEventListener('focusin', checkFocus);
   reveal();
   return stop;
 }

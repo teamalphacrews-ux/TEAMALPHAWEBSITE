@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useEffect, useEffectEvent, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {clearLocalDrafts,draftScope} from '../offline/draftVault';
 import {disconnectNativeDevice} from '../native/deviceFeatures';
@@ -31,19 +31,21 @@ export const AuthProvider = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const platformRoute = /^\/platform\/?$/i.test(location.pathname);
-  const currentLocation = useRef(location);
-  useEffect(() => { currentLocation.current = location; }, [location]);
+  const workspaceRoute = shouldRedirectExpiredSession(location.pathname);
+  const verificationScope = workspaceRoute ? '/admin' : location.pathname;
   const currentSession=useRef(session);
   const lastDraftScope = useRef(draftScope(session.user));
   const replaceSession = useCallback(next => { currentSession.current = next; setSession(next); }, []);
-  const expireSession = useCallback(expectedIdentity => {
+  // BrowserRouter changes navigate on each pathname. Expiry needs the latest
+  // destination without restarting verification or resetting the activity timer.
+  const expireSession = useEffectEvent(expectedIdentity => {
     if (!isCurrentSession(expectedIdentity, currentSession.current, readStoredSession())) return;
     localStorage.removeItem('token'); localStorage.removeItem('user');
     notifyNativeWorkspaceChanged();
     // An expired session is recoverable. Keep encrypted drafts for re-sign-in.
     replaceSession({ user: null, token: null });
-    if (shouldRedirectExpiredSession(currentLocation.current.pathname)) navigate('/auth', { replace: true, state: { reason: 'session-expired' } });
-  }, [navigate, replaceSession]);
+    if (workspaceRoute) navigate('/auth', { replace: true, state: { reason: 'session-expired' } });
+  });
   const login = useCallback(async (user, userToken) => {
     const token = cleanToken(userToken);
     if (!token || user?.role !== 'admin') return;
@@ -127,9 +129,9 @@ export const AuthProvider = ({ children }) => {
       setVerification({ identity, status: result.status });
     });
     return () => controller.abort();
-    // A profile update must not restart verification of the same sign-in.
+    // Recheck at route boundaries, but not on tab switches or profile updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identity, expireSession, replaceSession, platformRoute]);
+  }, [identity, replaceSession, platformRoute, verificationScope]);
   useEffect(() => {
     if (platformRoute || !session.token || session.user?.role !== 'admin' || session.user?.isPreview === true || verification.identity !== identity) return;
     let lastActivity = 0;
@@ -143,7 +145,7 @@ export const AuthProvider = ({ children }) => {
     const events = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
     events.forEach(event => window.addEventListener(event, activity, { passive: true, capture: true }));
     return () => { controller.abort(); events.forEach(event => window.removeEventListener(event, activity, { capture: true })); };
-  }, [identity, session.token, session.user?.role, session.user?.isPreview, verification.identity, expireSession, platformRoute]);
+  }, [identity, session.token, session.user?.role, session.user?.isPreview, verification.identity, platformRoute]);
   const updateUser = useCallback((userData, expectedToken) => {
     const current = currentSession.current;
     if ((expectedToken && expectedToken !== current.token) || !isCurrentSession(identity, current, readStoredSession())) return;

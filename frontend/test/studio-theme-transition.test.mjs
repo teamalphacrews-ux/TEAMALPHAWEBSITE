@@ -329,3 +329,19 @@ test('only a root-retargeted click inside the original switch repeats it during 
   assert.equal(env.docListeners.get('click').size, 0);
 });
 
+
+test('installed iOS applies theme with the status bar and only animates the switch', async () => {
+  for (const options of [{}, { osReduced: true }, { reduceMotion: true }, { hidden: true }]) {
+    const env = nativeThemeBrowser(options);
+    env.root.dataset = { studioNative: 'ios' };
+    const origin = env.target();
+    let commits = 0;
+    const change = transitionCommercialTheme({ origin, commit: () => commits++, doc: env.doc,
+      win: env.win, reduceMotion: options.reduceMotion });
+    assert.equal(commits, 1);
+    await change;
+    assert.equal(env.transitions.length, 0);
+    assert.equal(env.animations.length, Object.keys(options).length ? 0 : 1);
+    if (env.animations.length) assert.equal(env.animations[0].element, origin);
+  }
+});
